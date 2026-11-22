@@ -53,7 +53,12 @@ test('production default admin, support and KORVNT sinks persist real sanitized 
     assert.equal(event.source.location, null);
     assert.equal(event.destination.location, null);
   }
-  assert.equal(f.lines.length, 3);
+  const diagnostics=f.lines.map(line=>JSON.parse(line));
+  const receipts=diagnostics.filter(line=>line.event==='operations_telemetry_recorded');
+  assert.equal(diagnostics.filter(line=>line.event==='request_allowed').length,3);
+  assert.equal(receipts.length,3);
+  assert.deepEqual(receipts.map(line=>line.eventId).sort(),events.map(event=>event.id).sort());
+  assert.deepEqual(receipts.map(line=>line.business).sort(),['korvnt','nortivo','nortivo']);
   assert.equal(f.failures.length, 0);
   const rows = await f.core.store.product.list('audit', { ownerId: OPERATIONS_ID, limit: 1000 });
   assert.ok(rows.length > 3);
