@@ -38,7 +38,7 @@ async function hostedOperations({ env, store, now, signal }) {
  * not evidence that a perimeter firewall blocked a confirmed attack. */
 export function createOperationsAuditSink({ env = process.env, business = 'nortivo', store, now = Date.now,
   consoleSink = line => console.info(line), failureSink = line => console.warn(line),
-  operationsFactory = hostedOperations, timeoutMs = 1250 } = {}) {
+  successSink = line => console.info(line), operationsFactory = hostedOperations, timeoutMs = 1250 } = {}) {
   if (!['nortivo', 'korvnt'].includes(business) || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 4000) throw Error('INVALID_TELEMETRY_CONFIGURATION');
   const report = (reason, routeId) => {
     try {
@@ -62,7 +62,11 @@ export function createOperationsAuditSink({ env = process.env, business = 'norti
         Promise.resolve().then(async () => {
           const operations = await operationsFactory({ env, store, now, signal: controller.signal });
           if (controller.signal.aborted) throw Error('TELEMETRY_TIMEOUT');
-          await operations.ingestSecurityAudit(record, { business });
+          const receipt = await operations.ingestSecurityAudit(record, { business });
+          if (receipt?.sampled === false && typeof receipt.eventId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(receipt.eventId)) {
+            try { await successSink(JSON.stringify({version:1,event:'operations_telemetry_recorded',business,eventId:receipt.eventId,duplicate:receipt.duplicate === true})); }
+            catch { /* The durable receipt already confirmed the observation. */ }
+          }
         }),
         new Promise((_, reject) => {
           timer = setTimeout(() => { controller.abort(); reject(Error('TELEMETRY_TIMEOUT')); }, timeoutMs);

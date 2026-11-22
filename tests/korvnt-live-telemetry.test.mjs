@@ -117,3 +117,12 @@ test('monitor completion exposes only fixed-host outcomes and confirmed storage,
   assert.deepEqual(result.hosts,[{hostname:'nortivo.no',status:'observed',stored:true},{hostname:'korvnt.no',status:'failed',stored:true}]);
   assert.doesNotMatch(lines[0],/do-not-log|private-upstream|untrusted/);
 });
+
+test('telemetry reports only a confirmed durable receipt without logging the source payload',async()=>{
+  const records=[];
+  const sink=createOperationsAuditSink({env,consoleSink(){},successSink:line=>records.push(JSON.parse(line)),operationsFactory:async()=>({
+    ingestSecurityAudit:async()=>({eventId:'evt-live-123',sampled:false,duplicate:false,privateValue:'not-in-logs'}),
+  })});
+  const audit=createAuditLogger({sink,key,now});await audit(input);
+  assert.deepEqual(records,[{version:1,event:'operations_telemetry_recorded',business:'nortivo',eventId:'evt-live-123',duplicate:false}]);
+});
