@@ -7,18 +7,6 @@
   node_bundler = "esbuild"
 
 [[redirects]]
-  from = "/operations/api/*"
-  to = "/.netlify/functions/korvnt-terminal"
-  status = 200
-  force = true
-
-[[redirects]]
-  from = "/operations/demo/api/*"
-  to = "/.netlify/functions/korvnt-terminal"
-  status = 200
-  force = true
-
-[[redirects]]
   from = "/operations"
   to = "/operations/"
   status = 301

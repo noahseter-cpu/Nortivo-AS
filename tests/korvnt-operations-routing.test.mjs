@@ -28,12 +28,14 @@ test('ownership proof is confined to the three explicitly configured project hos
 
 test('operations edge returns one scoped policy while preserving private response status and cookies',async()=>{
   const cookie='__Host-nortivo_admin_core='+'a'.repeat(43)+'; Path=/; Secure; HttpOnly; SameSite=Strict';
-  const result=await operationsHeaders(new Request('https://nortivo.no/operations/api/login'),{next:async()=>new Response('{"ok":true}',{status:200,headers:{'set-cookie':cookie,'content-security-policy':"script-src 'self'",'content-type':'application/json'}})});
+  const result=await operationsHeaders(new Request('https://nortivo.no/operations/'),{next:async()=>new Response('{"ok":true}',{status:200,headers:{'set-cookie':cookie,'content-security-policy':"script-src 'self'",'content-type':'application/json'}})});
   assert.equal(result.status,200);assert.equal(result.headers.get('set-cookie'),cookie);
   assert.equal(result.headers.get('content-security-policy'),OPERATIONS_CSP);
   assert.equal(result.headers.get('cdn-cache-control'),'no-store');
   assert.ok(!OPERATIONS_CSP.includes("'unsafe-inline'"));assert.ok(!OPERATIONS_CSP.includes("'unsafe-eval'"));
   assert.equal((await operationsHeaders(new Request('https://korvnt.no/operations/api/session'),{next:()=>assert.fail('foreign host must not continue')})).status,404);
+  assert.equal(await operationsHeaders(new Request('https://nortivo.no/operations/api/session'),{next:()=>assert.fail('native API must resolve without a static continuation')}),undefined);
+  assert.equal((await operationsHeaders(new Request('https://korvnt.no/operations/'),{})).headers.get('location'),'https://nortivo.no/operations/#workspace');
 });
 
 test('ownership proof is the fixed non-secret public deployment challenge',async()=>{

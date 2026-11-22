@@ -6,8 +6,15 @@ export const OPERATIONS_CSP = "default-src 'none'; script-src 'self' 'wasm-unsaf
 export default async function operationsHeaders(request, context) {
   const url = new URL(request.url);
   if (!['nortivo.no', 'www.nortivo.no'].includes(url.hostname)) {
+    if(['korvnt.no','www.korvnt.no','security.nortivo.no','korvnt.nortivo.no'].includes(url.hostname)
+      &&['GET','HEAD'].includes(request.method)&&/^\/operations\/?$/.test(url.pathname)){
+      return new Response(null,{status:308,headers:{Location:'https://nortivo.no/operations/#workspace','Cache-Control':'private, no-store'}});
+    }
     return new Response(null, { status:404, headers:{ 'Cache-Control':'private, no-store', 'X-Robots-Tag':'noindex, nofollow' } });
   }
+  // Let native function routes resolve normally. API responses already return
+  // their own security headers and never contain the geographic document.
+  if(/^\/operations\/(?:demo\/)?api\//.test(url.pathname))return;
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set('Content-Security-Policy', OPERATIONS_CSP);
