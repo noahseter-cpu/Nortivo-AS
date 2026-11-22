@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAuditLogger } from '../services/security-core/src/audit.mjs';
-import { createOperationsAuditSink, sanitizedAuditRecord } from '../netlify/security-core/telemetry.mjs';
+import { createOperationsAuditSink, sanitizedAuditRecord, operationsMirrorEnabled } from '../netlify/security-core/telemetry.mjs';
 import { createKorvntMonitor, config } from '../netlify/functions/korvnt-monitor.mjs';
 
 const time = Date.parse('2026-11-22T19:30:00.000Z');
@@ -9,6 +9,16 @@ const now = () => time;
 const env = { CONTEXT: 'production', KORVNT_OPERATIONS_ENABLED: 'true' };
 const key = 'synthetic-audit-key-with-at-least-thirty-two-bytes';
 const input = { event: 'request_denied', decision: 'deny', routeId: 'workflow-request', status: 403, reason: 'CSRF_FAILED', requestId: 'synthetic-request-1', subjectId: 'private-person@example.invalid', clientId: '203.0.113.8' };
+
+test('Functions runtime without build-only CONTEXT uses the production-scoped flag and fixed project binding',()=>{
+  const runtime={KORVNT_OPERATIONS_ENABLED:'true',SITE_ID:'648e5822-88a6-42a2-8e0e-7d92799a9dc6',URL:'https://nortivo.no'};
+  assert.equal(operationsMirrorEnabled(runtime),true);
+  assert.equal(operationsMirrorEnabled({...runtime,KORVNT_OPERATIONS_ENABLED:'false'}),false);
+  assert.equal(operationsMirrorEnabled({...runtime,CONTEXT:'deploy-preview'}),false);
+  assert.equal(operationsMirrorEnabled({...runtime,SITE_ID:'foreign'}),false);
+  assert.equal(operationsMirrorEnabled({...runtime,URL:'https://untrusted.invalid'}),false);
+  assert.equal(operationsMirrorEnabled({KORVNT_OPERATIONS_ENABLED:'true'}),false);
+});
 
 test('real audit output is delivered only after sanitization, with business selected by the factory', async () => {
   const delivered = [], lines = [], failures = [];
