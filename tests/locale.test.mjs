@@ -12,6 +12,16 @@ const copy = {
   title: 'Trygt <innhold> & tekst', placeholder: 'Skriv "her" & mer', label: 'Norsk meny', hint: 'Se mer',
   nested: 'Do not destroy child markup', child: 'Barn',
 };
+
+test('report and parent security root aliases honor saved language without redirecting their assets',()=>{
+  for(const route of ['report-2026','security']) {
+    const response=redirect(new Request(`https://nortivo.no/${route}/`,{headers:{cookie:'nortivo_language=nb'}}));
+    assert.equal(response.status,307);
+    assert.equal(response.headers.get('location'),`https://nortivo.no/nb/${route}/`);
+    assert.equal(redirect(new Request(`https://nortivo.no/nb/${route}/`)),undefined);
+  }
+  assert.equal(redirect(new Request('https://nortivo.no/report-2026/summary.json')),undefined);
+});
 for (const page of pages) {
   copy[`meta.${page}.title`] = `Norsk ${page} & Nortivo`;
   copy[`meta.${page}.description`] = `Beskrivelse av ${page} <uten HTML>`;

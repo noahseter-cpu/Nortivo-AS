@@ -180,7 +180,7 @@ body.market.interior-page.utility-page {
 
 /* Use the invitation as the page's active surface while reviews are empty. */
 .utility-page .reviews-masthead {
-  --reviews-tone: #75351f;
+  --reviews-tone: #30343c;
   background: var(--interior-canvas);
   overflow: clip;
 }

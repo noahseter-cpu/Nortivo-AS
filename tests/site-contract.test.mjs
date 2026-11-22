@@ -137,14 +137,16 @@ function loadContact(fetchImplementation) {
   const document = documentFixture([form, feedback, ...errorNodes]);
   const requests = [];
   let language = 'en';
+  const followStorage = new Map();
   const context = {
     document, console, AbortController, setTimeout, clearTimeout,
     fetch: async (...args) => { requests.push(args); return fetchImplementation(...args); },
     Nortivo: { getLanguage: () => language, translate: key => dictionaries[language][key] },
+    sessionStorage: { setItem: (key, value) => followStorage.set(key, value) },
   };
   context.window = context;
   vm.runInNewContext(contactCode, context, { filename: 'contact.js' });
-  return { form, submit, feedback, document, requests,
+  return { form, submit, feedback, document, requests, followStorage,
     setLanguage(value) { language = value; document.dispatchEvent({ type: 'nortivo:language' }); },
   };
 }
@@ -431,7 +433,20 @@ test('contact sends a real JSON POST once, waits for saved ticket and localizes 
   fixture.setLanguage('nb');
   assert.match(fixture.feedback.textContent, /mottatt/);
   assert.equal(fixture.form.elements.message.value, draft);
-  assert.equal(fixture.feedback.querySelector('a').href, '/nb/support/');
+  const follow = fixture.feedback.querySelector('a');
+  assert.equal(follow.href, '/nb/support/#find');
+  assert.equal(fixture.followStorage.size, 0, 'No personal handoff data is stored before following the enquiry');
+  for (const modifier of ['ctrlKey','metaKey','shiftKey','altKey']) {
+    await follow.emit('click',{button:0,[modifier]:true});
+    assert.equal(fixture.followStorage.size,0,'Opening another tab does not leave a private handoff in the source tab');
+  }
+  await follow.emit('click',{button:1});
+  assert.equal(fixture.followStorage.size,0);
+  await follow.emit('click',{button:0});
+  const handoff = JSON.parse(fixture.followStorage.get('nortivo-enquiry-handoff-v1'));
+  assert.equal(handoff.number, 'NT-2026-TEST42');
+  assert.equal(handoff.email, 'synthetic@example.invalid');
+  assert.ok(handoff.expiresAt > Date.now() && handoff.expiresAt <= Date.now() + 15*60*1000);
   await fixture.form.emit('submit');
   assert.equal(fixture.requests.length, 1, 'A saved ticket must not be sent twice without editing');
 });
@@ -442,4 +457,48 @@ test('saved contact tickets honestly report confirmation-email delivery failure'
   assert.match(fixture.feedback.textContent, /saved.*confirmation email could not be sent/);
   assert.match(fixture.feedback.textContent, /NT-2026-TEST42/);
   assert.equal(fixture.submit.disabled, true);
+});
+
+function loadSupportFollow(raw, {blocked = false} = {}) {
+  const ids = ['name','email','subject','message','ticket-number','lookup-email','new-tab','lookup-tab','new-panel','lookup-panel','ticket-form','follow-ticket','lookup-form'];
+  const nodes = ids.map(id => {
+    const node = new Element('div', {id});
+    node.classList = {toggle() {}};
+    return node;
+  });
+  const document = documentFixture([...nodes,new Element('div',{role:'tablist'})]);
+  const store = new Map(raw === undefined ? [] : [['nortivo-enquiry-handoff-v1', raw]]);
+  let requests = 0;
+  const context = {document,URLSearchParams,location:{hash:'#find'},console,
+    Nortivo:{register(){},applyTranslations(){},translate:key=>key,getLanguage:()=> 'en'},
+    sessionStorage:{getItem:key=>{if(blocked)throw Error('Storage blocked');return store.get(key)||null;},removeItem:key=>store.delete(key)},
+    fetch:()=>{requests++;throw Error('A handoff must never request ticket access automatically');}
+  };
+  context.window=context;
+  vm.runInNewContext(read('assets/support.js'),context,{filename:'support.js'});
+  return {document,store,requests};
+}
+
+test('contact follow privately prefills lookup once without requesting access',()=>{
+  const fixture=loadSupportFollow(JSON.stringify({number:'nt-2026-test42',email:'synthetic@example.invalid',expiresAt:Date.now()+60000}));
+  assert.equal(fixture.document.getElementById('lookup-panel').hidden,false);
+  assert.equal(fixture.document.getElementById('new-panel').hidden,true);
+  assert.equal(fixture.document.getElementById('ticket-number').value,'NT-2026-TEST42');
+  assert.equal(fixture.document.getElementById('lookup-email').value,'synthetic@example.invalid');
+  assert.equal(fixture.document.getElementById('ticket-number').focused,true);
+  assert.equal(fixture.store.size,0,'The one-time browser handoff is consumed');
+  assert.equal(fixture.requests,0,'Email verification remains an explicit separate action');
+});
+
+test('missing, expired, malformed or blocked enquiry handoff still opens an empty lookup',()=>{
+  const valid={number:'NT-2026-TEST42',email:'synthetic@example.invalid',expiresAt:Date.now()+60000};
+  for(const raw of [undefined,'{invalid',JSON.stringify({...valid,expiresAt:Date.now()-1}),JSON.stringify({...valid,expiresAt:Date.now()+3600000}),JSON.stringify({...valid,number:'untrusted'})]) {
+    const fixture=loadSupportFollow(raw);
+    assert.equal(fixture.document.getElementById('lookup-panel').hidden,false);
+    assert.equal(fixture.document.getElementById('ticket-number').value,'');
+    assert.equal(fixture.document.getElementById('lookup-email').value,'');
+    assert.equal(fixture.store.size,0);
+    assert.equal(fixture.requests,0);
+  }
+  assert.doesNotThrow(()=>loadSupportFollow(JSON.stringify(valid),{blocked:true}));
 });

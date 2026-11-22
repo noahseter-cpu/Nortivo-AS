@@ -29,6 +29,11 @@
     }});
   }
 
+  // Only the public overview uses the progressive navigation fallback. Publish
+  // readiness after the menu and supported preview handlers have been bound.
+  const home = document.querySelector('body.iv-home');
+  if (home && menu && mobile) home.dataset.homeReady = 'true';
+
   const plans = document.querySelector('#plans');
   if (!plans) return;
   // The public page is rendered in full before optional purchase-readiness checks.

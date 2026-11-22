@@ -4,7 +4,7 @@
 import { applicationRoute } from '../routing/application-routes.mjs';
 import { securityPage } from '../../scripts/public-pages/security.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
-const legacyPaths = ['/', '/products/', '/support/', '/admin/', '/privacy/', '/about/', '/services/', '/contact/', '/restaurant/', '/studio/', '/arc/', '/studio/services/', '/reviews/', '/terminal/', '/pricing/', '/portfolio/'];
+const legacyPaths = ['/', '/products/', '/support/', '/admin/', '/privacy/', '/about/', '/services/', '/contact/', '/restaurant/', '/studio/', '/arc/', '/studio/services/', '/reviews/', '/report-2026/', '/security/', '/terminal/', '/pricing/', '/portfolio/'];
 const supported = value => value === 'nb' || value === 'en';
 const companyOrigin = 'https://nortivo.no';
 const investmentOrigin = 'https://invest.nortivo.no';

@@ -170,7 +170,7 @@ export function renderLocale(source, dictionary, locale, page, origin = 'https:/
   return html.replace(/<head\b[^>]*>/i, tag => `${tag}\n    ${metadata}`);
 }
 
-export async function buildLocales({ distDir = path.join(projectRoot, 'dist'), origin = 'https://nortivo.no' } = {}) {
+export async function buildLocales({ distDir = path.join(projectRoot, 'dist'), origin = 'https://nortivo.no', includeApplications = true } = {}) {
   const report = await loadReport(distDir);
   const siteCopy = JSON.parse(await readFile(path.join(distDir, 'assets/site-copy.json'), 'utf8'));
   const portalCopy = JSON.parse(await readFile(path.join(distDir, 'assets/portal-copy.json'), 'utf8'));
@@ -191,8 +191,10 @@ export async function buildLocales({ distDir = path.join(projectRoot, 'dist'), o
     await writeFile(output.path, output.html, 'utf8');
   }
   if (report) await syncDedicatedReports(distDir, report);
-  await buildTerminalLocales(distDir);
-  await buildProductLocales(distDir);
+  if (includeApplications) {
+    await buildTerminalLocales(distDir);
+    await buildProductLocales(distDir);
+  }
   try { await readFile(path.join(distDir,'assets/brand/nortivo-approved.png')); await buildPublicPages(distDir); }
   catch(error){if(error.code!=='ENOENT')throw error;}
   return outputs.map(output => output.path);
@@ -200,10 +202,13 @@ export async function buildLocales({ distDir = path.join(projectRoot, 'dist'), o
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    const localized = await buildLocales();
-    const { buildKorvntTerminal } = await import('./build-korvnt-terminal.mjs');
-    await buildKorvntTerminal();
-    console.log(`Built ${localized.length} localized pages and the KORVNT operations application.`);
+    const includeApplications = !process.argv.includes('--public-only');
+    const localized = await buildLocales({ includeApplications });
+    if (includeApplications) {
+      const { buildKorvntTerminal } = await import('./build-korvnt-terminal.mjs');
+      await buildKorvntTerminal();
+    }
+    console.log(`Built ${localized.length} localized public pages${includeApplications ? ' and the applications' : '; application output preserved'}.`);
   }
   catch (error) { console.error(`Locale build failed: ${error.message}`); process.exitCode = 1; }
 }

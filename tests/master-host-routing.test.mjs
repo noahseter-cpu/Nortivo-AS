@@ -36,7 +36,9 @@ test('standalone KORVNT and optional compatibility names keep their own routes a
  for(const host of ['security.localhost','korvnt.localhost'])assert.equal(applicationRoute('http://'+host+':4490/en/',{preview:true}).path,'/korvnt/en/index.html');
  for(const path of ['/security/','/en/security/','/nb/security/']){
   assert.equal(applicationRoute('https://nortivo.no'+path,{...ready,redirectSecurityPaths:true}).kind,'pass');
-  assert.equal(languageRedirect(new Request('https://nortivo.no'+path),{},{get:()=> 'true'}),undefined);
+  const result=languageRedirect(new Request('https://nortivo.no'+path),{},{get:()=> 'true'});
+  if(path==='/security/')assert.equal(result.headers.get('location'),'https://nortivo.no/en/security/');
+  else assert.equal(result,undefined);
  }
  assert.equal(applicationRoute('https://invest.nortivo.no/en/request/').path,'/invest/en/request/index.html');
 });

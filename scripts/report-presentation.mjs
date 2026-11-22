@@ -114,6 +114,8 @@ export async function syncDedicatedReports(distDir, report) {
   for (const prefix of ['', 'nb/', 'en/']) {
     const file = path.join(distDir, prefix, 'report-2026/index.html');
     const html = await readFile(file, 'utf8');
-    await writeFile(file, renderReportValues(html, report.summary, report.rows, prefix === 'nb/' ? 'nb' : 'en'));
+    // Dedicated report documents do not load the public brand-link script.
+    const currentLinks = html.replace(/https:\/\/security\.nortivo\.no\/(en|nb)\//g, 'https://korvnt.no/$1/');
+    await writeFile(file, renderReportValues(currentLinks, report.summary, report.rows, prefix === 'nb/' ? 'nb' : 'en'));
   }
 }

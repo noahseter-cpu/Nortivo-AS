@@ -350,5 +350,19 @@
   document.addEventListener("nortivo:language", () => { document.title = t("title"); renderTicket(); });
   site.applyTranslations();
   document.title = t("title");
+  if (!accessToken && location.hash === '#find') {
+    showPanel('lookup');
+    try {
+      const key = 'nortivo-enquiry-handoff-v1';
+      const raw = window.sessionStorage.getItem(key);
+      window.sessionStorage.removeItem(key);
+      const handoff = raw ? JSON.parse(raw) : null;
+      if (handoff && Number.isFinite(handoff.expiresAt) && handoff.expiresAt > Date.now() && handoff.expiresAt <= Date.now()+15*60*1000 && /^NT-\d{4}-[A-Z0-9]{6}$/i.test(handoff.number) && typeof handoff.email === 'string' && handoff.email.length <= 254) {
+        el('ticket-number').value = handoff.number.toUpperCase();
+        el('lookup-email').value = handoff.email;
+      }
+    } catch {}
+    el('ticket-number').focus();
+  }
   verifyAccess();
 })();

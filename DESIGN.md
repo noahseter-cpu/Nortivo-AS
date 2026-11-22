@@ -388,3 +388,11 @@ The new `--km-*` marketing tokens and all visual overrides are nested beneath `b
 At smaller widths the terminal exhibit, directory and enquiry spread reflow deliberately. Phone chapter labels use full-width rows; the service heading moves above the directory before long Norwegian names become crowded. Motion is confined to feedback, disclosure and a light product-detail emphasis, with reduced-motion overrides. The public marketing page imports no trading or Operations application code.
 
 See `docs/korvnt-marketing-20261122/README.md` and the current `design-qa.md` for scope, local preview, provenance, comparison evidence and verification. No deployment is authorized by this local-only brief.
+
+## About, parent Security and Invest — 22 November refinement
+
+These public surfaces extend the established near-black, ivory, titanium and Manrope system. About explains the company through a facade opening, a four-step process, real Arc/Lune evidence and the historical timeline. Parent Security introduces KORVNT with its authentic emblem/aperture, an ivory service directory and visible control-scope distinctions. Invest separates the analysis workspace, manual records and custom requests, with the exact original terminal reference framed by explanatory copy.
+
+All new presentation and motion are page-scoped. Native links/disclosures remain usable without enhancement; successful menu-controller initialization owns the readiness marker. Keyboard and reduced-motion disclosure paths are immediate. No application layout, protected terminal asset, report value, or standalone KORVNT design changes are part of this refinement.
+
+See `docs/public-refinement-20261122/README.md` for local URLs, the bounded audit repairs, source ownership, verification and limits. This work is local only and has not been deployed.

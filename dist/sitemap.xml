@@ -15,4 +15,10 @@
 <url><loc>https://nortivo.no/nb/restaurant/</loc></url><url><loc>https://nortivo.no/en/restaurant/</loc></url>
   <url><loc>https://nortivo.no/nb/reviews/</loc></url>
   <url><loc>https://nortivo.no/en/reviews/</loc></url>
+  <url><loc>https://nortivo.no/en/arc/</loc><xhtml:link rel="alternate" hreflang="en" href="https://nortivo.no/en/arc/"/><xhtml:link rel="alternate" hreflang="nb" href="https://nortivo.no/nb/arc/"/></url>
+  <url><loc>https://nortivo.no/nb/arc/</loc><xhtml:link rel="alternate" hreflang="en" href="https://nortivo.no/en/arc/"/><xhtml:link rel="alternate" hreflang="nb" href="https://nortivo.no/nb/arc/"/></url>
+  <url><loc>https://nortivo.no/en/studio/</loc><xhtml:link rel="alternate" hreflang="en" href="https://nortivo.no/en/studio/"/><xhtml:link rel="alternate" hreflang="nb" href="https://nortivo.no/nb/studio/"/></url>
+  <url><loc>https://nortivo.no/nb/studio/</loc><xhtml:link rel="alternate" hreflang="en" href="https://nortivo.no/en/studio/"/><xhtml:link rel="alternate" hreflang="nb" href="https://nortivo.no/nb/studio/"/></url>
+  <url><loc>https://nortivo.no/en/studio/services/</loc><xhtml:link rel="alternate" hreflang="en" href="https://nortivo.no/en/studio/services/"/><xhtml:link rel="alternate" hreflang="nb" href="https://nortivo.no/nb/studio/services/"/></url>
+  <url><loc>https://nortivo.no/nb/studio/services/</loc><xhtml:link rel="alternate" hreflang="en" href="https://nortivo.no/en/studio/services/"/><xhtml:link rel="alternate" hreflang="nb" href="https://nortivo.no/nb/studio/services/"/></url>
 </urlset>

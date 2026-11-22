@@ -231,8 +231,8 @@ body[data-page="contact"].company-pages .company-contact {
     position: relative;
     isolation: isolate;
     width: auto;
-    margin-inline: calc((100% - 100vw) / 2);
-    padding: 36px max(21px, calc((100vw - 100%) / 2)) 44px;
+    margin-inline: 0;
+    padding: 36px 0 44px;
     background: #1d211e;
   }
   .company-contact-image {
@@ -257,4 +257,14 @@ body[data-page="contact"].company-pages .company-contact {
   .company-contact .contact-intro { padding-inline: 18px; }
 }
 
+}
+
+/* Keep the contact navigation usable on the narrowest supported phones. */
+@media (max-width: 400px) {
+  body.nt-site[data-page="contact"] .nt-header .nav-shell { width: calc(100% - 28px); gap: 8px; }
+  body.nt-site[data-page="contact"] .nt-header .brand { font-size: 20px; }
+  body.nt-site[data-page="contact"] .nt-header .company-symbol { width: 28px; height: 28px; }
+  body.nt-site[data-page="contact"] .nt-header .header-tools { flex: none; gap: 6px; }
+  body.nt-site[data-page="contact"] .nt-header .invest-languages { gap: 2px; }
+  body.nt-site[data-page="contact"] .nt-header .menu-toggle { min-height: 44px; min-width: 52px; padding-inline: 8px; font-size: .8rem; }
 }

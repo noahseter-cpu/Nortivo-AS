@@ -25,7 +25,7 @@ p+p{margin-top:16px}
 :focus-visible{outline:3px solid #98ceff;outline-offset:5px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:3px}
 .wrap,.nav-shell,.footer-shell{width:min(1200px,calc(100% - 64px));margin-inline:auto}
-.skip-link{position:absolute;left:20px;top:12px;z-index:20;padding:12px 20px;background:white;color:#07131f;transform:translateY(-150%)}
+.skip-link{position:absolute;left:20px;top:12px;z-index:100;padding:12px 20px;background:white;color:#07131f;transform:translateY(-150%)}
 .skip-link:focus{transform:none}
 .site-header{position:relative;z-index:5;border-bottom:1px solid var(--line);background:#07131f}
 .nav-shell{min-height:88px;display:flex;align-items:center;gap:32px}
