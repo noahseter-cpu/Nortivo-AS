@@ -376,3 +376,15 @@ KORVNT uses its existing emblem/name as the primary identity, with a restrained 
 Scoped surface ramps and border/field/focus tones are defined in `assets/invest/public.css` and `assets/security-core/styles.css`; their functional focus colors and measured display sizes are intentional additions to the older global ramp. A three-pixel active-step underline on a flat, square step button follows the selected workspace; it is not an accent border on a rounded card. The mechanical detector completed and reported older-ramp advisories, which do not override the selected image authority. No unrelated design-system sidecar repair was performed.
 
 These pages use project-bound background-only raster assets, semantic HTML controls and the existing standard icon system. Motion is restrained, content is visible by default, and no-preference transitions opt out for reduced motion. Source, screenshots, comparison states and remaining physical-device/assistive-technology checks are recorded in `design-qa.md` and `docs/master-upgrade/BROWSER_REVIEW_V2.md`.
+
+## KORVNT public marketing — selected composition, 22 November 2026
+
+`design-references/korvnt-marketing-20261122/approved.png` is the current authority for KORVNT's public marketing page only. This local implementation does not change either operational application, Nortivo's main website or Invest. Earlier KORVNT marketing concepts are historical.
+
+The composition uses a compact titanium aperture hero, a staggered ivory introduction, a dark asymmetric terminal exhibit, an ivory five-service directory, a connected enquiry spread and a shallow black footer. The main exhibit and magnified detail come from the same actual public-demo screenshot, with sample-data and restricted-access captions outside the image. The new transparent titanium process artwork is labelled as an illustration.
+
+The new `--km-*` marketing tokens and all visual overrides are nested beneath `body.ks-site[data-surface="korvnt"]`. Existing parent-page styles remain intact. Manrope, warm ivory, near-black, neutral titanium, fine rules and squared controls carry the selected image into readable HTML. Native disclosures, keyboard focus, actual enquiry acknowledgements and recoverable errors remain functional. The service scope diagram is illustrative and never claims that an automated scan occurred.
+
+At smaller widths the terminal exhibit, directory and enquiry spread reflow deliberately. Phone chapter labels use full-width rows; the service heading moves above the directory before long Norwegian names become crowded. Motion is confined to feedback, disclosure and a light product-detail emphasis, with reduced-motion overrides. The public marketing page imports no trading or Operations application code.
+
+See `docs/korvnt-marketing-20261122/README.md` and the current `design-qa.md` for scope, local preview, provenance, comparison evidence and verification. No deployment is authorized by this local-only brief.

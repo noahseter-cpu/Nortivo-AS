@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-22",
+  "approvedReference": {
+    "file": "design-references/korvnt-marketing-20261122/approved.png",
+    "source": "C:/Users/noahn/.codex/generated_images/01a1efca-4c26-7791-b41c-cdb5ce3252cf/exec-c1f79f0c-5d2f-4465-9fac-ed6953abafd2.png",
+    "sha256": "ab12bdef956ee98684dd7ebfcffa8d8aa26e622779341e1ad50e0a3ce916fba1",
+    "dimensions": [1024, 1536],
+    "use": "Visual composition reference, never a flattened webpage background"
+  },
+  "aperture": {
+    "source": "dist/assets/brand/korvnt-aperture.png",
+    "use": "Existing supplied architectural image, preserved in responsive JPEG derivatives",
+    "derivatives": [
+      {"file": "dist/assets/security-core/aperture-1586.jpg", "width": 1586, "bytes": 167472},
+      {"file": "dist/assets/security-core/aperture-960.jpg", "width": 960, "bytes": 61391}
+    ],
+    "processing": "High-quality bicubic resize, JPEG quality 90; no composition or subject change"
+  },
+  "terminal": {
+    "file": "dist/assets/security-core/terminal-showcase.jpg",
+    "source": "Actual public read-only KORVNT demonstration screenshot from the preceding release",
+    "dimensions": [1280, 720],
+    "use": "Same unchanged file for the main exhibit and CSS-magnified detail; sample-data caption outside the image",
+    "privateData": false
+  },
+  "processIllustration": {
+    "tool": "Built-in ImageGen",
+    "originalGeneratedSource": "C:/Users/noahn/.codex/generated_images/01a204e8-9733-7591-90ad-14b4e7d5fc31/exec-f5d182e2-d5aa-49bd-923f-f660299c89a3.png",
+    "transparentEditSource": "C:/Users/noahn/.codex/generated_images/01a204e8-9733-7591-90ad-14b4e7d5fc31/exec-58bcc90b-33dd-4606-a984-8ac12bb97d8d.png",
+    "file": "dist/assets/security-core/enquiry-process.png",
+    "sha256": "0414f2295b1e0f704d8aa4430e6846e37d360ee1dd73f66c4c379043e861a1bc",
+    "dimensions": [1448, 1086],
+    "bytes": 751487,
+    "responsiveFile": "dist/assets/security-core/enquiry-process-768.png",
+    "responsiveWidth": 768,
+    "responsiveBytes": 249427,
+    "use": "Abstract process illustration, labelled as such; no product interface, activity, result or capability is represented",
+    "prompt": "Use case: stylized-concept. Asset type: a single standalone architectural process illustration for a premium KORVNT website enquiry section, NOT a website mockup. Reference image is style and subject guidance only: reproduce the restrained brushed titanium folded-plane sculptural object seen at the lower left of the reference, without any of the website, typography, labels, connectors, fields, branding, or surrounding layout. Subject: one physically believable folded titanium sheet, three connected angular planes rising from a low pointed base at lower-left toward a tall sharp tip at upper-right. Neutral cool silver/graphite brushed metal with fine linear grain, ivory reflected light, precise creases, quiet architectural product-render quality. Composition: the entire object visible with comfortable empty margins, landscape 4:3 composition, object occupies central 75%, ascending diagonal, low three-quarter camera view. Backdrop: seamless solid warm ivory #f2f0ea ground and background, a finite soft contact shadow under the sculpture, no dark horizon. Lighting: soft broad studio light from upper left, controlled realistic highlights, no glow. No text, no logos, no lines, no annotations, no numbers, no icons, no UI, no cybersecurity motifs, no extra objects. This is an abstract illustration of an enquiry process, not a security result or product interface. Make the final image sharp and clean, suitable for a real website asset.",
+    "targetedEdit": "Remove the background to genuine transparency while preserving the folded metal object, material, crease geometry, angle and softly fading contact shadow. No new design variant or page."
+  }
+}

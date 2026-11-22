@@ -55,10 +55,10 @@ for (const lang of ['en','nb']) {
     assert.equal(standalone,securityPage(lang));assert.equal(parent,parentSecurityPage(lang));
     assert.ok(standalone.includes(`rel="canonical" href="https://korvnt.no/${lang}/"`));
     assert.ok(parent.includes(`rel="canonical" href="https://nortivo.no/${lang}/security/"`));
-    assert.ok(standalone.includes('CONTROL<br>BY DESIGN.') && standalone.includes('korvnt-aperture.png'));
-    const choices=standalone.slice(standalone.indexOf('class="ks-needs-list"'),standalone.indexOf('class="ks-assess-row"'));
+    assert.ok(standalone.includes('CONTROL<br>BY DESIGN.') && standalone.includes('aperture-1586.jpg'));
+    assert.match(standalone,/srcset="[^"]*aperture-960\.jpg 960w, [^"]*aperture-1586\.jpg 1586w"/);
     for(const id of ['enquiry','track','support']){
-      assert.ok(choices.includes(`href="#${id}"`),id);
+      assert.ok(standalone.includes(`href="#${id}"`),id);
       assert.ok(standalone.includes(`<details id="${id}"`),id);
     }
     for(const kind of ['cybersecurity','website-security','account-security','website-design','asset-recovery']){
@@ -68,7 +68,7 @@ for (const lang of ['en','nb']) {
     for(const html of [standalone,parent])for(const id of ['framework','controls','privacy','report-form','draft-output','download-draft'])assert.ok(html.includes(`id="${id}"`));
     assert.ok(standalone.includes('data-workflow-business="korvnt"') && standalone.includes('/assets/security-core/enquiry.js'));
     assert.doesNotMatch(parent,/data-workflow-business=|enquiry\.js/);
-    assert.ok(standalone.includes('nortivo-approved.png') && standalone.includes('core-symbol.svg'));
+    assert.ok(standalone.includes('core-symbol.svg') && standalone.includes('class="ks-endorsement"'));
   });
 }
 test('the public overview uses the catalog’s totals, monthly equivalents and annual discount',()=>{

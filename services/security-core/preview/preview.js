@@ -3,39 +3,67 @@
   'use strict';
   const tr = (en, nb) => document.documentElement.lang === 'nb' ? nb : en;
   document.body.classList.add('ks-enhanced');
-  function reveal(fragment, scroll) {
+  const korvntMarketing = document.body.dataset.surface === 'korvnt';
+  const contextAnchors = new Set(['terminal','services','needs','enquiry','track','support','about','framework','controls','privacy','report',
+    'service-cybersecurity','service-website-security','service-account-security','service-website-design','service-asset-recovery']);
+  const languageLinks = korvntMarketing ? [...document.querySelectorAll('.ks-languages a')].map(link => [link, link.getAttribute('href').split('#')[0].split('?')[0]]) : [];
+  function languageContext() {
+    const anchor = location.hash.slice(1);
+    for (const [link, base] of languageLinks) link.setAttribute('href', base + (contextAnchors.has(anchor) ? '#' + anchor : ''));
+  }
+  function reveal(fragment, scroll, focus = false) {
     const target=document.getElementById(fragment.replace(/^#/, ''));
     if (!target) return;
     for (let item=target;item;item=item.parentElement) {
       if (item.tagName==='DETAILS') item.open=true;
     }
     if (scroll) target.scrollIntoView({block:'start'});
+    if (focus && korvntMarketing) {
+      const destination = target.tagName === 'DETAILS' ? target.querySelector('summary') : target.querySelector('h1,h2,h3') || target;
+      if (destination && !destination.matches('a,button,input,select,textarea,summary,[tabindex]')) destination.setAttribute('tabindex','-1');
+      destination?.focus({preventScroll:true});
+    }
   }
   document.addEventListener('click',event=>{
     const link=event.target.closest('a[href^="#"]');
-    if(link)reveal(link.hash,false);
+    if(link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)reveal(link.hash,false,!link.hasAttribute('data-service-kind'));
   });
-  window.addEventListener('hashchange',()=>reveal(location.hash,true));
+  window.addEventListener('hashchange',()=>{reveal(location.hash,true,true);languageContext();});
+  languageContext();
   if(document.body.hasAttribute('data-open-report') && !location.hash)reveal('report',true);
   else if(location.hash)reveal(location.hash,true);
   const menu = document.querySelector('.menu-toggle');
   const navigation = document.getElementById('navigation');
-  menu?.addEventListener('click', () => {
-    const expanded = menu.getAttribute('aria-expanded') === 'true';
-    menu.setAttribute('aria-expanded', String(!expanded));
-    navigation?.classList.toggle('is-open', !expanded);
+  function menuState(expanded, {focusFirst = false, restoreFocus = false} = {}) {
+    menu?.setAttribute('aria-expanded', String(expanded));
+    navigation?.classList.toggle('is-open', expanded);
+    if (korvntMarketing && navigation) navigation.inert = !expanded;
+    if (korvntMarketing && focusFirst) navigation?.querySelector('a')?.focus();
+    if (restoreFocus) menu?.focus();
+  }
+  if (korvntMarketing) menuState(false);
+  menu?.addEventListener('click', event => {
+    const expanded = menu.getAttribute('aria-expanded') !== 'true';
+    menuState(expanded, {focusFirst: expanded && event.detail === 0});
+  });
+  if (korvntMarketing) menu?.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown') return;
+    event.preventDefault();menuState(true,{focusFirst:true});
   });
   navigation?.addEventListener('click', event => {
     if (!event.target.closest('a')) return;
-    menu.setAttribute('aria-expanded', 'false');
-    navigation.classList.remove('is-open');
+    menuState(false);
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && menu?.getAttribute('aria-expanded') === 'true') {
-      menu.setAttribute('aria-expanded', 'false');
-      navigation.classList.remove('is-open');
-      menu.focus();
+      if(korvntMarketing)event.preventDefault();menuState(false,{restoreFocus:true});
     }
+  });
+  if (korvntMarketing) window.addEventListener('resize', () => {
+    if (!menu || window.getComputedStyle(menu).display !== 'none') return;
+    const focusWasHidden = navigation?.contains(document.activeElement) || document.activeElement === menu;
+    menuState(false);
+    if (focusWasHidden) document.querySelector('.ks-nav a')?.focus();
   });
 
   const form = document.getElementById('report-form');

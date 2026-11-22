@@ -44,6 +44,9 @@ export async function buildStandalonePreview(distDir = path.join(root,'dist')) {
   await copyFile(path.join(distDir,'assets/brand/nortivo-approved.png'),path.join(preview,'nortivo-approved.png'));
   await copyFile(path.join(distDir,'assets/brand/korvnt-aperture.png'),path.join(preview,'korvnt-aperture.png'));
   await copyFile(path.join(distDir,'assets/security-core/terminal-showcase.jpg'),path.join(preview,'terminal-showcase.jpg'));
+  for(const file of ['aperture-1586.jpg','aperture-960.jpg','enquiry-process.png','enquiry-process-768.png']) {
+    await copyFile(path.join(distDir,'assets/security-core',file),path.join(preview,file));
+  }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   await buildPublicPages();

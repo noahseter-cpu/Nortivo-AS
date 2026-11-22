@@ -1,40 +1,97 @@
-# Approved-design verification — 19 November 2026
+# KORVNT approved marketing implementation — 22 November 2026
 
-**Findings:** no remaining actionable P0/P1/P2 visual findings on the reviewed surfaces. The following records are actual browser comparisons, not build-success substitutes.
+**Local preview:** [English](http://korvnt.localhost:4562/en/) · [Norwegian](http://korvnt.localhost:4562/nb/).
 
-## Targets and evidence
+**Findings:** no remaining actionable P0/P1/P2 findings on the reviewed marketing experience. This report covers the local KORVNT marketing implementation only. The previous cross-product report is preserved in `docs/korvnt-marketing-20261122/previous-release-design-qa.md`.
 
-| Surface | Exact source | Implementation capture | Measured browser state |
-| --- | --- | --- | --- |
-| KORVNT | `design-references/approved-master-20261118/korvnt-approved.png` — 856 × 1838 | `.local/master-preview/evidence/approved-v2/korvnt-desktop.jpg` — 840 × 1880 | NB, closed functional details, reference-width 856 CSS pixels; complete public composition. |
-| Invest | `design-references/approved-master-20261118/invest-approved.png` — 897 × 1752 | `.local/master-preview/evidence/approved-v2/invest-desktop.jpg` — 882 × 4244 | NB, 897 requested/898 measured CSS pixels, complete page including additional required sections. |
-| Request | `design-references/approved-master-20261118/request-approved.png` — 1487 × 1058 | `.local/master-preview/evidence/approved-v2/request-desktop.jpg` — 1472 × 1048 | NB, stage 2, crypto bot, research/paper selection, existing synthetic support history, top-reset 1487 × 1058 CSS viewport. |
-| Terminal | `design-references/approved-master-20261118/terminal-original.jpg` | `.local/master-preview/evidence/approved-v2/terminal-desktop.jpg` — 1920 × 1061 | Actual 1920 × 1062 CSS viewport, explicitly read-only fixed sample, synthetic signed-in customer. No terminal style/layout change in this revision. |
+## Scope and source visual truth
 
-The screenshot service normalizes the content viewport uniformly while excluding its scrollbar. No aspect ratio is stretched. Fixed-path comparison pages placed reference and capture in the **same input at equal displayed widths**; saved composite captures are `korvnt-comparison.jpg`, `invest-comparison.jpg` and `request-comparison.jpg` in the same evidence directory. Their lower full-page heights are not mistaken for matching viewport states. The implementation includes extra requested functional sections beyond reference B's depicted sequence.
+- Approved source: `design-references/korvnt-marketing-20261122/approved.png`, 1024 × 1536, copied from the exact image identified in the owner's brief.
+- Implementation: the existing bilingual KORVNT generator and public marketing assets, served through the existing local fixture environment on port 4562.
+- Base: published commit `13bedee56ae55ea4bc0248ca8eb347899c57f6ea`.
+- Publication: none. Production sites, DNS, accounts and external services were not changed.
+- Protected applications: no changes under `services/korvnt-terminal`, `dist/operations`, `dist/terminal`, the trading application routes/assets, `netlify/functions`, `netlify/product`, `netlify/terminal`, `netlify/security-core` or `netlify/korvnt-terminal`.
+- Parent security-page HTML: byte-for-byte equal to the baseline renderer in both languages. EN SHA-256 `0137207ded87c953941b3f4dc5cb4ead30f7dcf57be1b8c3a1d7d7a5b2a5e61b`; NB `6c02d4e0e09f9d2f2c34793e2f0c72bfc44cb40d464af5ebba147692922934e3`.
+- Shared routing change: four exact public marketing-image filenames only. No application-route decision, API, authentication or permission expansion.
 
-Full KORVNT composition was examined together with its source. Invest typography/header/hero/preview were examined together, followed by a focused comparison of service rows and invitation (comparison-page region x0/y800/w1265/h650). Request header, grid and controls were compared together before and after density corrections. Terminal source was inspected, its protected composition rechecked in the current browser, and application styling was kept outside its scope. The supplied original parent mark is preserved; the terminal drawn inside another generated mock never overrides the original JPEG.
+## Comparison evidence and normalization
+
+The source and rendered implementation were opened together in actual paired comparison images, with both columns normalized to 1024 pixels wide and each image's aspect ratio preserved. Blank space beneath the shorter reference is not treated as matching content. No screenshot was stretched.
+
+| Evidence | State / dimensions |
+| --- | --- |
+| `.local/approved-marketing/comparison-first.jpg` | First complete desktop comparison: approved source left, first rendered implementation right. |
+| `.local/approved-marketing/comparison-final.jpg` | Final paired comparison, 2048 × 1992. Same source and page state; process artwork fully loaded, Website security expanded, enquiry visible, secondary task panels closed. |
+| `.local/approved-marketing/desktop-en.jpg` | Final English desktop full page, 1424 × 2770 image pixels, requested 1440 × 1000 CSS viewport. The browser capture excludes its scrollbar. |
+| `.local/approved-marketing/nb-390.jpg` | Final Norwegian phone full page, 375 × 3819 image pixels, requested 390 × 844 CSS viewport. |
+| `.local/approved-marketing/nb-768.jpg` | Final Norwegian tablet full page, 752 × 3276 image pixels, requested 768 × 1024 CSS viewport. |
+| `.local/approved-marketing/preview-hero.jpg` | Fresh local preview at ordinary browser size, 1265 × 712 capture pixels, 1280 CSS pixels wide. |
+
+Full-view comparison was supplemented by the actual enquiry/process viewport screenshot and full-width phone/tablet captures. The magnified terminal exhibit is a real crop of the same supplied public-demo screenshot, not a recreated or generated interface. The scope diagram, form labels, menu, captions and selected-service state were read in the functioning browser.
+
+The implementation is taller than the condensed concept. It retains readable native controls, required privacy/draft explanations, explicit scope qualifications and real task states the image approximated or omitted. These differences are intentional product requirements; section sequence, staggered geometry, image sources, asymmetric product presentation and material language follow the selected source.
+
+## Comparison history and corrections
+
+The first pass remained blocked while the following issues were open:
+
+- **P1 — Phone chapter labels collided.** The three-column Norwegian labels collided at 390 pixels. Corrected to full-width numbered rows on phones. Final phone captures show separate readable labels.
+- **P2 — Tablet service names and product captions became cramped.** The directory and product exhibit retained two columns too long. Corrected their earlier reflow; final 768-pixel captures show an intact `Nettstedssikkerhet` label, a full-width directory and readable product-detail caption.
+- **P2 — Process composition was disconnected.** Labels sat above a rectangular image plate. A targeted transparent-background asset edit preserved the object and shadow; the final composition connects the labels with the illustration and removes the plate. The tablet no longer contains the former tall blank gap.
+- **P2 — Secondary task rows duplicated the main links.** Closed tracking/support panels now stay hidden only when enhanced, and open through their real section links. Their form controls remain native and usable.
+- **P2 — Skip-link screenshot artifact.** The transformed fixed skip link appeared in full-page captures. Scoped default opacity and pointer handling remove that artifact while preserving keyboard focus visibility; Tab was checked in the actual browser.
+- **P2 — Support visual shell needed real selectors.** Scoped overrides now target the existing `.nwf-*` card, message, button and state classes. The actual local support journey was inspected after a confirmed message.
+
+One batch of layout fixes was applied and the rendered result was captured and compared again. The initially missing final PNG was a stale local server module allowlist, resolved by restarting the local preview; it was not accepted as a functioning asset. Final image-loading checks passed. A final decorative-line motion adjustment uses `transform` rather than animating height; static composition is unchanged and targeted checks passed afterward.
 
 ## Required fidelity surfaces
 
-- **Typography:** self-hosted Manrope provides the selected neutral bold sans-serif hierarchy, tight display wrapping, readable labels and compact navigation. The old serif Invest hero is gone. Approved uppercase display, KORVNT tagline and practical field labels remain. Browser rounding/antialiasing and factual translated labels explain minor glyph/wrap differences.
-- **Spacing/layout:** KORVNT retains aperture/ivory index/dark needs sequence; Invest retains split hero, substantial complete terminal preview and broad services. Request preserves the 62/38 specification/support split. Final Next bottom is 1055.8 in a 1058-pixel top-reset viewport. Extra required integration/rule/risk fields are retained rather than removed to imitate generated text.
-- **Colors/tokens:** neutral black/charcoal/ivory and restrained titanium match the selected images. The specification sheet is ivory with dark fields/labels, the support area remains charcoal, and semantic financial colors remain confined to actual account/sample information. Phone copy is no longer over the light aperture. Accessible focus colors are functional states.
-- **Assets:** project-bound background-only architectural PNGs were generated from the selected references and inspected. They contain no embedded UI; all type/controls are semantic interfaces. Exact supplied parent PNG, existing KORVNT emblem and original terminal JPEG remain intact. Existing standard UI icons are reused; decorative illustrations were not approximated with CSS drawings.
-- **Copy/content:** generated spelling/concept wording was corrected. Canonical KORVNT identity, parent endorsement, case-specific recovery limits, development qualification and actual provider/owner states replace unsupported claims. No invented certification, recovery outcome, live quote or response promise.
+- **Fonts and typography:** the existing self-hosted Manrope family remains the body/display voice. Strong two-line brand heading, restrained metadata, numbered service rows and visible field labels follow the reference. Longer Norwegian terms reflow without clipping or colliding. No display-font substitution was introduced into either application.
+- **Spacing and layout:** compact header and opening action, staggered ivory plane, offset product exhibit, ivory service/enquiry chapters and shallow footer remain distinct. Tablet/phone layouts deliberately reflow instead of scaling down the desktop. Both languages were checked at 390, 768, 1024, 1440 and 1920 CSS pixels. No horizontal page overflow or out-of-viewport task controls were found.
+- **Colors and tokens:** near-black, warm ivory and neutral titanium are scoped through the new marketing `--km-*` variables. Primary actions remain distinct from quieter links. Focus stays visible on both paper and dark surfaces. Essential state meaning is expressed in text, not color alone.
+- **Image quality and asset fidelity:** existing aperture and actual demo are reused. The illustration is a new labelled abstract artwork, with genuine transparency and responsive intrinsic dimensions. The page never imports operational application code or decorative WebGL. No concept screenshot is used as a flattened page, and no activity, customer evidence or recovery result is fabricated.
+- **Copy and content:** actual service scope, development status, restricted private access, sample demonstration, recovery qualification, privacy reminder and server-confirmed states remain explicit. The diagram says `Illustrative scope` and does not imply a completed scan. All five real service selections reach the existing enquiry form.
 
-## Correction history
+## Functional and accessibility verification
 
-1. Initial request comparison found excess header/banner and requirement-control height. Corrected the workspace-only 66-pixel mast, banner spacing, inline uncertainty controls and desktop pairing of the additional integration field. The first measurement was affected by browser scrolling; a new query/top-reset capture exposed the remaining gap. Final 14-pixel row spacing recaptured from the top places Next fully inside the intended viewport. Post-fix source and implementation are shown together in `request-comparison.jpg`.
-2. Phone KORVNT paragraph crossed the bright opening and its parent endorsement wrapped awkwardly. A phone-only 40% image position keeps the paragraph on dark material; the short Nortivo link retains the full localized relationship as its accessible name. Fresh 390 × 844 inspection confirmed readable copy and no horizontal overflow; `korvnt-phone.jpg` records it. Desktop visual composition was preserved.
-3. A synthetic tracking value appeared in an early test readout. That single proof was invalidated. Both receipt interfaces now omit the key from the DOM until explicit reveal, clear it on Hide and track from private in-memory state. Handler and frontend tests cover this; no real credential was involved.
+Actual browser checks in the isolated local fixture environment:
 
-## Interaction and responsive verification
+1. Main navigation, phone menu opening, ArrowDown keyboard entry, Escape closure and restored menu focus.
+2. Norwegian → English switching preserved `#services`; task/privacy anchors updated language destinations without transferring private query values.
+3. Website security closed/open states retained core descriptions; the Website security enquiry action selected the correct form option.
+4. All five service choices selected their matching kind and opened the actual form.
+5. Whitespace-only enquiry text produced a meaningful error and focused the invalid field; no receipt appeared.
+6. A deliberate local-server disconnect produced a recoverable failure, retained the brief and showed a retry action without claiming success.
+7. Restarting the same isolated fixture environment and retrying produced the actual server acknowledgement and reference `KR-4F63AAF32795355A`. This is a synthetic local test record, not a customer enquiry.
+8. Tracking showed `Received` for that acknowledged case, without exposing the private tracking key.
+9. Linked support opened the same case; a clearly marked fictional local follow-up appeared as a customer message with `Message confirmed.`
+10. Ending the local KORVNT session cleared the browser draft/tracking context and returned to a clean form.
+11. Tab exposed the skip link; the Privacy link opened its nested existing framework section and focused its heading.
+12. Demo and private-workspace actions navigated to the existing live HTTPS destinations. The public sample finished loading its globe; the private entry retained the existing owner/authenticator requirement. No application interaction or login setting was altered.
 
-Normal named password/MFA administration, separate company inboxes, real KORVNT receipt/state/reply round trip, KORVNT logout independent from Nortivo, both four-stage Invest submissions and retained engine drafts were verified locally. EN/NB destinations, original terminal sample, 1280 desktop, reference-width views, 768 tablet, 390 phone and 320 narrow layouts were checked. No page-wide horizontal overflow observed. Menus/Escape, native labelled controls and visible focus were checked. Console spot checks returned no errors/warnings.
+The fresh final preview had no browser warnings/errors, enabled intake controls and no horizontal overflow. Expected connection errors from the deliberately stopped local server and the resolved stale-image request are recorded as test conditions, not hidden as normal behavior.
 
-Remaining P3/follow-up: small generated-to-browser kerning/height differences and additional truthful copy; forced OS reduced-motion rendering, native browser zoom, physical mobile keyboard and complete screen-reader verification remain unverified. Source media rules opt out of decorative motion; these limitations are not claimed as completed tests. Hosted TLS/cookies, providers, deployment, live trading and operational delivery are separate release gates, not visual acceptance claims.
+Reduced-motion rules were verified in source and the browser stylesheet tree. Motion is no-preference-only with scoped reduced-motion overrides; the actual operating-system preference was not changed. No essential information depends on animation. The mechanical scan's inherited Arial fallback warning belongs to unchanged older rules; its decorative-height warning was corrected to transform-based feedback. Native accordion size interpolation remains a bounded progressive enhancement.
 
-**Implementation checklist:** approved assets installed; three selected surfaces implemented; terminal protected; same-input comparisons captured; material desktop/phone defects corrected and recaptured; real workflows verified; remaining external/assistive-technology checks documented; local previews retained.
+## Checks and remaining limits
 
-final result: passed
+- Scoped public build succeeded: `node scripts/build-public-pages.mjs`.
+- Full root suite: **512 / 512 passed**, zero failures/skips.
+- Final targeted suite after the small motion adjustment: **18 / 18 passed**.
+- Both languages and all five requested responsive widths checked; image-loading and overflow evidence is in `responsive-final.json`.
+- Enquiry/receipt/retry/private-proof behavior has focused tests; the broader suite covers isolated KORVNT state, authorization, encrypted records and operator follow-up.
+- Physical phone hardware, Safari/Firefox, screen-reader speech and OS reduced-motion rendering were not available in this browser session. These remain manual compatibility checks; the recorded checks use the in-app Chromium browser and responsive viewports.
+- No missing asset blocks the implementation. Customer monitoring availability is still assessed per enquiry. No external service was activated, and private Operations access still requires the owner's existing MFA setup.
+- Existing design-sidecar metadata reflects an older release; it was not regenerated or used to override the selected image.
+
+## Implementation checklist
+
+- [x] Selected source translated into real semantic content and controls.
+- [x] Existing public hash journeys and bilingual context retained.
+- [x] Real demo exhibit plus same-source magnified detail.
+- [x] Illustration, responsive assets, privacy and truthful scope information.
+- [x] Local success, error, retry, tracking and support journeys verified.
+- [x] Protected application and parent-page boundaries checked.
+- [x] Local preview left running; no push, deployment or DNS change.
+
+**final result: passed**

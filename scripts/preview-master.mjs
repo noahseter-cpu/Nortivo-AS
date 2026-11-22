@@ -55,6 +55,15 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
    const origin=authority.origin,url=new URL(request.url,origin);
    if(url.origin!==origin){response.writeHead(403,baseHeaders);response.end();return;}
    const surface=applicationHost(url.hostname,{preview:true});
+   // Marketing review keeps operational applications at their existing HTTPS
+   // destinations. This affects local document navigation only, never APIs,
+   // application assets, credentials or production routing.
+   if(surface==='korvnt'&&['GET','HEAD'].includes(request.method)&&/^\/operations(?:\/index\.html|\/)?$/.test(url.pathname)){
+    const destination=new URL('https://korvnt.no/operations/');
+    if(url.searchParams.get('demo')==='1')destination.searchParams.set('demo','1');
+    destination.hash='workspace';
+    response.writeHead(307,{...baseHeaders,Location:destination.href});response.end();return;
+   }
    if(surface==='company'&&request.method==='GET'&&url.pathname.startsWith('/_review/compare/')){
     const comparison=await masterComparisonResponse(url.pathname,root);
     if(comparison){response.writeHead(comparison.status,{...baseHeaders,...comparison.headers});response.end(comparison.body);return;}
