@@ -23,7 +23,7 @@ The new switch is nonsecret:
 | Production | `true` when this deployment is accepted for operation |
 | Deploy previews, branch deploys, local/default contexts | `false` |
 
-The application mirror also requires Netlify's `CONTEXT=production`. The scheduled monitor and API use the explicit feature switch, so the context-specific false values remain necessary. Disabling the switch stops new Operations intake, scheduled observations and API access; it does not erase stored records.
+The application mirror checks an explicit production context when one is provided. Netlify does not guarantee the build-only `CONTEXT` variable in Functions; without it, the mirror also requires the fixed project's `SITE_ID` and an approved project URL. The activation value remains scoped to Production, with false values for all other contexts. See [Functions runtime variables](https://docs.netlify.com/build/functions/environment-variables/). The scheduled monitor and API use the explicit feature switch. Disabling it stops new Operations intake, scheduled observations and API access; it does not erase stored records.
 
 The existing Netlify build command remains `node scripts/build-locales.mjs`, publishing `dist`. It now invokes `buildKorvntTerminal()` to generate `dist/operations`. To build the console alone from the checkout root:
 
