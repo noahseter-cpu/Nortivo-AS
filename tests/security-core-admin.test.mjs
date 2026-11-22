@@ -7,7 +7,7 @@ import { createInitialState } from '../netlify/terminal/engine.mjs';
 import { hashPassword } from '../netlify/terminal/auth.mjs';
 import { handleMfa } from '../netlify/product/mfa.mjs';
 import { createOwnerGrant } from '../netlify/product/owner.mjs';
-import { createAdminSecurity, ADMIN_COOKIE } from '../netlify/security-core/admin.mjs';
+import { createAdminSecurity, ADMIN_COOKIE, OPERATIONS_COOKIE } from '../netlify/security-core/admin.mjs';
 import { createHandler as adminTickets } from '../netlify/functions/admin-tickets.mjs';
 import { createHandler as loginHandler } from '../netlify/functions/admin-login.mjs';
 import { createHandler as logoutHandler } from '../netlify/functions/admin-logout.mjs';
@@ -20,7 +20,7 @@ const initialTime = Date.parse('2026-11-18T12:00:00Z');
 const passwordHash = hashPassword(PASSWORD);
 const value = response => JSON.parse(response.body);
 
-async function fixture(t, { owner = false, listed = true, sinkFailure = false } = {}) {
+async function fixture(t, { owner = false, listed = true, sinkFailure = false, profile = 'admin' } = {}) {
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('No external service is allowed in admin tests.'); });
   const store = await createLocalStore(':memory:'); t.after(() => store.close());
   let time = initialTime;
@@ -33,9 +33,9 @@ async function fixture(t, { owner = false, listed = true, sinkFailure = false } 
   const totp = new OTPAuth.TOTP({ issuer: 'Nortivo', label: user.email, algorithm: 'SHA1', digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(enrollment.secret) });
   const confirmed = await handleMfa(ctx(), 'product-mfa-confirm', { code: totp.generate({ timestamp: time }) });
   time += 30000;
-  const logs = [];
-  const security = createAdminSecurity({ store, env, now: () => time, auditSink: line => { if (sinkFailure) throw new Error('private-log-target'); logs.push(line); } });
-  const event = (action, { method = 'GET', body, cookie, csrf, headers = {}, ip = 'synthetic-connection' } = {}) => ({ httpMethod: method, rawUrl: `${ORIGIN}/.netlify/functions/${action}`, headers: { ...(method === 'GET' ? {} : { origin: ORIGIN, 'content-type': 'application/json' }), 'x-nf-client-connection-ip': ip, ...(cookie ? { cookie } : {}), ...(csrf ? { 'x-csrf-token': csrf } : {}), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const logs = [], origin = profile === 'korvnt-operations' ? 'https://korvnt.no' : ORIGIN;
+  const security = createAdminSecurity({ store, env, profile, now: () => time, auditSink: line => { if (sinkFailure) throw new Error('private-log-target'); logs.push(line); } });
+  const event = (action, { method = 'GET', body, cookie, csrf, headers = {}, ip = 'synthetic-connection' } = {}) => ({ httpMethod: method, rawUrl: profile === 'korvnt-operations' ? `${origin}/operations/api/${action.replace(/^admin-/, '')}` : `${origin}/.netlify/functions/${action}`, headers: { host: new URL(origin).host, ...(method === 'GET' ? {} : { origin, 'content-type': 'application/json' }), 'x-nf-client-connection-ip': ip, ...(cookie ? { cookie } : {}), ...(csrf ? { 'x-csrf-token': csrf } : {}), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const loginEvent = extra => event('admin-login', { method: 'POST', body: { email: user.email, password: PASSWORD, code: totp.generate({ timestamp: time }), ...extra } });
   const signIn = async () => {
     const result = await security.login(loginEvent());
@@ -204,4 +204,58 @@ test('database and audit failures fail closed without cookies or leaked provider
   const unavailable = await broken.session(g.event('admin-session', { cookie }));
   assert.equal(unavailable.statusCode, 503); assert.doesNotMatch(unavailable.body, /private-db-password/);
   assert.match(unavailable.headers['Content-Security-Policy'], /default-src 'none'/); assert.match(unavailable.headers['Cache-Control'], /no-store/);
+});
+
+test('KORVNT owner login shares identity but isolates host cookie, MFA audience and CSRF from parent administration', async t => {
+  const f = await fixture(t, { owner: true, profile: 'korvnt-operations' });
+  const { result, cookie, csrf } = await f.signIn();
+  assert.match(result.headers['Set-Cookie'], /^__Host-korvnt_operations=[A-Za-z0-9_-]{43}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800$/);
+  assert.doesNotMatch(result.headers['Set-Cookie'], /Domain=/i);
+  const raw = cookie.slice(OPERATIONS_COOKIE.length + 1), sessionHash = crypto.createHash('sha256').update(raw).digest('hex');
+  assert.equal((await f.store.product.get('mfa_sessions', sessionHash)).value.scope, 'korvnt-operations');
+  assert.equal((await f.security.session(f.event('admin-session', { cookie }))).statusCode, 200);
+  const parent = createAdminSecurity({ store: f.store, env: f.env, now: f.time, auditSink() {} });
+  const parentEvent = { httpMethod: 'GET', rawUrl: ORIGIN + '/.netlify/functions/admin-session', headers: { host: 'nortivo.no', cookie: `${ADMIN_COOKIE}=${raw}` } };
+  assert.equal((await parent.session(parentEvent)).statusCode, 401);
+  assert.equal((await parent.session(f.event('admin-session', { cookie }))).statusCode, 403);
+  for (const [origin, host] of [['https://nortivo.no', 'nortivo.no'], ['https://www.korvnt.no', 'www.korvnt.no'], ['https://invest.nortivo.no', 'invest.nortivo.no']]) {
+    const request = f.event('admin-session', { cookie }); request.rawUrl = origin + '/operations/api/session'; request.headers.host = host;
+    assert.equal((await f.security.session(request)).statusCode, 403);
+  }
+  assert.equal((await f.security.logout(f.event('admin-logout', { method: 'POST', cookie, csrf: 'a'.repeat(43) }))).statusCode, 403);
+  assert.equal((await f.security.logout(f.event('admin-logout', { method: 'POST', cookie, csrf }))).statusCode, 200);
+  assert.equal((await f.security.session(f.event('admin-session', { cookie }))).statusCode, 401);
+});
+
+test('KORVNT rejects transplanted parent MFA proof, stale MFA, removed owner grants and unenrolled MFA', async t => {
+  const f = await fixture(t, { owner: true });
+  const parent = await f.signIn(), raw = parent.cookie.slice(ADMIN_COOKIE.length + 1);
+  const operations = createAdminSecurity({ store: f.store, env: f.env, now: f.time, profile: 'korvnt-operations', auditSink() {} });
+  const request = { httpMethod: 'GET', rawUrl: 'https://korvnt.no/operations/api/session', headers: { host: 'korvnt.no', cookie: `${OPERATIONS_COOKIE}=${raw}` } };
+  assert.equal((await operations.session(request)).statusCode, 401);
+  const k = await fixture(t, { owner: true, profile: 'korvnt-operations' }), signed = await k.signIn();
+  k.advance(5 * 60000);
+  assert.equal(value(await k.security.session(k.event('admin-session', { cookie: signed.cookie }))).code, 'MFA_REQUIRED');
+  await k.update('accounts', ID, { access: null });
+  assert.equal((await k.security.session(k.event('admin-session', { cookie: signed.cookie }))).statusCode, 401);
+  const nonowner = await fixture(t, { profile: 'korvnt-operations' });
+  assert.equal((await nonowner.security.login(nonowner.loginEvent())).statusCode, 401);
+  const noMfa = await fixture(t, { owner: true, profile: 'korvnt-operations' });
+  await noMfa.update('mfa', ID, { enabled: false });
+  assert.equal(value(await noMfa.security.login(noMfa.loginEvent())).code, 'MFA_REQUIRED');
+  assert.throws(() => createAdminSecurity({ profile: 'arbitrary-origin' }), /Unknown/);
+});
+
+test('a valid account session with revoked MFA proof still requires step-up and can securely sign out on each host', async t => {
+  for (const profile of ['admin', 'korvnt-operations']) {
+    const f = await fixture(t, { owner: true, profile }), signed = await f.signIn();
+    const cookieName = profile === 'admin' ? ADMIN_COOKIE : OPERATIONS_COOKIE;
+    const raw = signed.cookie.slice(cookieName.length + 1), hash = crypto.createHash('sha256').update(raw).digest('hex');
+    const proof = await f.store.product.get('mfa_sessions', hash);
+    await f.store.product.transact([{ ns: 'mfa_sessions', key: hash, ownerId: ID, expectedVersion: proof.version, value: null }]);
+    const response = await f.security.session(f.event('admin-session', { cookie: signed.cookie }));
+    assert.equal(response.statusCode, 403, profile); assert.equal(value(response).code, 'MFA_REQUIRED', profile);
+    assert.equal((await f.security.logout(f.event('admin-logout', { method: 'POST', cookie: signed.cookie, csrf: signed.csrf }))).statusCode, 200, profile);
+    assert.equal((await f.security.session(f.event('admin-session', { cookie: signed.cookie }))).statusCode, 401, profile);
+  }
 });

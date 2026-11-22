@@ -2,7 +2,7 @@
 export const APPLICATION_HOSTS=Object.freeze({company:'nortivo.no',invest:'invest.nortivo.no',korvnt:'korvnt.no',korvntWww:'www.korvnt.no',security:'security.nortivo.no',securityAlias:'korvnt.nortivo.no'});
 export const REVIEW_HOSTS=Object.freeze({company:'nortivo.localhost',invest:'invest.localhost',security:'security.localhost',korvnt:'korvnt.localhost'});
 const supported=value=>value==='en'||value==='nb';
-const publicAsset=/^\/(?:favicon\.png|assets\/security-core\/(?:styles\.css|type\.css|core-symbol\.svg|preview\.js|enquiry\.js)|assets\/brand\/(?:korvnt-aperture\.png|nortivo-approved\.png)|assets\/(?:workflow-chat\.js|workflow-client\.js|workflows\.css)|assets\/fonts\/[A-Za-z0-9_-]+\.(?:woff2|ttf))$/;
+const publicAsset=/^\/(?:favicon\.png|assets\/security-core\/(?:styles\.css|type\.css|core-symbol\.svg|preview\.js|enquiry\.js|terminal-showcase\.jpg)|assets\/brand\/(?:korvnt-aperture\.png|nortivo-approved\.png)|assets\/(?:workflow-chat\.js|workflow-client\.js|workflows\.css)|assets\/fonts\/[A-Za-z0-9_-]+\.(?:woff2|ttf))$/;
 const documents=new Set(['/','/index.html','/en','/en/','/en/index.html','/nb','/nb/','/nb/index.html']);
 const introduction=/^\/(?:en\/|nb\/)?security(?:\/index\.html|\/)?$/;
 const endpoint='/.netlify/functions/korvnt-service';
@@ -26,12 +26,19 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  let decoded;try{decoded=decodeURIComponent(url.pathname);}catch{return deny(400);}
  if(/[\\\u0000-\u001f]/.test(decoded))return deny(400);
  const read=method==='GET'||method==='HEAD';
- // The private console uses the parent host's named, MFA-protected admin identity.
- // KORVNT aliases only navigate there; they never serve its private API.
+ // The console belongs to KORVNT. It reuses the owner's account repository,
+ // but its host-only session, MFA proof audience and API remain separate.
  if(operationsPath.test(decoded)||decoded===operationsEndpoint){
-  if(surface==='company')return {kind:'pass',surface};
-  if(isKorvntHostname(url.hostname)&&read&&/^\/operations\/?$/.test(decoded)){
-   const target=new URL('https://nortivo.no/operations/');target.hash='workspace';
+  if(!preview&&(url.protocol!=='https:'||url.port))return deny();
+  if(surface==='korvnt'&&url.protocol==='https:'&&!url.port&&decoded!==operationsEndpoint){
+   if(!read&&!(method==='POST'&&/^\/operations\/api\//.test(decoded)))return deny();
+   return preview||korvntReady?{kind:'pass',surface}:deny(503);
+  }
+  if((surface==='company'||isKorvntHostname(url.hostname))&&read&&/^\/operations(?:\/index\.html|\/)?$/.test(decoded)){
+   if(!preview&&!korvntReady)return deny(503);
+   const target=new URL('https://korvnt.no/operations/');
+   if(url.searchParams.get('demo')==='1')target.searchParams.set('demo','1');
+   target.hash='workspace';
    return {kind:'redirect',status:308,location:target.href,surface};
   }
   return deny();

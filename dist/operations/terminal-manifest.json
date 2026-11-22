@@ -5,8 +5,8 @@
   "files": [
     {
       "path": "app.mjs",
-      "bytes": 43837,
-      "sha256": "6c09d31502bda45e8d1d6641bcc3d8c5c40ea83a71bb5e5d117bb29ca6d01ed1"
+      "bytes": 43823,
+      "sha256": "9e29ef3f5b6e9928cc99545bc52cd3d311678dbeab2b1906b542188a4e1ad1e0"
     },
     {
       "path": "assets/core-symbol.svg",

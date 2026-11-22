@@ -70,7 +70,7 @@ function loading(text){$('shell').hidden=true;$('gate').hidden=false;draw('gate'
 function showLogin(message=''){
   refresh.stop();
   $('gate').hidden=false;$('shell').hidden=true;
-  draw('gate',html`<section class="gate-card glass"><div class="gate-brand"><img src="${terminalPath('/assets/core-symbol.svg')}" alt="" width="35" height="40"><strong>KORVNT</strong></div><h1>KORVNT Terminal</h1><p>${terminalBasePath?'Use your existing named Nortivo owner account and authenticator code to open private operations.':'Sign in to your private operations workspace.'}</p><form id="login-form">
+  draw('gate',html`<section class="gate-card glass"><div class="gate-brand"><img src="${terminalPath('/assets/core-symbol.svg')}" alt="" width="35" height="40"><strong>KORVNT</strong></div><h1>KORVNT Terminal</h1><p>${terminalBasePath?'Sign in to KORVNT with your existing Nortivo owner account and authenticator code.':'Sign in to your private operations workspace.'}</p><form id="login-form">
     <label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label>
     <label>Authenticator code <small>${terminalBasePath?'Required for owner access':'Required for privileged accounts'}</small><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" ${terminalBasePath?'required':''}></label>
     <p class="error" role="status">${message}</p><button type="submit" class="button primary">Sign in</button></form><div class="actions"><a href="${terminalPath('/?demo=1')}">Explore the read-only demonstration</a></div></section>`);

@@ -3,15 +3,13 @@
 // narrowly required WebAssembly permission.
 export const OPERATIONS_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-W9isZ7K65dw04+sGbSAyiFtvwt94eXJiQXtiU8lmkRg='; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
 
-export default async function operationsHeaders(request, context) {
+import { applicationRoute } from '../routing/application-routes.mjs';
+
+export default async function operationsHeaders(request, context, env=globalThis.Netlify?.env) {
   const url = new URL(request.url);
-  if (!['nortivo.no', 'www.nortivo.no'].includes(url.hostname)) {
-    if(['korvnt.no','www.korvnt.no','security.nortivo.no','korvnt.nortivo.no'].includes(url.hostname)
-      &&['GET','HEAD'].includes(request.method)&&/^\/operations\/?$/.test(url.pathname)){
-      return new Response(null,{status:308,headers:{Location:'https://nortivo.no/operations/#workspace','Cache-Control':'private, no-store'}});
-    }
-    return new Response(null, { status:404, headers:{ 'Cache-Control':'private, no-store', 'X-Robots-Tag':'noindex, nofollow' } });
-  }
+  const route=applicationRoute(url,{method:request.method,korvntReady:env?.get?.('KORVNT_SITE_READY')==='true',korvntAliasReady:env?.get?.('KORVNT_ALIAS_READY')==='true'});
+  if(route?.kind==='redirect')return new Response(null,{status:route.status,headers:{Location:route.location,'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}});
+  if(url.hostname!=='korvnt.no'||route?.kind!=='pass')return new Response(null, { status:route?.status||404, headers:{ 'Cache-Control':'private, no-store', 'X-Robots-Tag':'noindex, nofollow' } });
   // Let native function routes resolve normally. API responses already return
   // their own security headers and never contain the geographic document.
   if(/^\/operations\/(?:demo\/)?api\//.test(url.pathname))return;

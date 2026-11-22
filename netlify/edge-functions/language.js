@@ -91,7 +91,7 @@ export default function languageRedirect(request, context = {}, env = globalThis
   const language = supported(explicit) ? explicit : pathLanguage || (supported(queryLanguage) ? queryLanguage : supported(saved) ? saved : context.geo?.country?.code === 'NO' ? 'nb' : 'en');
   const application=applicationRoute(url,{language,method:request.method,...activation});
   if(application?.kind==='deny')return new Response(null,{status:application.status,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
-  if(application?.kind==='redirect'){const target=new URL(application.location);target.search=safeQueries(target.searchParams).toString();return new Response(null,{status:application.status,headers:{Location:target.href,'Cache-Control':'private, no-store'}});}
+  if(application?.kind==='redirect'){const target=new URL(application.location);if(target.origin!=='https://korvnt.no'||target.pathname!=='/operations/')target.search=safeQueries(target.searchParams).toString();return new Response(null,{status:application.status,headers:{Location:target.href,'Cache-Control':'private, no-store'}});}
   if(application?.kind==='rewrite'){
     if(application.surface==='korvnt'){
       const body=request.method==='HEAD'?null:securityPage(application.locale);

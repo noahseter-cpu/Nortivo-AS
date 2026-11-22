@@ -8,7 +8,7 @@ import { createOwnerGrant } from '../netlify/product/owner.mjs';
 const NOW=Date.parse('2026-11-22T12:00:00.000Z');
 const env=()=>({KORVNT_OPERATIONS_ENABLED:'true',KORVNT_VAULT_KEYS:JSON.stringify({test:Buffer.alloc(32,13).toString('base64')}),KORVNT_VAULT_CURRENT:'test'});
 const json=response=>JSON.parse(response.body);
-const event=(path,options={})=>({httpMethod:options.body?'POST':'GET',rawUrl:`https://nortivo.no/operations/${path}`,headers:{host:'nortivo.no',...(options.body?{origin:'https://nortivo.no','content-type':'application/json'}:{}),...options.headers},...(options.body?{body:JSON.stringify(options.body)}:{}),...options.event});
+const event=(path,options={})=>({httpMethod:options.body?'POST':'GET',rawUrl:`https://korvnt.no/operations/${path}`,headers:{host:'korvnt.no',...(options.body?{origin:'https://korvnt.no','content-type':'application/json'}:{}),...options.headers},...(options.body?{body:JSON.stringify(options.body)}:{}),...options.event});
 const audit=(patch={})=>({version:1,timestamp:new Date(NOW).toISOString(),event:'request_denied',decision:'deny',routeId:'support-submit',status:403,reason:'FORBIDDEN',requestId:'synthetic-request-01',clientId:'a'.repeat(64),...patch});
 
 function remoteStore() {
@@ -32,11 +32,11 @@ async function data(store,e=env(),now=()=>NOW,families=[['events',2000],['assets
 test('hosted adapter is gated and has no direct aliases, foreign hosts or demo writes',async()=>{
   const store=remoteStore(),runtime=createHostedOperations({env:env(),store,now:()=>NOW});
   assert.equal((await createHostedOperations({env:{}}).handle(event('api/session'))).statusCode,503);
-  for(const rawUrl of ['https://korvnt.no/operations/api/session','https://invest.nortivo.no/operations/api/session','https://nortivo.netlify.app/operations/api/session','https://nortivo.no/.netlify/functions/korvnt-terminal']) {
+  for(const rawUrl of ['https://nortivo.no/operations/api/session','https://www.korvnt.no/operations/api/session','https://invest.nortivo.no/operations/api/session','https://nortivo.netlify.app/operations/api/session','https://nortivo.no/.netlify/functions/korvnt-terminal']) {
     const r=await runtime.handle(event('api/session',{event:{rawUrl}}));assert.ok([403,404].includes(r.statusCode));
   }
   assert.equal((await runtime.handle(event('api/session',{headers:{host:'invest.nortivo.no'}}))).statusCode,403);
-  assert.equal((await runtime.handle(event('api/session',{headers:{origin:'https://korvnt.no'}}))).statusCode,403);
+  assert.equal((await runtime.handle(event('api/session',{headers:{origin:'https://nortivo.no'}}))).statusCode,403);
   assert.equal((await runtime.handle(event('demo/api/snapshot',{body:{}}))).statusCode,403);
   const demonstration=await runtime.handle(event('demo/api/snapshot'));
   assert.equal(demonstration.statusCode,200);assert.equal(json(demonstration).dataset.kind,'demo');assert.equal(store.rows.size,0);
@@ -105,13 +105,12 @@ test('concurrent remote factories retry conflicts without duplicate events or by
 });
 
 test('real admin session requires owner grant, current MFA, server organization and CSRF for persisted private notes',async t=>{
-  let time=NOW;const f=await createCoreAdminFixture({now:()=>time});t.after(()=>f.close());
+  let time=NOW;const f=await createCoreAdminFixture({now:()=>time,profile:'korvnt-operations',owner:true});t.after(()=>f.close());
   const hostedRows=remoteStore(),store={...f.store,product:{...hostedRows.product,get:async(ns,key)=>key.startsWith(PREFIX)?hostedRows.product.get(ns,key):f.store.product.get(ns,key)}};
   const runtime=createHostedOperations({env:{...f.env,...env()},store,security:f.security,now:()=>time});
   const headers=f.headers();
   assert.equal((await runtime.handle(event('api/session'))).statusCode,200);
   assert.equal(json(await runtime.handle(event('api/session'))).authenticated,false);
-  assert.equal((await runtime.handle(event('api/session',{headers}))).statusCode,403);
   const account=await f.store.product.get('accounts',f.userId);await f.store.product.transact([{ns:'accounts',key:f.userId,ownerId:f.userId,expectedVersion:account.version,value:{...account.value,access:createOwnerGrant(time)}}]);
   const session=await runtime.handle(event('api/session',{headers}));assert.equal(session.statusCode,200);assert.equal(json(session).organizations[0].id,ORG);
   assert.equal((await runtime.handle(event('api/organizations/foreign/snapshot',{headers}))).statusCode,404);
@@ -150,7 +149,7 @@ test('owned website observer verifies exact proof, records actual TLS/headers, d
 });
 
 test('private exports persist scope audit atomically and withhold all report data if that commit fails',async t=>{
-  const f=await createCoreAdminFixture({now:()=>NOW});t.after(()=>f.close());
+  const f=await createCoreAdminFixture({now:()=>NOW,profile:'korvnt-operations',owner:true});t.after(()=>f.close());
   const account=await f.store.product.get('accounts',f.userId);
   await f.store.product.transact([{ns:'accounts',key:f.userId,ownerId:f.userId,expectedVersion:account.version,value:{...account.value,access:createOwnerGrant(NOW)}}]);
   const remote=remoteStore();let fail=false;

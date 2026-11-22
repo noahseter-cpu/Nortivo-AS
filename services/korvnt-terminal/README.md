@@ -4,7 +4,7 @@ Private security operations application for KORVNT Operations, with customer wor
 
 The default installation starts with an empty private Operations workspace and an unconfigured source. Demonstration records are available through an isolated read-only adapter. No external commercial security source is connected by this release.
 
-For the parent-host `/operations` deployment contract, see [hosted Operations](docs/hosted-operations.md). The instructions and first-release evidence below describe the separate local installation.
+For the KORVNT-host `https://korvnt.no/operations/` deployment contract, see [hosted Operations](docs/hosted-operations.md). The instructions and first-release evidence below describe the separate local installation.
 
 ## Run locally
 

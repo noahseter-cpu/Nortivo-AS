@@ -1,5 +1,5 @@
 import { createSupabaseStore } from '../terminal/store.mjs';
-import { createAdminSecurity, ADMIN_COOKIE } from '../security-core/admin.mjs';
+import { createAdminSecurity, OPERATIONS_COOKIE } from '../security-core/admin.mjs';
 import { isOwnerAccount } from '../product/owner.mjs';
 import { securityHeaders } from '../../services/security-core/src/index.mjs';
 import { families, loadData, project, search, snapshot } from '../../services/korvnt-terminal/server/workspace.mjs';
@@ -22,10 +22,10 @@ const org = () => ({id:ORG,name:'KORVNT Operations',kind:'private',role:'admin',
 const recentId=(prefix,time,seed)=>`${prefix}-${String(9999999999999-time).padStart(13,'0')}-${hash(seed).slice(0,32)}`;
 const rowSpecs=[['assets',20],['sources',10],['events',2000],['incidents',2000],['investigations',300],['tickets',300],['recoveries',100],['audit',100]];
 function request(event) {
-  let url;try{url=new URL(event.rawUrl);}catch{reject(403,'INVALID_ORIGIN','Use the private Nortivo operations origin.');}
-  if(url.protocol!=='https:'||url.port||url.username||url.password||!['nortivo.no','www.nortivo.no'].includes(url.hostname)
+  let url;try{url=new URL(event.rawUrl);}catch{reject(403,'INVALID_ORIGIN','Use the private KORVNT operations origin.');}
+  if(url.protocol!=='https:'||url.port||url.username||url.password||url.hostname!=='korvnt.no'
     ||header(event,'host').toLowerCase()!==url.host||header(event,'sec-fetch-site')==='cross-site'
-    ||(header(event,'origin')&&header(event,'origin')!==url.origin))reject(403,'INVALID_ORIGIN','Use the private Nortivo operations origin.');
+    ||(header(event,'origin')&&header(event,'origin')!==url.origin))reject(403,'INVALID_ORIGIN','Use the private KORVNT operations origin.');
   const path=url.pathname;
   if(path.includes('%')||path.includes('\\')||path.includes('//')||!path.startsWith('/operations/'))missing();
   const read=event.httpMethod==='GET',write=event.httpMethod==='POST';
@@ -51,7 +51,7 @@ export function createHostedOperations({env=process.env,store:suppliedStore,now=
   let store=suppliedStore,security=suppliedSecurity,storage;
   const enabled=()=>{if(env.KORVNT_OPERATIONS_ENABLED!=='true')reject(503,'UNAVAILABLE','Operations is not enabled.');};
   const components=()=>{
-    enabled();store ||= createSupabaseStore(env);security ||= createAdminSecurity({store,env,now,auditSink:line=>console.info(line)});
+    enabled();store ||= createSupabaseStore(env);security ||= createAdminSecurity({store,env,now,profile:'korvnt-operations',auditSink:line=>console.info(line)});
     storage ||= createHostedStorage({store,env,now});return {store,security,storage};
   };
   async function owner(subjectId) {
@@ -95,7 +95,7 @@ export function createHostedOperations({env=process.env,store:suppliedStore,now=
         const response=await security.login(event);let result;try{result=JSON.parse(response.body);}catch{return errorResponse(null);}
         if(response.statusCode!==200)return errorResponse({status:response.statusCode,code:result.code});
         try {const user=await owner(result.admin?.id);return json(accountSession(user,result.csrfToken),200,{'Set-Cookie':response.headers['Set-Cookie']});}
-        catch(error){const raw=response.headers['Set-Cookie']?.match(new RegExp(`${ADMIN_COOKIE}=([A-Za-z0-9_-]{43})`))?.[1];if(raw)await store.deleteSession(hash(raw));throw error;}
+        catch(error){const raw=response.headers['Set-Cookie']?.match(new RegExp(`${OPERATIONS_COOKIE}=([A-Za-z0-9_-]{43})`))?.[1];if(raw)await store.deleteSession(hash(raw));throw error;}
       }
       if(read&&path==='/operations/api/session') {
         const response=await security.session(event),value=JSON.parse(response.body);
