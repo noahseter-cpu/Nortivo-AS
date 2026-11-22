@@ -1,0 +1,30 @@
+{
+  "operations": {
+    "version": 1,
+    "workspaceName": "KORVNT Operations",
+    "displayName": "KORVNT",
+    "logo": "/assets/core-symbol.svg",
+    "accent": "#e8c76a",
+    "enabledModules": ["website-security", "incident-map", "support-tickets"],
+    "assetGroups": [],
+    "retention": {"days": 30, "automatic": false},
+    "workflow": {"ticketPriority": "normal"},
+    "reporting": {"timeZone": "UTC", "currencyConversion": false},
+    "deployment": {"model": "node-sqlite", "remoteAccess": false},
+    "rolePolicy": {"defaultRole": "viewer", "managedAccess": "explicit-expiring-grants"}
+  },
+  "customer-north": {
+    "version": 1,
+    "workspaceName": "Northline Security",
+    "displayName": "Northline Verification",
+    "logo": "/assets/core-symbol.svg",
+    "accent": "#9bc9eb",
+    "enabledModules": ["website-security", "incident-map", "support-tickets"],
+    "assetGroups": [],
+    "retention": {"days": 14, "automatic": false},
+    "workflow": {"ticketPriority": "high"},
+    "reporting": {"timeZone": "UTC", "currencyConversion": false},
+    "deployment": {"model": "node-sqlite", "remoteAccess": false},
+    "rolePolicy": {"defaultRole": "viewer", "managedAccess": "explicit-expiring-grants"}
+  }
+}

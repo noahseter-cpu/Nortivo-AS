@@ -1,0 +1,66 @@
+import {html,glyph,action,iconButton,clock,count,typeTabs,typeName,titleCase,badge,empty,table,rows,stamp} from './components.mjs';
+export const titles={assets:'Website security',map:'Security incident map',tickets:'Client support tickets'};
+const moduleIds={assets:'website-security',map:'incident-map',tickets:'support-tickets'};
+export const moduleEnabled=(s,view)=>!s.ws?.organization?.configuration?.enabledModules || s.ws.organization.configuration.enabledModules.includes(moduleIds[view]);
+export function railView(s){
+  const config=s.ws?.organization?.configuration;
+  const logo=config?.logo==='/assets/core-symbol.svg'?config.logo:'/assets/core-symbol.svg';
+  const customerBrand=config?.displayName&&config.displayName!=='KORVNT';
+  return html`<div class="brand${customerBrand?' customer-brand':''}"><img src="${logo}" alt="" width="24" height="28"><b>${config?.displayName||'KORVNT'}</b><span>Terminal</span></div>
+    <div class="org-select">${s.orgs.length>1?html`<select id="org-select" aria-label="Organization">${s.orgs.map(o=>html`<option value="${o.id}" ${o.id===s.org?'selected':''}>${o.id===s.org?config?.workspaceName||o.name:o.configuration?.workspaceName||o.name}</option>`)}</select>`:config?.workspaceName||s.ws?.organization?.name||s.orgs[0]?.name||'KORVNT Operations'}</div>
+    <nav class="nav-main" aria-label="Primary navigation">${Object.entries(titles).map(([id,title],i)=>html`<button type="button" data-act="nav" data-id="${id}" ${s.view===id?'aria-current=page':''} ${moduleEnabled(s,id)?'':'disabled'}>${glyph(['shield','network','support'][i])}${title}</button>`)}</nav>
+    <nav class="nav-foot" aria-label="Workspace tools">${action('Sources','sources','','','sources')}${action('Settings','settings','','','settings')}</nav>`;
+}
+export function commandView(s){
+  const total=type=>s.ws.assets.filter(a=>a.type===type).length;
+  return html`<button type="button" class="search-launch" data-act="search" title="Search this workspace (Ctrl+K)">${glyph('search')}<span>Search incidents, systems, IPs, tickets…</span></button>
+    <div class="scope-set"><span>Scope</span>${typeTabs(s.type,'scope')}</div>
+    <select id="compact-type" aria-label="Asset scope"><option value="" ${!s.type?'selected':''}>All assets</option>${Object.keys(typeName).map(t=>html`<option value="${t}" ${s.type===t?'selected':''}>${typeName[t]}s</option>`)}</select>
+    <div class="count-group" aria-label="Systems in returned inventory">${Object.keys(typeName).map(t=>html`<span>${typeName[t]}s <b>${total(t)}</b></span>`)}</div>
+    <label class="time-select">${glyph('calendar')}<select id="time-range" aria-label="Reporting window">${[[6,'Last 6 hours'],[24,'Last 24 hours'],[168,'Last 7 days'],[720,'Last 30 days']].map(([h,label])=>html`<option value="${h}" ${s.hours===h?'selected':''}>${label}</option>`)}</select></label>`;
+}
+export function dataState(s){
+  if(s.demo)return {label:'Demo data',description:'Isolated demonstration records.'};
+  const {dataset,sources,metrics}=s.ws,kind=dataset.kind==='verification'?'Verification':'Private';
+  const end=Date.parse(metrics?.coveredSystems?.asOf||dataset.to);
+  const latest=Math.max(...sources.map(src=>Date.parse(src.lastIngestedAt)).filter(Number.isFinite));
+  const connected=sources.some(src=>['connected','verification'].includes(src.status));
+  const offline=sources.some(src=>['disconnected','offline','failed','error'].includes(src.status));
+  let status;
+  if(offline&&!connected)status='Disconnected';
+  else if(!Number.isFinite(latest))status=sources.some(src=>src.status!=='unconfigured')?'No records':'Unconfigured';
+  else status=latest<end-86400000?'Stale':'Recorded';
+  const description=Number.isFinite(latest)?'Last accepted source record: '+stamp(latest)+'.':'No source has delivered a verified record in this scope.';
+  return {label:kind+' · '+status,description};
+}
+export const metricNames={coveredSystems:'Protected systems',blockedRequests:'Requests blocked',resolvedIncidents:'Resolved incidents',verifiedReturnsByCurrency:'Verified funds returned'};
+export function metricValue(name,metrics){
+  if(name==='verifiedReturnsByCurrency'){
+    const items=metrics[name];return Array.isArray(items)&&items.length?items.map(i=>i.currency+' '+count(i.value)).join(' · '):'—';
+  }
+  const m=metrics[name];return count(typeof m==='number'?m:m?.value);
+}
+export function dockView(s,events,selected){
+  const {metrics={},dataset}=s.ws;
+  if(s.minDock)return html`<div class="actions">${action('Expand record dock','dock-size','','text-btn','list')}<span class="quiet">${dataset.label} · ${s.hours}h</span></div>`;
+  let ribbon=events.slice(0,6);
+  if(selected&&!ribbon.some(e=>e.id===selected.id))ribbon=[selected,...ribbon.slice(0,5)];
+  const bounds=s.bounds;
+  return html`<div class="metrics">${Object.entries(metricNames).map(([k,title])=>html`<button type="button" class="metric" data-act="metric" data-id="${k}"><small>${title}</small><b>${metricValue(k,metrics)}</b></button>`)}<span class="period-note">${s.demo?'Demo records':'Scoped records'} · ${s.hours}h</span></div>
+    <div class="replay"><div class="ribbon" aria-label="Event ribbon">${ribbon.length?ribbon.map(e=>html`<button data-act="event" data-id="${e.id}" aria-pressed="${selected?.id===e.id}"><span>${e.id===selected?.id?(e.incidentId||e.id)+'  ':''}${e.title}</span></button>`):html`<small>No recorded events in scope</small>`}</div>
+    <div class="timeline">${iconButton(s.playing?'Pause recorded playback':'Play recorded events','play',s.playing?'pause':'play')}<input id="recorded-time" type="range" aria-label="Recorded time" aria-valuetext="${stamp(s.at||bounds.to)}" min="${Math.ceil(bounds.from/1000)}" max="${Math.floor(bounds.to/1000)}" value="${Math.floor((s.at?Date.parse(s.at):bounds.to)/1000)}" step="1" ${events.length||s.at?'':'disabled'}>${action('Latest','latest','','text-btn')}</div>
+    <div class="time-caption" id="time-caption">${s.at?'Replay · '+stamp(s.at):'Recorded · '+stamp(bounds.from).slice(5,16)+' – '+stamp(bounds.to).slice(5,16)+' UTC'}</div></div>
+    <div class="dock-options">${iconButton('Open event ledger and dock options','ledger','down')}</div>`;
+}
+export function ledgerView(s,events){
+  return html`<p>${stamp(s.ws.dataset.from)} – ${stamp(s.ws.dataset.to)}. ${s.ws.coverage?.partial?'Partial coverage. ':''}${s.ws.coverage?.note||''}</p>
+    <p>${events.length} of ${s.ws.page?.total??events.length} events shown · ${s.ws.coverage?.unknownLocation??0} with unknown endpoint location.</p>
+    ${events.length?table(['Incident','Observed','Outcome','Location'],events.map(e=>[action(e.title,'event',e.id,'text-btn'),clock(e.observedAt),badge(e.outcome),e.source?.location?.label||'Unknown'])):empty('No events in this scope','Change the time range or inspect source configuration.')}
+    <div class="actions">${s.ws.page?.hasMore?action('Load more events','more-events'):''}${action('Compare periods','compare')}${action('Collapse dock','dock-size')}${action('Sources','sources')}</div>`;
+}
+export function sourcesView(s){
+  const sources=s.ws.sources||[];
+  return html`<p>Connection health, observation time and recorded outcomes are tracked separately. Monitoring begins after an authorized source delivers a verified record.</p>
+    ${sources.length?sources.map(src=>html`<h3>${src.name}</h3>${rows([['Provider',src.provider],['Status',titleCase(src.status)],['Scope',typeof src.coverage==='object'?src.coverage?.label:src.coverage],['Capabilities',(src.capabilities||[]).join(', ')],['Last observation',stamp(src.lastObservedAt)],['Last ingestion',stamp(src.lastIngestedAt)],['Replay',src.replay],['Retention',src.retention],['Rights',src.commercialRights],['Rate limit',src.rateLimit],['Cost',src.cost]])}${src.configurationRequired?.length?html`<p>Setup requirements</p><ul>${src.configurationRequired.map(x=>html`<li>${x}</li>`)}</ul>`:''}`):empty('No source configured','A deployment operator can provision the signed event source. No external monitoring is active.')}
+    <div class="actions"><a href="/assets/geography/credits.html" target="_blank" rel="noopener">Map credits</a></div>`;
+}

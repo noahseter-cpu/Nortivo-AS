@@ -1,0 +1,13 @@
+{
+  "name": "@nortivo/korvnt-terminal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24.0.0"},
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node server/index.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {"cesium": "1.138.0", "otpauth": "9.6.0"}
+}

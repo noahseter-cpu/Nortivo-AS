@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08090b">
+  <title>KORVNT Terminal</title>
+  <link rel="icon" href="/assets/core-symbol.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/cesium/Widgets/widgets.css">
+  <link rel="stylesheet" href="/assets/geography/annotations.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/vendor/cesium/Cesium.js"></script>
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <div id="globe" aria-label="Interactive incident globe"></div>
+  <div id="shell" hidden>
+    <header class="mobile-head glass"><button id="mobile-menu" aria-label="Open navigation" aria-controls="rail" aria-expanded="false"></button><b>KORVNT <span>Terminal</span></b><span id="mobile-state"></span></header>
+    <aside id="rail" class="rail glass" aria-label="Workspace navigation"></aside>
+    <div class="command-region"><div id="command" class="command glass"></div><div id="data-state" class="data-state"></div></div>
+    <main id="workspace" tabindex="-1"><div id="map-tools" class="map-tools" hidden></div><section id="sheet" class="incident-sheet glass" aria-label="Selected incident" hidden></section><section id="surface" class="work-surface" hidden></section></main>
+    <section id="dock" class="dock glass" aria-label="Scoped records and recorded time" hidden></section>
+  </div>
+  <main id="gate" class="gate"><section class="gate-card glass"><img src="/assets/core-symbol.svg" alt="" width="38" height="43"><h1>KORVNT Terminal</h1><p role="status">Opening workspace…</p><noscript>Enable JavaScript to use the operational console.</noscript></section></main>
+  <dialog id="panel" aria-labelledby="dialog-title"><div id="panel-content"></div></dialog>
+  <p id="notice" role="status" aria-live="polite"></p>
+  <p id="selection-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+</body>
+</html>

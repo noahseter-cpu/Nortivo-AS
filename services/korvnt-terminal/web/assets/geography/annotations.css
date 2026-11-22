@@ -1,0 +1,7 @@
+.korvnt-geographic-canvas{position:relative}
+.korvnt-map-annotations{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.korvnt-map-annotations>*{position:absolute;top:0;left:0;max-width:calc(100% - 12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.korvnt-map-annotations>[hidden]{display:none}
+.korvnt-map-annotations>span{font:500 15px/1.2 Manrope,sans-serif;color:#f2f1ed;text-shadow:0 1px 3px #08090b,0 0 4px #08090b}
+.korvnt-map-annotations>button{pointer-events:auto;cursor:pointer;min-height:25px;padding:3px 8px;border:1px solid #a88c4e;border-radius:5px;background:#161819;color:#f0cf7f;font:600 12px/1.2 Manrope,sans-serif}
+.korvnt-map-annotations>button:focus-visible{outline:2px solid #f2f1ed;outline-offset:2px}
