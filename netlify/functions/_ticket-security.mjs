@@ -3,6 +3,7 @@ import {isKorvntHostname} from '../routing/application-routes.mjs';
 import { createSupabaseStore } from '../terminal/store.mjs';
 import { createRateLimiter } from '../../services/security-core/src/rate-limit.mjs';
 import { createAuditLogger } from '../../services/security-core/src/audit.mjs';
+import { createOperationsAuditSink } from '../security-core/telemetry.mjs';
 
 export const LINK_TTL = 15 * 60 * 1000;
 export const SESSION_TTL = 30 * 60 * 1000;
@@ -81,14 +82,15 @@ export function rateLimit(event, namespace, { email, ipLimit = 20, emailLimit = 
 
 // Active support endpoints use this shared atomic path. The older synchronous
 // helpers above remain only for isolated legacy unit checks, never production enforcement.
-export function createSharedSupportLimiter({ store, env = process.env, now = Date.now, auditSink = line => console.info(line) } = {}) {
+export function createSharedSupportLimiter({ store, env = process.env, now = Date.now, auditSink } = {}) {
   const root = env.SECURITY_CORE_RATE_KEY || env.ADMIN_SESSION_SECRET;
   if (typeof root !== 'string' || Buffer.byteLength(root) < 32) throw new Error('Support security is not configured.');
   const derive = purpose => crypto.createHmac('sha256', root).update(`nortivo:security-core:support:${purpose}:v1`).digest();
   const remote = store || createSupabaseStore(env);
   if (remote.kind !== 'supabase' && remote.durable !== true) throw new Error('A shared support rate store is required.');
   const consume = createRateLimiter({ store: { durable: true, consumeRateLimit: remote.consumeRateLimit.bind(remote) }, key: derive('rate'), now });
-  const audit = createAuditLogger({ key: derive('audit'), now, sink: auditSink });
+  const sink = auditSink === undefined ? createOperationsAuditSink({ env, store, now, business: 'nortivo' }) : auditSink;
+  const audit = createAuditLogger({ key: derive('audit'), now, sink });
   return async (event, namespace, { email, ipLimit = 20, emailLimit = 3, windowMs = LINK_TTL } = {}) => {
     const client = clientIp(event), requestId = crypto.randomUUID();
     const record = (eventName, decision, status, reason) => audit({ event: eventName, decision, status, reason, routeId: namespace, requestId, clientId: client });

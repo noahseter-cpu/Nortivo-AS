@@ -1,12 +1,15 @@
 import {html,action,iconButton,glyph,badge,rows,table,empty,stamp,clock,types,typeName,titleCase,eventSheet,announceSelectedIncident,assetWorkspace,supportWorkspace} from './components.mjs';
-import {railView,commandView,dockView,ledgerView,sourcesView,metricNames,metricValue,moduleEnabled,dataState} from './map-view.mjs';
+import {railView,commandView,dockView,ledgerView,sourcesView,metricName,metricValue,moduleEnabled,dataState} from './map-view.mjs';
 import {ScopedClient,visibleEvents,firstEvent,rangeQuery,anchorAfterWrite} from './workspace-client.mjs';
 import {KorvntGlobe} from './globe.mjs';
+import {terminalBasePath,terminalPath} from './base-path.mjs';
+import {VisibleRefresh,latestScopeQuery,newRecordSummary} from './live-refresh.mjs';
 const $=id=>document.getElementById(id);
 const demo=location.pathname.startsWith('/demo')||new URLSearchParams(location.search).get('demo')==='1';
 const client=new ScopedClient(demo);
 const s={demo,org:'',orgs:[],view:'map',ws:null,type:'',focusAsset:'',selected:'',asset:'',ticket:'',hours:24,anchor:null,bounds:null,at:null,returnMap:null,hiddenSheet:false,minDock:false,playing:false,ticketQuery:'',panel:'',assetDetail:null,ticketDetail:null,investigation:null};
 const drafts=new Map();let globe,globeState=null,lastGlobeEvents='',snapshotVersion=0,detailVersion=0,lookupCounter=0,modalReturn=null,toastTimer,searchTimer,playTimer,readyMarked=false;
+const refresh=new VisibleRefresh({refresh:refreshStatus,cancel:()=>client.cancel('refresh-status')});
 let restoreView=history.state?.korvntView;
 let keyboardInput=false;
 const prefs={opaque:false,still:false};
@@ -30,22 +33,47 @@ function dialog(title,body,key,focus){
 }
 $('panel').addEventListener('close',()=>{s.panel='';lookupCounter++;if(modalReturn?.isConnected)modalReturn.focus();modalReturn=null;});
 function stop(){clearTimeout(playTimer);s.playing=false;}
+const refreshScope=()=>JSON.stringify([s.org,s.view,s.type,s.focusAsset]);
+function syncRefresh(){refresh.update({enabled:!s.demo&&Boolean(s.ws&&s.org)&&!$('shell').hidden&&document.visibilityState==='visible',scope:refreshScope()});}
+function renderDataState(){
+  const state=dataState(s),pending=s.pendingRecords;
+  const update=pending?.count?`${pending.partial?'At least ':''}${pending.count} new record${pending.count===1?'':'s'}`:'';
+  draw('data-state',html`<span>${state.label}</span>${update?html`<span class="new-records" role="status"> · ${update} · ${action('Latest','latest','','text-btn')}</span>`:''}`);
+  $('data-state').title=state.description;
+  $('mobile-state').textContent=update?state.label+' · '+pending.count+' new':state.label;$('mobile-state').title=state.description;
+  document.querySelectorAll('#dock [data-act="latest"]').forEach(button=>{button.textContent=pending?.count?pending.count+' new · Latest':'Latest';});
+}
+async function refreshStatus({scope,isCurrent}){
+  // Read current source status separately. Never replace the viewed snapshot,
+  // selected incident, map geometry, draft, or frozen replay with this response.
+  try{
+    const latest=await client.request(client.path('snapshot')+latestScopeQuery(s),{slot:'refresh-status'});
+    if(!isCurrent()||scope!==refreshScope()||document.visibilityState!=='visible')return;
+    s.sourceStatus=latest.sources;s.lastCheckedAt=new Date().toISOString();s.connection='connected';
+    s.pendingRecords=newRecordSummary(s.ws,latest);renderDataState();
+  }catch(error){
+    if(error.name==='AbortError'||!isCurrent()||scope!==refreshScope())return;
+    if(error.status===401){report(error);return;}
+    s.connection='disconnected';renderDataState();
+  }
+}
 function resetScope(id){
-  snapshotVersion++;detailVersion++;lookupCounter++;stop();client.switchScope(id,client.csrf);drafts.clear();
+  snapshotVersion++;detailVersion++;lookupCounter++;stop();refresh.stop();client.switchScope(id,client.csrf);drafts.clear();
   s.loadedQuery=null;
-  Object.assign(s,{org:id,ws:null,selected:'',asset:'',ticket:'',type:'',hours:24,anchor:null,at:null,focusAsset:'',returnMap:null,assetDetail:null,ticketDetail:null,investigation:null,ticketQuery:'',hiddenSheet:false,view:'map',recorded:[]});
+  Object.assign(s,{org:id,ws:null,selected:'',asset:'',ticket:'',type:'',hours:24,anchor:null,at:null,focusAsset:'',returnMap:null,assetDetail:null,ticketDetail:null,investigation:null,ticketQuery:'',hiddenSheet:false,view:'map',recorded:[],sourceStatus:null,lastCheckedAt:null,connection:null,pendingRecords:null});
   closePanel();$('rail').classList.remove('open');$('shell').hidden=true;$('gate').hidden=false;
   for(const id of ['rail','command','data-state','sheet','surface','dock','notice','panel-content','selection-status'])$(id).replaceChildren();
   globe?.setEvents([],{selectedId:null});lastGlobeEvents='';document.body.classList.remove('reduced-dock');
   document.documentElement.style.removeProperty('--accent');
 }
-function loading(text){$('shell').hidden=true;$('gate').hidden=false;draw('gate',html`<div class="gate-card glass"><img src="/assets/core-symbol.svg" alt="" width="35" height="40"><h1>KORVNT Terminal</h1><p role="status">${text}</p></div>`);}
+function loading(text){$('shell').hidden=true;$('gate').hidden=false;draw('gate',html`<div class="gate-card glass"><img src="${terminalPath('/assets/core-symbol.svg')}" alt="" width="35" height="40"><h1>KORVNT Terminal</h1><p role="status">${text}</p></div>`);}
 function showLogin(message=''){
+  refresh.stop();
   $('gate').hidden=false;$('shell').hidden=true;
-  draw('gate',html`<section class="gate-card glass"><div class="gate-brand"><img src="/assets/core-symbol.svg" alt="" width="35" height="40"><strong>KORVNT</strong></div><h1>KORVNT Terminal</h1><p>Sign in to your private operations workspace.</p><form id="login-form">
+  draw('gate',html`<section class="gate-card glass"><div class="gate-brand"><img src="${terminalPath('/assets/core-symbol.svg')}" alt="" width="35" height="40"><strong>KORVNT</strong></div><h1>KORVNT Terminal</h1><p>${terminalBasePath?'Use your existing named Nortivo owner account and authenticator code to open private operations.':'Sign in to your private operations workspace.'}</p><form id="login-form">
     <label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label>
-    <label>Authenticator code <small>Required for privileged accounts</small><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
-    <p class="error" role="status">${message}</p><button type="submit" class="button primary">Sign in</button></form><div class="actions"><a href="/?demo=1">Explore the read-only demonstration</a></div></section>`);
+    <label>Authenticator code <small>${terminalBasePath?'Required for owner access':'Required for privileged accounts'}</small><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" ${terminalBasePath?'required':''}></label>
+    <p class="error" role="status">${message}</p><button type="submit" class="button primary">Sign in</button></form><div class="actions"><a href="${terminalPath('/?demo=1')}">Explore the read-only demonstration</a></div></section>`);
 }
 async function sessionOpen(session){
   s.orgs=session.organizations||[];client.csrf=session.csrfToken||'';
@@ -73,7 +101,7 @@ async function switchOrg(org){
 }
 function loadFailure(error){
   if(error.status===401&&!demo){showLogin('Sign in to access this workspace.');return;}
-  draw('gate',html`<div class="gate-card glass"><h1>Workspace unavailable</h1><p role="status">${error.message}</p><div class="actions">${action('Retry','reload')}<a href="/?demo=1">Open demonstration</a></div></div>`);
+  draw('gate',html`<div class="gate-card glass"><h1>Workspace unavailable</h1><p role="status">${error.message}</p><div class="actions">${action('Retry','reload')}<a href="${terminalPath('/?demo=1')}">Open demonstration</a></div></div>`);
 }
 function installGlobe(){
   if(globe)return;
@@ -115,7 +143,8 @@ async function snapshot({append=false}={}){
   s.loadedQuery={hours:s.hours,type:s.type,focusAsset:s.focusAsset,at:s.at,anchor:s.anchor};
   s.bounds={from:Date.parse(s.anchor)-s.hours*3600000,to:Date.parse(s.anchor)};
   if(append&&s.ws){const seen=new Set(s.ws.events.map(e=>e.id));ws.events=[...s.ws.events,...ws.events.filter(e=>!seen.has(e.id))];}
-  s.ws=ws;if(!s.at)s.recorded=ws.events.map(e=>({id:e.id,observedAt:e.observedAt}));
+  s.ws=ws;s.connection='connected';s.lastCheckedAt=new Date().toISOString();s.sourceStatus=ws.sources;
+  if(!s.at)s.recorded=ws.events.map(e=>({id:e.id,observedAt:e.observedAt}));
   if(!moduleEnabled(s,s.view))s.view=['map','assets','tickets'].find(view=>moduleEnabled(s,view))||'map';
   const accent=ws.organization.configuration?.accent;
   if(!s.demo&&/^#[0-9a-f]{6}$/i.test(accent))document.documentElement.style.setProperty('--accent',accent);
@@ -135,8 +164,7 @@ function render(){
   if(!s.ws)return;
   history.replaceState({korvntView:Object.fromEntries(['actor','org','view','type','selected','asset','ticket','hours','anchor','at','focusAsset','returnMap'].map(k=>[k,s[k]]))},'');
   draw('rail',railView(s));draw('command',commandView(s));
-  const state=dataState(s);$('data-state').textContent=state.label;$('data-state').title=state.description;
-  $('mobile-state').textContent=state.label;$('mobile-state').title=state.description;
+  renderDataState();
   $('mobile-menu').innerHTML=String(glyph('menu'));
   const map=s.view==='map',event=selectedEvent();
   $('globe').style.visibility=map?'visible':'hidden';$('sheet').hidden=!map||!event||s.hiddenSheet;$('surface').hidden=map;$('dock').hidden=!map;$('map-tools').hidden=!map;
@@ -151,7 +179,7 @@ function render(){
     }
   }else if(s.view==='assets')draw('surface',assetWorkspace(s,can));
   else if(s.view==='tickets')draw('surface',supportWorkspace(s,can,drafts.get(draftKey('reply',s.ticket))));
-  syncGlobe();
+  syncGlobe();syncRefresh();
 }
 async function openSection(view,{preserve=false}={}){
   if(!Object.hasOwn({assets:1,map:1,tickets:1},view))return;
@@ -208,13 +236,13 @@ function prefsPanel(){
   <h3>Appearance</h3><label class="choice"><input id="opaque" type="checkbox" ${prefs.opaque?'checked':''}>Solid working surfaces</label>
   <label class="choice"><input id="still" type="checkbox" ${prefs.still?'checked':''}>Reduce motion</label>
   <h3>Local performance</h3>${rows([['Navigation to workspace ready',document.documentElement.dataset.workspaceLoadMs+' ms'],['Last incident selection',document.documentElement.dataset.lastSelectionMs?document.documentElement.dataset.lastSelectionMs+' ms':'No selection measured'],['Geographic renderer',globeState?.message||'Initializing']])}<p class="fine">Timings cover this browser and the current page. Map imagery can continue loading after the workspace opens.</p>
-  <div class="actions">${action('Audit history','audit')}${action('Sources','sources')}${s.demo?html`<a href="/">Private sign-in</a>`:action('Sign out','logout')}</div>`,'settings');
+  <div class="actions">${action('Audit history','audit')}${action('Sources','sources')}${s.demo?html`<a href="${terminalPath('/')}">Private sign-in</a>`:action('Sign out','logout')}</div>`,'settings');
 }
 function metricPanel(key){
   const m=s.ws.metrics?.[key],ids=new Set((Array.isArray(m)?m:[m]).flatMap(x=>x?.recordIds||[]));
   const candidates=[...s.ws.events.map(e=>({id:e.id,title:e.title,action:'event'})),...s.ws.assets.map(a=>({id:a.id,title:a.name,action:'asset'})),...s.ws.investigations.map(i=>({id:i.id,title:i.title,action:'open-investigation'})),...s.ws.recoveries.map(r=>({id:r.id,title:r.currency+' '+(r.value??r.amount??'')+' · '+(r.status||'Recorded'),action:'recovery'}))];
   const records=[...ids].map(id=>candidates.find(x=>x.id===id)||{id,title:id});
-  dialog(metricNames[key],html`<h3>${metricValue(key,s.ws.metrics)}</h3><p>${stamp(s.ws.dataset.from)} – ${stamp(s.ws.dataset.to)}. ${s.ws.coverage?.note||''}</p>
+  dialog(metricName(s,key),html`<h3>${metricValue(key,s.ws.metrics)}</h3><p>${stamp(s.ws.dataset.from)} – ${stamp(s.ws.dataset.to)}. ${s.ws.coverage?.note||''}</p>
     ${records.length?html`<ul class="record-list">${records.map(x=>html`<li>${x.action?action(x.title,x.action,x.id,'text-btn'):x.title}</li>`)}</ul>`:empty('No supporting records in this scope','A dash indicates that a verified value is unavailable.')}
     ${s.ws.page?.hasMore?action('Load more supporting events','metric-more',key):''}`,'metric');
 }
@@ -362,7 +390,7 @@ const controls={
   'more-events':async()=>{await snapshot({append:true});ledger();},'metric-more':async id=>{await snapshot({append:true});metricPanel(id);},
   'focus-asset':async id=>{const a=s.ws.assets.find(x=>x.id===id);if(!a)return;closePanel();s.focusAsset=id;s.type='';s.view='map';s.returnMap=null;s.hiddenSheet=false;await snapshot();globe?.focusAsset(a);if(!a.location)say('This asset has no verified geographic location. Its events remain available in the ledger.');},
   'clear-focus':async()=>{s.focusAsset='';await snapshot();globe?.reset();},
-  latest:async()=>{stop();s.at=null;if(!s.demo)s.anchor=null;await snapshot();},play,
+  latest:async()=>{stop();refresh.stop();s.at=null;if(!s.demo)s.anchor=null;await snapshot();s.pendingRecords=null;renderDataState();},play,
   reload:()=>s.org?switchOrg(s.org):boot(),
   recovery:id=>{const r=s.ws.recoveries.find(r=>r.id===id);if(r)dialog('Verified recovery',rows(Object.entries(r).filter(([k,v])=>k!=='orgId'&&['string','number'].includes(typeof v)).map(([k,v])=>[titleCase(k),v])),'recovery');},
   proof:()=>dialog('Website ownership instructions',verification(s.assetDetail?.verification),'proof'),
@@ -464,7 +492,8 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchPanel();}
 });
 document.addEventListener('pointerdown',()=>{keyboardInput=false;},{capture:true,passive:true});
-window.addEventListener('pagehide',()=>{stop();clearTimeout(searchTimer);clearTimeout(toastTimer);client.switchScope('');globe?.destroy();globe=null;});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){stop();if(s.ws)render();}syncRefresh();});
+window.addEventListener('pagehide',()=>{stop();refresh.stop();clearTimeout(searchTimer);clearTimeout(toastTimer);client.switchScope('');globe?.destroy();globe=null;});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 async function boot(){
   try{if(demo){await sessionOpen({organizations:[{id:'demo-operations',name:'KORVNT Operations',capabilities:[]}]});return;}

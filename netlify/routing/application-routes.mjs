@@ -7,6 +7,9 @@ const documents=new Set(['/','/index.html','/en','/en/','/en/index.html','/nb','
 const introduction=/^\/(?:en\/|nb\/)?security(?:\/index\.html|\/)?$/;
 const endpoint='/.netlify/functions/korvnt-service';
 const staffEndpoint='/.netlify/functions/korvnt-inbox';
+const operationsEndpoint='/.netlify/functions/korvnt-terminal';
+const operationsPath=/^\/operations(?:\/|$)/;
+const ownershipProof='/.well-known/korvnt-verification.txt';
 export function applicationHost(hostname,{preview=false}={}){
  const map=preview?REVIEW_HOSTS:APPLICATION_HOSTS;
  if(hostname===map.company||(!preview&&hostname==='www.nortivo.no')||(preview&&['localhost','127.0.0.1','[::1]'].includes(hostname)))return 'company';
@@ -23,6 +26,20 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  let decoded;try{decoded=decodeURIComponent(url.pathname);}catch{return deny(400);}
  if(/[\\\u0000-\u001f]/.test(decoded))return deny(400);
  const read=method==='GET'||method==='HEAD';
+ // The private console uses the parent host's named, MFA-protected admin identity.
+ // KORVNT aliases only navigate there; they never serve its private API.
+ if(operationsPath.test(decoded)||decoded===operationsEndpoint){
+  if(surface==='company')return {kind:'pass',surface};
+  if(isKorvntHostname(url.hostname)&&read&&/^\/operations\/?$/.test(decoded)){
+   const target=new URL('https://nortivo.no/operations/');target.hash='workspace';
+   return {kind:'redirect',status:308,location:target.href,surface};
+  }
+  return deny();
+ }
+ if(decoded===ownershipProof&&read&&['company','invest','korvnt'].includes(surface)){
+  if(surface==='korvnt'&&!preview&&!korvntReady)return deny(503);
+  return {kind:'pass',surface};
+ }
  if(isKorvntHostname(url.hostname)){
   const alias=!preview&&surface!=='korvnt';
   const home=documents.has(decoded)||introduction.test(decoded),asset=publicAsset.test(decoded);

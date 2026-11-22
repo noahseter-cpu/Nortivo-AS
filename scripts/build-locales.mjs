@@ -199,6 +199,11 @@ export async function buildLocales({ distDir = path.join(projectRoot, 'dist'), o
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  try { console.log(`Built ${(await buildLocales()).length} localized pages.`); }
+  try {
+    const localized = await buildLocales();
+    const { buildKorvntTerminal } = await import('./build-korvnt-terminal.mjs');
+    await buildKorvntTerminal();
+    console.log(`Built ${localized.length} localized pages and the KORVNT operations application.`);
+  }
   catch (error) { console.error(`Locale build failed: ${error.message}`); process.exitCode = 1; }
 }

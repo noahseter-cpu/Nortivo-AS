@@ -1,7 +1,8 @@
 // Only the local Cesium classic bundle and geographic JPEG pyramid are used.
+import {terminalPath} from './base-path.mjs';
 const HOME = Object.freeze({longitude:11.586, latitude:35.524, height:4893057, heading:-2.373, pitch:-71.273});
 export const MAX_CONNECTIONS = 48;
-const tilePath='/assets/geography/tiles/{z}/{x}/{y}.jpg';
+const tilePath=terminalPath('/assets/geography/tiles/{z}/{x}/{y}.jpg');
 
 function point(place) {
   return place && Number.isFinite(place.lat) && Math.abs(place.lat)<=90 &&
@@ -199,8 +200,8 @@ export class KorvntGlobe {
     const stage=node('div');stage.className='korvnt-geographic-canvas';
     stage.style.width='100%';stage.style.height='100%';this.container.replaceChildren(stage);
     try {
-      C.buildModuleUrl.setBaseUrl('/vendor/cesium/');
-      C.CreditDisplay.cesiumCredit=new C.Credit('<a href="/assets/geography/credits.html">CesiumJS</a>',true);
+      C.buildModuleUrl.setBaseUrl(terminalPath('/vendor/cesium/'));
+      C.CreditDisplay.cesiumCredit=new C.Credit('<a href="'+terminalPath('/assets/geography/credits.html')+'">CesiumJS</a>',true);
       // Custom WGS84 surface primitives use local imagery and no terrain or ion backend.
       this.viewer=new C.Viewer(stage,{
         globe:false,baseLayer:false,baseLayerPicker:false,
@@ -218,7 +219,7 @@ export class KorvntGlobe {
       controller.minimumZoomDistance=180000;controller.maximumZoomDistance=16000000;
       controller.enableLook=false;controller.inertiaSpin=0.25;controller.inertiaTranslate=0.25;
       controller.inertiaZoom=0.22;controller.enableCollisionDetection=true;
-      viewer.cesiumWidget.creditDisplay.addStaticCredit(new C.Credit('<a href="/assets/geography/credits.html">Natural Earth · NASA Earth Observatory</a>',true));
+      viewer.cesiumWidget.creditDisplay.addStaticCredit(new C.Credit('<a href="'+terminalPath('/assets/geography/credits.html')+'">Natural Earth · NASA Earth Observatory</a>',true));
       this.lines=scene.primitives.add(new C.PolylineCollection());
       viewer.screenSpaceEventHandler.removeInputAction(C.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
       viewer.screenSpaceEventHandler.setInputAction(e=>{

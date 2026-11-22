@@ -7,6 +7,7 @@ import {COOKIE, TerminalError, clientIdentifier, cookieToken, csrfToken, equalTo
 import {INDEX, chat, digest, fields, inbox, project, repository, sessionView} from './model.mjs';
 import {availability,recordAvailability} from './presence.mjs';
 import {businessSecret,canOperateKorvnt,workflowOrigin} from './tenancy.mjs';
+import {createOperationsAuditSink} from '../security-core/telemetry.mjs';
 
 function mac(secret,purpose,value) {
   return createHmac('sha256',secret).update('nortivo:workflow:v1:'+purpose+':').update(value).digest('base64url');
@@ -70,9 +71,10 @@ function publicError(error) {
     status===429?{'Retry-After':String(error.retryAfter||1)}:{});
 }
 
-export function createWorkflowHandler({store:providedStore,env=process.env,now=Date.now,fetcher=fetch,auditSink=line=>console.info(line),operator=false,business='nortivo'}={}) {
+export function createWorkflowHandler({store:providedStore,env=process.env,now=Date.now,fetcher=fetch,auditSink,operator=false,business='nortivo'}={}) {
   if(!['nortivo','korvnt'].includes(business)) throw Error('Unknown workflow business.');
   let store=providedStore,vault,admin;
+  const sink=auditSink===undefined?createOperationsAuditSink({env,store:providedStore,now,business}):auditSink;
   return async function handle(event) {
     let audit,route='workflow-access',actor,client;
     const done=result=>secureWorkspaceResponse(result,event);
@@ -85,7 +87,7 @@ export function createWorkflowHandler({store:providedStore,env=process.env,now=D
       if (event.httpMethod!==method) return done(response(405,{code:'METHOD_NOT_ALLOWED'},{Allow:method}));
       workflowOrigin(event,env,business,operator,bootstrap);
       const secret=businessSecret(env,business), time=now();
-      audit=createAuditLogger({key:mac(secret,'audit','v1'),sink:auditSink,now});
+      audit=createAuditLogger({key:mac(secret,'audit','v1'),sink,now});
       client=clientIdentifier(event,secret);
       store ||= createSupabaseStore(env,fetcher);
       const rate=workspaceRateLimiter(store,secret,time);
@@ -101,7 +103,7 @@ export function createWorkflowHandler({store:providedStore,env=process.env,now=D
       const db=repository(store.product,vault,business);
       let identity;
       if (operator) {
-        admin ||=createAdminSecurity({store,env,now,auditSink});
+        admin ||=createAdminSecurity({store,env,now,auditSink:sink});
         const principal=await admin.requireAdmin(event,{routeId:route,mutation:true});
         if(business==='korvnt' && !canOperateKorvnt(env,principal.id)) fail('FORBIDDEN','This inbox requires company-specific staff access.',403);
         identity={actor:principal.id,operator:true,adminSessionHash:principal.sessionHash};

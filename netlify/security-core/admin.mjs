@@ -6,6 +6,7 @@ import { verifiedMfaTime } from './mfa-proof.mjs';
 import {isKorvntHostname} from '../routing/application-routes.mjs';
 import { consumeMfa } from '../product/mfa.mjs';
 import { isOwnerAccount } from '../product/owner.mjs';
+import { createOperationsAuditSink } from './telemetry.mjs';
 import { SecurityCoreError, createSessionVerifier, randomSessionToken, sessionCookie, clearSessionCookie, authorize, createRateLimiter, createAuditLogger, securityHeaders, readJson, validateObject } from '../../services/security-core/src/index.mjs';
 
 export const ADMIN_COOKIE = '__Host-nortivo_admin_core';
@@ -78,15 +79,16 @@ export async function lookupAdminSession(db, env, sessionHash, time) {
     mfaVerifiedAt:verifiedMfaTime(proof, mfa, user.id, time, ['admin'], MFA_MS) };
 }
 
-export function createAdminSecurity({ store: suppliedStore, env = process.env, now = Date.now, auditSink = line => console.info(line) } = {}) {
+export function createAdminSecurity({ store: suppliedStore, env = process.env, now = Date.now, auditSink } = {}) {
   let store = suppliedStore;
+  const sink = auditSink === undefined ? createOperationsAuditSink({ env, store: suppliedStore, now, business: 'nortivo' }) : auditSink;
   const getStore = () => store ||= createSupabaseStore(env);
 
   function components() {
     const db = getStore(), keys = roots(env);
     const developmentStore = suppliedStore && db.kind === 'local-sqlite';
     const rate = createRateLimiter({ store: { durable: db.kind === 'supabase', consumeRateLimit: db.consumeRateLimit.bind(db) }, key: keys.rate, now, production: !developmentStore });
-    const audit = createAuditLogger({ sink: auditSink, key: keys.audit, now });
+    const audit = createAuditLogger({ sink, key: keys.audit, now });
     const verifier = createSessionVerifier({ cookieName: ADMIN_COOKIE, now, maxSessionMs: SESSION_MS,
       lookupSession: (sessionHash, time) => lookupAdminSession(db, env, sessionHash, time) });
     const csrf = principal => createHmac('sha256', keys.csrf).update(`nortivo-security-core:admin-csrf:v1:${principal.sessionHash}`).digest('base64url');

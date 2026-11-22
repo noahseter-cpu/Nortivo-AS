@@ -6,6 +6,30 @@
 [functions]
   node_bundler = "esbuild"
 
+[[redirects]]
+  from = "/operations/api/*"
+  to = "/.netlify/functions/korvnt-terminal"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/operations/demo/api/*"
+  to = "/.netlify/functions/korvnt-terminal"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/operations"
+  to = "/operations/"
+  status = 301
+
+[[headers]]
+  for = "/operations/*"
+  [headers.values]
+    Cache-Control = "private, no-store"
+    X-Robots-Tag = "noindex, nofollow"
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-W9isZ7K65dw04+sGbSAyiFtvwt94eXJiQXtiU8lmkRg='; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+
 [[headers]]
   for = "/portfolio/*"
   [headers.values]

@@ -4,6 +4,8 @@ Private security operations application for KORVNT Operations, with customer wor
 
 The default installation starts with an empty private Operations workspace and an unconfigured source. Demonstration records are available through an isolated read-only adapter. No external commercial security source is connected by this release.
 
+For the parent-host `/operations` deployment contract, see [hosted Operations](docs/hosted-operations.md). The instructions and first-release evidence below describe the separate local installation.
+
 ## Run locally
 
 Use Node 24 or later with its built-in SQLite support. Keep this package in the checkout: it imports the repository's existing security and cryptographic modules. Run these commands from `services/korvnt-terminal`:

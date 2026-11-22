@@ -1,10 +1,12 @@
+import {requestPath,terminalBasePath,safeBasePath} from './base-path.mjs';
 export class ScopedClient {
-  constructor(demo=false,transport=globalThis.fetch){this.demo=demo;this.fetch=transport;this.generation=0;this.requests=new Map();this.organization='';this.csrf='';}
+  constructor(demo=false,transport=globalThis.fetch,{basePath=terminalBasePath}={}){this.demo=demo;this.fetch=transport;this.basePath=safeBasePath(basePath);this.generation=0;this.requests=new Map();this.organization='';this.csrf='';}
+  cancel(slot){this.requests.get(slot)?.abort();this.requests.delete(slot);}
   switchScope(organization,csrf=''){
     this.generation++;for(const controller of this.requests.values())controller.abort();
     this.requests.clear();this.organization=organization;this.csrf=csrf;
   }
-  path(suffix){return this.demo?'/demo/api/'+suffix:'/api/organizations/'+encodeURIComponent(this.organization)+'/'+suffix;}
+  path(suffix){return requestPath(this.demo?'/demo/api/'+suffix:'/api/organizations/'+encodeURIComponent(this.organization)+'/'+suffix,this.basePath);}
   async request(path,{body,slot,method=body?'POST':'GET'}={}){
     if(this.demo && method!=='GET')throw Error('The public demonstration is read-only.');
     const generation=this.generation,key=slot||Symbol('operation'),controller=new AbortController();
@@ -13,10 +15,10 @@ export class ScopedClient {
     try{
       const headers={Accept:'application/json'};
       if(body){headers['Content-Type']='application/json';if(this.csrf)headers['X-CSRF-Token']=this.csrf;}
-      const response=await this.fetch.call(globalThis,path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:this.demo?'omit':'same-origin',signal:controller.signal});
+      const response=await this.fetch.call(globalThis,requestPath(path,this.basePath),{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:this.demo?'omit':'same-origin',signal:controller.signal});
       const value=await response.json();
       if(generation!==this.generation || this.requests.get(key)!==controller)throw new DOMException('Scope changed','AbortError');
-      if(!response.ok)throw Object.assign(new Error(value.error?.message||'The operation could not be confirmed.'),{status:response.status,code:value.error?.code});
+      if(!response.ok)throw Object.assign(new Error(value.error?.message||(typeof value.error==='string'?value.error:'')||value.message||'The operation could not be confirmed.'),{status:response.status,code:value.error?.code||value.code});
       return value;
     }finally{clearTimeout(timeout);if(this.requests.get(key)===controller)this.requests.delete(key);}
   }
