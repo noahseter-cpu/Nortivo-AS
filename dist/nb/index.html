@@ -43,6 +43,9 @@
 <div class="field-story" data-field-story>
   <div class="field-stage">
     <div class="field-art" aria-hidden="true">
+      <div class="field-cloud"></div>
+      <div class="field-stars-far"></div>
+      <div class="field-stars-near"></div>
       <canvas id="field-stars"></canvas>
       <canvas id="field-scene"></canvas>
     </div>
@@ -55,6 +58,11 @@
       <a href="#report-scene" data-i18n="field.performance">Handelsrapport</a>
     </nav>
   </div>
+  <button type="button" class="field-motion" data-field-motion hidden aria-pressed="false" aria-label="Bakgrunnsanimasjon" data-i18n-aria="field.motion">
+    <span class="field-motion-icon" aria-hidden="true"></span>
+    <span class="field-motion-play" aria-hidden="true" data-i18n="field.play">Spill av animasjonen</span>
+    <span class="field-motion-pause" aria-hidden="true" data-i18n="field.pause">Sett animasjonen på pause</span>
+  </button>
 <section class="nt-hero field-opening" id="opening" aria-labelledby="hero-title" data-field-scene="horizon" tabindex="-1">
   <div class="nt-wrap field-intro">
     <h1 id="hero-title" data-i18n="field.title">Forstå markedet.</h1>
@@ -66,7 +74,6 @@
   </div>
   <div class="nt-wrap field-opening-tools">
     <a class="field-scroll" href="#research-scene"><span data-i18n="field.scroll">Utforsk Nortivo</span></a>
-    <button type="button" data-field-motion hidden aria-pressed="false" data-i18n="field.pause">Sett animasjonen på pause</button>
   </div>
 </section>
 <section class="field-chapter" id="research-scene" aria-labelledby="field-research-title" data-field-scene="network" tabindex="-1">

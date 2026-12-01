@@ -813,7 +813,9 @@
     "field.storySystems": "Gjør en idé om til testbare inngangsregler, risikogrenser og beslutninger du kan undersøke.",
     "field.storySystemsLink": "Se hvordan vi utvikler handelssystemer",
     "field.storyReport": "Se den rapporterte handelshistorikken for 2026, tapsmånedene og metoden bak tallene.",
-    "field.storyReportLink": "Utforsk rapporterte resultater"
+    "field.storyReportLink": "Utforsk rapporterte resultater",
+    "field.motion": "Bakgrunnsanimasjon",
+    "field.play": "Spill av animasjonen"
   },
   "en": {
     "nav.home": "Home",
@@ -1629,6 +1631,8 @@
     "field.storySystems": "Turn an idea into testable entry rules, risk limits and decisions you can inspect.",
     "field.storySystemsLink": "Explore the development process",
     "field.storyReport": "Explore the reported 2026 trading history, the losing months and the method behind the numbers.",
-    "field.storyReportLink": "Explore reported results"
+    "field.storyReportLink": "Explore reported results",
+    "field.motion": "Background animation",
+    "field.play": "Play animation"
   }
 }
