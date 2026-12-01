@@ -8,6 +8,7 @@ const messages = {
     NOT_FOUND: 'This ticket is no longer available.', UNAVAILABLE: 'Support is temporarily unavailable. Please try again.',
     METHOD_NOT_ALLOWED: 'Method not allowed.', NOT_SIGNED_IN: 'Not signed in.',
     REQUEST_ACCEPTED: 'If the details match a ticket, we will send a link to that email address. Check your inbox and spam folder.',
+    SUBMISSION_CONFLICT: 'This submission has already been used for a different enquiry. Review your message and start a new enquiry.',
   },
   nb: {
     BAD_REQUEST: 'Forespørselen kunne ikke leses.', INVALID_FIELDS: 'Fyll ut feltene med en gyldig e-postadresse og melding.',
@@ -16,6 +17,7 @@ const messages = {
     NOT_FOUND: 'Denne saken er ikke lenger tilgjengelig.', UNAVAILABLE: 'Support er midlertidig utilgjengelig. Prøv igjen.',
     METHOD_NOT_ALLOWED: 'Metoden er ikke tillatt.', NOT_SIGNED_IN: 'Du er ikke logget inn.',
     REQUEST_ACCEPTED: 'Hvis opplysningene stemmer med en sak, sender vi en lenke til e-postadressen. Sjekk innboksen og søppelposten.',
+    SUBMISSION_CONFLICT: 'Denne innsendingen er allerede brukt til en annen henvendelse. Se over meldingen og start en ny henvendelse.',
   },
 };
 

@@ -41,6 +41,7 @@
 <div class="company-contact-image" aria-hidden="true"></div>
 </div>
 <form id="contact-form" class="form-grid" method="post" novalidate>
+<p class="form-note field full" id="contact-controller-note"><span data-i18n="ticketHelp.controllerLoading">The form is loading. If sending stays unavailable, keep a copy of your message and</span> <a href="/contact/" data-i18n="ticketHelp.reloadForm">reload this form</a>.</p>
 <noscript>
 <p class="form-note" data-i18n="contact.noscript">Enable JavaScript to send this form. Nothing is sent or saved until you do.</p>
 </noscript>
@@ -84,7 +85,7 @@
 <span data-i18n="contact.privacy">We use your name, email and message to handle your enquiry. Please do not send passwords or sensitive information.</span> <a href="/privacy/" data-i18n="footer.privacy">About your information</a>
 </p>
 <div class="form-actions field full">
-<button type="submit" class="button">
+<button type="submit" class="button" disabled>
 <span data-i18n="contact.submit" >Send enquiry</span>
 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
 <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -98,14 +99,15 @@
 <div class="wrap contact-secondary company-contact-help">
 <div class="contact-next"><h2 data-i18n="contact.nextTitle">What happens next?</h2><p data-i18n="contact.nextText">You receive a confirmation with a reference number. We follow up by email to clarify your needs, scope and possible next steps. Sending an enquiry is not an order.</p></div>
 <aside class="help-inline">
-<h2 data-i18n="help.title" >Need help with a product?</h2>
-<p data-i18n="help.text" >Already have a ticket? Open support to read your reply or ask for help.</p>
-<a href="/support/" class="text-link" >
-<span data-i18n="help.action" >Open support</span>
+<h2 data-i18n="ticketHelp.title">Find an email support ticket</h2>
+<p data-i18n="ticketHelp.text">Use your NT ticket number and the email address from your enquiry. Invest conversations and development requests, and KORVNT enquiries, have their own return routes.</p>
+<a href="/support/#find" class="text-link">
+<span data-i18n="ticketHelp.action">Find my email ticket</span>
 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
 <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 </a>
+<p><span data-i18n="ticketHelp.other">For another request, return to the service you contacted.</span> <a href="https://invest.nortivo.no/en/support/" data-brand-destination="invest" data-brand-path="/support/" data-i18n="ticketHelp.invest">Invest support and development requests</a> · <a href="https://korvnt.no/en/#track" data-ticket-korvnt-return data-brand-destination="security" data-brand-path="/" data-i18n="ticketHelp.korvnt">KORVNT enquiries</a></p>
 </aside>
 </div>
 </main>

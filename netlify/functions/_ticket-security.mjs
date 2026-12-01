@@ -119,6 +119,19 @@ export function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+// A submission ID names a command, never a ticket-access credential. Scope the
+// database key to its owner and this service; do not store the browser ID itself.
+export function ticketSubmission(submissionId, { name, email, subject, message }) {
+  if (typeof submissionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionId)) return null;
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (!secret || Buffer.byteLength(secret) < 32) throw new Error('Support is not configured.');
+  const digest = value => crypto.createHmac('sha256', secret).update(value).digest('hex');
+  return {
+    key: digest(JSON.stringify(['nortivo:legacy-ticket:command:v1', email, submissionId.toLowerCase()])),
+    fingerprint: digest(JSON.stringify(['nortivo:legacy-ticket:payload:v1', name, email, subject, message])),
+  };
+}
+
 export function validTicket(value) {
   return /^NT-\d{4}-[A-Z0-9]{6}$/.test(value);
 }

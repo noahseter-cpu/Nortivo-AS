@@ -1,6 +1,6 @@
 import { clean, escapeHtml, json, parseBody, sendEmail, supabase, ticketNumber, validEmail } from './_utils.mjs';
 import { errorResponse, language } from './_support-language.mjs';
-import { normalizeEmail, normalizeTicket, sharedRateLimit, sameOrigin, siteOrigin, ticketSession } from './_ticket-security.mjs';
+import { normalizeEmail, normalizeTicket, sharedRateLimit, sameOrigin, siteOrigin, ticketSession, ticketSubmission } from './_ticket-security.mjs';
 
 export async function handler(event) {
   let locale = language(event.queryStringParameters?.language);
@@ -30,19 +30,31 @@ async function createTicket(event, body, locale) {
   if (!name || !validEmail(email) || subject.length < 3 || message.length < 10) {
     return errorResponse(400, 'INVALID_FIELDS', locale);
   }
+  const submission = ticketSubmission(body.submissionId, {name, email, subject, message});
+  if (!submission) return errorResponse(400, 'INVALID_FIELDS', locale);
   if (!await sharedRateLimit(event, 'ticket-create', { email, ipLimit: 6, emailLimit: 3, windowMs: 60 * 60 * 1000 })) {
     return errorResponse(429, 'TOO_MANY_REQUESTS', locale, { 'Retry-After': '3600' });
   }
-  const number = ticketNumber();
-  const rows = await supabase('tickets', {
+  // The unique database key makes the insert atomic across workers and concurrent
+  // retries. This deliberately fails closed if the additive migration is absent.
+  const rows = await supabase('tickets?on_conflict=submission_key', {
     method: 'POST',
-    headers: { Prefer: 'return=representation' },
-    body: JSON.stringify({ ticket_number: number, name, email, subject, message }),
+    headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+    body: JSON.stringify({ ticket_number: ticketNumber(), name, email, subject, message,
+      submission_key: submission.key, submission_fingerprint: submission.fingerprint }),
   });
   const ticket = rows?.[0];
-  if (!ticket) throw new Error('The ticket could not be created.');
+  if (!ticket) {
+    const params = new URLSearchParams({select:'ticket_number,submission_fingerprint,confirmation_sent', submission_key:`eq.${submission.key}`, email:`eq.${email}`, limit:'1'});
+    const previous = (await supabase(`tickets?${params}`))?.[0];
+    if (!previous) throw new Error('The ticket could not be created.');
+    if (previous.submission_fingerprint !== submission.fingerprint) return errorResponse(409, 'SUBMISSION_CONFLICT', locale);
+    // No conversation access is granted and no delivery is repeated on a replay.
+    return json(201, {ticket:{ticket_number:previous.ticket_number,status:'open'}, confirmationSent:previous.confirmation_sent ?? null});
+  }
 
-  const supportUrl = `${siteOrigin(event)}/support/`;
+  const number = ticket.ticket_number;
+  const supportUrl = `${siteOrigin(event)}/${locale}/support/#find`;
   const text = locale === 'nb'
     ? `Hei ${name},\n\nVi har mottatt supportsaken ${number}: ${subject}.\n\nTa vare på saksnummeret. Du kan be om en bekreftelseslenke for å åpne saken på ${supportUrl}\n\nNortivo Support`
     : `Hi ${name},\n\nWe received your support ticket ${number}: ${subject}.\n\nKeep this number. You can request a verification link to open the ticket at ${supportUrl}\n\nNortivo Support`;
@@ -61,8 +73,14 @@ async function createTicket(event, body, locale) {
     html: `<p><strong>${escapeHtml(number)}</strong> · ${escapeHtml(name)} (${escapeHtml(email)})</p><p><strong>${escapeHtml(subject)}</strong></p><p>${escapeHtml(message).replace(/\n/g, '<br>')}</p><p><a href="${escapeHtml(siteOrigin(event))}/admin/">${locale === 'nb' ? 'Åpne administrasjon' : 'Open admin panel'}</a></p>`,
   }).catch(() => console.error('Admin notification email failed.')) : Promise.resolve();
   const [confirmationSent] = await Promise.all([confirmation, notification]);
+  let recordedConfirmation = null;
+  try {
+    const params = new URLSearchParams({submission_key:`eq.${submission.key}`, email:`eq.${email}`});
+    await supabase(`tickets?${params}`, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({confirmation_sent:confirmationSent})});
+    recordedConfirmation = confirmationSent;
+  } catch { console.error('Ticket delivery status could not be recorded.'); }
   // Creating a ticket never grants access to its private conversation.
-  return json(201, { ticket: { ticket_number: ticket.ticket_number, status: ticket.status }, confirmationSent });
+  return json(201, { ticket: { ticket_number: number, status: 'open' }, confirmationSent: recordedConfirmation });
 }
 
 async function findTicket(event, locale) {

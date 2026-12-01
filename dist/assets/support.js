@@ -14,7 +14,7 @@
     "support.nav": "Support",
     "support.menu": "Meny",
     "support.heading": "Hva kan vi hjelpe deg med?",
-    "support.lead": "Få hjelp med et Nortivo-produkt eller et prosjekt. Fortell oss hva du trenger, så svarer vi på e-post.",
+    "support.lead": "Opprett eller finn en Nortivo-supportsak fra e-post. Vi svarer på e-post. For en Invest-samtale, utviklingsforespørsel eller KORVNT-henvendelse, gå tilbake til den tjenesten.",
     "support.step1Title": "Send inn saken",
     "support.step1": "Ta med produktnavnet og hva du trenger hjelp med.",
     "support.step2Title": "Ta vare på saksnummeret",
@@ -24,9 +24,9 @@
     "support.privacy": "Ikke ta med passord, betalingsopplysninger eller andre sensitive opplysninger.",
     "support.portal": "Nortivo supportportal",
     "support.options": "Supportalternativer",
-    "support.newTab": "Ny sak",
-    "support.lookupTab": "Finn sak",
-    "support.createHeading": "Opprett en supportsak",
+    "support.newTab": "Ny e-postsak",
+    "support.lookupTab": "Finn e-postsak",
+    "support.createHeading": "Opprett en supportsak på e-post",
     "support.required": "Alle feltene må fylles ut.",
     "support.name": "Navn",
     "support.email": "E-post",
@@ -40,8 +40,8 @@
     "support.received": "Saken er mottatt",
     "support.receivedBody": "Ta vare på saksnummeret. Bruk det sammen med e-postadressen din for å få en sikker lenke til saken.",
     "support.follow": "Finn denne saken",
-    "support.findHeading": "Finn saken din",
-    "support.findIntro": "Skriv inn saksnummeret og e-postadressen du brukte. Vi sender en sikker lenke på e-post, slik at bare du kan åpne saken.",
+    "support.findHeading": "Finn en supportsak fra e-post",
+    "support.findIntro": "Bruk NT-saksnummeret og e-postadressen fra henvendelsen. Vi sender en sikker lenke på e-post. Invest-prosjektreferanser og KORVNT-henvendelser har egne returveier.",
     "support.ticketNumber": "Saksnummer",
     "support.sendLink": "Send meg en sikker lenke",
     "support.replies": "Svar fra Nortivo",
@@ -71,7 +71,9 @@
     "support.noReplies": "Ingen svar ennå. Vi sender svaret til e-postadressen du oppga.",
     "support.createdDeliveryWarning": "Saken er lagret, men bekreftelsen på e-post kunne ikke sendes. Ta vare på saksnummeret.",
     "meta.support.title": "Support — Nortivo",
-    "meta.support.description": "Få hjelp fra Nortivo. Opprett en supportsak eller følg en eksisterende sak med sikker tilgang."
+    "meta.support.description": "Få hjelp fra Nortivo. Opprett en supportsak eller følg en eksisterende sak med sikker tilgang.",
+    "support.controllerLoading": "E-postskjemaene lastes. Hvis du fortsatt ikke kan sende, ta en kopi av meldingen og",
+    "support.reloadForm": "last siden på nytt"
   },
   "en": {
     "support.title": "Support — Nortivo",
@@ -82,7 +84,7 @@
     "support.nav": "Support",
     "support.menu": "Menu",
     "support.heading": "How can we help?",
-    "support.lead": "Get help with a Nortivo product or a project. Tell us what you need, and we’ll reply by email.",
+    "support.lead": "Create or find a Nortivo email support ticket. We reply by email. For an Invest conversation, development request or KORVNT enquiry, return to that service.",
     "support.step1Title": "Send your request",
     "support.step1": "Include the product and what you need help with.",
     "support.step2Title": "Keep your ticket number",
@@ -92,9 +94,9 @@
     "support.privacy": "Please leave out passwords, payment details and other sensitive information.",
     "support.portal": "Nortivo support portal",
     "support.options": "Support options",
-    "support.newTab": "New ticket",
-    "support.lookupTab": "Find ticket",
-    "support.createHeading": "Create a support ticket",
+    "support.newTab": "New email ticket",
+    "support.lookupTab": "Find email ticket",
+    "support.createHeading": "Create an email support ticket",
     "support.required": "All fields are required.",
     "support.name": "Name",
     "support.email": "Email",
@@ -108,8 +110,8 @@
     "support.received": "Ticket received",
     "support.receivedBody": "Save your ticket number. You can use it with your email address to request a secure link to your ticket.",
     "support.follow": "Find this ticket",
-    "support.findHeading": "Find your ticket",
-    "support.findIntro": "Enter your ticket number and the email address you used. We’ll email a secure link so only you can open it.",
+    "support.findHeading": "Find an email support ticket",
+    "support.findIntro": "Use your NT ticket number and the email address from your enquiry. We’ll email a secure link. Invest project references and KORVNT enquiries use their own return routes.",
     "support.ticketNumber": "Ticket number",
     "support.sendLink": "Email me a secure link",
     "support.replies": "Replies from Nortivo",
@@ -139,10 +141,13 @@
     "support.noReplies": "No replies yet. We’ll send our reply to the email address you provided.",
     "support.createdDeliveryWarning": "Your ticket is saved, but the confirmation email could not be sent. Keep your ticket number.",
     "meta.support.title": "Support — Nortivo",
-    "meta.support.description": "Get help from Nortivo. Create a support ticket or securely follow an existing request."
+    "meta.support.description": "Get help from Nortivo. Create a support ticket or securely follow an existing request.",
+    "support.controllerLoading": "The email-ticket forms are loading. If sending stays unavailable, keep a copy of your message and",
+    "support.reloadForm": "reload this page"
   }
 };
   const site = window.Nortivo;
+  if (!site?.register || !window.crypto?.randomUUID) return;
   site.register(copy);
   const t = key => site.translate("support." + key);
   const el = id => document.getElementById(id);
@@ -150,7 +155,9 @@
   let currentTicket = null;
   let createdEmail = "";
   let creationBusy = false;
+  let submission = null;
   let lookupBusy = false;
+  const submissionSignature = payload => JSON.stringify([payload.name.trim(),payload.email.trim().toLowerCase(),payload.subject.trim(),payload.message.trim(),payload.company]);
   const formatDate = value => new Intl.DateTimeFormat(site.getLanguage() === "nb" ? "nb-NO" : "en-GB", {dateStyle:"medium", timeStyle:"short", timeZone:"Europe/Oslo"}).format(new Date(value));
   function textState(node, key, tone = "") {
     node.className = "message" + (tone ? " " + tone : "");
@@ -211,7 +218,7 @@
     try {
       const response = await fetch("/.netlify/functions/" + path, {
         credentials: "same-origin", cache: "no-store", signal: controller.signal,
-        ...(body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({...body, language:site.getLanguage()})} : {})
+        ...(body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({language:site.getLanguage(), ...body})} : {})
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw Object.assign(new Error("Request failed"), {status:response.status, code:data.code});
@@ -271,13 +278,18 @@
     textState(el("form-message"), "sending");
     try {
       const payload = Object.fromEntries(new FormData(form));
-      const data = await request("tickets", payload);
+      const signature = submissionSignature(payload);
+      if (!submission || submission.signature !== signature) submission = {signature,payload:{...payload,submissionId:window.crypto.randomUUID(),language:site.getLanguage()}};
+      const data = await request("tickets", submission.payload);
       if (!data.ticket?.ticket_number) throw new Error("Invalid response");
       createdEmail = payload.email.trim();
       el("created-number").textContent = data.ticket.ticket_number;
       el("created-ticket").hidden = false;
       textState(el("form-message"), data.confirmationSent === false ? "createdDeliveryWarning" : "created", "success");
-      form.reset();
+      // Fields remain editable during delivery. Do not erase the next draft when
+      // the receipt for an earlier command arrives.
+      if (submissionSignature(Object.fromEntries(new FormData(form))) === signature) form.reset();
+      submission = null;
       if (!el("new-panel").hidden) el("created-ticket").focus();
     } catch (error) {
       textState(el("form-message"), errorKey(error), "error");
@@ -350,6 +362,8 @@
   document.addEventListener("nortivo:language", () => { document.title = t("title"); renderTicket(); });
   site.applyTranslations();
   document.title = t("title");
+  for (const id of ['ticket-form','lookup-form']) el(id).querySelector('[type="submit"]').disabled = false;
+  el('support-controller-note').hidden = true;
   if (!accessToken && location.hash === '#find') {
     showPanel('lookup');
     try {

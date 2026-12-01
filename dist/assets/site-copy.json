@@ -729,7 +729,7 @@
     "platform.enlarge": "Forstørr forhåndsvisningen av handelsplattformen",
     "platform.previewTitle": "Nortivo Trading Platform – forhåndsvisning",
     "platform.close": "Lukk forhåndsvisning",
-    "platform.previewHint": "Bla i forhåndsvisningen for å undersøke grensesnittet. Plattformlenken åpner den fungerende appen.",
+    "platform.previewHint": "Statisk forhåndsvisning med fiktive eksempeldata. Full størrelse lar deg rulle inne i bildet; bruk piltastene for å undersøke det. Escape lukker forhåndsvisningen.",
     "platform.featureMarkets": "Markeder i sammenheng",
     "platform.featureMarketsText": "Undersøk kurslys, volum og indikatorer sammen med instrumentinformasjon og nyheter med tydelige kilder.",
     "platform.featureRules": "Regler du kan undersøke",
@@ -779,7 +779,9 @@
     "aboutRefine.korvntLink": "Bli kjent med KORVNT",
     "aboutRefine.footerExplore": "Utforsk",
     "aboutRefine.footerContact": "Kontakt",
-    "aboutRefine.footerCompany": "Selskapet"
+    "aboutRefine.footerCompany": "Selskapet",
+    "platform.fullSize": "Full størrelse",
+    "platform.previewRegion": "Forhåndsvisning av terminalen"
   },
   "en": {
     "nav.home": "Home",
@@ -1511,7 +1513,7 @@
     "platform.enlarge": "Enlarge the trading platform preview",
     "platform.previewTitle": "Nortivo Trading Platform preview",
     "platform.close": "Close preview",
-    "platform.previewHint": "Scroll within the preview to inspect the interface. The platform link opens the working application.",
+    "platform.previewHint": "Static preview with fictional sample data. Full size enables panning inside the image; use arrow keys to inspect it. Escape closes the preview.",
     "platform.featureMarkets": "Markets in context",
     "platform.featureMarketsText": "Inspect candles, volume and indicators alongside instrument context and clearly sourced news.",
     "platform.featureRules": "Rules you can inspect",
@@ -1561,6 +1563,8 @@
     "aboutRefine.korvntLink": "Meet KORVNT",
     "aboutRefine.footerExplore": "Explore",
     "aboutRefine.footerContact": "Contact",
-    "aboutRefine.footerCompany": "Company"
+    "aboutRefine.footerCompany": "Company",
+    "platform.fullSize": "Full size",
+    "platform.previewRegion": "Terminal preview image"
   }
 }

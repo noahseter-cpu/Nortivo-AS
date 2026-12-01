@@ -44,27 +44,28 @@
       <div class="support-intro">
         <div class="wrap">
           <h1 data-i18n="support.heading">Hva kan vi hjelpe deg med?</h1>
-          <p class="portal-lead" data-i18n="publicMaster.supportLead">Velg hvordan du vil få hjelp med en konto, et produkt eller et prosjekt hos Nortivo.</p>
+          <p class="portal-lead" data-i18n="publicMaster.supportLead">Finn samtalen eller henvendelsen i tjenesten der du startet den.</p>
         </div>
       </div>
       <section class="nt-wrap company-invest-support" aria-labelledby="invest-conversation-title">
-        <h2 id="invest-conversation-title" data-i18n="publicMaster.conversation">Samtaler i Nortivo Invest</h2>
-        <p data-i18n="publicMaster.conversationText">Start eller fortsett en samtale om plattformen eller et skreddersydd prosjekt. Invest lagrer meldingene dine og svarene fra operatøren i samme samtale.</p>
-        <a class="button primary" href="https://invest.nortivo.no/nb/support/" data-brand-destination="invest" data-brand-path="/support/" data-i18n="publicMaster.openChat">Åpne kundestøtte i Invest</a>
-        <p data-i18n="publicMaster.emailTickets">Bruk skjemaene nedenfor hvis du har en supportsak på e-post eller vil opprette en.</p>
+        <h2 id="invest-conversation-title" data-i18n="publicMaster.conversation">Fortsett en Invest-samtale</h2>
+        <p data-i18n="publicMaster.conversationText">Åpne en Invest-samtale for å se meldinger og svar. Utviklingsforespørsler bruker en egen prosjektreferanse og privat sporingsnøkkel.</p>
+        <a class="button primary" href="https://invest.nortivo.no/nb/support/" data-brand-destination="invest" data-brand-path="/support/" data-i18n="publicMaster.openChat">Fortsett en Invest-samtale</a>
+        <p data-i18n="publicMaster.emailTickets">Bruk skjemaene nedenfor for å opprette eller finne en Nortivo-supportsak fra e-post. Du trenger NT-nummeret og den opprinnelige e-postadressen for å komme tilbake.</p>
         <p data-local-support-note hidden data-i18n="publicMaster.localEmail">Sending av e-post er slått av i denne lokale forhåndsvisningen.</p>
       </section>
+      <div class="wrap"><p class="support-note" id="support-controller-note"><span data-i18n="support.controllerLoading">E-postskjemaene lastes. Hvis du fortsatt ikke kan sende, ta en kopi av meldingen og</span> <a href="/nb/support/" data-i18n="support.reloadForm">last siden på nytt</a>.</p></div>
       <div class="wrap support-center-grid">
         <section class="portal-card support-workspace" aria-label="Nortivo supportportal" data-i18n-aria="support.portal">
         <div class="tabs" role="tablist" aria-label="Supportalternativer" data-i18n-aria="support.options">
-<button class="tab active" id="new-tab" type="button" role="tab" aria-controls="new-panel" aria-selected="true" tabindex="0" data-i18n="support.newTab">Ny sak</button>
-<button class="tab" id="lookup-tab" type="button" role="tab" aria-controls="lookup-panel" aria-selected="false" tabindex="-1" data-i18n="support.lookupTab">Finn sak</button>
+<button class="tab active" id="new-tab" type="button" role="tab" aria-controls="new-panel" aria-selected="true" tabindex="0" data-i18n="support.newTab">Ny e-postsak</button>
+<button class="tab" id="lookup-tab" type="button" role="tab" aria-controls="lookup-panel" aria-selected="false" tabindex="-1" data-i18n="support.lookupTab">Finn e-postsak</button>
 </div>
         <div class="portal-card-body">
           <div class="panel" id="new-panel" role="tabpanel" aria-labelledby="new-tab" tabindex="0">
-            <h2 data-i18n="support.createHeading">Opprett en supportsak</h2>
+            <h2 data-i18n="support.createHeading">Opprett en supportsak på e-post</h2>
 <p class="panel-intro" data-i18n="support.required">Alle feltene må fylles ut.</p>
-            <p class="support-note" data-i18n="support.privacy">Ikke ta med passord, betalingsopplysninger eller andre sensitive opplysninger.</p>
+            <p class="support-note"><span data-i18n="support.privacy">Ikke ta med passord, betalingsopplysninger eller andre sensitive opplysninger.</span> <a href="/nb/privacy/" data-i18n="market.privacy">Personvern</a></p>
             <form id="ticket-form" method="post" novalidate>
 <div class="form-grid">
               <div class="field">
@@ -99,7 +100,7 @@
 </div>
             </div>
 <div class="form-actions">
-<button class="button" type="submit" data-i18n="support.send">Send sak</button>
+<button class="button" type="submit" data-i18n="support.send" disabled>Send sak</button>
 </div>
 <p class="message" id="form-message" role="status" aria-live="polite" aria-atomic="true">
 </p>
@@ -116,8 +117,8 @@
 </section>
           </div>
           <div class="panel" id="lookup-panel" role="tabpanel" aria-labelledby="lookup-tab" tabindex="0" hidden>
-            <h2 data-i18n="support.findHeading">Finn saken din</h2>
-<p class="panel-intro" data-i18n="support.findIntro">Skriv inn saksnummeret og e-postadressen du brukte. Vi sender en sikker lenke på e-post, slik at bare du kan åpne saken.</p>
+            <h2 id="find" data-i18n="support.findHeading">Finn en supportsak fra e-post</h2>
+<p class="panel-intro" data-i18n="support.findIntro">Bruk NT-saksnummeret og e-postadressen fra henvendelsen. Vi sender en sikker lenke på e-post. Invest-prosjektreferanser og KORVNT-henvendelser har egne returveier.</p>
             <form id="lookup-form" method="post" novalidate>
 <div class="form-grid">
               <div class="field full">
@@ -134,7 +135,7 @@
 </div>
             </div>
 <div class="form-actions">
-<button class="button" type="submit" data-i18n="support.sendLink">Send meg en sikker lenke</button>
+<button class="button" type="submit" data-i18n="support.sendLink" disabled>Send meg en sikker lenke</button>
 </div>
 <p class="message" id="lookup-message" role="status" aria-live="polite" aria-atomic="true">
 </p>

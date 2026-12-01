@@ -18,7 +18,9 @@ const display=(key,val)=>options[key]?.[val]||val||'—';
 export function briefField(field, value) {
   return {label:labels[field] || field, answer:display(field,value)};
 }
-const unset=value=>!value||value==='undecided'||['undecided','uavklart'].includes(String(value).toLowerCase());
+// Text answers are never inferred to be generated from their spelling. Older
+// drafts have no provenance, so their exact answers remain user-owned text.
+const unset=(key,value,generated={})=>!value||generated[key]==='undecided'||Boolean(options[key]&&value==='undecided');
 const blanks=()=>({kind:'',goal:'',existing:'',analysis:'undecided',rules:'undecided',execution:'undecided',name:'',email:'',deliverable:'',budget:'',timeframe:'',market:'',components:'',integration:'',safeguards:''});
 
 function draftBook(record) {
@@ -27,26 +29,30 @@ function draftBook(record) {
   return {version:2,activeKind,drafts:record?{[activeKind]:record}:{}};
 }
 function hasWork(draft){
-  return Boolean(draft && (draft.receipt || draft.locked || draft.step || Object.entries(draft.data||{}).some(([k,v])=>!['kind','email'].includes(k) && !unset(v))));
+  return Boolean(draft && (draft.receipt || draft.locked || draft.step || Object.entries(draft.data||{}).some(([k,v])=>!['kind','email'].includes(k) && !unset(k,v,draft.generated))));
 }
 
 export function mountIntake(home,summary) {
   const specification=Boolean(home.closest('.iv-spec'));
   const root=el('div',null,'nwf-card nwf-intake');home.append(root);
   const notice=el('p',null,'nwf-status');notice.setAttribute('role','status');
+  const openingStatus=el('p');openingStatus.setAttribute('role','status');
+  const delayedText=()=>l('Opening is taking longer than usual. Your saved draft is kept; waiting for a connection.','Åpningen tar lengre tid enn vanlig. Det lagrede utkastet er beholdt; venter på tilkobling.');
   let data=blanks(),step=0,furthest=0,receipt=null,requestId=null,locked=null,busy=false,trackOpen=false,ready=false;
+  let generated={},initialization=null,initializationState='opening';
   let book=draftBook(null),slot='general',entryChoice=null,persisted=false,storageNote=null,availableThread='',threadLabel='',chosenThread='',syncChoice=null;
   let trackOnEntry=specification && globalThis.location?.hash==='#track';
   const key=()=>session.scope+'.intake';
   const storageText=()=>persisted?l('Draft saved in this browser tab.','Utkastet er lagret i denne nettleserfanen.'):l('Tab storage is unavailable. Your draft lasts only while this page stays open.','Fanen kan ikke lagre utkastet. Det beholdes bare så lenge denne siden er åpen.');
   function stash(){
     if(!ready||!session)return;
-    book.drafts[slot]={data:{...data},step,furthest,receipt,requestId,locked};
+    book.drafts[slot]={data:{...data},generated:{...generated},step,furthest,receipt,requestId,locked};
     book.activeKind=slot;persisted=saved.set(key(),book);
     if(storageNote)storageNote.textContent=storageText();
   }
   function restore(to, draft=book.drafts[to]||{}){
     slot=to;data={...blanks(),...draft.data};
+    generated=Object.fromEntries(Object.entries(draft.generated||{}).filter(([key,value])=>max[key]&&value==='undecided'));
     if(kinds[to])data.kind=to;
     step=draft.step||0;furthest=draft.furthest||0;receipt=draft.receipt||null;
     requestId=draft.requestId||crypto.randomUUID();locked=draft.locked||null;chosenThread='';
@@ -54,14 +60,14 @@ export function mountIntake(home,summary) {
   }
   function identityChanged(){
     ready=false;trackOpen=false;entryChoice=null;notice.textContent='';availableThread='';threadLabel='';chosenThread='';syncChoice=null;
-    if(!session){data=blanks();step=0;furthest=0;receipt=null;locked=null;book=draftBook(null);render();return;}
+    if(!session){data=blanks();generated={};step=0;furthest=0;receipt=null;locked=null;book=draftBook(null);initializationState='failed';notice.textContent=l('Your session changed. Reload the page to continue.','Økten din er endret. Last siden på nytt for å fortsette.');render();return;}
     book=draftBook(saved.get(key()));
     const routeKind=home.dataset.service;
     if(kinds[routeKind] && routeKind!==book.activeKind && hasWork(book.drafts[book.activeKind])){
       entryChoice={previous:book.activeKind,wanted:routeKind};
     }
     restore(entryChoice?book.activeKind:kinds[routeKind]?routeKind:book.activeKind);
-    ready=true;
+    ready=true;initializationState='ready';
     if(entryChoice || (!receipt&&!locked))stash();
     if(trackOnEntry){trackOnEntry=false;track();}else render();
   }
@@ -76,7 +82,7 @@ export function mountIntake(home,summary) {
     trackOpen=false;stash();
     if(home.dataset.service)syncViewPath(to);
     render();
-    root.querySelector('input[name=kind]:checked')?.focus();
+    focusView(root.querySelector('input[name=kind]:checked'));
   }
   function briefName(k){return kinds[k]||l('General request','Generell forespørsel');}
   function briefPath(k,locale=document.documentElement.lang){
@@ -99,7 +105,7 @@ export function mountIntake(home,summary) {
       book.activeKind=k;persisted=saved.set(key(),book);
       if(persisted)return; // Follow the real service URL, preserving Back and language switching.
     }
-    event.preventDefault();entryChoice=null;restore(k);stash();syncViewPath(k);render();root.querySelector('h3')?.focus();
+    event.preventDefault();entryChoice=null;restore(k);stash();syncViewPath(k);render();focusView();
   }
   function chooseEntry(){
     const {previous,wanted}=entryChoice;
@@ -107,7 +113,7 @@ export function mountIntake(home,summary) {
     const info=el('p',l('This link is for ','Denne inngangen gjelder ')+briefName(wanted)+l('. You already have a brief for ','. Du har allerede et utkast for ')+briefName(previous)+'.');
     const requested=hasWork(book.drafts[wanted])?l('Continue ','Fortsett med '):l('Start a separate brief for ','Start et eget utkast for ');
     const wantedAction=button(requested+briefName(wanted),()=>{
-      entryChoice=null;restore(wanted);stash();render();root.querySelector('h3')?.focus();
+      entryChoice=null;restore(wanted);stash();render();focusView();
     },'nwf-primary');
     const previousLink=el('a',l('Continue ','Fortsett med ')+briefName(previous),'nwf-link');
     previousLink.href=briefPath(previous);previousLink.addEventListener('click',event=>openStored(previous,event));
@@ -133,6 +139,17 @@ export function mountIntake(home,summary) {
     availableThread=next;threadLabel=next?(label || (Array.isArray(requests)?requests.join(', '):'')):'';syncChoice?.();
   });
   onIdentityChange(identityChanged);
+  function answer(key){return generated[key]==='undecided'?undecided:display(key,data[key]);}
+  function unresolved(key){return unset(key,data[key],generated);}
+  function focusView(destination=root.querySelector?.('h3')){
+    if(!destination)return;
+    if(destination===root.querySelector?.('h3'))destination.tabIndex=-1;
+    destination.focus?.({preventScroll:true});
+    const top=destination.getBoundingClientRect?.().top;
+    const header=document.querySelector?.('.iv-header');
+    const offset=Math.max(0,header?.getBoundingClientRect().bottom||0)+16;
+    if(Number.isFinite(top))globalThis.scrollBy?.({top:top-offset,left:0,behavior:'instant'});
+  }
   function updateSummary(){
     if(!summary)return;
     summary.replaceChildren();
@@ -154,22 +171,22 @@ export function mountIntake(home,summary) {
         data.kind==='engine'?['components',l('Components','Komponenter')]:['market',l('Market / exchange','Marked / børs')]
       ];
       for(const [field,label] of fields){
-        const answer=unset(data[field])?l('To be clarified','Må avklares'):display(field,data[field]);
-        const pair=el('div');pair.append(el('dt',label),el('dd',answer));table.append(pair);
+        const value=unresolved(field)?l('To be clarified','Må avklares'):answer(field);
+        const pair=el('div');pair.append(el('dt',label),el('dd',value));table.append(pair);
       }
       summary.append(table);
       if(step===3){
-        const unresolved=groups(data).flat().filter(field=>unset(data[field]));
-        if(unresolved.length)summary.append(el('h4',l('Still to clarify','Gjenstår å avklare')),el('p',unresolved.map(field=>labels[field]).join(' · ')));
+        const open=groups(data).flat().filter(unresolved);
+        if(open.length)summary.append(el('h4',l('Still to clarify','Gjenstår å avklare')),el('p',open.map(field=>labels[field]).join(' · ')));
         summary.append(el('p',l('Nortivo will receive this brief for scoping. No order or trading permission is created.','Nortivo mottar beskrivelsen for å avklare omfanget. Innsendingen gir ingen bestilling eller handelstillatelse.'),'iv-brief-note'));
       }
       return;
     }
     summary.append(el('h3',l('Your project brief','Din prosjektbeskrivelse')));
-    const picks=['kind','analysis','rules','execution'].filter(k=>!unset(data[k]));
-    summary.append(el('p',picks.length?picks.map(k=>display(k,data[k])).join(' · '):l('Your choices appear here as you go.','Valgene dine vises her underveis.')));
-    const unresolved=groups(data).flat().filter(k=>unset(data[k]));
-    summary.append(el('h4',l('Still to clarify','Gjenstår å avklare')),el('p',unresolved.length?unresolved.map(k=>labels[k]).join(' · '):l('No open fields.','Alle felt er avklart.')));
+    const picks=['kind','analysis','rules','execution'].filter(k=>!unresolved(k));
+    summary.append(el('p',picks.length?picks.map(answer).join(' · '):l('Your choices appear here as you go.','Valgene dine vises her underveis.')));
+    const open=groups(data).flat().filter(unresolved);
+    summary.append(el('h4',l('Still to clarify','Gjenstår å avklare')),el('p',open.length?open.map(k=>labels[k]).join(' · '):l('No open fields.','Alle felt er avklart.')));
     summary.append(el('h4',l('After submission','Etter innsending')),el('p',l('Nortivo receives your brief for scoping. Return with your reference to read questions and status updates.','Nortivo mottar beskrivelsen for å avklare omfanget. Bruk referansen for å lese spørsmål og statusoppdateringer.')));
     const help=button(l('Ask support','Spør kundestøtte'),()=>{},'nwf-link');help.dataset.nortivoChatLaunch='';summary.append(help);
   }
@@ -178,7 +195,7 @@ export function mountIntake(home,summary) {
     if(next>step && form && !form.reportValidity())return;
     if(next<step && form && !form.checkValidity())furthest=step;
     step=next;furthest=Math.max(furthest,next);notice.textContent='';stash();render();
-    if(focus)root.querySelector('h3')?.focus();
+    if(focus)focusView();
   }
   function edit(key){
     if(key==='kind'&&specification){
@@ -201,23 +218,26 @@ export function mountIntake(home,summary) {
       for(const [v,title] of Object.entries(options[key])){const op=el('option',title);op.value=v;control.append(op);}
     } else if(['goal','existing','safeguards','deliverable'].includes(key)){control=el('textarea');control.rows=key==='goal'?3:2;}
     else {control=el('input');control.type=key==='email'?'email':'text';}
-    control.name=key;control.value=data[key]||'';control.required=true;if(max[key])control.maxLength=max[key];
+    control.name=key;control.value=generated[key]==='undecided'?undecided:data[key]||'';control.required=true;if(max[key])control.maxLength=max[key];
     if(key==='email'){control.autocomplete='email';if(session?.verifiedEmail)control.readOnly=true;}
     if(key==='name')control.autocomplete='name';
     if(key==='goal')control.minLength=8;
-    control.addEventListener('input',()=>{
+    function saveAnswer(systemGenerated=false){
       if(key==='kind'){switchKind(control.value);return;}
-      data[key]=control.value;requestId=crypto.randomUUID();stash();updateSummary();
-    });
+      data[key]=control.value;
+      if(systemGenerated)generated[key]='undecided';else delete generated[key];
+      requestId=crypto.randomUUID();stash();updateSummary();
+    }
+    control.addEventListener('input',()=>saveAnswer());
     if(!options[key]&&!['goal','name','email'].includes(key)){
-      const unsure=button(l('Mark undecided','Marker som uavklart'),()=>{control.value=undecided;control.dispatchEvent(new Event('input'));},'nwf-small');
+      const unsure=button(l('Mark undecided','Marker som uavklart'),()=>{control.value=undecided;saveAnswer(true);control.focus();},'nwf-small');
       const block=el('div',null,'nwf-edit');
       if(specification){
         block.classList.add('nwf-field');
         const line=el('div',null,'nwf-field-toolbar'),label=el('label',labels[key]);
         control.id='nwf-brief-'+key;label.htmlFor=control.id;
         unsure.setAttribute('aria-label',l('Mark undecided','Marker som uavklart')+' · '+labels[key]);
-        line.append(label,unsure);block.append(line,control);
+        line.append(label);block.append(line,control,unsure);
       }else block.append(formField(labels[key],control),unsure);
       return block;
     }
@@ -226,9 +246,10 @@ export function mountIntake(home,summary) {
   function review(form){
     for(const [i,keys] of groups(data).entries()){
       const editLabel=l('Edit ','Rediger ')+steps[i].toLowerCase();
-      const line=el('div',null,'nwf-review-title');line.append(el('h4',steps[i]),button(editLabel,()=>changeStep(i),'nwf-link'));form.append(line);
+      const section=el('section',null,'nwf-review-section');
+      const line=el('div',null,'nwf-review-title');line.append(el('h4',steps[i]),button(editLabel,()=>changeStep(i),'nwf-link'));section.append(line);
       const dl=el('dl',null,'nwf-review');
-      for(const k of keys){dl.append(el('dt',labels[k]),el('dd',display(k,data[k])));}form.append(dl);
+      for(const k of keys){dl.append(el('dt',labels[k]),el('dd',answer(k)));}section.append(dl);form.append(section);
     }
     const linkCheck=el('input');linkCheck.type='checkbox';linkCheck.name='linkConversation';linkCheck.id='nwf-link-conversation';
     const linkLabel=el('label',l('Use my open support conversation for this request','Bruk min åpne støttesamtale til denne forespørselen'));linkLabel.htmlFor=linkCheck.id;
@@ -261,11 +282,11 @@ export function mountIntake(home,summary) {
       stash();
     }
     const scope=session.scope;
-    render();notice.textContent=l('Submitting…','Sender …');
+    render();focusView();notice.textContent=l('Submitting…','Sender …');
     try {
       const res=await api('request',locked);
       if(scope!==session?.scope)return;
-      receipt=res;locked=null;data=blanks();step=0;furthest=0;chosenThread='';stash();
+      receipt=res;locked=null;data=blanks();generated={};step=0;furthest=0;chosenThread='';stash();
       document.dispatchEvent(new CustomEvent('nortivo:workflow-thread',{detail:res.threadId}));
       notice.textContent=l('Submission confirmed.','Innsendingen er bekreftet.');
     } catch(error){
@@ -276,17 +297,21 @@ export function mountIntake(home,summary) {
       if(capacity)notice.textContent=l('The conversation limit was reached. Choose an available open conversation or contact support. Your answers are kept.','Samtalegrensen er nådd. Velg en tilgjengelig åpen samtale eller kontakt kundestøtte. Svarene dine er beholdt.');
       else if(rejectedLink)notice.textContent=l('That conversation is no longer available for this request. Review your conversation choice and submit again.','Samtalen er ikke lenger tilgjengelig for forespørselen. Se over valget og send inn på nytt.');
       else notice.textContent=errorText(error);
-    } finally{busy=false;render();}
+    } finally{
+      const recoverFocus=scope===session?.scope&&root.contains?.(document.activeElement);
+      busy=false;render();if(recoverFocus)focusView();
+    }
   }
   function track(reference='',savedProof=''){
-    trackOpen=true;syncViewPath();root.replaceChildren();updateSummary();
-    const title=el('h3',l('Track a project request','Spor en prosjektforespørsel'));root.append(title);
+    trackOpen=true;syncViewPath();root.replaceChildren();root.dataset.initialization='ready';root.setAttribute('aria-busy','false');updateSummary();
+    const title=el('h3',l('Track a development request','Spor en utviklingsforespørsel'));title.tabIndex=-1;root.append(title);
+    root.append(el('p',l('Use the project reference from your Nortivo Invest receipt. In a different browser, also enter its private tracking key. Email support tickets and KORVNT enquiries have their own return routes.','Bruk prosjektreferansen fra kvitteringen hos Nortivo Invest. I en annen nettleser trenger du også den private sporingsnøkkelen. E-postsaker og KORVNT-forespørsler har egne veier tilbake.'),'nwf-track-help'));
     const form=el('form'), ref=el('input'), secret=el('input'), result=el('div',null,'nwf-track-result');
     ref.name='reference';ref.maxLength=19;ref.required=true;ref.value=reference;ref.autocomplete='off';
     secret.name='trackingProof';secret.type='password';secret.maxLength=43;secret.autocomplete='off';
     form.append(formField(l('Project reference','Prosjektreferanse'),ref),formField(l('Private tracking key (optional on the original browser or account)','Privat sporingsnøkkel (valgfri i opprinnelig nettleser eller konto)'),secret));
     const look=el('button',l('Check status','Sjekk status'),'nwf-primary');look.type='submit';
-    form.append(look);root.append(form,result,button(l('Back to project request','Tilbake til prosjektforespørselen'),()=>{trackOpen=false;syncViewPath();render();},'nwf-link'));
+    form.append(look);root.append(form,result,button(l('Back to project request','Tilbake til prosjektforespørselen'),()=>{trackOpen=false;syncViewPath();render();focusView();},'nwf-link'));
     result.setAttribute('role','status');
     form.onsubmit=async e=>{e.preventDefault();look.disabled=true;
       try {
@@ -298,12 +323,16 @@ export function mountIntake(home,summary) {
         if(res.threadId){const h=button(l('Open linked conversation','Åpne tilknyttet samtale'),()=>document.dispatchEvent(new CustomEvent('nortivo:workflow-thread',{detail:res.threadId})),'nwf-link');h.dataset.nortivoChatLaunch='';result.append(h);}
       }catch(err){result.textContent=errorText(err);}finally{look.disabled=false;}
     };
+    focusView(title);
   }
   function render(){
     if(trackOpen)return;
-    root.replaceChildren();storageNote=null;syncChoice=null;updateSummary();
+    root.replaceChildren();storageNote=null;syncChoice=null;root.dataset.initialization=ready?'ready':initializationState;root.setAttribute('aria-busy',String(!ready&&initializationState!=='failed'));updateSummary();
     if(!ready){
-      root.append(el('p',l('Opening project workspace…','Åpner prosjektområdet …')),notice,button(l('Retry','Prøv igjen'),()=>init(),'nwf-link'));return;
+      openingStatus.textContent=initializationState==='failed'?l('Could not open the project workspace.','Kunne ikke åpne prosjektområdet.'):initializationState==='delayed'?delayedText():l('Opening project workspace…','Åpner prosjektområdet …');
+      root.append(openingStatus,notice);
+      if(initializationState==='failed')root.append(button(l('Retry','Prøv igjen'),()=>init(true),'nwf-link'));
+      return;
     }
     if(entryChoice){chooseEntry();return;}
     if(receipt){
@@ -321,7 +350,7 @@ export function mountIntake(home,summary) {
         root.append(formField(l('Private tracking key. Save it with your reference.','Privat sporingsnøkkel. Lagre den sammen med referansen.'),proof),toggle);
       }
       root.append(el('p',stateLabel(receipt.state)+' · '+when(receipt.createdAt)),button(l('Track this request','Spor forespørselen'),()=>track(receipt.ref,receipt.proof),'nwf-primary'),
-        button(l('Start another brief','Start en ny beskrivelse'),()=>{restore(slot,{});stash();render();},'nwf-link'),notice);return;
+        button(l('Start another brief','Start en ny beskrivelse'),()=>{restore(slot,{});stash();render();focusView();},'nwf-link'),notice);return;
     }
     if(locked){
       root.append(el('h3',l('Confirm project submission','Bekreft innsending')),el('p',l('The saved brief is ready to check with the original submission reference.','Den lagrede beskrivelsen kan sjekkes med samme innsendingsreferanse.')));
@@ -363,21 +392,44 @@ export function mountIntake(home,summary) {
     form.onsubmit=event=>{event.preventDefault();if(step<3)changeStep(step+1);else void submit();};
     stage.append(form,notice);
     storageNote=el('p',storageText(),'nwf-muted nwf-storage-note');
-    root.append(storageNote,button(l('Track an existing request','Spor en tidligere forespørsel'),()=>track(),'nwf-link'));
+    root.append(storageNote,button(l('Track a development request','Spor en utviklingsforespørsel'),()=>track(),'nwf-link'));
   }
   document.addEventListener('click',async e=>{
     const trigger=e.target.closest('[data-nortivo-service], [data-nortivo-track]');if(!trigger)return;
+    if(trigger.hasAttribute('data-nortivo-track'))e.preventDefault();
     try{
       await connect();
-      if(trigger.hasAttribute('data-nortivo-track')){e.preventDefault();track();home.scrollIntoView();return;}
+      if(trigger.hasAttribute('data-nortivo-track')){track();return;}
       const kind=trigger.dataset.nortivoService;if(!kinds[kind]||locked||receipt)return;
-      switchKind(kind);home.scrollIntoView();
+      switchKind(kind);
     }catch(err){notice.textContent=errorText(err);}
   });
   globalThis.addEventListener?.('hashchange',()=>{
     if(!specification || globalThis.location.hash!=='#track')return;
     if(ready)track();else trackOnEntry=true;
   });
-  async function init(){try{await connect();if(session&&!ready)identityChanged();}catch(error){notice.textContent=errorText(error);render();}}
+  function init(recoverFocus=false){
+    if(initialization||ready)return initialization;
+    initializationState='opening';notice.textContent='';render();
+    // A deliberate Retry has replaced its focused button. Keep that position
+    // through recovery, without stealing focus from another task while it waits.
+    if(recoverFocus){openingStatus.tabIndex=-1;focusView(openingStatus);}
+    const delayed=globalThis.setTimeout?.(()=>{
+      if(!ready&&initializationState==='opening'){
+        initializationState='delayed';root.dataset.initialization='delayed';openingStatus.textContent=delayedText();
+      }
+    },6000);
+    initialization=(async()=>{
+      try{
+        await connect();
+        const shouldFocus=recoverFocus&&(root.contains?.(document.activeElement)||document.activeElement===document.body);
+        if(session&&!ready)identityChanged();if(!ready)throw Error('No workflow session');
+        if(shouldFocus)focusView();
+      }
+      catch(error){if(!ready){initializationState='failed';notice.textContent=l('Your saved draft is kept. Check your connection and try again.','Det lagrede utkastet er beholdt. Sjekk tilkoblingen og prøv igjen.');render();}}
+      finally{globalThis.clearTimeout?.(delayed);initialization=null;}
+    })();
+    return initialization;
+  }
   render();void init();
 }

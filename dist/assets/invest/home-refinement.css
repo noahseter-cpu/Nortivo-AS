@@ -215,7 +215,10 @@
   .iv-home .iv-preview figcaption>span{display:block;padding-bottom:7px}
   .iv-home .iv-enlarge{font-size:.81rem}
   .iv-home .iv-preview-dialog{width:96vw;max-width:96vw}
-  .iv-home .iv-dialog-bar{padding-inline:12px;gap:9px}
+  .iv-home .iv-dialog-bar{padding-inline:12px;gap:6px 9px}
+  .iv-home .iv-dialog-image,.iv-home .iv-dialog-image img{max-height:calc(92dvh - 220px)}
+  .iv-home .iv-preview-dialog[data-zoomed="true"] .iv-dialog-image{height:calc(92dvh - 220px)}
+  .iv-home .iv-preview-dialog[data-zoomed="true"] .iv-dialog-image img{max-height:none}
   .iv-home .iv-dialog-bar h2{font-size:.88rem;letter-spacing:-.02em}
   .iv-home .iv-preview-dialog>p{padding-inline:12px}
   .iv-home .iv-section-heading{display:block;padding-bottom:25px}

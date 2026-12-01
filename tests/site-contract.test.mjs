@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -119,6 +120,7 @@ function loadSite({ url = 'https://nortivo.no/', saved = '', country = '', nodes
 function loadContact(fetchImplementation) {
   const form = new Element('form', { id: 'contact-form' });
   const submit = new Element('button', { type: 'submit' });
+  submit.disabled = true;
   submit.append(new Element('span'));
   const feedback = new Element('div', { id: 'contact-feedback' });
   const fields = [
@@ -134,14 +136,14 @@ function loadContact(fetchImplementation) {
   form.elements = Object.fromEntries(fields.map(field => [field.getAttribute('name'), field]));
   form.append(...fields, submit);
   const errorNodes = ['contact-name', 'contact-email', 'contact-message'].map(id => new Element('span', { id: id + '-error' }));
-  const document = documentFixture([form, feedback, ...errorNodes]);
+  const document = documentFixture([form, feedback, new Element('p',{id:'contact-controller-note'}), ...errorNodes]);
   const requests = [];
   let language = 'en';
   const followStorage = new Map();
   const context = {
-    document, console, AbortController, setTimeout, clearTimeout,
+    document, console, AbortController, setTimeout, clearTimeout, crypto:{randomUUID},
     fetch: async (...args) => { requests.push(args); return fetchImplementation(...args); },
-    Nortivo: { getLanguage: () => language, translate: key => dictionaries[language][key] },
+    Nortivo: { getLanguage: () => language, translate: key => dictionaries[language][key], register(copy) {for(const locale of ['en','nb'])Object.assign(dictionaries[locale],copy[locale]);} },
     sessionStorage: { setItem: (key, value) => followStorage.set(key, value) },
   };
   context.window = context;
@@ -460,16 +462,17 @@ test('saved contact tickets honestly report confirmation-email delivery failure'
 });
 
 function loadSupportFollow(raw, {blocked = false} = {}) {
-  const ids = ['name','email','subject','message','ticket-number','lookup-email','new-tab','lookup-tab','new-panel','lookup-panel','ticket-form','follow-ticket','lookup-form'];
+  const ids = ['name','email','subject','message','ticket-number','lookup-email','new-tab','lookup-tab','new-panel','lookup-panel','ticket-form','follow-ticket','lookup-form','support-controller-note'];
   const nodes = ids.map(id => {
     const node = new Element('div', {id});
     node.classList = {toggle() {}};
     return node;
   });
   const document = documentFixture([...nodes,new Element('div',{role:'tablist'})]);
+  for(const id of ['ticket-form','lookup-form']) {const button=new Element('button',{type:'submit'});button.disabled=true;document.getElementById(id).append(button);}
   const store = new Map(raw === undefined ? [] : [['nortivo-enquiry-handoff-v1', raw]]);
   let requests = 0;
-  const context = {document,URLSearchParams,location:{hash:'#find'},console,
+  const context = {document,URLSearchParams,location:{hash:'#find'},console,crypto:{randomUUID},
     Nortivo:{register(){},applyTranslations(){},translate:key=>key,getLanguage:()=> 'en'},
     sessionStorage:{getItem:key=>{if(blocked)throw Error('Storage blocked');return store.get(key)||null;},removeItem:key=>store.delete(key)},
     fetch:()=>{requests++;throw Error('A handoff must never request ticket access automatically');}

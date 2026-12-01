@@ -44,27 +44,28 @@
       <div class="support-intro">
         <div class="wrap">
           <h1 data-i18n="support.heading">How can we help?</h1>
-          <p class="portal-lead" data-i18n="publicMaster.supportLead">Choose how to get help with a Nortivo account, product or project.</p>
+          <p class="portal-lead" data-i18n="publicMaster.supportLead">Find the conversation or request in the service where you started it.</p>
         </div>
       </div>
       <section class="nt-wrap company-invest-support" aria-labelledby="invest-conversation-title">
-        <h2 id="invest-conversation-title" data-i18n="publicMaster.conversation">Nortivo Invest conversations</h2>
-        <p data-i18n="publicMaster.conversationText">Start or resume a conversation about the platform or a custom project. Invest saves your messages and operator replies together.</p>
-        <a class="button primary" href="https://invest.nortivo.no/en/support/" data-brand-destination="invest" data-brand-path="/support/" data-i18n="publicMaster.openChat">Open Invest support</a>
-        <p data-i18n="publicMaster.emailTickets">For an email ticket, use the ticket forms below.</p>
+        <h2 id="invest-conversation-title" data-i18n="publicMaster.conversation">Continue an Invest conversation</h2>
+        <p data-i18n="publicMaster.conversationText">Open an Invest conversation to see its messages and replies. Development requests use a separate project reference and private tracking key.</p>
+        <a class="button primary" href="https://invest.nortivo.no/en/support/" data-brand-destination="invest" data-brand-path="/support/" data-i18n="publicMaster.openChat">Continue an Invest conversation</a>
+        <p data-i18n="publicMaster.emailTickets">To create or find a Nortivo email ticket, use the forms below. You will need its NT number and original email address to return.</p>
         <p data-local-support-note hidden data-i18n="publicMaster.localEmail">Email delivery is disabled in this local review.</p>
       </section>
+      <div class="wrap"><p class="support-note" id="support-controller-note"><span data-i18n="support.controllerLoading">The email-ticket forms are loading. If sending stays unavailable, keep a copy of your message and</span> <a href="/en/support/" data-i18n="support.reloadForm">reload this page</a>.</p></div>
       <div class="wrap support-center-grid">
         <section class="portal-card support-workspace" aria-label="Nortivo support portal" data-i18n-aria="support.portal">
         <div class="tabs" role="tablist" aria-label="Support options" data-i18n-aria="support.options">
-<button class="tab active" id="new-tab" type="button" role="tab" aria-controls="new-panel" aria-selected="true" tabindex="0" data-i18n="support.newTab">New ticket</button>
-<button class="tab" id="lookup-tab" type="button" role="tab" aria-controls="lookup-panel" aria-selected="false" tabindex="-1" data-i18n="support.lookupTab">Find ticket</button>
+<button class="tab active" id="new-tab" type="button" role="tab" aria-controls="new-panel" aria-selected="true" tabindex="0" data-i18n="support.newTab">New email ticket</button>
+<button class="tab" id="lookup-tab" type="button" role="tab" aria-controls="lookup-panel" aria-selected="false" tabindex="-1" data-i18n="support.lookupTab">Find email ticket</button>
 </div>
         <div class="portal-card-body">
           <div class="panel" id="new-panel" role="tabpanel" aria-labelledby="new-tab" tabindex="0">
-            <h2 data-i18n="support.createHeading">Create a support ticket</h2>
+            <h2 data-i18n="support.createHeading">Create an email support ticket</h2>
 <p class="panel-intro" data-i18n="support.required">All fields are required.</p>
-            <p class="support-note" data-i18n="support.privacy">Please leave out passwords, payment details and other sensitive information.</p>
+            <p class="support-note"><span data-i18n="support.privacy">Please leave out passwords, payment details and other sensitive information.</span> <a href="/en/privacy/" data-i18n="market.privacy">Privacy</a></p>
             <form id="ticket-form" method="post" novalidate>
 <div class="form-grid">
               <div class="field">
@@ -99,7 +100,7 @@
 </div>
             </div>
 <div class="form-actions">
-<button class="button" type="submit" data-i18n="support.send">Send ticket</button>
+<button class="button" type="submit" data-i18n="support.send" disabled>Send ticket</button>
 </div>
 <p class="message" id="form-message" role="status" aria-live="polite" aria-atomic="true">
 </p>
@@ -116,8 +117,8 @@
 </section>
           </div>
           <div class="panel" id="lookup-panel" role="tabpanel" aria-labelledby="lookup-tab" tabindex="0" hidden>
-            <h2 data-i18n="support.findHeading">Find your ticket</h2>
-<p class="panel-intro" data-i18n="support.findIntro">Enter your ticket number and the email address you used. We’ll email a secure link so only you can open it.</p>
+            <h2 id="find" data-i18n="support.findHeading">Find an email support ticket</h2>
+<p class="panel-intro" data-i18n="support.findIntro">Use your NT ticket number and the email address from your enquiry. We’ll email a secure link. Invest project references and KORVNT enquiries use their own return routes.</p>
             <form id="lookup-form" method="post" novalidate>
 <div class="form-grid">
               <div class="field full">
@@ -134,7 +135,7 @@
 </div>
             </div>
 <div class="form-actions">
-<button class="button" type="submit" data-i18n="support.sendLink">Email me a secure link</button>
+<button class="button" type="submit" data-i18n="support.sendLink" disabled>Email me a secure link</button>
 </div>
 <p class="message" id="lookup-message" role="status" aria-live="polite" aria-atomic="true">
 </p>

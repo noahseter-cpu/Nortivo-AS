@@ -378,14 +378,19 @@ html[data-input="keyboard"] .v2-action-face, html[data-input="keyboard"] .v2-act
 .nt-platform-features p { color: var(--muted); font-size: 1rem; line-height: 1.8; }
 .v2-positive { color: var(--v2-green); }
 .platform-metric-basis { display: block; margin-top: 7px; color: var(--muted); font-size: max(12px,.75rem); line-height: 1.65; }
-.nt-platform-dialog { width: min(1800px,96vw); max-height: 94dvh; padding: 24px; border: 1px solid #747b87; background: #101318; color: #f2f1ed; }
+.nt-platform-dialog { width: min(1800px,96vw); max-height: 92dvh; overflow: hidden; padding: 18px; border: 1px solid #747b87; background: #101318; color: #f2f1ed; }
 .nt-platform-dialog::backdrop { background: #000d; }
-.nt-platform-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 25px; }
+.nt-platform-dialog-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; }
+.nt-platform-dialog-controls { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.nt-platform-dialog [data-preview-zoom][aria-pressed="true"] { background: #f2f1ed; color: #08090b; }
+.nt-platform-dialog :is(button,[tabindex]):focus-visible { outline: 2px solid #f2f1ed; outline-offset: -3px; }
 .nt-platform-dialog-head h2 { font: 700 1.2rem/1.4 Manrope,sans-serif; }
 .nt-platform-dialog-head button { min-height: 44px; padding: 10px 18px; border: 1px solid #7a838e; background: #1b232b; color: #f2f1ed; cursor: pointer; }
-.nt-platform-dialog > p { font-size: .9rem; line-height: 1.7; margin: 12px 0 20px; color: #b5b8c0; }
-.nt-platform-dialog-media { overflow: auto; max-height: calc(94dvh - 150px); }
-.nt-platform-dialog-media img { display: block; width: max(100%,1200px); max-width: none; height: auto; }
+.nt-platform-dialog > p { font-size: .9rem; line-height: 1.5; margin: 10px 0 14px; color: #b5b8c0; }
+.nt-platform-dialog-media { display: flex; align-items: center; justify-content: center; overflow: hidden; max-height: calc(92dvh - 230px); overscroll-behavior: contain; background: #08090b; }
+.nt-platform-dialog-media img { display: block; width: auto; max-width: 100%; max-height: calc(92dvh - 230px); height: auto; object-fit: contain; }
+.nt-platform-dialog[data-zoomed="true"] .nt-platform-dialog-media { display: block; height: calc(92dvh - 230px); overflow: auto; }
+.nt-platform-dialog[data-zoomed="true"] .nt-platform-dialog-media img { width: 1920px; max-width: none; max-height: none; }
 @media(max-width:1100px) { .nt-header .desktop-nav { gap: 12px; } .nt-header .nav-shell { gap: 24px; } .nt-platform-heading { gap: 35px; } }
 @media(max-width:900px) { .nt-platform-heading { grid-template-columns: minmax(0,1fr); gap: 24px; } .nt-platform-features { gap: 24px; } }
 @media(max-width:600px) { .nt-platform-showcase { padding-block: 60px; } .nt-platform-actions { align-items: start; gap: 14px 22px; } .nt-platform-actions .nt-platform-mode { width: 100%; } .nt-platform-features { grid-template-columns: minmax(0,1fr); gap: 25px; } .nt-platform-dialog { padding: 18px; } .nt-platform-dialog-head { align-items: start; gap: 15px; } .nt-platform-dialog-head h2 { font-size: 1rem; } }

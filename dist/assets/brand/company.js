@@ -12,6 +12,7 @@
       if (configured) url.href = new URL(configured).origin;
       else if (url.origin === location.origin) url.href = service === 'security' ? 'https://korvnt.no/' : 'https://invest.nortivo.no/';
       url.pathname = '/' + locale + '/' + (anchor.dataset.brandPath || '').replace(/^\/+/, '');
+      if (service === 'security' && anchor.hasAttribute('data-ticket-korvnt-return')) url.hash = 'track';
       anchor.href = url.href;
     }
   }

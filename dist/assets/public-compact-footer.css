@@ -1,0 +1,29 @@
+/* Only the two public company endings opt in; application footers are untouched. */
+body.nt-site[data-page] .public-compact-footer{padding:0;background:#08090b;color:#f2f1ed}
+body.nt-site[data-page] .public-compact-footer .footer-shell{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr);align-items:start;gap:32px;margin-inline:auto;width:min(1440px,calc(100% - 112px));padding:22px 0 12px}
+body.nt-site[data-page] .public-compact-footer .brand{display:inline-flex;align-items:center;gap:9px;min-height:44px;font:700 1.15rem/1.2 Manrope,sans-serif;text-decoration:none}
+body.nt-site[data-page] .public-compact-footer .company-symbol{width:30px;height:30px}
+body.nt-site[data-page] .public-compact-footer .public-footer-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+body.nt-site[data-page] .public-compact-footer .public-footer-navigation>div{display:flex;flex-direction:column;align-items:start}
+body.nt-site[data-page] .public-compact-footer h2{font:500 .82rem/1.4 Manrope,sans-serif;color:#b5b8c0;margin:0 0 6px}
+body.nt-site[data-page] .public-compact-footer a{color:#f2f1ed;text-underline-offset:4px;overflow-wrap:anywhere}
+body.nt-site[data-page] .public-compact-footer .public-footer-navigation a{display:inline-flex;align-items:center;min-height:44px;font-size:1rem;line-height:1.4}
+body.nt-site[data-page] .public-compact-footer .footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px 24px;flex-wrap:wrap;width:min(1440px,calc(100% - 112px));margin:0 auto;padding:8px 0 12px;border-top:1px solid #30343c;font-size:.78rem;line-height:1.5;color:#b5b8c0}
+body.nt-site[data-page] .public-compact-footer .public-footer-company{display:flex;gap:6px 16px;flex-wrap:wrap}
+body.nt-site[data-page] .public-compact-footer .public-footer-utilities{display:flex;align-items:center;gap:6px 20px;flex-wrap:wrap}
+body.nt-site[data-page] .public-compact-footer .public-footer-utilities a{display:inline-flex;align-items:center;min-height:44px;font-size:.78rem;color:#b5b8c0}
+body.nt-site[data-page] .public-compact-footer .company-devbadge{display:inline-flex;align-items:center;gap:6px;margin:0;min-height:44px;padding:0;border:0;background:none;font-size:.78rem;line-height:1.5;color:#b5b8c0}
+body.nt-site[data-page] .public-compact-footer :is(a,button):focus-visible{outline:2px solid #f2f1ed;outline-offset:4px}
+@media(max-width:900px){
+  body.nt-site[data-page] .public-compact-footer :is(.footer-shell,.footer-bottom){width:calc(100% - 40px)}
+  body.nt-site[data-page] .public-compact-footer .footer-shell{grid-template-columns:minmax(130px,.7fr) minmax(0,2fr);gap:20px}
+}
+@media(max-width:600px){
+  body.nt-site[data-page] .public-compact-footer .footer-shell{grid-template-columns:1fr;gap:12px;padding:18px 0 10px}
+  body.nt-site[data-page] .public-compact-footer .public-footer-navigation{gap:18px}
+  body.nt-site[data-page] .public-compact-footer .public-footer-navigation a{min-height:44px}
+  body.nt-site[data-page] .public-compact-footer .footer-bottom{flex-direction:row;align-items:center;gap:0 12px;padding:10px 0 12px}
+  body.nt-site[data-page] .public-compact-footer .public-footer-company{width:100%;gap:0 14px}
+  body.nt-site[data-page] .public-compact-footer .public-footer-utilities{gap:0 18px}
+  body.nt-site[data-page] .public-compact-footer .company-devbadge{margin:0}
+}

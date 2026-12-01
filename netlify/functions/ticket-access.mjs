@@ -21,7 +21,7 @@ export async function handler(event) {
       const rows = await supabase(`tickets?${params}`);
       if (rows?.[0]) {
         const token = issueToken('email-proof', { ticketNumber, email });
-        const link = `${siteOrigin(event)}/support/#access=${encodeURIComponent(token)}`;
+        const link = `${siteOrigin(event)}/${locale}/support/#access=${encodeURIComponent(token)}`;
         const text = locale === 'nb'
           ? `Åpne supportsaken ${ticketNumber}\n\nBekreft e-postadressen din med denne lenken. Den er gyldig i 15 minutter:\n${link}\n\nIkke del lenken. Du kan se bort fra denne e-posten hvis du ikke ba om tilgang.\n\nNortivo Support`
           : `Open support ticket ${ticketNumber}\n\nConfirm your email using this link. It expires in 15 minutes:\n${link}\n\nDo not share this link. If you did not request access, you can ignore this email.\n\nNortivo Support`;

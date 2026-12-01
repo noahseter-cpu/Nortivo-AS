@@ -14,19 +14,64 @@
 
   const dialog = document.querySelector('.iv-preview-dialog');
   if (dialog && typeof dialog.showModal === 'function') {
-    let trigger;
+    const region = dialog.querySelector('.iv-dialog-image');
+    const zoom = dialog.querySelector('[data-preview-zoom]');
+    let trigger, pageState;
+    function fitPreview() {
+      dialog.dataset.zoomed = 'false';
+      zoom.setAttribute('aria-pressed', 'false');
+      region.scrollLeft = 0;
+      region.scrollTop = 0;
+    }
     document.querySelectorAll('[data-enlarge]').forEach(link => link.addEventListener('click', event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || dialog.open) return;
       event.preventDefault();
       trigger = event.currentTarget;
+      fitPreview();
+      const root = document.documentElement, body = document.body;
+      pageState = {x: window.scrollX, y: window.scrollY, overflow: root.style.overflow,
+        position: body.style.position, top: body.style.top, left: body.style.left, width: body.style.width};
       dialog.showModal();
+      root.style.overflow = 'hidden';
+      Object.assign(body.style, {position: 'fixed', top: '-' + pageState.y + 'px', left: '-' + pageState.x + 'px', width: '100%'});
     }));
-    dialog.querySelector('button').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => trigger?.focus());
-    dialog.addEventListener('click', event => { if (event.target === dialog) {
+    zoom.addEventListener('click', () => {
+      const fullSize = dialog.dataset.zoomed !== 'true';
+      dialog.dataset.zoomed = String(fullSize);
+      zoom.setAttribute('aria-pressed', String(fullSize));
+      region.scrollLeft = 0;
+      region.scrollTop = 0;
+      if (fullSize) region.focus({preventScroll: true});
+    });
+    region.addEventListener('keydown', event => {
+      if (dialog.dataset.zoomed !== 'true' || event.target !== region) return;
+      const steps = {ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80],
+        PageUp: [0, -region.clientHeight * .8], PageDown: [0, region.clientHeight * .8]};
+      if (steps[event.key]) {
+        event.preventDefault();
+        region.scrollBy({left: steps[event.key][0], top: steps[event.key][1], behavior: 'instant'});
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        region.scrollTo({left: event.key === 'Home' ? 0 : region.scrollWidth, top: event.key === 'Home' ? 0 : region.scrollHeight, behavior: 'instant'});
+      }
+    });
+    dialog.querySelector('.iv-dialog-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      if (pageState) {
+        const root = document.documentElement, body = document.body;
+        root.style.overflow = pageState.overflow;
+        Object.assign(body.style, {position: pageState.position, top: pageState.top, left: pageState.left, width: pageState.width});
+        window.scrollTo({left: pageState.x, top: pageState.y, behavior: 'instant'});
+        pageState = null;
+      }
+      fitPreview();
+      trigger?.focus({preventScroll: true});
+    });
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
-    }});
+    });
   }
 
   // Only the public overview uses the progressive navigation fallback. Publish

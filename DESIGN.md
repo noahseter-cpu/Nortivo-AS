@@ -396,3 +396,11 @@ These public surfaces extend the established near-black, ivory, titanium and Man
 All new presentation and motion are page-scoped. Native links/disclosures remain usable without enhancement; successful menu-controller initialization owns the readiness marker. Keyboard and reduced-motion disclosure paths are immediate. No application layout, protected terminal asset, report value, or standalone KORVNT design changes are part of this refinement.
 
 See `docs/public-refinement-20261122/README.md` for local URLs, the bounded audit repairs, source ownership, verification and limits. This work is local only and has not been deployed.
+
+## Public task continuity — 1 December 2026
+
+This repair preserves the black, ivory and titanium identity. Public request transitions deliberately recover focus below any visible sticky header, while background updates remain quiet. The two static terminal-image previews start fitted and provide explicit, bounded full-size inspection; their image contents are unchanged. Home/About endings use a small authentic brand, 16px navigation with 44px targets, grouped destinations and one legal/company row.
+
+Public signup context is neutral account branding with the selected product and interval immediately below its heading. The new presentation class is restricted to unauthenticated nonterminal account entry. KORVNT enquiry-data information and technical controls have distinct labels and destinations. Loading, delivery uncertainty and unavailable controls use actual state rather than optimistic success. Newly generated undecided values carry locale-independent provenance; manually entered and ambiguous older text stays intact.
+
+See `docs/ux-repair-20261201/README.md` for local operation, source boundaries, evidence and the unapplied database prerequisite. This update is local only.

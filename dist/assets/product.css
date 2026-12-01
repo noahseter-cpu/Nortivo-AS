@@ -721,3 +721,7 @@
 .p-auth-tabs .p-disabled-help{flex-basis:100%;margin-top:4px!important}
 .p-auth .p-inline-note,.pt-auth-content>.p-inline-note{margin-bottom:16px}
 .p-intent>span{display:inline-block;margin-bottom:4px}
+.p-public-account .p-intent{font-size:1rem;line-height:1.6;color:inherit;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--p-line,#30343c)}
+.p-public-account .p-intent>span{font-size:.875rem;color:var(--p-muted,#b5b8c0)}
+.p-public-account .p-intent strong{font-size:1.125rem;overflow-wrap:anywhere}
+html:has(.p-public-account),body:has(.p-public-account),.product-app:has(.p-public-account){min-width:0}

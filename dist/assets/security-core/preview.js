@@ -4,7 +4,7 @@
   const tr = (en, nb) => document.documentElement.lang === 'nb' ? nb : en;
   document.body.classList.add('ks-enhanced');
   const korvntMarketing = document.body.dataset.surface === 'korvnt';
-  const contextAnchors = new Set(['terminal','services','needs','enquiry','track','support','about','framework','controls','privacy','report',
+  const contextAnchors = new Set(['terminal','services','needs','enquiry','track','support','about','framework','controls','privacy','enquiry-privacy','report',
     'service-cybersecurity','service-website-security','service-account-security','service-website-design','service-asset-recovery']);
   const languageLinks = korvntMarketing ? [...document.querySelectorAll('.ks-languages a')].map(link => [link, link.getAttribute('href').split('#')[0].split('?')[0]]) : [];
   function languageContext() {

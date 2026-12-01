@@ -52,6 +52,7 @@
 <div class="company-contact-image" aria-hidden="true"></div>
 </div>
 <form id="contact-form" class="form-grid" method="post" novalidate>
+<p class="form-note field full" id="contact-controller-note"><span data-i18n="ticketHelp.controllerLoading">Skjemaet lastes. Hvis du fortsatt ikke kan sende, ta en kopi av meldingen og</span> <a href="/nb/contact/" data-i18n="ticketHelp.reloadForm">last skjemaet på nytt</a>.</p>
 <noscript>
 <p class="form-note" data-i18n="contact.noscript">Slå på JavaScript for å sende skjemaet. Ingenting sendes eller lagres før du gjør det.</p>
 </noscript>
@@ -95,7 +96,7 @@
 <span data-i18n="contact.privacy">Navn, e-post og melding brukes til å håndtere henvendelsen. Ikke send passord eller sensitive opplysninger.</span> <a href="/nb/privacy/" data-i18n="footer.privacy">Om opplysningene dine</a>
 </p>
 <div class="form-actions field full">
-<button type="submit" class="button">
+<button type="submit" class="button" disabled>
 <span data-i18n="contact.submit" >Send henvendelse</span>
 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
 <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -109,14 +110,15 @@
 <div class="wrap contact-secondary company-contact-help">
 <div class="contact-next"><h2 data-i18n="contact.nextTitle">Hva skjer videre?</h2><p data-i18n="contact.nextText">Du får en bekreftelse med referansenummer. Vi følger opp på e-post for å avklare behov, omfang og mulige neste steg. Å sende en forespørsel er ikke en bestilling.</p></div>
 <aside class="help-inline">
-<h2 data-i18n="help.title" >Trenger du hjelp med et produkt?</h2>
-<p data-i18n="help.text" >Har du allerede en sak? Åpne support for å lese svaret eller be om hjelp.</p>
-<a href="/nb/support/" class="text-link" >
-<span data-i18n="help.action" >Åpne support</span>
+<h2 data-i18n="ticketHelp.title">Finn en supportsak fra e-post</h2>
+<p data-i18n="ticketHelp.text">Bruk NT-saksnummeret og e-postadressen fra henvendelsen. Invest-samtaler, utviklingsforespørsler og KORVNT-henvendelser har egne returveier.</p>
+<a href="/nb/support/#find" class="text-link">
+<span data-i18n="ticketHelp.action">Finn supportsaken min</span>
 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
 <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 </a>
+<p><span data-i18n="ticketHelp.other">For en annen henvendelse, gå tilbake til tjenesten du kontaktet.</span> <a href="https://invest.nortivo.no/nb/support/" data-brand-destination="invest" data-brand-path="/support/" data-i18n="ticketHelp.invest">Invest-support og utviklingsforespørsler</a> · <a href="https://korvnt.no/nb/#track" data-ticket-korvnt-return data-brand-destination="security" data-brand-path="/" data-i18n="ticketHelp.korvnt">KORVNT-henvendelser</a></p>
 </aside>
 </div>
 </main>

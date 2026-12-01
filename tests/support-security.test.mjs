@@ -114,6 +114,7 @@ test('valid request emails a safe fragment link, verifies and reads only the mat
   assert.deepEqual(mails[0].to, [identity.email]);
   const link = mails[0].text.match(/https:\/\/\S+/)[0];
   assert.equal(new URL(link).origin, 'https://nortivo.no');
+  assert.equal(new URL(link).pathname, '/nb/support/');
   assert.equal(new URL(link).search, '');
   assert.ok(!link.includes(identity.email));
   assert.ok(!mails[0].text.includes(syntheticTicket.message));
@@ -235,17 +236,19 @@ test('malformed JSON, oversized body and invalid identities fail before any serv
   assert.equal(globalThis.fetch.mock.calls.length, 0);
 });
 
-test('new ticket remains schema-compatible, sends selected language and grants no private session', async t => {
+test('new ticket uses the additive command schema, sends selected language and grants no private session', async t => {
   const calls = [];
   mockFetch(t, async (url, options) => {
     calls.push({ url, options });
     if (url === 'https://api.resend.com/emails') return response({ id: 'synthetic-mail' });
     const saved = JSON.parse(options.body);
-    assert.deepEqual(Object.keys(saved).sort(), ['email', 'message', 'name', 'subject', 'ticket_number']);
+    if (options.method === 'PATCH') { assert.deepEqual(Object.keys(saved), ['confirmation_sent']); return response(null); }
+    assert.deepEqual(Object.keys(saved).sort(), ['email', 'message', 'name', 'subject', 'submission_fingerprint', 'submission_key', 'ticket_number']);
+    assert.match(saved.submission_key, /^[a-f0-9]{64}$/);
     assert.match(saved.subject, /^Kontakt:/);
     return response([{ ...saved, id: 'synthetic-id', status: 'open' }]);
   });
-  const result = await tickets(event({ name: 'Synthetic', email: 'creation@example.invalid', subject: 'Kontakt: et spørsmål', message: 'Dette er en syntetisk test.', language: 'nb' }));
+  const result = await tickets(event({ submissionId: crypto.randomUUID(), name: 'Synthetic', email: 'creation@example.invalid', subject: 'Kontakt: et spørsmål', message: 'Dette er en syntetisk test.', language: 'nb' }));
   assert.equal(result.statusCode, 201);
   assert.ok(!result.headers['Set-Cookie']);
   assert.equal(data(result).confirmationSent, true);
@@ -267,7 +270,7 @@ test('populated honeypot rejects without fake saved success, storage or email', 
 
 test('saved ticket remains successful if confirmation email fails', async t => {
   mockFetch(t, async url => url === 'https://api.resend.com/emails' ? { ok: false, status: 500 } : response([syntheticTicket]));
-  const result = await tickets(event({ name: 'Synthetic', email: 'saved@example.invalid', subject: 'Saved ticket', message: 'Synthetic complete message' }));
+  const result = await tickets(event({ submissionId: crypto.randomUUID(), name: 'Synthetic', email: 'saved@example.invalid', subject: 'Saved ticket', message: 'Synthetic complete message' }));
   assert.equal(result.statusCode, 201);
   assert.equal(data(result).confirmationSent, false);
 });

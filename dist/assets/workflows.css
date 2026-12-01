@@ -44,3 +44,28 @@
 @media(max-width:540px){.nwf-dialog{inset:auto 0 0;width:100%;max-width:100%;height:min(650px,92dvh);max-height:92dvh;padding:.7rem .85rem max(.7rem,env(safe-area-inset-bottom));border-radius:12px 12px 0 0}.nwf-dialog .nwf-card{overflow:auto}.nwf-actions>*{flex:1}.nwf-review{display:block}.nwf-review dd{margin:.15rem 0 .7rem}.nwf-steps button{min-width:40%}}
 @media(prefers-reduced-motion:reduce){.nwf-history,.nwf-dialog{scroll-behavior:auto}}
 
+/* Public Invest intake repairs. Keep inboxes and KORVNT application styles isolated. */
+.iv-site .nwf-intake h3{scroll-margin-top:96px}
+.iv-site .nwf-intake .nwf-track-help{max-width:65ch;margin:0 0 1.25rem;font-size:.95rem;line-height:1.55}
+.iv-site .nwf-intake .nwf-review-section{padding-block:1rem;border-top:1px solid #a6a6a0}
+.iv-site .nwf-intake .nwf-review-title{align-items:baseline;margin-bottom:.65rem}
+.iv-site .nwf-intake .nwf-review-title h4{margin:0;font-size:1.1rem}
+.iv-site .nwf-intake .nwf-review{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:.7rem 1.25rem}
+.iv-site .nwf-intake .nwf-review dd{font-weight:500}
+.iv-site .nwf-conversation-help{max-width:60ch;line-height:1.5}
+.iv-spec .nwf-intake .nwf-field-toolbar{display:block}
+.iv-spec .nwf-intake .nwf-field-toolbar label{display:block}
+.iv-spec .nwf-intake .nwf-edit>.nwf-small{justify-self:start;max-width:none;min-height:44px;padding:6px 0;text-align:start;font-size:.9rem}
+.iv-spec .nwf-intake .nwf-field{align-content:start}
+.iv-spec .nwf-intake .nwf-muted,.iv-spec .nwf-intake .nwf-status{font-size:.9rem;line-height:1.5}
+.iv-spec .nwf-intake .nwf-actions .nwf-primary{min-height:46px}
+@supports(grid-template-rows:subgrid){
+  @media(min-width:811px){.iv-spec .nwf-intake .nwf-stage>.nwf-half{grid-row:span 3;grid-template-rows:subgrid}}
+}
+@media(max-width:540px){
+  .iv-site .nwf-intake .nwf-review dt{margin-top:.85rem}
+  .iv-site .nwf-intake .nwf-review dd{margin:.2rem 0 0}
+  .iv-site .nwf-intake .nwf-review-title{gap:.4rem}
+  .iv-site .nwf-intake .nwf-actions .nwf-primary{flex-basis:100%;margin-left:0}
+}
+

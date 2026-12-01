@@ -42,6 +42,7 @@
         <p data-i18n="publicMaster.emailTickets">For an email ticket, use the ticket forms below.</p>
         <p data-local-support-note hidden data-i18n="publicMaster.localEmail">Email delivery is disabled in this local review.</p>
       </section>
+      <div class="wrap"><p class="support-note" id="support-controller-note"><span data-i18n="support.controllerLoading">The email-ticket forms are loading. If sending stays unavailable, keep a copy of your message and</span> <a href="/support/" data-i18n="support.reloadForm">reload this page</a>.</p></div>
       <div class="wrap support-center-grid">
         <section class="portal-card support-workspace" aria-label="Nortivo support portal" data-i18n-aria="support.portal">
         <div class="tabs" role="tablist" aria-label="Support options" data-i18n-aria="support.options">
@@ -52,7 +53,7 @@
           <div class="panel" id="new-panel" role="tabpanel" aria-labelledby="new-tab" tabindex="0">
             <h2 data-i18n="support.createHeading">Create a support ticket</h2>
 <p class="panel-intro" data-i18n="support.required">All fields are required.</p>
-            <p class="support-note" data-i18n="support.privacy">Please leave out passwords, payment details and other sensitive information.</p>
+            <p class="support-note"><span data-i18n="support.privacy">Please leave out passwords, payment details and other sensitive information.</span> <a href="/privacy/" data-i18n="market.privacy">Privacy</a></p>
             <form id="ticket-form" method="post" novalidate>
 <div class="form-grid">
               <div class="field">
@@ -87,7 +88,7 @@
 </div>
             </div>
 <div class="form-actions">
-<button class="button" type="submit" data-i18n="support.send">Send ticket</button>
+<button class="button" type="submit" data-i18n="support.send" disabled>Send ticket</button>
 </div>
 <p class="message" id="form-message" role="status" aria-live="polite" aria-atomic="true">
 </p>
@@ -104,7 +105,7 @@
 </section>
           </div>
           <div class="panel" id="lookup-panel" role="tabpanel" aria-labelledby="lookup-tab" tabindex="0" hidden>
-            <h2 data-i18n="support.findHeading">Find your ticket</h2>
+            <h2 id="find" data-i18n="support.findHeading">Find your ticket</h2>
 <p class="panel-intro" data-i18n="support.findIntro">Enter your ticket number and the email address you used. We’ll email a secure link so only you can open it.</p>
             <form id="lookup-form" method="post" novalidate>
 <div class="form-grid">
@@ -122,7 +123,7 @@
 </div>
             </div>
 <div class="form-actions">
-<button class="button" type="submit" data-i18n="support.sendLink">Email me a secure link</button>
+<button class="button" type="submit" data-i18n="support.sendLink" disabled>Email me a secure link</button>
 </div>
 <p class="message" id="lookup-message" role="status" aria-live="polite" aria-atomic="true">
 </p>
