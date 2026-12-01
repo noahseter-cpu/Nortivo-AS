@@ -419,4 +419,12 @@ Live Markets opens with a TradingView ticker, Nortivo’s sky texture and six be
 
 Public Nortivo and Invest pages share dark reading surfaces, lavender focus and data accents, and thin section rules. Services uses a section index. Support puts Invest conversations and email tickets on distinct paths. Research keeps a compact mobile header and source labels. The report protects the text and financial figures within its chart and tables, and the Nortivo Security introduction retains KORVNT’s own mark and photography.
 
+### Nortivo market edition
+
+The full market edition follows the supplied Andra frontend. It keeps the WebGL opening, chapter rail, map views, global search, calculators, TradingView workspace and company pages. The navigation uses the Nortivo mark and opens Terminal Pro on Invest. Archived company statements and report PDFs retain their source data and dates.
+
+The public documents are served from `dist/market-edition` at their original collection addresses. Archive assets use the `/market-edition/assets/` prefix. The import command is `node scripts/import-andra-edition.mjs <path-to-andra-recovery/site>`. Run `node scripts/preview-master.mjs --fixtures --market-edition --port 4786` to review the market website and the existing Invest application together.
+
+Company profiles request the six source-data contracts from `/api/market-edition-data/`. The archive remains usable with its dated snapshots. Live company panels use dedicated public-provider credentials. TradingView serves quotes and charts from its hosted widgets.
+
 Invest’s public research pages use a dark editorial layout with thin rules, a keyboard search dialog, a company section index and controls for switching chart measures. The ECB supplies dated EUR/NOK history, and the economic calendar groups releases in either Oslo or New York time. The dates and sources stay visible alongside the data.

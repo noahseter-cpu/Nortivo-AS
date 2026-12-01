@@ -8,12 +8,14 @@ import {createMasterFixtures} from './master-preview-fixtures.mjs';
 import {masterComparisonResponse} from './master-review-comparison.mjs';
 import {createTerminalHandler} from '../netlify/functions/terminal.mjs';
 import {createInvestResearch} from '../netlify/functions/invest-research.mjs';
+import {createMarketEditionData} from '../netlify/functions/market-edition-data.mjs';
 import {createWorkflowInbox} from '../netlify/functions/workflow-inbox.mjs';
 import {createKorvntService} from '../netlify/functions/korvnt-service.mjs';
 import {createKorvntInbox} from '../netlify/functions/korvnt-inbox.mjs';
 import {createAdminSecurity,adminJson,adminError} from '../netlify/security-core/admin.mjs';
 import {securityHeaders} from '../services/security-core/src/headers.mjs';
 import {applicationRoute,applicationHost,REVIEW_HOSTS,LIVE_MARKETS_FRAMES} from '../netlify/routing/application-routes.mjs';
+import {MARKET_EDITION_CSP} from '../netlify/routing/market-edition.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,7 +28,7 @@ function localizeDocument(html,port){
  for(const name of Object.keys(origins))html=html.replace(new RegExp(`<meta\\b(?=[^>]*name=["']nortivo-${name}-origin["'])[^>]*>`,'gi'),'');
  return html.replace(/<head\b[^>]*>/i,tag=>tag+Object.entries(origins).map(([name,value])=>`<meta name="nortivo-${name}-origin" content="${escape(value)}">`).join(''));
 }
-export async function createMasterPreviewServer({fixtures=false,port=4490,dataDir=path.join(root,'.local/master-preview'),distDir=path.join(root,'dist')}={}){
+export async function createMasterPreviewServer({fixtures=false,port=4490,dataDir=path.join(root,'.local/master-preview'),distDir=path.join(root,'dist'),marketEdition=false}={}){
  if(!fixtures)throw Error('The combined preview requires explicit local fixtures.');
  if(['true'].includes(process.env.NETLIFY)||process.env.CONTEXT==='production'||process.env.NODE_ENV==='production')throw Error('Local review is prohibited in a production runtime.');
  if(!Number.isSafeInteger(port)||port<1024||port>65535)throw Error('Use a local review port between 1024 and 65535.');
@@ -35,6 +37,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
  const baseHeaders={...securityHeaders({https:false,api:false}),'Cache-Control':'private, no-store','X-Nortivo-Review':'isolated-local-fixtures','X-Robots-Tag':'noindex, nofollow'};
  const blockedFetch=async()=>{throw Error('External providers are disabled in the local review.');};
  const research=createInvestResearch({env:{},fetcher:blockedFetch,fixture:true,previewPort:port});
+ const marketData=marketEdition?createMarketEditionData({env:{},fetcher:blockedFetch,previewOrigin:`http://${REVIEW_HOSTS.company}:${port}`}):null;
  function context(origin){
   if(handlers.has(origin))return handlers.get(origin);
   const currentHost=new URL(origin).hostname;
@@ -70,12 +73,16 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
     const comparison=await masterComparisonResponse(url.pathname,root);
     if(comparison){response.writeHead(comparison.status,{...baseHeaders,...comparison.headers});response.end(comparison.body);return;}
    }
-   const route=applicationRoute(url,{preview:true,language:/^\/nb(?:\/|$)/.test(url.pathname)?'nb':'en',method:request.method});
+   const route=applicationRoute(url,{preview:true,language:/^\/nb(?:\/|$)/.test(url.pathname)?'nb':'en',method:request.method,marketEdition});
    if(route?.kind==='deny'){response.writeHead(route.status,baseHeaders);response.end();return;}
    if(route?.kind==='redirect'){response.writeHead(route.status,{...baseHeaders,Location:route.location});response.end();return;}
    // Company account links always cross to the independent local investment origin.
    if(surface==='company'&&/^\/(en|nb)\/(terminal|portfolio|pricing)(?:\/|$)/.test(url.pathname)&&['GET','HEAD'].includes(request.method)){
     const destination=new URL(url);destination.hostname=REVIEW_HOSTS.invest;response.writeHead(307,{...baseHeaders,Location:destination.href});response.end();return;
+   }
+   if(marketData&&surface==='company'&&url.pathname.startsWith('/api/market-edition-data/')){
+    const result=await marketData({httpMethod:request.method,path:url.pathname,rawUrl:url.href,headers:request.headers,queryStringParameters:Object.fromEntries(url.searchParams)});
+    response.writeHead(result.statusCode,{...baseHeaders,...result.headers});response.end(result.body);return;
    }
    if(url.pathname.startsWith('/.netlify/functions/')){
     if(!['company','invest','korvnt','security'].includes(surface)){response.writeHead(404,baseHeaders);response.end();return;}
@@ -97,11 +104,19 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
     response.writeHead(result.statusCode,{...baseHeaders,...result.headers});response.end(result.isBase64Encoded?Buffer.from(result.body,'base64'):result.body);return;
    }
    const pathname=route?.kind==='rewrite'?route.path:url.pathname;
-   const staticResult=await previewResponse({url:pathname+url.search,method:request.method,headers:request.headers},distDir);
+   let staticResult=await previewResponse({url:pathname+url.search,method:request.method,headers:request.headers},distDir);
+   if(route?.page==='market-edition'&&route.html&&staticResult.status===404){
+    const archive404=await previewResponse({url:'/market-edition/404.html',method:request.method},distDir);
+    if(archive404.status===200)staticResult={...archive404,status:404};
+   }
    let body=staticResult.body;
-   if(staticResult.status===200&&String(staticResult.headers?.['Content-Type']||staticResult.headers?.['content-type']||'').includes('text/html'))body=localizeDocument(Buffer.isBuffer(body)?body.toString('utf8'):String(body),port);
+   if(String(staticResult.headers?.['Content-Type']||staticResult.headers?.['content-type']||'').includes('text/html'))body=localizeDocument(Buffer.isBuffer(body)?body.toString('utf8'):String(body),port);
    const staticHeaders={...baseHeaders,...staticResult.headers,'Cache-Control':'private, no-store'};
    if(route?.page==='live-markets'&&staticResult.status===200)staticHeaders['Content-Security-Policy']+=`; ${LIVE_MARKETS_FRAMES}`;
+   if(route?.page==='market-edition'&&route.html){
+    staticHeaders['Content-Security-Policy']=MARKET_EDITION_CSP;
+    staticHeaders['Content-Language']='en';
+   }
    // Origin substitution changes HTML byte length; retaining the source length truncates the footer.
    if(request.method!=='HEAD')staticHeaders['Content-Length']=String(Buffer.byteLength(body));
    response.writeHead(staticResult.status,staticHeaders);response.end(request.method==='HEAD'?'':body);
@@ -113,7 +128,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  const index=process.argv.indexOf('--port'),port=index<0?4490:Number(process.argv[index+1]);
- const review=await createMasterPreviewServer({fixtures:process.argv.includes('--fixtures'),port});
+ const review=await createMasterPreviewServer({fixtures:process.argv.includes('--fixtures'),marketEdition:process.argv.includes('--market-edition'),port});
  review.server.on('error',()=>{console.error('The local master preview could not start.');process.exitCode=1;});
  review.server.listen(port,'127.0.0.1',async()=>{
   await mkdir(path.join(root,'.local/master-preview'),{recursive:true});

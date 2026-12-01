@@ -1,4 +1,5 @@
 // The public and operator hosts use the same source tree with separate allowlists.
+import { marketEditionPath, isMarketEditionDocument } from './market-edition.mjs';
 export const APPLICATION_HOSTS=Object.freeze({company:'nortivo.no',invest:'invest.nortivo.no',korvnt:'korvnt.no',korvntWww:'www.korvnt.no',security:'security.nortivo.no',securityAlias:'korvnt.nortivo.no'});
 export const REVIEW_HOSTS=Object.freeze({company:'nortivo.localhost',invest:'invest.localhost',security:'security.localhost',korvnt:'korvnt.localhost'});
 export const LIVE_MARKETS_FRAMES = 'frame-src https://www.tradingview-widget.com https://s.tradingview.com';
@@ -19,7 +20,7 @@ export function applicationHost(hostname,{preview=false}={}){
 export function isKorvntHostname(hostname){
  return ['korvnt.no','www.korvnt.no','korvnt.nortivo.no','security.nortivo.no','korvnt.localhost','security.localhost'].includes(hostname.toLowerCase().replace(/\.$/,''));
 }
-export function applicationRoute(input,{preview=false,korvntReady=false,korvntAliasReady=false,language='en',method='GET'}={}){
+export function applicationRoute(input,{preview=false,korvntReady=false,korvntAliasReady=false,language='en',method='GET',marketEdition=false}={}){
  const url=input instanceof URL?input:new URL(input),surface=applicationHost(url.hostname,{preview});
  const deny=(status=404)=>({kind:'deny',status,surface});
  if(!surface)return isKorvntHostname(url.hostname)?deny():null;
@@ -68,6 +69,10 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
   return {kind:'rewrite',path:'/korvnt/'+locale+'/index.html',surface,locale};
  }
  if(decoded===endpoint || (decoded===staffEndpoint && surface!=='company') || /^\/korvnt(?:\/|$)/i.test(decoded))return deny();
+ if(read && marketEdition && surface==='company'){
+  const path=marketEditionPath(decoded);
+  if(path)return {kind:'rewrite',path,surface,locale:'en',page:'market-edition',html:isMarketEditionDocument(path)};
+ }
  if(read && /^\/(?:(?:en|nb)\/)?live-markets(?:\/index\.html|\/)?$/.test(decoded)){
   if(surface==='invest')return {kind:'rewrite',path:`/invest/${locale}/live-markets/index.html`,surface,locale,page:'live-markets'};
   if(surface==='company'){

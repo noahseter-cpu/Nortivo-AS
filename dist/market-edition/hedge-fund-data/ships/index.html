@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ships: Nortivo</title>
+<meta name="description" content="Vessels at sea from live AIS, and how many cross each of the world's 28 chokepoints a day.">
+<meta name="theme-color" content="#000000">
+<script src="/market-edition/assets/inline/0efc47520b237933e7ff598381bc5cab75958f6a77237522de3ace7e455c9045.js"></script>
+<link rel="icon" href="/assets/brand/nortivo-approved.png" type="image/png">
+
+<link rel="apple-touch-icon" href="/assets/brand/nortivo-approved.png" type="image/png">
+<link rel="canonical" href="https://nortivo.no/hedge-fund-data/ships/">
+<meta property="og:url" content="https://nortivo.no/hedge-fund-data/ships/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nortivo">
+<meta property="og:title" content="Ships: Nortivo">
+<meta property="og:description" content="Vessels at sea from live AIS, and how many cross each of the world's 28 chokepoints a day.">
+<meta property="og:image" content="https://nortivo.no/assets/nortivo-hero.webp">
+<meta property="og:image:alt" content="Nortivo market research">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/market-edition/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/market-edition/assets/hf/vendor/maplibre-gl.css?v=e6e97fa50c"><link rel="stylesheet" href="/market-edition/assets/hf/ships.css?v=d51bd55351"><link rel="stylesheet" href="/market-edition/assets/connections.css?v=3c6c3c8e8c">
+<script src="/hedge-fund-data/ships/data.js?v=8b84e15f2e" defer></script>
+<meta name="hf-tiles" content="{&quot;sat&quot;:&quot;https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg&quot;,&quot;z&quot;:8,&quot;att&quot;:&quot;NASA Blue Marble (GIBS)&quot;}">
+<link rel="alternate" type="application/rss+xml" title="Nortivo" href="https://nortivo.no/feed.xml">
+
+</head>
+<body data-base="/">
+
+<a class="skip" href="#main">Skip to content</a>
+
+
+
+<div id="main" role="main" style="display:contents"><div id="map" aria-label="Live map of ships and the world's shipping chokepoints"></div>
+
+<header class="top glass">
+  <div class="brand"><a class="opt market-edition-compact-brand" href="/" aria-label="Nortivo, home"><img class="market-edition-mark" src="/assets/brand/nortivo-approved.png" alt="" width="22" height="22">Nortivo</a><a class="market-edition-compact-terminal" href="https://invest.nortivo.no/en/terminal/" data-market-terminal aria-label="Trading Terminal">Terminal</a><b role="heading" aria-level="1">Ships</b></div>
+  <div class="stat live"><i></i><span>Positions</span><b id="s-age"></b></div>
+  <div class="stat"><span>Vessels</span><b id="s-n"></b></div>
+  <div class="stat opt"><span>Tankers</span><b id="s-tk"></b></div>
+  <div class="stat opt"><span>Under way</span><b id="s-uw"></b></div>
+  <div class="stat opt fall"><span>Largest fall</span><b id="s-fall"></b></div>
+  <div class="grow"></div>
+  <div class="search"><input id="q" type="search" placeholder="Find a vessel by name" aria-label="Find a vessel by name" autocomplete="off"></div>
+  <div class="seg" role="group" aria-label="Basemap"><button data-base="sat" aria-pressed="true">Satellite</button><button data-base="dark" aria-pressed="false">Chart</button></div>
+</header>
+
+<aside class="left glass" aria-label="Chokepoints and vessels">
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="cp">Chokepoints</button><button role="tab" aria-selected="false" data-tab="vs">Vessels in view</button></div>
+  <div class="kinds" id="kinds" role="group" aria-label="Vessel types"></div>
+  <div class="list cp" id="list-cp"></div>
+  <div class="list vs" id="list-vs" hidden></div>
+  <p class="foot" id="foot"></p>
+</aside>
+
+<aside class="card glass" id="card" aria-live="polite"></aside>
+<div class="ro glass" id="ro"></div></div>
+
+
+
+
+<script src="/market-edition/assets/hf/vendor/maplibre-gl.js?v=8d00c7860a" defer></script><script src="/market-edition/assets/hf/ships.js?v=ca68484c9c" defer></script><script src="/market-edition/assets/connections.js?v=25a0f4d04f" defer></script>
+</body>
+</html>

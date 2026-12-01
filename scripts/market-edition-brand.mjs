@@ -1,0 +1,143 @@
+const name = 'Nortivo';
+const origin = 'https://nortivo.no';
+const investOrigin = 'https://invest.nortivo.no';
+const logo = '/assets/brand/nortivo-approved.png';
+const terminal = `${investOrigin}/en/terminal/`;
+const contact = `${origin}/en/contact/`;
+const support = `${origin}/en/support/`;
+const privacy = `${origin}/en/privacy/`;
+const nasaTiles = JSON.stringify({
+  sat: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',
+  z: 8,
+  att: 'NASA Blue Marble (GIBS)',
+}).replaceAll('"', '&quot;');
+
+// The imported pages and the Nortivo support and account applications share
+// an origin. Preserve the original state behavior under separate keys.
+const archiveKey = /(["'`])andra-(?=(?:arrive|attention|contract|fed|fund|insider|isim|markets|md|move|opened|panic|quiz|sim|tool-map|tq|tracker|trading-simulator)(?:[-$'"`]|\b))/g;
+
+function brandText(text) {
+  return text
+    .replace(archiveKey, '$1nortivo-edition-')
+    .replace(/\bAndra Markets\b/gi, name)
+    .replace(/https?:\/\/(?:www\.)?andramarkets\.com(?=[/?#\s"'<>]|$)/gi, origin);
+}
+
+function terminalLink(classes = '') {
+  return `<a${classes ? ` class="${classes}"` : ''} href="${terminal}" data-market-terminal>Trading Terminal</a>`;
+}
+
+function descriptions(html, copy) {
+  return html.replace(/(<meta\b[^>]*(?:name="description"|property="og:description")[^>]*\bcontent=")[^"]*(")/gi, `$1${copy}$2`);
+}
+
+const contactDestinations = [
+  [contact, 'Project enquiries', 'Open the contact form'],
+  [support, 'Customer support', 'Open or track a support ticket'],
+  [`${investOrigin}/en/support/`, 'Invest support', 'Get help with the trading platform'],
+];
+
+function contactDirectory() {
+  return `<ul class="contact__list">${contactDestinations.map(([url, name, description]) => `<li><a class="contact__link" href="${url}"><svg class="icon contact__icon" aria-hidden="true"><use href="#i-envelope-simple"/></svg><span class="contact__name">${name}</span><span class="contact__addr">${description}</span><svg class="icon contact__arrow" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a></li>`).join('')}</ul>`;
+}
+
+function replacePolicyBody(html, kind) {
+  const policy = kind === 'privacy' ? {
+    lead: 'How the Nortivo market edition uses your browser and connects to market data providers.',
+    sections: [
+      ['controller', 'Nortivo privacy policy', `See the <a href="${privacy}">Nortivo privacy policy</a> for how Nortivo handles account, support and enquiry data.`],
+      ['storage', 'Browser storage', 'Tools use browser storage for preferences and saved work. The page transition and homepage animation also remember their state for the session.'],
+      ['hosting', 'Market data widgets', 'TradingView serves embedded charts and market widgets directly. Its data and privacy notices apply to those embeds.'],
+      ['rights', 'Privacy questions', `Contact <a href="${support}">Nortivo support</a> about your information.`],
+    ],
+  } : {
+    lead: 'Nortivo publishes market research and tools for information and education.',
+    sections: [
+      ['publisher', 'Contact Nortivo', `Use the <a href="${contact}">Nortivo contact form</a> for enquiries about this site.`],
+      ['not-advice', 'Investment information', 'Market data, historical analysis and educational tools on this site are for general information. They do not provide a personal recommendation.'],
+      ['research', 'Research archive', 'Reports and datasets show the source and date available in the archive. Read those dates alongside the charts and figures.'],
+      ['performance', 'Past performance and forecasts', 'Historical results and simulations are subject to their stated assumptions and do not predict future returns.'],
+      ['data', 'Data and delays', 'TradingView displays the exchange data available for each instrument. Some quotes may be delayed or indicative. See the <a href="/sources/">data sources</a> for the research archive.'],
+      ['links', 'Trading platform', `The <a href="${terminal}">Trading Terminal</a> shows the available account modes, data sources and terms for that product.`],
+    ],
+  };
+  return descriptions(html, policy.lead).replace(/<main\b[^>]*\bclass="page legal"[^>]*>[\s\S]*?<\/main>/i, main => {
+    const header = main.match(/<header class="page__head">[\s\S]*?<\/header>/i)?.[0] ?? '';
+    const heading = header.replace(/<p class="lede">[\s\S]*?<\/p>/i, `<p class="lede">${policy.lead}</p>`);
+    const contents = policy.sections.map(([id, title]) => `<li><a href="#${id}">${title}</a></li>`).join('');
+    const sections = policy.sections.map(([id, title, body]) => `<section aria-labelledby="${id}"><h2 id="${id}">${title}</h2><p>${body}</p></section>`).join('\n');
+    return `<main id="main" class="page legal">
+  <div class="wrap">
+    ${heading}
+    <div class="page__body">
+      <nav class="legal__toc" aria-labelledby="legal-toc-h"><h2 id="legal-toc-h">On this page</h2><ol>${contents}</ol></nav>
+      ${sections}
+    </div>
+  </div>
+</main>`;
+  });
+}
+
+export function brandMarketHtml(html, relativePath) {
+  const iconRelations = new Set();
+  let output = brandText(html)
+    .replace(/<img\b(?=[^>]*\bsrc="[^"]*\/andra-mark-(?:dark|light)\.png(?:\?[^"]*)?")[^>]*>/gi, tag => tag
+      .replace(/\bsrc="[^"]+"/i, `src="${logo}"`)
+      .replace(/\bwidth="\d+"/i, 'width="40"')
+      .replace(/\bheight="\d+"/i, 'height="40"'))
+    .replace(/<link\b(?=[^>]*\brel="(?:icon|apple-touch-icon)")[^>]*>/gi, tag => {
+      const rel = tag.includes('apple-touch-icon') ? 'apple-touch-icon' : 'icon';
+      if (iconRelations.has(rel)) return '';
+      iconRelations.add(rel);
+      return `<link rel="${rel}" href="${logo}" type="image/png">`;
+    })
+    // Keep the archive's documented keyless path for the ships, jets and
+    // orbit views. An imagery token is intentionally absent from the copy.
+    .replace(/<meta\b(?=[^>]*\bname="hf-tiles")[^>]*>/gi, `<meta name="hf-tiles" content="${nasaTiles}">`)
+    .replace(/(?:https:\/\/nortivo\.no)?\/assets\/og-image\.png/g, `${origin}/assets/nortivo-hero.webp`)
+    .replace(/<meta\b[^>]*\bproperty="og:image:(?:width|height)"[^>]*>\s*/gi, '')
+    .replace(/(<meta\b[^>]*\bproperty="og:image:alt"[^>]*\bcontent=")[^"]*(")/gi, '$1Nortivo market research$2')
+    .replace(/https:\/\/nortivo\.no\/assets\/andra-horse\.png/g, `${origin}${logo}`)
+    .replace(/,"sameAs":\["https:\/\/www\.linkedin\.com\/company\/andramarkets\/","https:\/\/www\.tiktok\.com\/@andramarkets"\]/g, '')
+    .replace(/<ul class="foot__social"[^>]*>[\s\S]*?<\/ul>/gi,
+      `<ul class="foot__social" aria-label="Nortivo services"><li>${terminalLink()}</li><li><a href="${support}">Support</a></li></ul>`)
+    .replace(/Coming with the Nortivo subscription: a full memo on [^.]+, written for professionals\./gi,
+      `Explore the company figures, valuation and source notes on this page. <a href="${investOrigin}/en/pricing/">Compare Nortivo plans</a> for platform access.`);
+
+  if (relativePath === 'index.html') {
+    output = output
+      .replace(/(<nav class="nav"[^>]*>[\s\S]*?)<a href="contact\/">Contact<\/a>/i, `$1${terminalLink()}`)
+      .replace(/(<nav\b[^>]*\bid="sheet"[^>]*>[\s\S]*?)(<\/nav>)/i, `$1${terminalLink()}$2`)
+      .replace(/(<footer class="foot">[\s\S]*?)(<\/footer>)/i, `$1<span>${terminalLink()}</span>$2`);
+  } else if (relativePath.startsWith('hedge-fund-data/') && !/<header class="site-header">/i.test(output)) {
+    const mark = `<img class="market-edition-mark" src="${logo}" alt="" width="22" height="22">`;
+    const compactTerminal = `<a class="market-edition-compact-terminal" href="${terminal}" data-market-terminal aria-label="Trading Terminal">Terminal</a>`;
+    output = output
+      .replace(/<span class="opt">Nortivo<\/span>/i, `<a class="opt market-edition-compact-brand" href="/" aria-label="Nortivo, home">${mark}Nortivo</a>${compactTerminal}`)
+      .replace(/(<a class="fn"[^>]*>)(Nortivo)(<\/a>)/i, `$1${mark}$2$3${compactTerminal}`);
+  } else {
+    output = output
+      .replace(/<a class="btn btn--sm btn--ghost contact-btn"[^>]*>[\s\S]*?<\/a>/gi, terminalLink('btn btn--sm btn--ghost contact-btn'))
+      .replace(/(<nav\b[^>]*\bid="site-nav"[^>]*>[\s\S]*?)(<\/nav>)/i,
+        `$1<div class="nav__group market-edition-terminal-mobile">${terminalLink('nav__btn')}</div>$2`);
+  }
+
+  if (relativePath === 'contact/index.html') {
+    output = descriptions(output, 'Contact Nortivo about projects, support and the trading platform.')
+      .replace(/<ul class="contact__list">[\s\S]*?<\/ul>/i, contactDirectory());
+  } else if (relativePath === 'legal/index.html' || relativePath === 'privacy/index.html') {
+    output = replacePolicyBody(output, relativePath.split('/')[0]);
+  }
+  return output;
+}
+
+export function brandMarketAsset(text, relativePath) {
+  let output = brandText(text);
+  if (relativePath === 'assets/theme.css') {
+    output += '\n.market-edition-terminal-mobile{display:none}@media(max-width:960px){.market-edition-terminal-mobile{display:block}}\nbody.has-scene:has(nav.tools-map){overflow-x:clip}\n@media(max-width:1440px){.wrap>.tools-map.is-live{margin-inline:calc(-1 * var(--gutter))}}\n';
+  }
+  if (/^assets\/hf\/[a-z-]+\.css$/i.test(relativePath)) {
+    output += '\n.market-edition-mark{width:1.15em;height:1.15em;object-fit:contain;vertical-align:-.22em;margin-right:.4em}.market-edition-compact-brand,.market-edition-compact-terminal{color:inherit;white-space:nowrap;text-decoration:none}.market-edition-compact-terminal{margin-inline:.55rem;text-decoration:underline;text-underline-offset:.25em}\n';
+  }
+  return output;
+}

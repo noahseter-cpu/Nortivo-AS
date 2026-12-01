@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corporate jets: Nortivo</title>
+<meta name="description" content="Business jets in the air now, by maker, and the airfields they use.">
+<meta name="theme-color" content="#000000">
+<script src="/market-edition/assets/inline/0efc47520b237933e7ff598381bc5cab75958f6a77237522de3ace7e455c9045.js"></script>
+<link rel="icon" href="/assets/brand/nortivo-approved.png" type="image/png">
+
+<link rel="apple-touch-icon" href="/assets/brand/nortivo-approved.png" type="image/png">
+<link rel="canonical" href="https://nortivo.no/hedge-fund-data/jets/">
+<meta property="og:url" content="https://nortivo.no/hedge-fund-data/jets/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nortivo">
+<meta property="og:title" content="Corporate jets: Nortivo">
+<meta property="og:description" content="Business jets in the air now, by maker, and the airfields they use.">
+<meta property="og:image" content="https://nortivo.no/assets/nortivo-hero.webp">
+<meta property="og:image:alt" content="Nortivo market research">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/market-edition/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/market-edition/assets/hf/vendor/maplibre-gl.css?v=e6e97fa50c"><link rel="stylesheet" href="/market-edition/assets/hf/jets.css?v=2680930556"><link rel="stylesheet" href="/market-edition/assets/connections.css?v=3c6c3c8e8c">
+<script src="/hedge-fund-data/jets/data.js?v=7bb1ded4a8" defer></script>
+<meta name="hf-tiles" content="{&quot;sat&quot;:&quot;https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg&quot;,&quot;z&quot;:8,&quot;att&quot;:&quot;NASA Blue Marble (GIBS)&quot;}">
+<link rel="alternate" type="application/rss+xml" title="Nortivo" href="https://nortivo.no/feed.xml">
+
+</head>
+<body data-base="/">
+
+<a class="skip" href="#main">Skip to content</a>
+
+
+
+<div id="main" role="main" style="display:contents"><div id="map" aria-label="Live map of business jets"></div>
+<header class="top glass">
+  <div class="brand"><a class="opt market-edition-compact-brand" href="/" aria-label="Nortivo, home"><img class="market-edition-mark" src="/assets/brand/nortivo-approved.png" alt="" width="22" height="22">Nortivo</a><a class="market-edition-compact-terminal" href="https://invest.nortivo.no/en/terminal/" data-market-terminal aria-label="Trading Terminal">Terminal</a><b role="heading" aria-level="1">Jets</b></div>
+  <div class="stat live"><i></i><span>Positions</span><b id="s-age"></b></div>
+  <div class="stat"><span>Business jets</span><b id="s-n"></b></div>
+  <div class="stat opt"><span>In the air</span><b id="s-air"></b></div>
+  <div class="stat opt"><span>Long range, in the air</span><b id="s-lr"></b></div>
+  <div class="stat opt"><span>All aircraft in the air</span><b id="s-all"></b></div>
+  <div class="grow"></div>
+  <div class="seg" role="group" aria-label="Basemap"><button data-base="sat" aria-pressed="true">Satellite</button><button data-base="dark" aria-pressed="false">Chart</button></div>
+</header>
+<aside class="left glass" aria-label="Airfields and jets">
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-tab="cp">Airfields</button><button role="tab" aria-selected="false" data-tab="vs">Jets in view</button></div>
+  <div class="kinds" id="kinds" role="group" aria-label="Makers"></div>
+  <div class="list cp" id="list-cp"></div>
+  <div class="list vs" id="list-vs" hidden></div>
+  <p class="foot" id="foot"></p>
+</aside>
+<aside class="card glass" id="card" aria-live="polite"></aside>
+<div class="ro glass" id="ro"></div></div>
+
+
+
+
+<script src="/market-edition/assets/hf/vendor/maplibre-gl.js?v=8d00c7860a" defer></script><script src="/market-edition/assets/hf/jets.js?v=37a0a8dc72" defer></script><script src="/market-edition/assets/connections.js?v=25a0f4d04f" defer></script>
+</body>
+</html>

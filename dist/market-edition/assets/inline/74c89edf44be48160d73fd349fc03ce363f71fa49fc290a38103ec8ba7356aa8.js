@@ -1,0 +1,1 @@
+location.replace("../../tools-map/#valuation-and-growth");

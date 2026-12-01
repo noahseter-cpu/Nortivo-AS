@@ -38,7 +38,7 @@ test('old platform entry redirects require the explicit ready flag and retain on
  }
  for(const method of ['GET','HEAD'])assert.equal(route(new Request('https://nortivo.no/en/pricing/',{method}),{},migration).status,307);
  const hostile=route(new Request('https://nortivo.no/en/pricing/?constructor=bad&__proto__=bad&toString=bad'),{},migration);assert.equal(hostile.status,307);assert.equal(new URL(hostile.headers.get('Location')).search,'');
- for(const path of ['/terminal/private/','/.netlify/functions/terminal?action=product-broker-callback&state=opaque&code=opaque','/.netlify/functions/stripe-webhook','/en/'])assert.equal(route(new Request(`https://nortivo.no${path}`),{},migration),undefined);
+ for(const path of ['/terminal/private/','/.netlify/functions/terminal?action=product-broker-callback&state=opaque&code=opaque','/.netlify/functions/stripe-webhook','/en/products/'])assert.equal(route(new Request(`https://nortivo.no${path}`),{},migration),undefined);
  assert.equal(route(new Request('https://nortivo.no/en/portfolio/',{method:'POST'}),{},migration),undefined);
  assert.equal(route(new Request('https://other.test/en/terminal/'),{},migration),undefined);
 });

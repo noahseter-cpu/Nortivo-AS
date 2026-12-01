@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prediction markets: Nortivo</title>
+<meta name="description" content="What Polymarket and Kalshi price for the Fed, inflation, recession, elections and the markets, by money traded.">
+<meta name="theme-color" content="#000000">
+<script src="/market-edition/assets/inline/0efc47520b237933e7ff598381bc5cab75958f6a77237522de3ace7e455c9045.js"></script>
+<link rel="icon" href="/assets/brand/nortivo-approved.png" type="image/png">
+
+<link rel="apple-touch-icon" href="/assets/brand/nortivo-approved.png" type="image/png">
+<link rel="canonical" href="https://nortivo.no/hedge-fund-data/predictions/">
+<meta property="og:url" content="https://nortivo.no/hedge-fund-data/predictions/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nortivo">
+<meta property="og:title" content="Prediction markets: Nortivo">
+<meta property="og:description" content="What Polymarket and Kalshi price for the Fed, inflation, recession, elections and the markets, by money traded.">
+<meta property="og:image" content="https://nortivo.no/assets/nortivo-hero.webp">
+<meta property="og:image:alt" content="Nortivo market research">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/market-edition/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/market-edition/assets/hf/predictions.css?v=5a9d2730dd"><link rel="stylesheet" href="/market-edition/assets/connections.css?v=3c6c3c8e8c">
+<script src="/hedge-fund-data/predictions/data.js?v=ab6d3191d3" defer></script>
+<link rel="alternate" type="application/rss+xml" title="Nortivo" href="https://nortivo.no/feed.xml">
+
+</head>
+<body data-base="/">
+
+<a class="skip" href="#main">Skip to content</a>
+
+
+
+<div id="main" role="main" class="desk">
+  <div class="cmd">
+    <a class="fn" href="/"><img class="market-edition-mark" src="/assets/brand/nortivo-approved.png" alt="" width="22" height="22">Nortivo</a><a class="market-edition-compact-terminal" href="https://invest.nortivo.no/en/terminal/" data-market-terminal aria-label="Trading Terminal">Terminal</a><div class="ttl" role="heading" aria-level="1">Prediction markets</div>
+    <div class="kv live"><i></i><span>As of</span><b id="s-age"></b></div>
+    <div class="kv opt c2"><span>Contracts</span><b id="s-n"></b></div>
+    <div class="kv opt"><span>Traded, 24 h</span><b id="s-vol"></b></div>
+    <div class="kv opt"><span>Rising / falling</span><b id="s-ad"></b></div>
+    <div class="grow"></div>
+    <div><input id="q" type="search" placeholder="Filter: fed, cpi, taiwan" aria-label="Filter contracts" autocomplete="off"></div>
+    <div class="seg" role="group" aria-label="Venue"><button data-v="" aria-pressed="true">Both</button><button data-v="Polymarket" aria-pressed="false">Polymarket</button><button data-v="Kalshi" aria-pressed="false">Kalshi</button></div>
+  </div>
+  <div class="tape" aria-hidden="true"><div id="tape"></div></div>
+  <div class="grid">
+    <section class="pane blot" aria-label="Blotter">
+      <div class="ph">Blotter <span id="b-n"></span></div>
+      <div class="cats" id="cats" role="group" aria-label="Sector"></div>
+      <div class="scroll" id="blot"></div>
+    </section>
+    <section class="pane" aria-label="Market map and contract">
+      <div class="ph">Market map <span>size: traded in 24 h &nbsp;&middot;&nbsp; colour: the day's move</span></div>
+      <div class="map" id="map"></div>
+      <div class="ph">Contract <span>every outcome</span></div>
+      <div class="scroll" id="ticket"></div>
+    </section>
+    <section class="pane" aria-label="Implied and movers">
+      <div class="ph">Implied by the market <span>probability, %</span></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="ph">Largest moves today <span>points</span></div>
+      <div class="scroll" id="movers"></div>
+    </section>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+
+
+
+
+<script src="/market-edition/assets/hf/predictions.js?v=a83333c157" defer></script><script src="/market-edition/assets/connections.js?v=25a0f4d04f" defer></script>
+</body>
+</html>

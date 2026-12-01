@@ -168,8 +168,8 @@ test('edge selects explicit choice before cookie and country and persists only e
   assert.equal(result.status, 307);
   assert.equal(result.headers.get('Location'), 'https://nortivo.no/en/products/?ref=campaign');
   assert.match(result.headers.get('Set-Cookie'), /nortivo_language=en;.*SameSite=Lax; Secure/);
-  const saved = redirect(new Request('https://nortivo.no/', { headers: { Cookie: 'nortivo_language=en' } }), { geo: { country: { code: 'NO' } } });
-  assert.equal(saved.headers.get('Location'), 'https://nortivo.no/en/');
+  const saved = redirect(new Request('https://nortivo.no/products/', { headers: { Cookie: 'nortivo_language=en' } }), { geo: { country: { code: 'NO' } } });
+  assert.equal(saved.headers.get('Location'), 'https://nortivo.no/en/products/');
   assert.equal(saved.headers.get('Set-Cookie'), null);
 });
 
@@ -185,7 +185,7 @@ test('edge uses Norway only without valid choice and defaults unknown countries 
 });
 
 test('edge has no shared caching, preserves other queries, and operates only on exact legacy GET/HEAD routes', () => {
-  const result = redirect(new Request('https://nortivo.no/privacy/?one=a%20b&lang=nb&one=c', { method: 'HEAD' }));
+  const result = redirect(new Request('https://nortivo.no/about/?one=a%20b&lang=nb&one=c', { method: 'HEAD' }));
   assert.equal(result.status, 307);
   const destination = new URL(result.headers.get('Location'));
   assert.deepEqual(destination.searchParams.getAll('one'), ['a b', 'c']);
@@ -196,7 +196,7 @@ test('edge has no shared caching, preserves other queries, and operates only on 
   assert.equal(result.headers.get('Netlify-CDN-Cache-Control'), 'no-store');
   assert.equal(result.headers.get('Vary'), 'Cookie');
   assert.equal(redirect(new Request('https://nortivo.no/support/', { method: 'POST' })), undefined);
-  for (const route of ['/nb/', '/en/products/', '/assets/site.js', '/.netlify/functions/tickets', '/missing/', '/products']) assert.equal(redirect(new Request(`https://nortivo.no${route}`)), undefined);
+  for (const route of ['/en/products/', '/assets/site.js', '/.netlify/functions/tickets', '/missing/', '/products']) assert.equal(redirect(new Request(`https://nortivo.no${route}`)), undefined);
   assert.equal(config.path, '/*', 'Host boundaries apply to every path, including unknown security-host paths.');
   assert.equal(config.cache, undefined);
   assert.equal(config.method, undefined, 'Do not emit unsupported HEAD in the Netlify manifest method filter');

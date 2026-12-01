@@ -1,0 +1,1 @@
+(function(){var d=document.documentElement;if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;d.classList.add("opening");try{if(sessionStorage.getItem("nortivo-edition-opened"))d.classList.add("opening--quick")}catch(e){}setTimeout(function(){d.classList.add("is-live")},4000)})();

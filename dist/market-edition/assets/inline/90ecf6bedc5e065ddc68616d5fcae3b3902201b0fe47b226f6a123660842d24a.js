@@ -1,0 +1,1 @@
+location.replace("../../tools-map/#market-replays");

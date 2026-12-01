@@ -1,0 +1,394 @@
+import { ApiError } from '../../services/market-data/core.mjs';
+import { securityHeaders } from '../../services/security-core/src/headers.mjs';
+import { createResearchCache } from '../research/cache.mjs';
+
+const endpoint = '/api/market-edition-data';
+const origins = new Set(['https://nortivo.no', 'https://www.nortivo.no']);
+const ticker = /^[A-Z][A-Z0-9.-]{0,9}$/;
+const searchQuery = /^[\p{L}\p{M}\p{N} .,.'&-]{1,60}$/u;
+const day = 86_400_000;
+const routeTtl = {
+  quote: 60,
+  fundamentals: 86_400,
+  peers: 86_400,
+  news: 900,
+  analysts: 86_400,
+  search: 86_400,
+};
+const providers = {
+  finnhub: { root: 'https://finnhub.io/api/v1/', keyName: 'NORTIVO_PUBLIC_FINNHUB_API_KEY', limits: { minute: 40, day: 1000 } },
+  fmp: { root: 'https://financialmodelingprep.com/stable/', keyName: 'NORTIVO_PUBLIC_FMP_API_KEY', limits: { minute: 55, day: 220 } },
+};
+
+function numberOf(...values) {
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  }
+  return null;
+}
+
+function limitedText(value, length = 200) {
+  return typeof value === 'string' ? value.trim().slice(0, length) || null : null;
+}
+
+function siteUrl(value) {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const rows = value => Array.isArray(value) ? value.filter(item => item && typeof item === 'object' && !Array.isArray(item)) : [];
+const first = value => rows(value)[0] ?? {};
+const isoDay = date => new Date(date).toISOString().slice(0, 10);
+const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && isoDay(value) === value;
+const ratio = (top, bottom) => top != null && bottom ? top / bottom * 100 : null;
+const percent = value => numberOf(value) == null ? null : Number(value) * 100;
+
+function growth(current, previous) {
+  return current != null && previous ? (current / previous - 1) * 100 : null;
+}
+
+function metricsOf(profile, metrics, ratios, last, previous) {
+  return {
+    marketCap: numberOf(metrics.marketCap, profile.marketCap, profile.mktCap),
+    revenueGrowth: growth(numberOf(last.revenue), numberOf(previous.revenue)),
+    operatingMargin: ratio(numberOf(last.operatingIncome), numberOf(last.revenue)),
+    pe: numberOf(ratios.priceToEarningsRatioTTM, metrics.priceEarningsRatioTTM, metrics.peRatioTTM),
+    evEbitda: numberOf(metrics.evToEBITDATTM, metrics.enterpriseValueOverEBITDATTM, ratios.enterpriseValueMultipleTTM),
+    ps: numberOf(ratios.priceToSalesRatioTTM, metrics.priceToSalesRatioTTM),
+    pb: numberOf(ratios.priceToBookRatioTTM, metrics.priceToBookRatioTTM),
+    fcfYield: percent(metrics.freeCashFlowYieldTTM),
+  };
+}
+
+function annualStatements(statements) {
+  const fiscalYears = new Map();
+  for (const [type, reports] of Object.entries(statements)) {
+    for (const row of reports.slice(0, 5)) {
+      if (!validDay(row.date)) continue;
+      const year = fiscalYears.get(row.date) ?? {};
+      year[type] = row;
+      fiscalYears.set(row.date, year);
+    }
+  }
+  return [...fiscalYears.keys()].sort().slice(-5).map(end => {
+    const { income = {}, balance = {}, cash = {}, ratios = {} } = fiscalYears.get(end);
+    const debt = numberOf(balance.totalDebt);
+    const cashEq = numberOf(balance.cashAndCashEquivalents, balance.cash);
+    return {
+      fy: end.slice(0, 4), end,
+      revenue: numberOf(income.revenue),
+      grossProfit: numberOf(income.grossProfit),
+      operatingIncome: numberOf(income.operatingIncome),
+      netIncome: numberOf(income.netIncome),
+      ebitda: numberOf(income.ebitda),
+      eps: numberOf(income.epsDiluted),
+      cash: numberOf(balance.cashAndShortTermInvestments, cashEq),
+      debt,
+      netDebt: debt == null || cashEq == null ? null : debt - cashEq,
+      equity: numberOf(balance.totalStockholdersEquity),
+      assets: numberOf(balance.totalAssets),
+      operatingCashFlow: numberOf(cash.operatingCashFlow),
+      capex: numberOf(cash.capitalExpenditure),
+      freeCashFlow: numberOf(cash.freeCashFlow),
+      dividends: numberOf(cash.dividendsPaid, cash.netDividendsPaid),
+      buybacks: numberOf(cash.commonStockRepurchased),
+      pe: numberOf(ratios.priceEarningsRatio, ratios.priceToEarningsRatio),
+      ps: numberOf(ratios.priceToSalesRatio),
+      pb: numberOf(ratios.priceToBookRatio),
+      evEbitda: numberOf(ratios.enterpriseValueMultiple),
+      pfcf: numberOf(ratios.priceToFreeCashFlowsRatio, ratios.priceToFreeCashFlowRatio),
+    };
+  });
+}
+
+async function readJson(response) {
+  const maximum = 512_000;
+  if (Number(response.headers.get('content-length')) > maximum) {
+    await response.body?.cancel();
+    throw new ApiError('upstream', 'The provider returned an oversized result.', 502);
+  }
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of response.body ?? []) {
+    length += chunk.byteLength;
+    if (length > maximum) throw new ApiError('upstream', 'The provider returned an oversized result.', 502);
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new ApiError('upstream', 'The provider returned an unreadable result.', 502);
+  }
+}
+
+function retryDelay(value, now) {
+  const delay = /^\d+$/.test(value ?? '') ? Number(value) : Math.ceil((Date.parse(value) - now) / 1000);
+  return Number.isFinite(delay) && delay > 0 ? Math.min(delay, 300) : 60;
+}
+
+function createProviders({ env, fetcher, clock, store, preview }) {
+  const gate = new Map();
+
+  return async (provider, path, parameters) => {
+    const { root, keyName, limits } = providers[provider];
+    const key = env[keyName]?.trim();
+    if (preview || !key) throw new ApiError('config', 'The public data source is not configured.', 503);
+    if (gate.get(provider) > clock()) throw new ApiError('busy', 'The data source is rate limited.', 429, {
+      retryAfterSeconds: Math.ceil((gate.get(provider) - clock()) / 1000),
+    });
+    store.claim(provider, limits);
+
+    const url = new URL(path, root);
+    for (const [name, value] of Object.entries(parameters)) url.searchParams.set(name, value);
+    url.searchParams.set(provider === 'finnhub' ? 'token' : 'apikey', key);
+    let response;
+    try {
+      response = await fetcher(url.href, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(3500),
+      });
+    } catch {
+      throw new ApiError('network', 'The connection to the data source failed.', 502);
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (response.status === 429) {
+        const retryAfterSeconds = retryDelay(response.headers.get('retry-after'), clock());
+        gate.set(provider, clock() + retryAfterSeconds * 1000);
+        throw new ApiError('busy', 'The data source is rate limited.', 429, { retryAfterSeconds });
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new ApiError('plan', 'This data is not included in the public provider plan.', 502);
+      }
+      if (response.status === 404) throw new ApiError('not_found', 'No data was found for that request.', 404);
+      throw new ApiError('upstream', 'The data source did not answer.', 502);
+    }
+    const payload = await readJson(response);
+    if (payload?.['Error Message'] || payload?.error) {
+      throw new ApiError('upstream', 'The data source returned an error.', 502);
+    }
+    return payload;
+  };
+}
+
+function createRoutes(provider, clock) {
+  const timestamp = () => new Date(clock()).toISOString();
+  const finn = (path, query) => provider('finnhub', path, query);
+  const fmp = (path, symbol, extras = {}) => provider('fmp', path, { symbol, ...extras });
+  const annual = { period: 'annual', limit: '5' };
+
+  return {
+    async quote(t) {
+      const data = await finn('quote', { symbol: t });
+      const price = numberOf(data?.c);
+      if (price == null || price <= 0) throw new ApiError('not_found', 'No quote for that ticker.', 404);
+      const time = numberOf(data.t);
+      return {
+        t, price, change: numberOf(data.d), changePct: numberOf(data.dp), prevClose: numberOf(data.pc),
+        time: time > 0 ? time : null, asOf: timestamp(),
+      };
+    },
+    async fundamentals(t) {
+      const [
+        profileResponse, metricsResponse, ratiosResponse, incomeResponse,
+        balanceResponse, cashResponse, annualRatiosResponse, quoteResponse,
+      ] = await Promise.all([
+        fmp('profile', t), fmp('key-metrics-ttm', t), fmp('ratios-ttm', t), fmp('income-statement', t, annual),
+        fmp('balance-sheet-statement', t, annual), fmp('cash-flow-statement', t, annual), fmp('ratios', t, annual), fmp('quote', t),
+      ]);
+      const profile = first(profileResponse);
+      if (!Object.keys(profile).length) throw new ApiError('not_found', 'No company profile for that ticker.', 404);
+      const metricsTtm = first(metricsResponse), ratiosTtm = first(ratiosResponse), quote = first(quoteResponse);
+      const statements = {
+        income: rows(incomeResponse), balance: rows(balanceResponse), cash: rows(cashResponse), ratios: rows(annualRatiosResponse),
+      };
+      const years = annualStatements(statements);
+      const last = years.at(-1) ?? {}, previous = years.at(-2) ?? {};
+      const price = numberOf(quote.price, profile.price);
+      const dividendPerShare = numberOf(ratiosTtm.dividendPerShareTTM, profile.lastDividend);
+      return {
+        t,
+        profile: {
+          name: limitedText(profile.companyName) ?? t,
+          exchange: limitedText(profile.exchangeShortName ?? profile.exchange),
+          currency: limitedText(profile.currency, 6),
+          sector: limitedText(profile.sector),
+          industry: limitedText(profile.industry),
+          ceo: limitedText(profile.ceo),
+          employees: numberOf(profile.fullTimeEmployees),
+          city: [limitedText(profile.city), limitedText(profile.state)].filter(Boolean).join(', ') || null,
+          ipoDate: validDay(profile.ipoDate) ? profile.ipoDate : null,
+          website: siteUrl(profile.website),
+          description: limitedText(profile.description, 6000),
+          marketCap: numberOf(profile.marketCap, profile.mktCap),
+          beta: numberOf(profile.beta),
+          lastDividend: numberOf(profile.lastDividend),
+        },
+        metrics: {
+          ...metricsOf(profile, metricsTtm, ratiosTtm, last, previous),
+          eps: numberOf(metricsTtm.netIncomePerShareTTM, ratiosTtm.netIncomePerShareTTM),
+          high52: numberOf(quote.yearHigh), low52: numberOf(quote.yearLow),
+          beta: numberOf(metricsTtm.beta, profile.beta),
+          dividendYield: numberOf(percent(ratiosTtm.dividendYieldTTM), ratio(dividendPerShare, price)),
+          dividendPerShare,
+        },
+        years,
+        missing: Object.keys(statements).filter(type => !statements[type].length),
+        asOf: timestamp(),
+      };
+    },
+    async peers(t) {
+      const list = rows(await fmp('stock-peers', t));
+      const companies = new Map([[t, {}]]);
+      for (const row of list) {
+        if (companies.size >= 6) break;
+        if (typeof row.symbol === 'string' && ticker.test(row.symbol) && !companies.has(row.symbol)) companies.set(row.symbol, row);
+      }
+      const peers = await Promise.all([...companies].map(async ([symbol, basic]) => {
+        const [profileResult, metricsResult, ratiosResult, incomeResult] = await Promise.allSettled([
+          basic.companyName ? [basic] : fmp('profile', symbol),
+          fmp('key-metrics-ttm', symbol), fmp('ratios-ttm', symbol), fmp('income-statement', symbol, annual),
+        ]);
+        const profile = profileResult.status === 'fulfilled' ? first(profileResult.value) : basic;
+        const metrics = metricsResult.status === 'fulfilled' ? first(metricsResult.value) : {};
+        const ratios = ratiosResult.status === 'fulfilled' ? first(ratiosResult.value) : {};
+        const income = incomeResult.status === 'fulfilled' ? rows(incomeResult.value) : [];
+        const [last = {}, previous = {}] = income.filter(row => validDay(row.date)).sort((left, right) => right.date.localeCompare(left.date));
+        return {
+          t: symbol, name: limitedText(profile.companyName) ?? symbol,
+          ...metricsOf(profile, metrics, ratios, last, previous),
+        };
+      }));
+      return { t, peers, asOf: timestamp() };
+    },
+    async news(t) {
+      const now = clock();
+      const data = await finn('company-news', { symbol: t, from: isoDay(now - 7 * day), to: isoDay(now) });
+      const items = rows(data).slice(0, 100).map(row => ({
+        title: limitedText(row.headline, 500), source: limitedText(row.source) ?? 'Finnhub',
+        url: siteUrl(row.url), time: numberOf(row.datetime),
+      })).filter(row => row.title && row.url && row.time > 0).slice(0, 20);
+      return { t, items, asOf: timestamp() };
+    },
+    async analysts(t) {
+      const counters = ['strongBuy', 'buy', 'hold', 'sell', 'strongSell'];
+      const data = await finn('stock/recommendation', { symbol: t });
+      const months = rows(data).filter(row => validDay(row.period) && counters.every(key => Number.isSafeInteger(row[key]) && row[key] >= 0))
+        .sort((left, right) => right.period.localeCompare(left.period)).slice(0, 4)
+        .map(row => ({ period: row.period, ...Object.fromEntries(counters.map(key => [key, row[key]])) }));
+      return { t, months, asOf: timestamp() };
+    },
+    async search(value) {
+      const data = await finn('search', { q: value });
+      const results = rows(data?.result).filter(row => row.type === 'Common Stock' || row.type === '')
+        .map(row => ({ t: limitedText(row.symbol, 32), name: limitedText(row.description) }))
+        .filter(row => row.t && row.name).slice(0, 10);
+      return { q: value.toLowerCase(), results, asOf: timestamp() };
+    },
+  };
+}
+
+export function createMarketEditionData({ env = process.env, fetcher = fetch, clock = Date.now, previewOrigin } = {}) {
+  const port = Number(/^http:\/\/nortivo\.localhost:(\d{4,5})$/.exec(previewOrigin ?? '')?.[1]);
+  if (previewOrigin && (!(port >= 1024 && port <= 65535) ||
+    env.NETLIFY === 'true' || env.CONTEXT === 'production')) {
+    throw new Error('Market edition preview is restricted to the local Nortivo host.');
+  }
+  const store = createResearchCache(clock);
+  const routes = createRoutes(createProviders({ env, fetcher, clock, store, preview: Boolean(previewOrigin) }), clock);
+  const inFlight = new Map();
+
+  return async function handle(event) {
+    const headers = {
+      ...securityHeaders({ https: !previewOrigin }),
+      'Content-Type': 'application/json; charset=utf-8',
+      Vary: 'Origin, Sec-Fetch-Site',
+    };
+    const reply = (statusCode, body) => ({ statusCode, headers, body: statusCode === 204 ? '' : JSON.stringify(body) });
+    const fail = (status, code, message, details = {}) => reply(status, { error: { code, message, ...details } });
+    let url;
+    try { url = new URL(event.rawUrl); }
+    catch { return fail(400, 'bad_request', 'Invalid market data request.'); }
+    const route = url.pathname.startsWith(endpoint + '/') ? url.pathname.slice(endpoint.length + 1).replace(/\/$/, '') : '';
+    const allowedHost = previewOrigin ? url.origin === previewOrigin : origins.has(url.origin);
+    if (!allowedHost || url.username || url.password || !Object.hasOwn(routes, route)) {
+      return fail(404, 'not_found', 'No such market data route.');
+    }
+    const origin = event.headers?.origin ?? event.headers?.Origin;
+    const context = event.headers?.['sec-fetch-site'] ?? event.headers?.['Sec-Fetch-Site'];
+    if ((origin && origin !== url.origin) || context === 'cross-site' || context === 'same-site') {
+      return fail(403, 'bad_request', 'Origin not allowed.');
+    }
+    if (origin) {
+      headers['Access-Control-Allow-Origin'] = origin;
+      headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+      headers['Access-Control-Allow-Headers'] = 'Accept';
+    }
+    if (event.httpMethod === 'OPTIONS' && origin) return reply(204);
+    if (event.httpMethod !== 'GET') {
+      headers.Allow = 'GET, OPTIONS';
+      return fail(405, 'bad_request', 'Only GET is allowed.');
+    }
+    const name = route === 'search' ? 'q' : 't';
+    const parameters = [...url.searchParams];
+    if (url.search.length > 256 || parameters.length !== 1 || parameters[0][0] !== name) {
+      return fail(400, 'bad_request', name === 'q' ? 'Add ?q= to search.' : 'Add a valid ?t= ticker.');
+    }
+    const input = parameters[0][1].trim();
+    const value = name === 'q' ? input.toLowerCase() : input.toUpperCase();
+    if (!(name === 'q' ? searchQuery : ticker).test(value)) {
+      return fail(400, 'bad_request', name === 'q' ? 'Add a valid search query.' : 'Add a valid ?t= ticker.');
+    }
+
+    const ttl = routeTtl[route];
+    const cacheKey = route + ':' + value;
+    const saved = store.get(cacheKey);
+    const success = (body, cache, seconds) => {
+      headers['X-Cache'] = cache;
+      if (seconds > 0) headers['Cache-Control'] = 'public, max-age=' + Math.min(300, seconds) + ', s-maxage=' + seconds;
+      return reply(200, body);
+    };
+    if (saved && saved.ageMs < ttl * 1000) {
+      return success(saved.body, 'HIT', Math.max(0, Math.floor(ttl - saved.ageMs / 1000)));
+    }
+    try {
+      if (!inFlight.has(cacheKey)) {
+        if (inFlight.size >= 32) throw new ApiError('busy', 'The data source is busy.', 429, { retryAfterSeconds: 30 });
+        const producer = routes[route](value).then(data => {
+          store.put(cacheKey, route, data, (ttl + Math.min(ttl, 3600)) * 1000, clock());
+          return data;
+        }).finally(() => inFlight.delete(cacheKey));
+        inFlight.set(cacheKey, producer);
+      }
+      return success(await inFlight.get(cacheKey), 'MISS', ttl);
+    } catch (error) {
+      if (saved && error?.code !== 'config' && error?.code !== 'plan' && error?.code !== 'not_found') {
+        return success({ ...saved.body, stale: true }, 'STALE', 0);
+      }
+      const upstream = error instanceof ApiError ? error : new ApiError('upstream', 'The data source did not answer.', 502);
+      const code = upstream.code === 'rate_limited' ? 'busy' : upstream.code;
+      const retryAfter = upstream.details.retryAfterSeconds;
+      if (retryAfter) headers['Retry-After'] = String(retryAfter);
+      return fail(upstream.status, code, upstream.message, retryAfter ? { retryAfter } : {});
+    }
+  };
+}
+
+const handleProduction = createMarketEditionData();
+export const config = { path: '/api/market-edition-data/:route' };
+
+export default async function marketEditionData(request) {
+  const { statusCode, headers, body } = await handleProduction({
+    rawUrl: request.url,
+    httpMethod: request.method,
+    headers: Object.fromEntries(request.headers),
+  });
+  return new Response(statusCode === 204 ? null : body, { status: statusCode, headers });
+}
