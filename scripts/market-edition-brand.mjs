@@ -27,6 +27,57 @@ function terminalLink(classes = '') {
   return `<a${classes ? ` class="${classes}"` : ''} href="${terminal}" data-market-terminal>Trading Terminal</a>`;
 }
 
+// The original renderer reads the red channel both as a sampling weight and
+// as a light map. Use black for the background so it contributes no light.
+function prepareNortivoLogoMask(image) {
+  const source = document.createElement('canvas');
+  source.width = image.naturalWidth;
+  source.height = image.naturalHeight;
+  const context = source.getContext('2d');
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, source.width, source.height);
+  const { data } = pixels;
+  let left = source.width;
+  let top = source.height;
+  let right = -1;
+  let bottom = -1;
+
+  for (let y = 0; y < source.height; y++) {
+    for (let x = 0; x < source.width; x++) {
+      const index = (y * source.width + x) * 4;
+      const light = Math.max(0, data[index] - 16) * data[index + 3] / 255;
+      data[index] = data[index + 1] = data[index + 2] = light;
+      data[index + 3] = 255;
+      if (light < 12) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  }
+
+  if (right < left) return source;
+  const width = right - left + 1;
+  const height = bottom - top + 1;
+  const padding = Math.ceil(Math.max(width, height) * 0.08);
+  const mask = document.createElement('canvas');
+  mask.width = width + padding * 2;
+  mask.height = height + padding * 2;
+  mask.getContext('2d').putImageData(pixels, padding - left, padding - top);
+  return mask;
+}
+
+function brandHomepageRenderer(text) {
+  const sampler = 'function Pe(e){var t=document.createElement("canvas");t.width=e.naturalWidth,t.height=e.naturalHeight;var o=t.getContext("2d");o.drawImage(e,0,0);';
+  const image = 'Ft.src=x0.horse';
+  if (!text.includes(sampler) || !text.includes(image)) {
+    throw new Error('The homepage particle renderer has changed. Check the Nortivo mark integration.');
+  }
+  return text
+    .replace(sampler, `${prepareNortivoLogoMask.toString()}\nfunction Pe(e){var t=prepareNortivoLogoMask(e),o=t.getContext("2d");e=t;`)
+    .replace(image, 'Ft.src=x0.mark');
+}
+
 function descriptions(html, copy) {
   return html.replace(/(<meta\b[^>]*(?:name="description"|property="og:description")[^>]*\bcontent=")[^"]*(")/gi, `$1${copy}$2`);
 }
@@ -106,6 +157,9 @@ export function brandMarketHtml(html, relativePath) {
 
   if (relativePath === 'index.html') {
     output = output
+      .replace(/href="[^"]*horse-particles\.webp(?:\?[^"]*)?" as="image" type="image\/webp"/i, `href="${logo}" as="image" type="image/png"`)
+      .replace(/"horse"\s*:\s*"[^"]*horse-particles\.webp(?:\?[^"]*)?"/i, `"mark":"${logo}"`)
+      .replace(/(src="[^"]*\/home\.js)(?:\?[^"]*)?"/i, '$1?v=nortivo-mark-1"')
       .replace(/(<nav class="nav"[^>]*>[\s\S]*?)<a href="contact\/">Contact<\/a>/i, `$1${terminalLink()}`)
       .replace(/(<nav\b[^>]*\bid="sheet"[^>]*>[\s\S]*?)(<\/nav>)/i, `$1${terminalLink()}$2`)
       .replace(/(<footer class="foot">[\s\S]*?)(<\/footer>)/i, `$1<span>${terminalLink()}</span>$2`);
@@ -133,6 +187,7 @@ export function brandMarketHtml(html, relativePath) {
 
 export function brandMarketAsset(text, relativePath) {
   let output = brandText(text);
+  if (relativePath === 'assets/home.js') output = brandHomepageRenderer(output);
   if (relativePath === 'assets/theme.css') {
     output += '\n.market-edition-terminal-mobile{display:none}@media(max-width:960px){.market-edition-terminal-mobile{display:block}}\nbody.has-scene:has(nav.tools-map){overflow-x:clip}\n@media(max-width:1440px){.wrap>.tools-map.is-live{margin-inline:calc(-1 * var(--gutter))}}\n';
   }
