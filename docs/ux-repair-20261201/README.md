@@ -2,6 +2,8 @@
 
 Local implementation of the supplied December 1 audit brief, based on published commit `d71fca5b6c6363efdb8ba4b09f7e847fd91f2728`, on `codex/ux-repair-20261201`. The unrelated original checkout remains untouched. No push, deployment, production migration, DNS, purchase or provider activation was performed.
 
+The paragraph above records the initial local delivery. A subsequent user request authorized publication. During release preparation on December 1, the exact additive ticket migration was applied through the existing Supabase dashboard. Three nullable columns and the unique submission-key index were confirmed; ticket/reply counts, table ownership, ACL and RLS settings remained unchanged. No real enquiry, email, account or payment was submitted. Release-specific evidence is kept separately in `.local/publication-20261201/`.
+
 ## Running preview
 
 Run `node scripts/preview-master.mjs --fixtures --port 4781` from this checkout if the preview has stopped. It uses an isolated synthetic database and blocks external providers and real legacy email submission.
@@ -50,8 +52,8 @@ The final local evidence folder is `.local/ux-qa/`. Open `RESULT.html` there for
 
 ## Database prerequisite and limits
 
-`supabase/legacy-ticket-submissions.sql` is an **unapplied additive migration**. It must be reviewed/applied in staging before releasing the matching ticket handler, then its actual PostgREST conflict/schema-cache behaviour and independent-connection concurrency must be verified. Without the migration, the new handler fails closed; old clients without a valid submission ID receive a validation error and must reload the updated form. Existing records and access policy remain intact.
+`supabase/legacy-ticket-submissions.sql` was initially delivered as an unapplied additive migration and was applied during the subsequently authorized publication preparation. The exact SQL completed successfully, including the PostgREST schema-reload notification; before/after metadata confirms the three nullable fields and unique index with preserved access settings and record counts. Direct hosted PostgREST retries and independent-connection concurrency remain unverified. Without this migration, the new handler fails closed; old clients without a valid submission ID receive a validation error and must reload the updated form. Existing records and access policy remain intact.
 
 Retry identity lasts for the current legacy controller instance. This work does not claim deduplication across a discarded/re-entered browser draft or a secret rotation. Mail confirmation can remain unknown when the original handler ends after saving; unknown is never presented as confirmed delivery.
 
-No production authenticated session, broker/order state, hosted PostgREST race, real email delivery, physical device, full screen-reader session or real OS reduced-motion propagation was tested. Protected render assertions use synthetic state, and source/asset comparisons provide separate protection evidence. The image check measures payload and unthrottled transfer size, not a controlled first-usable-form/LCP benchmark. Older untagged undecided text is preserved rather than guessed or translated.
+No Nortivo production authenticated session, broker/order state, hosted PostgREST race, real email delivery, physical device, full screen-reader session or real OS reduced-motion propagation was tested. Protected render assertions use synthetic state, and source/asset comparisons provide separate protection evidence. The image check measures payload and unthrottled transfer size, not a controlled first-usable-form/LCP benchmark. Older untagged undecided text is preserved rather than guessed or translated.
