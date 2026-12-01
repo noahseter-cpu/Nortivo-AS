@@ -1,11 +1,11 @@
 import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
-import { createEcb } from '../../services/market-data/providers/ecb.mjs';
 import { createPublicFeeds } from '../../services/market-data/providers/public-feeds.mjs';
 import { createSec } from '../../services/market-data/providers/sec.mjs';
 import { createTransport } from '../../services/market-data/transport.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 import { createResearchCache } from '../research/cache.mjs';
 import { filedSnapshot } from '../research/filing-snapshots.mjs';
+import { fetchFxReferenceRates } from '../research/fx-reference-rates.mjs';
 import { APPLICATION_HOSTS, REVIEW_HOSTS } from '../routing/application-routes.mjs';
 
 const endpoint = '/.netlify/functions/invest-research';
@@ -13,7 +13,6 @@ const companyBySymbol = new Map(researchCompanies.map(company => [company.symbol
 const ecbSource = { source: 'ECB statistics', sourceUrl: 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html' };
 const blsSource = { source: 'Bureau of Labor Statistics', sourceUrl: 'https://www.bls.gov/schedule/' };
 const fedSource = { source: 'Federal Reserve', sourceUrl: 'https://www.federalreserve.gov/newsevents/pressreleases.htm' };
-const currencyCodes = ['USD', 'NOK', 'GBP'];
 const fundamentalsLabels = {
   Revenues: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet'],
   OperatingIncomeLoss: ['OperatingIncomeLoss'],
@@ -69,15 +68,26 @@ function selectedAnnualFacts(facts) {
 
 function sampleOverview(now) {
   const iso = offset => new Date(now + offset).toISOString();
-  const date = iso(-86_400_000).slice(0, 10);
   const fixture = { source: 'Local test fixture', sourceUrl: null };
   const observation = { basis: 'synthetic_preview', status: 'fixture' };
+  const history = [];
+  const rates = [11.36, 11.30, 11.32, 11.28, 11.31, 11.40, 11.39, 11.41, 11.52, 11.48,
+    11.42, 11.36, 11.38, 11.46, 11.44, 11.34, 11.40, 11.46, 11.43, 11.41,
+    11.52, 11.45, 11.48, 11.56, 11.53, 11.55, 11.62, 11.57, 11.58, 11.60];
+  for (let offset = 1; history.length < rates.length; offset++) {
+    const date = iso(-offset * 86_400_000).slice(0, 10);
+    const weekday = new Date(date).getUTCDay();
+    if (weekday === 0 || weekday === 6) continue;
+    history.unshift({ base: 'EUR', quote: 'NOK', rate: rates.at(-history.length - 1), observationDate: date, isReferenceRate: true, live: false });
+  }
+  const last = history.at(-1);
   return {
     fx: panel(fixture, [
-      { base: 'EUR', quote: 'USD', rate: 1.15, observationDate: date },
-      { base: 'EUR', quote: 'NOK', rate: 11.60, observationDate: date },
-      { base: 'EUR', quote: 'GBP', rate: 0.87, observationDate: date },
-    ], { ...observation, asOf: date }),
+      { base: 'EUR', quote: 'USD', rate: 1.15, observationDate: last.observationDate },
+      last,
+      { base: 'EUR', quote: 'GBP', rate: 0.87, observationDate: last.observationDate },
+    ], { ...observation, asOf: last.observationDate }),
+    fxHistory: panel(fixture, history, { ...observation, asOf: last.observationDate }),
     calendar: panel(fixture, [
       { title: 'Sample employment release', time: iso(86_400_000), timeZone: 'UTC', country: 'United States', sourceUrl: null },
       { title: 'Sample consumer prices release', time: iso(259_200_000), timeZone: 'UTC', country: 'United States', sourceUrl: null },
@@ -108,26 +118,36 @@ export function createInvestResearch({ env = process.env, fetcher = fetch, clock
   const origin = fixture ? 'http://' + REVIEW_HOSTS.invest + ':' + previewPort : 'https://' + APPLICATION_HOSTS.invest;
   const transport = createTransport({ store: createResearchCache(clock), clock, fetcher, timeoutMs: 3200 });
   const feeds = createPublicFeeds({ transport, clock });
-  const ecb = createEcb({ transport, clock });
   const sec = createSec({ transport, clock, userAgent: env.SEC_USER_AGENT });
+
+  async function fxPanels() {
+    try {
+      const { latest, expectedCount, history, retrievedAt } = await fetchFxReferenceRates(transport, clock());
+      const settings = { retrievedAt, basis: 'daily_reference_rates' };
+      return {
+        fx: latest.length ? panel(ecbSource, latest, {
+          ...settings, asOf: latest.map(item => item.observationDate).sort().at(-1),
+          ...(latest.length < expectedCount ? { reason: 'partial_coverage' } : {}),
+        }) : unavailable(ecbSource, { code: 'not_found' }),
+        fxHistory: history.length >= 2 ? panel(ecbSource, history, {
+          ...settings, asOf: history.at(-1).observationDate,
+        }) : unavailable(ecbSource, { code: 'not_found' }),
+      };
+    } catch (error) {
+      return { fx: unavailable(ecbSource, error), fxHistory: unavailable(ecbSource, error) };
+    }
+  }
 
   async function overview() {
     const [rates, calendar, news] = await Promise.all([
-      Promise.allSettled(currencyCodes.map(quote => ecb.fx({ base: 'EUR', quote }))),
+      fxPanels(),
       feeds.events({ limit: 24 }).then(result => {
         const data = result.data.filter(event => Date.parse(event.time) >= clock()).slice(0, 12);
         return sourcePanel(blsSource, { ...result, data }, null, 'announced_release_schedule');
       }).catch(error => unavailable(blsSource, error)),
       feeds.news({ limit: 8 }).then(result => sourcePanel(fedSource, result, result.data[0]?.publishedAt ?? null, 'official_press_releases')).catch(error => unavailable(fedSource, error)),
     ]);
-    const received = rates.filter(result => result.status === 'fulfilled').map(result => result.value);
-    const fx = received.length ? panel(ecbSource, received.map(result => result.data), {
-      asOf: received.map(result => result.data.observationDate).sort().at(-1),
-      retrievedAt: received.map(result => result.meta.retrievedAt).sort().at(-1),
-      basis: 'daily_reference_rates',
-      ...(received.length < currencyCodes.length ? { reason: 'partial_coverage' } : {}),
-    }) : unavailable(ecbSource, rates[0]?.reason);
-    return { fx, calendar, news };
+    return { ...rates, calendar, news };
   }
 
   async function detail(company) {

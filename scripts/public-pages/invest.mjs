@@ -14,6 +14,7 @@ const iconPaths = {
   report: '<path d="M5 2h7l3 3v13H5zM8 8h4m-4 3h4m-4 3h3"/>',
   ledger: '<path d="M3 3h14v14H3zM3 7h14M8 7v10"/>',
   chart: '<path d="M3 16h14M6 4v9m4-10v8m4-5v8"/><path d="M5 6h2v4H5zm4-2h2v5H9zm4 4h2v3h-2z"/>',
+  search: '<circle cx="8.5" cy="8.5" r="4.5"/><path d="m12 12 4 4"/>',
   menu: '<path d="M3 6h14M3 13h14"/>'
 };
 export function icon(name) {
@@ -44,9 +45,10 @@ export function investPage(lang, page, catalog) {
   ].map(([label,href])=>`<a href="${href}"${dedicated && href===request || page==='support' && href==='#support' || page==='research' && href===research ? ' aria-current="page"' : ''}>${label}</a>`).join('');
   const openTerminal = t('Open terminal','Åpne terminalen');
   const accountLabel=t('Sign in / Account','Logg inn / Konto');
+  const searchAccess=researchEntry? `<button hidden class="iv-quick-find" type="button" data-quick-find aria-haspopup="dialog" aria-controls="iv-quick-dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="${t('Search Invest','Søk i Invest')}">${icon('search')}<span>${t('Search','Søk')}</span></button>`:'';
   const fallbackNavigation=researchEntry?`<nav class="iv-fallback-nav iv-wrap" aria-label="${t('Explore Nortivo Invest','Utforsk Nortivo Invest')}">${navlinks}<a href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'primary',null)}</nav>`:'';
   const header = `<a class="iv-skip" href="#main">${t('Skip to content','Hopp til innhold')}</a>
-<header class="iv-header"><div class="iv-wrap iv-header-inner">${brand}<nav class="iv-nav" aria-label="${t('Main navigation','Hovedmeny')}">${navlinks}</nav><div class="iv-tools">${langSwitch}<a class="iv-account" href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'header-action',null)}<button class="iv-menu-button" type="button" aria-expanded="false" aria-controls="iv-mobile-nav">${icon('menu')}<span>${t('Menu','Meny')}</span></button></div></div><nav hidden class="iv-mobile-nav iv-wrap" id="iv-mobile-nav" aria-label="${t('Mobile navigation','Mobilmeny')}">${navlinks}<a href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'primary','external')}</nav>${fallbackNavigation}</header>`;
+<header class="iv-header"><div class="iv-wrap iv-header-inner">${brand}<nav class="iv-nav" aria-label="${t('Main navigation','Hovedmeny')}">${navlinks}</nav><div class="iv-tools">${searchAccess}${langSwitch}<a class="iv-account" href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'header-action',null)}<button class="iv-menu-button" type="button" aria-expanded="false" aria-controls="iv-mobile-nav">${icon('menu')}<span>${t('Menu','Meny')}</span></button></div></div><nav hidden class="iv-mobile-nav iv-wrap" id="iv-mobile-nav" aria-label="${t('Mobile navigation','Mobilmeny')}">${navlinks}<a href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'primary','external')}</nav>${fallbackNavigation}</header>`;
   const badge = `<a class="iv-devbadge" href="${security}"><img src="${symbol}" alt="" width="21" height="24">KORVNT <span>— ${t('In development','Under utvikling')}</span></a>`;
   const footer = `<footer class="iv-footer"><div class="iv-wrap"><div class="iv-footer-main"><div>${brand}<p>${t('Investment research and trading technology.','Investeringsanalyse og handelsteknologi.')}<br>${t('Lillestrøm, Norway','Lillestrøm, Norge')}</p></div><nav aria-label="${t('Footer navigation','Bunnmeny')}"><a href="${company}">Nortivo</a><a href="${company}report-2026/">${t('Trading report','Handelsrapport')}</a><a href="${company}privacy/">${t('Privacy','Personvern')}</a><a href="${base}support/">${t('Customer support','Kundestøtte')}</a></nav></div><div class="iv-footer-bottom"><small>© 2026 Nortivo</small>${badge}</div></div></footer>`;
   const serviceNames = {bot:t('AI-assisted crypto bot','KI-assistert kryptobot'),engine:t('Custom trading engine','Egen handelsmotor')};
@@ -77,6 +79,12 @@ export function investPage(lang, page, catalog) {
     ['markets',t('Currencies','Valuta'),t('ECB daily reference rates','Daglige referansekurser fra ECB')],
     ['calendar',t('Economic calendar','Økonomisk kalender'),t('Scheduled US economic releases','Planlagte amerikanske publiseringer')]
   ];
+  const quickFind = researchEntry ? `<dialog class="iv-quick-dialog" id="iv-quick-dialog" data-quick-dialog data-research-route="${research}" aria-labelledby="iv-quick-title">
+    <div class="iv-quick-heading"><h2 id="iv-quick-title">${t('Search Invest','Søk i Invest')}</h2><form method="dialog"><button type="submit">${t('Close','Lukk')}</button></form></div>
+    <form role="search" class="iv-quick-form"><label for="iv-quick-query">${t('Company, ticker or section','Selskap, ticker eller seksjon')}</label><input autofocus id="iv-quick-query" type="search" maxlength="80" autocomplete="off" spellcheck="false" placeholder="${t('Try Apple or currencies','Prøv Apple eller valuta')}"><button type="submit">${t('Open','Åpne')}</button></form>
+    <p role="status" class="iv-quick-status" data-quick-status></p>
+    <div data-quick-results class="iv-quick-results"></div>
+  </dialog>` : '';
   const hero = `<section class="iv-research-opening" aria-labelledby="iv-h1"><div class="iv-wrap">
     <div class="iv-research-mast">
       <div class="iv-research-intro">
@@ -168,7 +176,7 @@ export function investPage(lang, page, catalog) {
   const homeAssets = '<link rel="stylesheet" href="/assets/invest/home-refinement.css"><script defer src="/assets/invest/home-refinement.js"></script>';
   const researchStyles = '<link rel="stylesheet" href="/assets/invest/research.css">';
   const researchScript = '<script type="module" src="/assets/invest/research.js"></script>';
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101111"><meta name="description" content="${desc}"><title>${title} — Nortivo Invest</title><link rel="canonical" href="https://invest.nortivo.no${base}${path}"><link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/${path}"><link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/${path}"><link rel="icon" type="image/png" href="${logo}"><link rel="stylesheet" href="/assets/invest/public.css"><link rel="stylesheet" href="/assets/workflows.css">${page==='home'?homeAssets:''}${researchEntry?researchStyles:''}<script defer src="/assets/invest/public.js"></script>${page==='research'?researchScript:'<script type="module" src="/assets/workflows.js"></script>'}</head><body class="iv-site ${dedicated?'iv-workspace-page':page==='home'?'iv-home':page==='research'?'iv-research-page':'iv-support-page'}">${header}<main id="main">${page==='home'?hero+plans+systems+resources+homeHelp:page==='research'?researchDesk:page==='support'?support+faqs:requestSection}</main>${footer}</body></html>\n`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101111"><meta name="description" content="${desc}"><title>${title} — Nortivo Invest</title><link rel="canonical" href="https://invest.nortivo.no${base}${path}"><link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/${path}"><link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/${path}"><link rel="icon" type="image/png" href="${logo}"><link rel="stylesheet" href="/assets/invest/public.css"><link rel="stylesheet" href="/assets/workflows.css">${page==='home'?homeAssets:''}${researchEntry?researchStyles+researchScript:''}<script defer src="/assets/invest/public.js"></script>${page==='research'?'':'<script type="module" src="/assets/workflows.js"></script>'}</head><body class="iv-site ${dedicated?'iv-workspace-page':page==='home'?'iv-home':page==='research'?'iv-research-page':'iv-support-page'}">${header}<main id="main">${page==='home'?hero+plans+systems+resources+homeHelp:page==='research'?researchDesk:page==='support'?support+faqs:requestSection}</main>${footer}${quickFind}</body></html>\n`;
 }
 
 

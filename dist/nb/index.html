@@ -40,13 +40,23 @@
 
 
   <main id="main">
-<section class="nt-hero field-opening" id="opening" aria-labelledby="hero-title">
-  <div class="field-art" aria-hidden="true">
-    <img src="/assets/engineered-hero.jpg" width="1672" height="941" fetchpriority="high" alt="">
-    <canvas id="field-scene"></canvas>
+<div class="field-story" data-field-story>
+  <div class="field-stage">
+    <div class="field-art" aria-hidden="true">
+      <canvas id="field-stars"></canvas>
+      <canvas id="field-scene"></canvas>
+    </div>
   </div>
+  <div class="field-rail-stage">
+    <nav class="field-rail" aria-label="Kapitler på forsiden" data-i18n-aria="field.storyNav">
+      <a href="#opening" aria-current="location" data-i18n="nav.home">Hjem</a>
+      <a href="#research-scene" data-i18n="field.chapter.research">Analyse</a>
+      <a href="#systems-scene" data-i18n="field.systems">Handelssystemer</a>
+      <a href="#report-scene" data-i18n="field.performance">Handelsrapport</a>
+    </nav>
+  </div>
+<section class="nt-hero field-opening" id="opening" aria-labelledby="hero-title" data-field-scene="horizon" tabindex="-1">
   <div class="nt-wrap field-intro">
-    <p class="field-label" data-i18n="field.eyebrow">Investeringsanalyse og handelsteknologi</p>
     <h1 id="hero-title" data-i18n="field.title">Forstå markedet.</h1>
     <p data-i18n="field.description">Utforsk markedsdata, undersøk kildene og utvikle systematiske handelsverktøy med Nortivo.</p>
     <div class="field-actions">
@@ -54,8 +64,40 @@
       <a class="field-secondary" href="/nb/report-2026/" data-i18n="field.report">Les 2026-rapporten</a>
     </div>
   </div>
-  <div class="nt-wrap field-caption"><span class="field-caption-line" aria-hidden="true"></span><span data-i18n="field.art">Visualisering basert på Nortivos rapporterte egenkapitalserie for 2026</span></div>
+  <div class="nt-wrap field-opening-tools">
+    <a class="field-scroll" href="#research-scene"><span data-i18n="field.scroll">Utforsk Nortivo</span></a>
+    <button type="button" data-field-motion hidden aria-pressed="false" data-i18n="field.pause">Sett animasjonen på pause</button>
+  </div>
 </section>
+<section class="field-chapter" id="research-scene" aria-labelledby="field-research-title" data-field-scene="network" tabindex="-1">
+  <div class="nt-wrap field-chapter-layout">
+    <div class="field-chapter-copy">
+      <h2 id="field-research-title" data-i18n="field.chapter.research">Analyse</h2>
+      <p data-i18n="field.storyResearch">Følg selskapsmeldinger, valutakurser og økonomiske nøkkeltall tilbake til kildene.</p>
+      <a class="field-chapter-link" href="https://invest.nortivo.no/nb/research/" data-brand-destination="invest" data-brand-path="/research/" data-i18n="field.research">Åpne Invest Analyse</a>
+    </div>
+  </div>
+</section>
+<section class="field-chapter field-chapter-right" id="systems-scene" aria-labelledby="field-systems-title" data-field-scene="system" tabindex="-1">
+  <div class="nt-wrap field-chapter-layout">
+    <div class="field-chapter-copy">
+      <h2 id="field-systems-title" data-i18n="field.systems">Handelssystemer</h2>
+      <p data-i18n="field.storySystems">Gjør en idé om til testbare inngangsregler, risikogrenser og beslutninger du kan undersøke.</p>
+      <a class="field-chapter-link" href="#systems" data-i18n="field.storySystemsLink">Se hvordan vi utvikler handelssystemer</a>
+    </div>
+  </div>
+</section>
+<section class="field-chapter" id="report-scene" aria-labelledby="field-report-title" data-field-scene="equity" tabindex="-1">
+  <div class="nt-wrap field-chapter-layout">
+    <div class="field-chapter-copy">
+      <h2 id="field-report-title" data-i18n="field.performance">Handelsrapport</h2>
+      <p data-i18n="field.storyReport">Se den rapporterte handelshistorikken for 2026, tapsmånedene og metoden bak tallene.</p>
+      <a class="field-chapter-link" href="#report" data-i18n="field.storyReportLink">Utforsk rapporterte resultater</a>
+      <p class="field-art-note" data-i18n="field.art">Visualisering basert på Nortivos rapporterte egenkapitalserie for 2026</p>
+    </div>
+  </div>
+</section>
+</div>
 <nav class="field-index" aria-label="Utforsk Nortivo" data-i18n-aria="field.routes">
   <div class="nt-wrap field-index-grid">
     <a href="https://invest.nortivo.no/nb/research/#companies" data-brand-destination="invest" data-brand-path="/research/" data-research-section="companies"><strong data-i18n="field.companies">Selskapsanalyse</strong><span data-i18n="field.companiesText">Regnskapstall og innleverte rapporter</span></a>

@@ -29,13 +29,23 @@
 
 
   <main id="main">
-<section class="nt-hero field-opening" id="opening" aria-labelledby="hero-title">
-  <div class="field-art" aria-hidden="true">
-    <img src="/assets/engineered-hero.jpg" width="1672" height="941" fetchpriority="high" alt="">
-    <canvas id="field-scene"></canvas>
+<div class="field-story" data-field-story>
+  <div class="field-stage">
+    <div class="field-art" aria-hidden="true">
+      <canvas id="field-stars"></canvas>
+      <canvas id="field-scene"></canvas>
+    </div>
   </div>
+  <div class="field-rail-stage">
+    <nav class="field-rail" aria-label="Homepage chapters" data-i18n-aria="field.storyNav">
+      <a href="#opening" aria-current="location" data-i18n="nav.home">Home</a>
+      <a href="#research-scene" data-i18n="field.chapter.research">Research</a>
+      <a href="#systems-scene" data-i18n="field.systems">Trading systems</a>
+      <a href="#report-scene" data-i18n="field.performance">Trading report</a>
+    </nav>
+  </div>
+<section class="nt-hero field-opening" id="opening" aria-labelledby="hero-title" data-field-scene="horizon" tabindex="-1">
   <div class="nt-wrap field-intro">
-    <p class="field-label" data-i18n="field.eyebrow">Investment research &amp; trading technology</p>
     <h1 id="hero-title" data-i18n="field.title">Make sense of markets.</h1>
     <p data-i18n="field.description">Explore market data, study the evidence and develop systematic trading tools with Nortivo.</p>
     <div class="field-actions">
@@ -43,8 +53,40 @@
       <a class="field-secondary" href="/report-2026/" data-i18n="field.report">Read the 2026 report</a>
     </div>
   </div>
-  <div class="nt-wrap field-caption"><span class="field-caption-line" aria-hidden="true"></span><span data-i18n="field.art">Visual study of Nortivo’s reported 2026 equity series</span></div>
+  <div class="nt-wrap field-opening-tools">
+    <a class="field-scroll" href="#research-scene"><span data-i18n="field.scroll">Explore Nortivo</span></a>
+    <button type="button" data-field-motion hidden aria-pressed="false" data-i18n="field.pause">Pause animation</button>
+  </div>
 </section>
+<section class="field-chapter" id="research-scene" aria-labelledby="field-research-title" data-field-scene="network" tabindex="-1">
+  <div class="nt-wrap field-chapter-layout">
+    <div class="field-chapter-copy">
+      <h2 id="field-research-title" data-i18n="field.chapter.research">Research</h2>
+      <p data-i18n="field.storyResearch">Follow company filings, currencies and economic releases to their sources.</p>
+      <a class="field-chapter-link" href="https://invest.nortivo.no/en/research/" data-brand-destination="invest" data-brand-path="/research/" data-i18n="field.research">Open Invest Research</a>
+    </div>
+  </div>
+</section>
+<section class="field-chapter field-chapter-right" id="systems-scene" aria-labelledby="field-systems-title" data-field-scene="system" tabindex="-1">
+  <div class="nt-wrap field-chapter-layout">
+    <div class="field-chapter-copy">
+      <h2 id="field-systems-title" data-i18n="field.systems">Trading systems</h2>
+      <p data-i18n="field.storySystems">Turn an idea into testable entry rules, risk limits and decisions you can inspect.</p>
+      <a class="field-chapter-link" href="#systems" data-i18n="field.storySystemsLink">Explore the development process</a>
+    </div>
+  </div>
+</section>
+<section class="field-chapter" id="report-scene" aria-labelledby="field-report-title" data-field-scene="equity" tabindex="-1">
+  <div class="nt-wrap field-chapter-layout">
+    <div class="field-chapter-copy">
+      <h2 id="field-report-title" data-i18n="field.performance">Trading report</h2>
+      <p data-i18n="field.storyReport">Explore the reported 2026 trading history, the losing months and the method behind the numbers.</p>
+      <a class="field-chapter-link" href="#report" data-i18n="field.storyReportLink">Explore reported results</a>
+      <p class="field-art-note" data-i18n="field.art">Visual study of Nortivo’s reported 2026 equity series</p>
+    </div>
+  </div>
+</section>
+</div>
 <nav class="field-index" aria-label="Explore Nortivo" data-i18n-aria="field.routes">
   <div class="nt-wrap field-index-grid">
     <a href="https://invest.nortivo.no/en/research/#companies" data-brand-destination="invest" data-brand-path="/research/" data-research-section="companies"><strong data-i18n="field.companies">Company research</strong><span data-i18n="field.companiesText">Financial statements and filings</span></a>

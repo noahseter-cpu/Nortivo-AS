@@ -61,6 +61,9 @@ test('preview fixtures stay isolated and leave documented fiscal values intact',
   const sample = JSON.parse(result.body);
   assert.equal(sample.mode, 'fixture');
   assert.ok(Object.values(sample.overview).every(section => section.status === 'fixture' && section.sourceUrl === null));
+  assert.equal(sample.overview.fxHistory.basis, 'synthetic_preview');
+  assert.equal(sample.overview.fxHistory.items.length, 30);
+  assert.deepEqual(sample.overview.fxHistory.items.at(-1), sample.overview.fx.items[1]);
   const detail = JSON.parse((await call(handler, { origin: previewOrigin, query: '?symbol=AAPL' })).body).detail;
   assert.equal(detail.fundamentals.basis, 'filed_snapshot');
   assert.equal(detail.fundamentals.items[0].value, 478_834_000_000);
@@ -83,7 +86,7 @@ test('failed feeds do not suppress working sources or produce synthetic public r
   });
   const first = JSON.parse((await call(handler)).body);
   assert.equal(first.mode, 'public');
-  for (const section of [first.overview.fx, first.overview.calendar]) {
+  for (const section of [first.overview.fx, first.overview.fxHistory, first.overview.calendar]) {
     assert.equal(section.status, 'unavailable');
     assert.deepEqual(section.items, []);
   }
@@ -93,6 +96,65 @@ test('failed feeds do not suppress working sources or produce synthetic public r
   const second = JSON.parse((await call(handler)).body);
   assert.equal(second.overview.news.retrievedAt, first.overview.news.retrievedAt);
   assert.equal(fedCalls, 1);
+});
+
+const ecbHeader = 'FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE,OBS_STATUS';
+const ecbRate = (currency, date, rate, status = 'A') => `D,${currency},EUR,SP00,A,${date},${rate},${status}`;
+
+test('ECB rates and bounded, chronological EUR/NOK history use the same cached source request', async () => {
+  const quotes = Array.from({ length: 31 }, (_, index) => ecbRate('NOK', new Date(Date.UTC(2026, 9, 31 + index)).toISOString().slice(0, 10), 11 + index / 100));
+  const rates = [
+    ...quotes.reverse(), quotes[0],
+    ecbRate('USD', '2026-11-30', 1.16),
+    ecbRate('GBP', '2026-11-28', 0.88),
+    ecbRate('NOK', '2026-10-01', 3.14),
+    ecbRate('NOK', '2026-11-31', 4.14),
+    ecbRate('NOK', '2026-12-02', 5.14),
+    ecbRate('NOK', '2026-12-01', 6.14, 'M'),
+    ecbRate('NOK', '2026-12-01', -1),
+    ecbRate('NOK', '2026-12-01', 7.14),
+    ecbRate('NOK', '2026-12-01', 8.14),
+  ];
+  let ecbRequests = 0;
+  const handler = createInvestResearch({ env: {}, clock, fetcher: async (raw, { method }) => {
+    const url = new URL(raw);
+    if (url.hostname !== 'data-api.ecb.europa.eu') return new Response(null, { status: 404 });
+    ecbRequests++;
+    assert.equal(method, 'GET');
+    assert.equal(url.pathname, '/service/data/EXR/D.GBP+NOK+USD.EUR.SP00.A');
+    assert.equal(url.searchParams.get('lastNObservations'), '30');
+    assert.equal(url.searchParams.get('endPeriod'), '2026-12-01');
+    return new Response([ecbHeader, ...rates].join('\n'));
+  } });
+  const { overview } = JSON.parse((await call(handler)).body);
+  assert.equal(overview.fx.status, 'available');
+  assert.deepEqual(overview.fx.items.map(item => item.quote), ['USD', 'NOK', 'GBP']);
+  assert.deepEqual(overview.fx.items[1].inputs, { denominator: 'EUR', EUR: 1, NOK: 11.3 });
+  const history = overview.fxHistory;
+  assert.equal(history.status, 'available');
+  assert.equal(history.basis, 'daily_reference_rates');
+  assert.equal(history.asOf, '2026-11-30');
+  assert.equal(history.retrievedAt, '2026-12-01T00:00:00.000Z');
+  assert.equal(new URL(history.sourceUrl).origin, 'https://www.ecb.europa.eu');
+  assert.equal(history.items.length, 30);
+  assert.equal(history.items[0].observationDate, '2026-11-01');
+  assert.deepEqual(history.items.at(-1), { base: 'EUR', quote: 'NOK', rate: 11.3, observationDate: '2026-11-30', isReferenceRate: true, live: false });
+  assert.deepEqual(history.items.map(item => item.observationDate), [...new Set(history.items.map(item => item.observationDate))].sort());
+  await call(handler);
+  assert.equal(ecbRequests, 1);
+});
+
+test('a recent ECB rate is still available without enough observations for the history chart', async () => {
+  const handler = createInvestResearch({ env: {}, clock, fetcher: async raw => {
+    if (new URL(raw).hostname !== 'data-api.ecb.europa.eu') return new Response(null, { status: 404 });
+    return new Response([ecbHeader, ecbRate('NOK', '2026-11-30', 11.3)].join('\n'));
+  } });
+  const { overview } = JSON.parse((await call(handler)).body);
+  assert.equal(overview.fx.status, 'available');
+  assert.equal(overview.fx.reason, 'partial_coverage');
+  assert.deepEqual(overview.fx.items.map(item => item.quote), ['NOK']);
+  assert.equal(overview.fxHistory.status, 'unavailable');
+  assert.deepEqual(overview.fxHistory.items, []);
 });
 
 test('a failed optional SEC refresh keeps the verified annual filing available', async () => {

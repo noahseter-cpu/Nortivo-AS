@@ -6,64 +6,118 @@
   --field-accent: #c3b9ff;
 }
 
-.nortivo-field .field-opening {
+.nortivo-field .field-story {
   position: relative;
   isolation: isolate;
-  display: grid;
-  min-height: clamp(600px, 86svh, 930px);
-  padding: 120px 0 55px;
-  align-items: start;
-  color: var(--field-paper);
-  background: var(--field-ink);
-  overflow: clip;
+  background: #05060b;
 }
-
-.field-art, .field-art img, .field-art canvas {
+.field-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  margin-bottom: -100svh;
+  pointer-events: none;
+  z-index: 0;
+}
+.field-art {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 73%, #202340 0%, #101220 27%, #070810 56%, #05060b 82%);
+}
+.field-art canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
-  pointer-events: none;
-}
-
-.field-art { z-index: -1; }
-.field-art img {
-  object-fit: cover;
-  object-position: 80% 62%;
-  opacity: .24;
-  mask-image: linear-gradient(90deg, transparent 16%, #0008 65%, #000);
 }
 .field-art::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #090b1054, transparent 66%, #090b10d9);
+  background: linear-gradient(180deg, #05060bc7, transparent 25%, transparent 82%, #05060b8a);
+}
+.nortivo-field .field-story :is(.field-opening, .field-chapter) {
+  scroll-margin-top: 0;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  color: var(--field-paper);
+  background: transparent;
+}
+.nortivo-field .field-opening {
+  min-height: max(600px, 100svh);
+  padding: 116px 0 136px;
+  text-align: center;
+  align-items: center;
+}
+.nortivo-field .field-opening::after {
+  content: none;
 }
 
-.nortivo-field .field-intro {
-  position: relative;
-  display: grid;
-  justify-items: start;
-  padding-block-start: clamp(20px, 8vh, 112px);
+.field-rail-stage {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 0;
+  pointer-events: none;
 }
-.nortivo-field .field-opening .field-label {
-  margin: 0 0 22px;
-  color: var(--field-accent);
-  font: 400 .8125rem/1.5 'IBM Plex Mono', monospace;
+.field-rail {
+  position: absolute;
+  z-index: 4;
+  inset: 50svh 2vw auto auto;
+  display: grid;
+  gap: 2px;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+.field-story :is(.field-intro,.field-opening-tools,.field-chapter-layout) { position: relative; z-index: 3; }
+.nortivo-field .field-rail a {
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 7px;
+  color: #c2c2d2;
+  font-size: .8rem;
+  text-decoration: none;
+}
+.field-rail a::after {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 1px;
+  transform-origin: right;
+  transform: scaleX(.48);
+  background: currentColor;
+}
+.nortivo-field .field-rail a[aria-current],
+.nortivo-field .field-rail a:hover { color: #f2edff; }
+.field-rail a[aria-current]::after { transform: scaleX(1); height: 2px; }
+
+.nortivo-field .field-intro {
+  display: grid;
+  justify-items: center;
+  padding-block-end: 20px;
 }
 .nortivo-field .field-opening h1 {
   margin: 0;
-  max-width: 14ch;
+  max-width: 17ch;
   text-wrap: balance;
+  text-transform: none;
   color: var(--field-paper);
-  font: 700 clamp(3.25rem, 8vw, 8.6rem)/.99 Manrope, system-ui, sans-serif;
-  letter-spacing: -.075em;
+  font: 700 clamp(3.1rem, 6.25vw, 6rem)/1.02 Manrope, system-ui, sans-serif;
+  letter-spacing: -.04em;
   animation: none;
 }
-.nortivo-field .field-intro > p:not(.field-label) {
+.nortivo-field .field-intro > p {
   margin: 25px 0 0;
-  max-width: 43ch;
-  color: #d0cfdb;
+  max-width: 49ch;
+  color: #d4d3e1;
   font-size: clamp(1rem, 1.24vw, 1.25rem);
   line-height: 1.65;
 }
@@ -71,6 +125,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 10px 24px;
   margin-top: 28px;
 }
@@ -95,17 +150,56 @@
 }
 .nortivo-field .field-primary:hover { background: #e0d9ff; }
 .nortivo-field .field-primary:focus-visible { outline-color: var(--field-accent); }
-.nortivo-field .field-caption {
+.nortivo-field .field-opening-tools {
   position: absolute;
   inset-inline: 0;
-  bottom: 22px;
+  bottom: 23px;
   display: flex;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 10px;
   align-items: center;
-  color: #c1bece;
-  font: 400 .75rem/1.45 'IBM Plex Mono', monospace;
 }
-.field-caption-line { flex: 0 0 28px; height: 1px; background: currentColor; }
+.nortivo-field :is(.field-scroll, [data-field-motion]) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #d8d4e7;
+  background: transparent;
+  border: 0;
+  font: 700 .875rem/1.4 Manrope, sans-serif;
+  text-underline-offset: 5px;
+}
+.nortivo-field [data-field-motion][hidden] { display: none; }
+.nortivo-field [data-field-motion] { cursor: pointer; text-decoration: underline; }
+.nortivo-field [data-field-motion][aria-pressed="true"] { color: var(--field-accent); }
+.field-scroll::before { content: ''; height: 24px; width: 1px; background: currentColor; }
+.nortivo-field .field-chapter {
+  min-height: max(530px, 89svh);
+  padding-block: 105px 85px;
+}
+.field-chapter-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.field-chapter-right .field-chapter-copy { grid-column: 2; }
+.field-chapter-copy { max-width: 31rem; }
+.nortivo-field .field-chapter h2 {
+  margin: 0;
+  color: var(--field-paper);
+  font: 700 clamp(2.75rem, 5.7vw, 5.75rem)/1.04 Manrope, sans-serif;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.field-chapter-copy p { margin: 19px 0 0; max-width: 37ch; color: #c9c8d7; font-size: clamp(1rem, 1.45vw, 1.2rem); line-height: 1.65; }
+.field-chapter-copy .field-art-note { font-size: .8125rem; color: #aaa8bd; }
+.nortivo-field .field-chapter-link {
+  display: inline-flex;
+  min-height: 44px;
+  margin-block-start: 14px;
+  align-items: center;
+  color: #ded6ff;
+  text-underline-offset: 6px;
+  text-decoration: underline;
+  font-weight: 700;
+}
 .nortivo-field .field-index {
   border-block: 1px solid var(--field-line);
   background: #0e1017;
@@ -157,11 +251,19 @@
 .field-interior :is(.company-index, .systems-service-directory) a:focus-visible { outline-color: var(--field-accent); }
 .field-interior .systems-product-intro { border-bottom-color: var(--field-accent); }
 
+@media (max-width: 1040px) {
+  .field-rail { display: none; }
+}
 @media (max-width: 760px) {
-  .nortivo-field .field-opening { min-height: max(570px, 83svh); padding-block-start: 106px; }
-  .nortivo-field .field-intro { padding-block-start: 16px; }
-  .nortivo-field .field-opening h1 { font-size: clamp(3.1rem, 11.4vw, 5.8rem); }
-  .field-art img { object-position: 72% 60%; opacity: .2; }
+  .nortivo-field .field-opening { min-height: max(590px, 94svh); padding-block: 100px 140px; }
+  .nortivo-field .field-intro { padding-block-end: 0; }
+  .nortivo-field .field-opening h1 { font-size: clamp(2.85rem, 11.4vw, 5.1rem); }
+  .nortivo-field .field-opening-tools { bottom: 14px; }
+  .nortivo-field .field-story .field-chapter { min-height: max(460px, 77svh); align-items: end; padding-block: 230px 58px; }
+  .field-chapter-layout { grid-template-columns: minmax(0, 1fr); }
+  .field-chapter-right .field-chapter-copy { grid-column: auto; }
+  .field-chapter-copy { max-width: 32rem; }
+  .field-art::after { background: linear-gradient(180deg, #05060b69, transparent 35%, #05060b37 55%, #05060bd9 89%); }
   .field-index-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nortivo-field .field-index a:nth-child(-n+2) { border-bottom: 1px solid var(--field-line); }
   .nortivo-field .field-index a:nth-child(even) { border-inline-end: 1px solid var(--field-line); }
@@ -174,9 +276,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .field-art canvas[data-drawn] { animation: field-arrive var(--master-entrance,700ms) var(--ease-out) both; }
-  @keyframes field-arrive {
-    from { opacity: .45; transform: translateY(12px); }
-    to { opacity: 1; transform: none; }
-  }
+  .field-rail a::after { transition: transform 160ms var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nortivo-field [data-field-motion] { display: none; }
 }
