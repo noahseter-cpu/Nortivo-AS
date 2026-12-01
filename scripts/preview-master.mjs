@@ -1,4 +1,4 @@
-// Explicit, isolated local review. No production secrets, provider requests or deployment commands.
+// Explicit local fixtures. The public Live Markets document can embed TradingView.
 import http from 'node:http';
 import path from 'node:path';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
@@ -13,7 +13,7 @@ import {createKorvntService} from '../netlify/functions/korvnt-service.mjs';
 import {createKorvntInbox} from '../netlify/functions/korvnt-inbox.mjs';
 import {createAdminSecurity,adminJson,adminError} from '../netlify/security-core/admin.mjs';
 import {securityHeaders} from '../services/security-core/src/headers.mjs';
-import {applicationRoute,applicationHost,REVIEW_HOSTS} from '../netlify/routing/application-routes.mjs';
+import {applicationRoute,applicationHost,REVIEW_HOSTS,LIVE_MARKETS_FRAMES} from '../netlify/routing/application-routes.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -101,6 +101,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
    let body=staticResult.body;
    if(staticResult.status===200&&String(staticResult.headers?.['Content-Type']||staticResult.headers?.['content-type']||'').includes('text/html'))body=localizeDocument(Buffer.isBuffer(body)?body.toString('utf8'):String(body),port);
    const staticHeaders={...baseHeaders,...staticResult.headers,'Cache-Control':'private, no-store'};
+   if(route?.page==='live-markets'&&staticResult.status===200)staticHeaders['Content-Security-Policy']+=`; ${LIVE_MARKETS_FRAMES}`;
    // Origin substitution changes HTML byte length; retaining the source length truncates the footer.
    if(request.method!=='HEAD')staticHeaders['Content-Length']=String(Buffer.byteLength(body));
    response.writeHead(staticResult.status,staticHeaders);response.end(request.method==='HEAD'?'':body);

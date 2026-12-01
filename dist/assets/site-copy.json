@@ -815,7 +815,11 @@
     "field.storyReport": "Se den rapporterte handelshistorikken for 2026, tapsmånedene og metoden bak tallene.",
     "field.storyReportLink": "Utforsk rapporterte resultater",
     "field.motion": "Bakgrunnsanimasjon",
-    "field.play": "Spill av animasjonen"
+    "field.play": "Spill av animasjonen",
+    "field.liveMarkets": "Markeder",
+    "field.liveMarketsText": "Grafer, kurser og aksjesøk",
+    "privacy.tradingview": "Markedssiden laster grafer og markedsdata fra TradingViews servere.",
+    "privacy.tradingviewPolicy": "TradingViews personvernerklæring"
   },
   "en": {
     "nav.home": "Home",
@@ -1633,6 +1637,10 @@
     "field.storyReport": "Explore the reported 2026 trading history, the losing months and the method behind the numbers.",
     "field.storyReportLink": "Explore reported results",
     "field.motion": "Background animation",
-    "field.play": "Play animation"
+    "field.play": "Play animation",
+    "field.liveMarkets": "Live Markets",
+    "field.liveMarketsText": "Charts, prices and screeners",
+    "privacy.tradingview": "Live Markets loads charts and market widgets from TradingView’s servers.",
+    "privacy.tradingviewPolicy": "TradingView privacy policy"
   }
 }

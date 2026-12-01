@@ -22,6 +22,29 @@ test('Invest roots serve their own public homepage without terminal initializati
  assert.equal(applicationRoute('https://invest.nortivo.no/en/support/').path,'/invest/en/support/index.html');
  assert.equal(applicationRoute('https://invest.nortivo.no/en/terminal/').kind,'pass');
 });
+test('Live Markets resolves on Invest with a narrowly scoped TradingView frame policy',async()=>{
+ for(const locale of ['en','nb']){
+  const path=`/${locale}/live-markets/`;
+  const route=applicationRoute(`https://invest.nortivo.no${path}`);
+  assert.equal(route.path,`/invest${path}index.html`);
+  assert.equal(route.page,'live-markets');
+  const response=languageRedirect(new Request(`https://invest.nortivo.no${path}`));
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('content-language'),locale);
+  const csp=response.headers.get('content-security-policy');
+  assert.match(csp,/script-src 'self';/);
+  assert.match(csp,/frame-ancestors 'none'; frame-src https:\/\/www\.tradingview-widget\.com https:\/\/s\.tradingview\.com$/);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(new URL(`../dist${route.path}`,import.meta.url)));
+  const head=languageRedirect(new Request(`https://invest.nortivo.no${path}`,{method:'HEAD'}));
+  assert.equal(head.body,null);
+  const alias=languageRedirect(new Request(`https://nortivo.no${path}?token=private`));
+  assert.equal(alias.status,307);
+  assert.equal(alias.headers.get('location'),`https://invest.nortivo.no${path}#top`);
+  const local=applicationRoute(`http://nortivo.localhost:4791${path}`,{preview:true});
+  assert.equal(local.location,`http://invest.localhost:4791${path}#top`);
+  assert.equal(applicationRoute(`https://korvnt.no${path}`,{korvntReady:true}).kind,'deny');
+ }
+});
 test('standalone KORVNT and optional compatibility names keep their own routes and activation gates',()=>{
  const ready={korvntReady:true,korvntAliasReady:true};
  for(const host of ['korvnt.no','www.korvnt.no','security.nortivo.no','korvnt.nortivo.no']){

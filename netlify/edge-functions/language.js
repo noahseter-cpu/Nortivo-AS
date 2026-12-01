@@ -1,8 +1,9 @@
 // Netlify uses .js ES modules for edge functions; no package or external request is needed.
 // API: https://docs.netlify.com/build/edge-functions/api/
 // Routing: https://docs.netlify.com/build/edge-functions/declarations/
-import { applicationRoute } from '../routing/application-routes.mjs';
+import { applicationRoute, LIVE_MARKETS_FRAMES } from '../routing/application-routes.mjs';
 import { securityPage } from '../../scripts/public-pages/security.mjs';
+import { liveMarketsPage } from '../../scripts/public-pages/live-markets.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 const legacyPaths = ['/', '/products/', '/support/', '/admin/', '/privacy/', '/about/', '/services/', '/contact/', '/restaurant/', '/studio/', '/arc/', '/studio/services/', '/reviews/', '/report-2026/', '/security/', '/terminal/', '/pricing/', '/portfolio/'];
 const supported = value => value === 'nb' || value === 'en';
@@ -93,6 +94,13 @@ export default function languageRedirect(request, context = {}, env = globalThis
   if(application?.kind==='deny')return new Response(null,{status:application.status,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
   if(application?.kind==='redirect'){const target=new URL(application.location);if(target.origin!=='https://korvnt.no'||target.pathname!=='/operations/')target.search=safeQueries(target.searchParams).toString();return new Response(null,{status:application.status,headers:{Location:target.href,'Cache-Control':'private, no-store'}});}
   if(application?.kind==='rewrite'){
+    if(application.page==='live-markets'){
+      const headers=securityHeaders({api:false,https:true});
+      headers['Content-Security-Policy'] += `; ${LIVE_MARKETS_FRAMES}`;
+      headers['Content-Type'] = 'text/html; charset=utf-8';
+      headers['Content-Language'] = application.locale;
+      return new Response(request.method==='HEAD'?null:liveMarketsPage(application.locale),{headers});
+    }
     if(application.surface==='korvnt'){
       const body=request.method==='HEAD'?null:securityPage(application.locale);
       return new Response(body,{headers:{

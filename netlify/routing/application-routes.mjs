@@ -1,6 +1,7 @@
 // The public and operator hosts use the same source tree with separate allowlists.
 export const APPLICATION_HOSTS=Object.freeze({company:'nortivo.no',invest:'invest.nortivo.no',korvnt:'korvnt.no',korvntWww:'www.korvnt.no',security:'security.nortivo.no',securityAlias:'korvnt.nortivo.no'});
 export const REVIEW_HOSTS=Object.freeze({company:'nortivo.localhost',invest:'invest.localhost',security:'security.localhost',korvnt:'korvnt.localhost'});
+export const LIVE_MARKETS_FRAMES = 'frame-src https://www.tradingview-widget.com https://s.tradingview.com';
 const supported=value=>value==='en'||value==='nb';
 const publicAsset=/^\/(?:favicon\.png|assets\/security-core\/(?:styles\.css|type\.css|core-symbol\.svg|preview\.js|enquiry\.js|terminal-showcase\.jpg|aperture-(?:960|1586)\.jpg|enquiry-process(?:-768)?\.png)|assets\/brand\/(?:korvnt-aperture\.png|nortivo-approved\.png)|assets\/(?:workflow-chat\.js|workflow-client\.js|workflows\.css)|assets\/fonts\/[A-Za-z0-9_-]+\.(?:woff2|ttf))$/;
 const documents=new Set(['/','/index.html','/en','/en/','/en/index.html','/nb','/nb/','/nb/index.html']);
@@ -67,6 +68,15 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
   return {kind:'rewrite',path:'/korvnt/'+locale+'/index.html',surface,locale};
  }
  if(decoded===endpoint || (decoded===staffEndpoint && surface!=='company') || /^\/korvnt(?:\/|$)/i.test(decoded))return deny();
+ if(read && /^\/(?:(?:en|nb)\/)?live-markets(?:\/index\.html|\/)?$/.test(decoded)){
+  if(surface==='invest')return {kind:'rewrite',path:`/invest/${locale}/live-markets/index.html`,surface,locale,page:'live-markets'};
+  if(surface==='company'){
+   const target=new URL(`/${locale}/live-markets/`,url);
+   target.hostname=preview?REVIEW_HOSTS.invest:APPLICATION_HOSTS.invest;
+   target.hash='top';
+   return {kind:'redirect',status:307,location:target.href,surface};
+  }
+ }
  if(surface!=='invest'||!read)return {kind:'pass',surface};
  if(documents.has(decoded))return {kind:'rewrite',path:'/invest/'+locale+'/index.html',surface,locale};
  const service=/^\/(en|nb)\/(support|request|research|systems\/(?:bot|engine))(?:\/index\.html|\/)?$/.exec(decoded);

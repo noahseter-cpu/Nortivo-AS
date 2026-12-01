@@ -3,6 +3,7 @@ import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getPlanCatalog } from '../netlify/product/plans.mjs';
 import { investPage } from './public-pages/invest.mjs';
+import { liveMarketsPage } from './public-pages/live-markets.mjs';
 import { securityPage, parentSecurityPage } from './public-pages/security.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -14,6 +15,7 @@ async function output(file, content) {
 export async function buildPublicPages(distDir = path.join(root,'dist')) {
   const catalog = getPlanCatalog();
   for (const lang of ['en','nb']) {
+    await output(path.join(distDir,'invest',lang,'live-markets/index.html'),liveMarketsPage(lang));
     for (const page of ['home','bot','engine','support','request','research']) {
       const route = page === 'home' ? '' : ['support','request','research'].includes(page) ? page : path.join('systems',page);
       const html = investPage(lang,page,catalog);

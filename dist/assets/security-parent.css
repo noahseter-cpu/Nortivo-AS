@@ -1,13 +1,13 @@
 /* Parent-company Security introduction only; never loaded by either terminal. */
 body.ks-site.sp-site[data-surface="parent"] {
-  --sp-ink:#08090b; --sp-panel:#111318; --sp-paper:#f2f1ed; --sp-muted:#b5b8c0; --sp-rule:#444850; --sp-paper-rule:#b3b3ae;
+  --sp-ink:#09090d; --sp-panel:#12121a; --sp-paper:#f0edf5; --sp-muted:#c4becf; --sp-rule:#373442; --sp-paper-rule:#aaa3b6; --sp-accent:#c3b9ff;
   --sp-edge:clamp(20px,4.2vw,80px); --sp-ease:cubic-bezier(.23,1,.32,1);
   color:var(--sp-paper); background:var(--sp-ink); font:400 16px/1.6 Manrope,Arial,sans-serif; overflow-wrap:break-word; color-scheme:dark;
-  & ::selection { color:var(--sp-ink); background:var(--sp-paper) }
+  & ::selection { color:var(--sp-ink); background:var(--sp-accent) }
   & :where(h1,h2,h3,h4) { font-family:Manrope,Arial,sans-serif; font-weight:700; letter-spacing:-.035em; line-height:1.08; text-wrap:balance; overflow-wrap:anywhere }
   & :where(p,li) { text-wrap:pretty }
   & :where(section,[id]):target { scroll-margin-top:110px }
-  & :focus-visible { outline:2px solid var(--sp-paper); outline-offset:5px }
+  & :focus-visible { outline:2px solid var(--sp-accent); outline-offset:5px }
   & :is(.sp-services,.ks-builder) :focus-visible { outline-color:currentColor }
   & a { text-underline-offset:5px; text-decoration-thickness:1px }
   & button { cursor:pointer }
@@ -20,7 +20,7 @@ body.ks-site.sp-site[data-surface="parent"] {
   & .sp-brand { display:inline-flex; align-items:center; gap:5px; font-size:30px; letter-spacing:-.04em; font-weight:700; text-decoration:none; line-height:1; white-space:nowrap }
   & .sp-brand img { width:38px; height:38px; object-fit:contain; mix-blend-mode:lighten }
   & .sp-desktop-nav { margin-left:auto; display:flex; gap:clamp(20px,2.5vw,40px); align-items:center }
-  & .sp-desktop-nav a { display:inline-flex; align-items:center; min-height:44px; font-size:12px; font-weight:700; text-transform:uppercase; text-decoration:none; white-space:nowrap }
+  & .sp-desktop-nav a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:600; text-decoration:none; white-space:nowrap }
   & .sp-desktop-nav a:last-child { border:1px solid #747b87; padding:10px 18px }
   & .sp-header-tools { display:flex; align-items:center; gap:18px }
   & .sp-languages { display:flex; gap:15px; font-size:12px; font-weight:700 }
@@ -37,26 +37,26 @@ body.ks-site.sp-site[data-surface="parent"] {
   & .sp-intro { font-size:clamp(19px,1.8vw,25px); line-height:1.4; letter-spacing:-.02em; max-width:31ch; margin-bottom:16px }
   & .sp-hero-context { color:var(--sp-muted); max-width:53ch; font-size:16px; line-height:1.6 }
   & .sp-hero-actions { display:flex; align-items:center; gap:24px; flex-wrap:wrap; margin-top:30px }
-  & .sp-primary { display:inline-flex; justify-content:space-between; align-items:center; min-height:48px; gap:26px; color:var(--sp-ink); background:var(--sp-paper); border:1px solid var(--sp-paper); padding:13px 20px; font-size:14px; line-height:1.4; font-weight:700; text-decoration:none }
+  & .sp-primary { display:inline-flex; justify-content:space-between; align-items:center; min-height:48px; gap:26px; color:var(--sp-paper); background:#1b1829; border:1px solid #706597; padding:13px 20px; font-size:14px; line-height:1.4; font-weight:700; text-decoration:none }
   & .sp-development { color:#d3d4d8; font-size:13px; padding-block:6px; border-bottom:1px solid #747b87 }
   & .sp-aperture { min-width:0; background:#17191c; align-self:stretch; display:flex; flex-direction:column; overflow:hidden; position:relative }
   & .sp-aperture img { width:100%; height:100%; flex:1; min-height:390px; object-fit:cover; object-position:62% center }
   & .sp-aperture figcaption { padding:12px 16px; color:#d2d3d7; background:#111318; font-size:12px; line-height:1.5; border-top:1px solid #30343c; position:relative }
-  & .sp-services { background:var(--sp-paper); color:var(--sp-ink); color-scheme:light }
+  & .sp-services { background:var(--sp-panel); color:var(--sp-paper); border-block:1px solid var(--sp-rule) }
   & .sp-services-grid { display:grid; grid-template-columns:minmax(0,.38fr) minmax(0,.62fr); gap:clamp(30px,5vw,80px); padding-block:clamp(42px,6vw,84px) }
-  & .sp-section-intro { padding-right:clamp(14px,3.5vw,54px); border-right:1px solid var(--sp-paper-rule) }
+  & .sp-section-intro { padding-right:clamp(14px,3.5vw,54px); border-right:1px solid var(--sp-rule) }
   & .sp-section-intro h2 { font-size:clamp(34px,4vw,60px); margin-bottom:22px; max-width:15ch }
   & .sp-section-intro p { max-width:32ch; font-size:16px; line-height:1.6 }
   & .sp-service-list { padding:0; margin:0; list-style:none; min-width:0 }
-  & .sp-service-list li { border-bottom:1px solid var(--sp-paper-rule) }
+  & .sp-service-list li { border-bottom:1px solid var(--sp-rule) }
   & .sp-service-list li:last-child { border-bottom:0 }
   & .sp-service-list a { display:grid; grid-template-columns:2ch minmax(0,1fr) 20px; align-items:start; gap:22px; padding:22px 0; text-decoration:none }
   & .sp-service-list li:first-child a { padding-top:0 }
   & .sp-service-list li:last-child a { padding-bottom:0 }
   & .sp-service-number { font-size:13px; font-variant-numeric:tabular-nums; line-height:1.5; padding-top:3px }
   & .sp-service-list h3 { font-size:clamp(20px,1.8vw,27px); line-height:1.2; letter-spacing:-.025em; margin-bottom:7px }
-  & .sp-service-list p { font-size:15px; line-height:1.5; max-width:48ch; color:#33373e }
-  & .sp-service-list small { display:block; margin-top:10px; max-width:49ch; font-size:13px; line-height:1.5; color:#33373e }
+  & .sp-service-list p { font-size:15px; line-height:1.5; max-width:48ch; color:var(--sp-muted) }
+  & .sp-service-list small { display:block; margin-top:10px; max-width:49ch; font-size:13px; line-height:1.5; color:var(--sp-muted) }
   & .sp-service-list .sp-arrow { margin-top:3px }
   & .sp-framework { padding-block:clamp(44px,6.5vw,96px) clamp(30px,4vw,56px) }
   & .sp-framework-intro { display:grid; grid-template-columns:minmax(0,.46fr) minmax(0,.54fr); gap:clamp(30px,6vw,90px); align-items:start; margin-bottom:42px }

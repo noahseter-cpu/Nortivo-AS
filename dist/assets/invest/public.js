@@ -10,7 +10,12 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !mobile.hidden) { setMenu(false); menu.focus(); }
   });
-  matchMedia('(min-width: 811px)').addEventListener('change', event => { if (event.matches) setMenu(false); });
+  matchMedia('(min-width: 1181px)').addEventListener('change', event => {
+    if (!event.matches || mobile.hidden) return;
+    const focusWasInside = mobile.contains(document.activeElement);
+    setMenu(false);
+    if (focusWasInside) document.querySelector('.iv-brand')?.focus();
+  });
 
   const dialog = document.querySelector('.iv-preview-dialog');
   if (dialog && typeof dialog.showModal === 'function') {

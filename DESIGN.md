@@ -413,4 +413,10 @@ The public Invest pages use a quieter version of the same graphite and lilac pal
 
 The live Andra homepage and its archived motion code informed Nortivo’s atmospheric opening. The homepage reuses the supplied cloud and two star textures at different parallax depths. Its four chapters share a canvas where the horizon becomes a rotating research globe, stacked system rings and a projection of Nortivo’s equity series as the visitor scrolls. The chapter index follows scroll position. A bounded decorative animation clock keeps visible stars drifting until the visitor pauses or leaves the stage. Reduced motion defaults to a static view with a visible Play control. Both language versions keep the text and links available immediately.
 
+### Live Markets and the public interiors
+
+Live Markets opens with a TradingView ticker, Nortivo’s sky texture and six benchmarks, including EUR/NOK. The section index leads into the chart workspace, quotes, movers, news, heatmaps, FX and the screener. Ticker selection updates the shareable URL. The primary chart supports comparison and indicators, and the workspace can show one, two or four charts. Individual chart links lead to the provider if a widget fails. TradingView supplies the embedded prices and charts, while dated ECB observations come from the existing Invest research API.
+
+Public Nortivo and Invest pages share dark reading surfaces, lavender focus and data accents, and thin section rules. Services uses a section index. Support puts Invest conversations and email tickets on distinct paths. Research keeps a compact mobile header and source labels. The report protects the text and financial figures within its chart and tables, and the Nortivo Security introduction retains KORVNT’s own mark and photography.
+
 Invest’s public research pages use a dark editorial layout with thin rules, a keyboard search dialog, a company section index and controls for switching chart measures. The ECB supplies dated EUR/NOK history, and the economic calendar groups releases in either Oslo or New York time. The dates and sources stay visible alongside the data.

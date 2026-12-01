@@ -1,0 +1,217 @@
+/* The editorial Invest pages share the Nortivo palette and Andra’s ruled layout. */
+.iv-site.iv-field {
+  --canvas: #090b10;
+  --surface: #101219;
+  --ink: #f1f0ec;
+  --dim: #bec0ca;
+  --line: #565965;
+  --quiet-line: #32343e;
+  --field-accent: #c3b9ff;
+  --field-accent-hover: #ded8ff;
+  --field-input: #12141c;
+  --gutter: clamp(18px, 3.4vw, 52px);
+  accent-color: var(--field-accent);
+  scrollbar-color: #696778 var(--canvas);
+}
+
+.iv-field .iv-wrap { max-width: 1320px; }
+.iv-field :focus-visible { outline-color: var(--field-accent); }
+.iv-field ::selection { background: var(--field-accent); color: var(--canvas); }
+.iv-field :where(input, textarea) { caret-color: var(--field-accent); }
+.iv-field #main [id] { scroll-margin-top: 92px; }
+
+.iv-field .iv-header {
+  background: var(--canvas);
+  border-color: var(--quiet-line);
+}
+
+.iv-field .iv-header-inner { gap: clamp(8px, 1.3vw, 22px); min-height: 68px; }
+.iv-field .iv-nav, .iv-field .iv-tools { column-gap: clamp(8px, 1.1vw, 18px); }
+.iv-field .iv-nav a { color: var(--dim); font-size: .82rem; font-weight: 400; white-space: nowrap; }
+.iv-field .iv-nav a:hover, .iv-field .iv-nav a[aria-current] { color: var(--ink); }
+.iv-field .iv-nav a[aria-current] { text-decoration-thickness: 1px; text-decoration-color: var(--field-accent); }
+.iv-field .iv-brand span { border-color: var(--quiet-line); color: var(--dim); }
+.iv-field .iv-lang a { display: inline-flex; align-items: center; min-height: 44px; }
+.iv-field .iv-header-action, .iv-field .iv-account { padding-inline: 10px; }
+.iv-field .iv-header-action { background: transparent; border-color: var(--line); color: var(--ink); }
+.iv-field .iv-header-action:hover { border-color: var(--field-accent); background: var(--surface); }
+.iv-field .iv-account { border-color: transparent; color: var(--dim); }
+.iv-field .iv-account:hover { border-color: var(--line); }
+.iv-field .iv-menu-button { min-width: 44px; }
+.iv-field .iv-mobile-nav > a { min-height: 44px; }
+.iv-field .iv-mobile-nav > a[aria-current] { color: var(--field-accent); }
+
+.iv-field .iv-primary {
+  background: var(--field-accent);
+  border-color: var(--field-accent);
+  color: var(--canvas);
+}
+.iv-field .iv-primary:hover { background: var(--field-accent-hover); border-color: var(--field-accent-hover); }
+.iv-field .iv-secondary { border-color: var(--line); }
+.iv-field .iv-secondary:hover { border-color: var(--field-accent); }
+.iv-field .iv-link { color: var(--field-accent); }
+
+.iv-field .iv-research-opening,
+.iv-field.iv-workspace-page .iv-spec-head {
+  background: linear-gradient(90deg, var(--canvas) 10%, rgb(9 11 16 / 71%) 76%),
+    url('/assets/field/space-cloud.webp') center 45% / cover no-repeat;
+  border-color: var(--quiet-line);
+}
+
+.iv-field .iv-research-index a { text-decoration-color: var(--field-accent); }
+.iv-field .iv-research-index-report { color: var(--field-accent); }
+.iv-field .iv-research-page-intro > .iv-link { margin-top: 12px; }
+.iv-field .iv-research-opening .iv-entry-options { background: transparent; }
+
+.iv-field.iv-home .iv-offering {
+  --dim: #bec0ca;
+  background: var(--surface);
+  border-color: var(--quiet-line);
+  color: var(--ink);
+  color-scheme: dark;
+}
+.iv-field.iv-home .iv-offering :focus-visible { outline-color: var(--field-accent); }
+.iv-field.iv-home .iv-system-intro h2 { max-width: 15ch; text-transform: none; letter-spacing: -.035em; }
+.iv-field.iv-home :is(.iv-service-list, .iv-service-list article, .iv-service-note, .iv-request-process, .iv-invite) { border-color: var(--quiet-line); }
+.iv-field.iv-home :is(.iv-service-note, .iv-request-process span) { color: var(--dim); }
+.iv-field.iv-home .iv-service-list .iv-primary {
+  justify-content: flex-start;
+  background: transparent;
+  border-color: var(--line);
+  color: var(--field-accent);
+}
+.iv-field.iv-home .iv-service-list .iv-primary:hover { background: var(--field-input); border-color: var(--field-accent); }
+.iv-field.iv-home .iv-invite { background: transparent; color: var(--ink) !important; }
+.iv-field.iv-home .iv-invite strong { color: var(--field-accent); }
+.iv-field.iv-home .iv-home-help { background: var(--surface); border-color: var(--quiet-line); }
+
+.iv-support-opening { align-items: start; }
+.iv-support-opening h1 { font-size: clamp(2.75rem, 6vw, 5rem); text-wrap: balance; }
+.iv-support-shortcuts { display: grid; margin-top: 26px; }
+.iv-support-shortcuts .iv-link {
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+  border-top: 1px solid var(--quiet-line);
+  text-align: start;
+}
+.iv-support-shortcuts .iv-link:last-child { border-bottom: 1px solid var(--quiet-line); }
+.iv-support-conversation .nwf-card { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 22px 0 0; }
+.iv-field.iv-support-page #questions { border-top: 1px solid var(--quiet-line); }
+.iv-field .iv-faq details { border-color: var(--quiet-line); }
+
+.iv-field.iv-workspace-page .iv-spec-head { padding-block: clamp(26px, 5vw, 65px) 0; }
+.iv-field .iv-spec-head .iv-wrap { padding: 0 0 clamp(22px, 3vw, 42px); max-width: 1320px; border: 0; }
+.iv-field .iv-spec-head h1 { max-width: 19ch; text-wrap: balance; }
+.iv-field .iv-spec-head p { max-width: 56ch; margin-top: 12px; color: var(--dim); }
+.iv-field .iv-spec-body { background: var(--canvas); border-color: var(--quiet-line); }
+.iv-field .iv-spec-grid { width: min(1320px, calc(100% - 2 * var(--gutter))); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.iv-field :is(.iv-spec-paper, .iv-spec-side) { padding: clamp(22px, 3vw, 42px) 0; color: var(--ink); background: transparent; color-scheme: dark; }
+.iv-field .iv-spec-paper { padding-inline-end: clamp(18px, 3.5vw, 54px); }
+.iv-field .iv-spec-side { padding-inline-start: clamp(18px, 3vw, 44px); border-color: var(--quiet-line); }
+
+.iv-field .nwf-intake { color: var(--ink); color-scheme: dark; }
+.iv-field .nwf-intake :is(p, .nwf-muted, .nwf-status, .nwf-review dt) { color: var(--dim); }
+.iv-field .iv-spec .nwf-intake :focus-visible,
+.iv-field .nwf-card :focus-visible { outline-color: var(--field-accent); }
+.iv-field .nwf-intake :is(.nwf-step-label, .nwf-step-name, .nwf-secondary) { color: var(--ink); }
+.iv-field .nwf-intake :is(.nwf-other-drafts a, .nwf-small, .nwf-link) { color: var(--field-accent); }
+.iv-field .nwf-intake :is(.nwf-actions, .nwf-stage-body, .nwf-review-section, .nwf-workflow-intent, .nwf-type-options label),
+.iv-field .iv-spec :is(.iv-brief-section, .iv-brief-table > div, .iv-request-next, .iv-request-next li) { border-color: var(--quiet-line); }
+.iv-field .nwf-steps button { color: var(--dim); }
+.iv-field .nwf-steps button:not(:last-child) { background-image: linear-gradient(var(--quiet-line), var(--quiet-line)); }
+.iv-field .nwf-steps button:disabled { color: var(--dim); opacity: .66; }
+.iv-field .nwf-steps button::before { border-color: var(--line); }
+.iv-field .nwf-steps button[aria-current] { color: var(--ink); }
+.iv-field .nwf-steps button[aria-current]::before,
+.iv-field .nwf-steps .nwf-complete::before { background: var(--field-accent); color: var(--canvas); border-color: var(--field-accent); }
+.iv-field .iv-spec .nwf-type-options label:has(:checked) { border-color: var(--field-accent); box-shadow: none; }
+.iv-field .iv-spec :is(.nwf-type-options, .nwf-check) input { accent-color: var(--field-accent); }
+.iv-field .iv-spec .nwf-intake :is(input:not([type=checkbox]):not([type=radio]), select, textarea),
+.iv-field .nwf-chat .nwf-field :is(input, select, textarea) {
+  background: var(--field-input);
+  color: var(--ink);
+  border-color: var(--line);
+  min-height: 44px;
+}
+.iv-field .iv-spec .nwf-intake :is(input, textarea)::placeholder,
+.iv-field .nwf-chat .nwf-field :is(input, textarea)::placeholder { color: var(--dim); opacity: 1; }
+.iv-field .iv-spec .nwf-intake .nwf-primary,
+.iv-field .iv-spec .nwf-chat .nwf-primary,
+.iv-field .nwf-chat .nwf-primary { background: var(--field-accent); border-color: var(--field-accent); color: var(--canvas); }
+.iv-field .iv-spec .nwf-intake .nwf-secondary { color: var(--ink); border-color: var(--line); }
+.iv-field .iv-brief-section p { color: var(--dim); }
+
+.iv-field .iv-footer { padding-block: 38px 26px; background: var(--canvas); }
+.iv-field .iv-footer-main nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px clamp(22px, 5vw, 72px); }
+.iv-field .iv-footer-main nav div { display: grid; align-content: start; }
+.iv-field .iv-footer-main nav h2 { margin-bottom: 6px; font-size: .94rem; letter-spacing: 0; line-height: 1.4; }
+.iv-field .iv-footer-main nav a { min-height: 40px; padding: 8px 0; color: var(--dim); }
+
+/* The pricing and portfolio roots load this skin independently of Terminal Pro. */
+:is(.p-field-pricing, .p-field-account) {
+  --app-bg: #090b10;
+  --app-surface: #12141c;
+  --app-border: #343642;
+  --app-border-strong: #737584;
+  --app-control-border: #595b69;
+  --app-selected: #232032;
+  --app-ivory: #c3b9ff;
+  --app-on-ivory: #090b10;
+  --app-focus: #ded8ff;
+  background: var(--app-bg);
+}
+.p-field-pricing .p-price-page .p-shell { max-width: 1210px; padding-top: clamp(26px, 5vw, 72px); }
+.p-field-pricing .p-price-heading h1 { font-size: clamp(2.5rem, 5.2vw, 4.7rem); line-height: 1.03; }
+.p-field-pricing .p-price-heading p { font-size: 1rem; }
+.p-field-pricing .p-plan-grid { gap: 0; border-block: 1px solid var(--app-border); }
+.p-field-pricing .p-plan { background: transparent; border: 0; padding: 28px clamp(18px, 4vw, 54px) 28px 0; }
+.p-field-pricing .p-plan + .p-plan { padding-inline: clamp(18px, 4vw, 54px) 0; border-inline-start: 1px solid var(--app-border); }
+.p-field-pricing .p-plan-price { color: var(--app-ivory); }
+.p-field-pricing .p-plan > .p-meta { min-height: 0; }
+.p-field-pricing .p-plan > .p-primary { margin-top: 12px; min-height: 44px; }
+.p-field-pricing .p-plan-grid + .p-meta { margin-top: 14px; }
+.p-field-pricing .p-price-faq { padding-top: 24px; border-top: 1px solid var(--app-border); }
+
+@media (max-width: 1180px) {
+  .iv-field :is(.iv-nav, .iv-tools > .iv-account) { display: none; }
+  .iv-field:not(.iv-home):not(.iv-research-page) .iv-menu-button { display: inline-flex; }
+  .iv-field .iv-mobile-noscript { display: grid; padding-bottom: 14px; }
+  .iv-field .iv-mobile-noscript > a { border-top: 1px solid var(--quiet-line); padding-block: 11px; }
+}
+@media (min-width: 1181px) {
+  .iv-field .iv-mobile-noscript { display: none; }
+}
+@media (max-width: 810px) {
+  .iv-field .iv-spec-grid { display: block; }
+  .iv-field :is(.iv-spec-paper, .iv-spec-side) { padding-inline: 0; }
+  .iv-field .iv-spec-side { border-top: 1px solid var(--quiet-line); border-inline-start: 0; }
+  .iv-field .nwf-steps button:not(:last-child) { background-image: none; }
+  .p-field-pricing .p-plan-grid { grid-template-columns: minmax(0, 1fr); }
+  .p-field-pricing .p-plan { padding-inline: 0; }
+  .p-field-pricing .p-plan + .p-plan { padding-inline: 0; border-inline-start: 0; border-top: 1px solid var(--app-border); }
+}
+@media (max-width: 660px) {
+  .iv-field .iv-header-inner { min-height: 60px; }
+  .iv-field .iv-tools > .iv-header-action { display: none; }
+  .iv-field .iv-footer-main nav { margin-top: 24px; }
+  .iv-field .iv-support-conversation { margin-top: 26px; }
+  .iv-field .iv-footer-main nav a { font-size: .83rem; }
+  .iv-field .iv-research-opening { background-position: 65% center; }
+  .p-field-pricing .p-price-faq { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 440px) {
+  .iv-site.iv-field { --gutter: 14px; }
+  .iv-field .iv-header .iv-brand > span { display: none; }
+  .iv-field .iv-tools { column-gap: 5px; }
+  .iv-field .iv-menu-button { width: 44px; justify-content: center; }
+  .iv-field .iv-menu-button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .iv-field .iv-lang a { min-width: 25px; justify-content: center; }
+}

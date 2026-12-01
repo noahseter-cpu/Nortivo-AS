@@ -282,6 +282,13 @@
 .field-index a:hover strong, .field-index a:focus-visible strong { color: var(--field-accent); }
 .nortivo-field .master-research-header { position: relative; }
 .nortivo-field .master-research-header .field-primary { justify-self: start; margin-top: 10px; }
+.nortivo-field .field-reference-link {
+  justify-self: start;
+  align-content: center;
+  min-height: 44px;
+  color: var(--field-accent);
+  text-underline-offset: 5px;
+}
 .nortivo-field .master-section-rule .master-chapter { color: var(--field-accent); }
 .nortivo-field .master-guides .master-section-rule .master-chapter { color: #4b417d; }
 .nortivo-field .field-report-summary { margin: 0 0 clamp(35px, 6vw, 80px); }

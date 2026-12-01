@@ -1,5 +1,17 @@
 /* Read surface: the report shares the public palette without a second theme. */
-.nt-site.report-publication { background: var(--ink); color: var(--paper); }
+.nt-site.report-publication {
+  --ink: #09090d;
+  --surface: #111119;
+  --paper: #f0edf5;
+  --muted: #c3bdcc;
+  --line: #34313e;
+  --blue: #c3b9ff;
+  background: linear-gradient(180deg, #09090d88, #09090d 570px), url('/assets/field/space-cloud.webp') center top / min(100%, 1600px) auto no-repeat, var(--ink);
+  color: var(--paper);
+  accent-color: var(--blue);
+}
+.report-publication :focus-visible { outline-color: var(--blue); }
+.report-publication ::selection { color: var(--ink); background: var(--blue); }
 .report-publication .invest-shell { width: min(1440px, calc(100% - 112px)); margin-inline: auto; }
 .report-publication .report-header { min-height: 90px; display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line); }
 .report-publication .report-header a { display: inline-flex; min-height: 44px; align-items: center; padding-block: 10px; color: var(--paper); font-weight: 700; }
@@ -7,10 +19,11 @@
 .report-publication .report-header nav { display: flex; gap: 28px; }
 .report-publication .report { padding-bottom: 0; }
 .report-publication .report .market-title { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: clamp(32px, 5vw, 80px); align-items: end; padding-block: clamp(48px, 6vw, 88px) 36px; background: transparent; color: var(--paper); }
-.nt-site.report-publication .report .market-title h1 { max-width: 18ch; font: 700 clamp(2.6rem, 5.5vw, 4.9rem)/1.06 Manrope, sans-serif; text-transform: uppercase; letter-spacing: -.035em; color: var(--paper); overflow-wrap: anywhere; hyphens: manual; }
+.nt-site.report-publication .report .market-title h1 { max-width: 20ch; font: 730 clamp(2.6rem, 5.5vw, 4.9rem)/1.06 Manrope, sans-serif; text-transform: none; text-wrap: balance; letter-spacing: -.035em; color: var(--paper); overflow-wrap: anywhere; hyphens: manual; }
 .report-publication .report .market-title .report-period { margin-top: 25px; color: var(--paper); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .report-publication .report .market-title .report-lead { margin-top: 18px; color: var(--muted); font-size: 1.0625rem; line-height: 1.75; max-width: 55ch; }
-.report-publication .report .market-title .invest-button { margin-top: 26px; border-radius: 0; background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.report-publication .report .market-title .invest-button { margin-top: 26px; border-radius: 0; background: #181526; color: var(--paper); border-color: #6f6596; }
+.report-publication .report .market-title .invest-button:hover { background: var(--blue); color: var(--ink); }
 .report-publication .flight-report-highlight { display: grid; gap: 14px; container-type: inline-size; padding: 24px 0; background: transparent; border-top: 1px solid var(--blue); border-bottom: 1px solid var(--line); color: var(--paper); }
 .report-publication .flight-report-highlight > span { font-size: 1rem; }
 .nt-site.report-publication .flight-report-highlight strong { font: 400 clamp(1.6rem, 7.6cqi, 3rem)/1.25 'IBM Plex Mono', monospace; color: var(--paper); letter-spacing: -.025em; white-space: normal; overflow-wrap: anywhere; }
@@ -22,7 +35,7 @@
 .report-publication .report-toc a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper); font-size: 1rem; font-weight: 700; }
 .report-publication .report-chapter { margin: 0; padding-block: clamp(40px, 5.5vw, 76px); border-bottom: 1px solid var(--line); }
 .report-publication .report-chapter-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px clamp(32px, 5vw, 80px); margin-bottom: 28px; }
-.nt-site.report-publication .report h2 { font: 700 clamp(2rem, 3.4vw, 3.4rem)/1.1 Manrope, sans-serif; text-transform: uppercase; letter-spacing: -.03em; max-width: 22ch; overflow-wrap: anywhere; }
+.nt-site.report-publication .report h2 { font: 730 clamp(2rem, 3.4vw, 3.4rem)/1.1 Manrope, sans-serif; text-transform: none; letter-spacing: -.03em; max-width: 22ch; overflow-wrap: anywhere; }
 .report-publication .report h3 { font: 700 1.125rem/1.4 Manrope, sans-serif; letter-spacing: -.015em; }
 .report-publication .report-chapter-head p, .report-publication .report-prose p, .report-publication .report-basis, .report-publication .report-source-note { font-size: 1rem; line-height: 1.75; color: var(--muted); }
 .report-publication .report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; margin: 0; }
@@ -80,7 +93,7 @@
 .report-publication .report-close { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 32px; padding-block: 32px 44px; font-size: 1rem; }
 .report-publication .report-close a { display: inline-flex; min-height: 44px; align-items: center; color: var(--paper); }
 .report-publication .report-close span { color: var(--muted); }
-.report-publication :is(#report-summary, #report-equity, #report-monthly, #report-risk, #report-method) { scroll-margin-top: 28px; }
+.report-publication :is(#report-summary, #report-equity, #report-monthly, #report-risk, #methodology) { scroll-margin-top: 28px; }
 @media (max-width: 1100px) {
   .report-publication .invest-shell { width: calc(100% - 64px); }
   .report-publication .report .market-title { grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); }
