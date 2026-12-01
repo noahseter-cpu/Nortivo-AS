@@ -36,7 +36,9 @@ test('homepage separates its editorial introduction, decision demo and detailed 
     const localized = read(`dist/${lang}/index.html`);
     assert.equal((localized.match(/<h1\b/g)||[]).length, 1);
     assert.match(localized,/<h1\b[^>]*id="hero-title"/);
-    assert.match(localized,/data-i18n="nt.hero1"/);
+    assert.match(localized,/<h1\b[^>]*data-i18n="field.title"/);
+    assert.match(localized,new RegExp(`href="https://invest\\.nortivo\\.no/${lang}/research/#companies"`));
+    assert.match(localized,new RegExp(`href="https://invest\\.nortivo\\.no/${lang}/research/#markets"`));
     assert.match(localized,/<section\b[^>]*id="replay"[^>]*aria-labelledby="replay-title"/);
     for (const scenario of ['allowed', 'price', 'limit']) {
       assert.match(localized, new RegExp(`<button\\b[^>]*data-case="${scenario}"[^>]*aria-pressed="(?:true|false)"`));

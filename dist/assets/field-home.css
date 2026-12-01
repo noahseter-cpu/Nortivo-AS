@@ -1,0 +1,182 @@
+.nortivo-field {
+  --field-ink: #090b10;
+  --field-paper: #ecebe6;
+  --field-muted: #b6b7c5;
+  --field-line: #363943;
+  --field-accent: #c3b9ff;
+}
+
+.nortivo-field .field-opening {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: clamp(600px, 86svh, 930px);
+  padding: 120px 0 55px;
+  align-items: start;
+  color: var(--field-paper);
+  background: var(--field-ink);
+  overflow: clip;
+}
+
+.field-art, .field-art img, .field-art canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.field-art { z-index: -1; }
+.field-art img {
+  object-fit: cover;
+  object-position: 80% 62%;
+  opacity: .24;
+  mask-image: linear-gradient(90deg, transparent 16%, #0008 65%, #000);
+}
+.field-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #090b1054, transparent 66%, #090b10d9);
+}
+
+.nortivo-field .field-intro {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  padding-block-start: clamp(20px, 8vh, 112px);
+}
+.nortivo-field .field-opening .field-label {
+  margin: 0 0 22px;
+  color: var(--field-accent);
+  font: 400 .8125rem/1.5 'IBM Plex Mono', monospace;
+}
+.nortivo-field .field-opening h1 {
+  margin: 0;
+  max-width: 14ch;
+  text-wrap: balance;
+  color: var(--field-paper);
+  font: 700 clamp(3.25rem, 8vw, 8.6rem)/.99 Manrope, system-ui, sans-serif;
+  letter-spacing: -.075em;
+  animation: none;
+}
+.nortivo-field .field-intro > p:not(.field-label) {
+  margin: 25px 0 0;
+  max-width: 43ch;
+  color: #d0cfdb;
+  font-size: clamp(1rem, 1.24vw, 1.25rem);
+  line-height: 1.65;
+}
+.field-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  margin-top: 28px;
+}
+.nortivo-field :is(.field-primary, .field-secondary) {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.4;
+  font-size: .95rem;
+  font-weight: 700;
+}
+.nortivo-field .field-primary {
+  padding: 10px 17px;
+  border: 1px solid var(--field-accent);
+  background: var(--field-accent);
+  color: var(--field-ink);
+  text-decoration: none;
+}
+.nortivo-field .field-secondary {
+  color: var(--field-paper);
+  text-underline-offset: 5px;
+}
+.nortivo-field .field-primary:hover { background: #e0d9ff; }
+.nortivo-field .field-primary:focus-visible { outline-color: var(--field-accent); }
+.nortivo-field .field-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 22px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #c1bece;
+  font: 400 .75rem/1.45 'IBM Plex Mono', monospace;
+}
+.field-caption-line { flex: 0 0 28px; height: 1px; background: currentColor; }
+.nortivo-field .field-index {
+  border-block: 1px solid var(--field-line);
+  background: #0e1017;
+}
+.field-index-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.nortivo-field .field-index a {
+  min-width: 0;
+  min-height: 96px;
+  padding: 17px clamp(12px, 2vw, 26px);
+  border-inline-start: 1px solid var(--field-line);
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  text-decoration: none;
+  line-height: 1.4;
+}
+.nortivo-field .field-index a:last-child { border-inline-end: 1px solid var(--field-line); }
+.field-index strong { color: var(--field-paper); font-size: 1rem; }
+.field-index a > span { color: var(--field-muted); font-size: .875rem; }
+.field-index a:hover strong, .field-index a:focus-visible strong { color: var(--field-accent); }
+.nortivo-field .master-research-header { position: relative; }
+.nortivo-field .master-research-header .field-primary { justify-self: start; margin-top: 10px; }
+.nortivo-field .master-section-rule .master-chapter { color: var(--field-accent); }
+.nortivo-field .master-guides .master-section-rule .master-chapter { color: #4b417d; }
+.nortivo-field .field-report-summary { margin: 0 0 clamp(35px, 6vw, 80px); }
+.nortivo-field .field-report-summary .v2-hero-report {
+  max-width: none;
+  width: auto;
+  border-color: var(--field-line);
+  border-top-color: var(--field-accent);
+  background: #101119;
+}
+.nortivo-field .field-report-summary .v2-equity svg { height: clamp(100px, 19vw, 240px); }
+.nortivo-field .nt-platform-showcase { background: #101119; border-color: var(--field-line); }
+.nortivo-field .master-research-example { border-color: var(--field-line); background: #151721; }
+
+.field-interior {
+  --field-accent: #c3b9ff;
+  --field-paper: #ecebe6;
+  --field-ink: #090b10;
+}
+.field-interior :is(.about-opening, .systems-service-hero, .systems-product-intro) {
+  color: var(--field-paper);
+}
+.field-interior :is(.about-opening, .systems-service-hero) { background-color: var(--field-ink); }
+.field-interior .about-primary { background: var(--field-accent); border-color: var(--field-accent); color: var(--field-ink); }
+.field-interior .about-primary:hover { background: #e0d9ff; }
+.field-interior :is(.company-index, .systems-service-directory) a:hover { color: var(--field-accent); }
+.field-interior :is(.company-index, .systems-service-directory) a:focus-visible { outline-color: var(--field-accent); }
+.field-interior .systems-product-intro { border-bottom-color: var(--field-accent); }
+
+@media (max-width: 760px) {
+  .nortivo-field .field-opening { min-height: max(570px, 83svh); padding-block-start: 106px; }
+  .nortivo-field .field-intro { padding-block-start: 16px; }
+  .nortivo-field .field-opening h1 { font-size: clamp(3.1rem, 11.4vw, 5.8rem); }
+  .field-art img { object-position: 72% 60%; opacity: .2; }
+  .field-index-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nortivo-field .field-index a:nth-child(-n+2) { border-bottom: 1px solid var(--field-line); }
+  .nortivo-field .field-index a:nth-child(even) { border-inline-end: 1px solid var(--field-line); }
+}
+
+@media (max-width: 370px) {
+  .nortivo-field .field-opening h1 { font-size: 2.85rem; }
+  .nortivo-field .field-index a { padding-inline: 8px; }
+  .nortivo-field .field-index a > span { overflow-wrap: anywhere; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .field-art canvas[data-drawn] { animation: field-arrive var(--master-entrance,700ms) var(--ease-out) both; }
+  @keyframes field-arrive {
+    from { opacity: .45; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+}

@@ -69,7 +69,7 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  if(decoded===endpoint || (decoded===staffEndpoint && surface!=='company') || /^\/korvnt(?:\/|$)/i.test(decoded))return deny();
  if(surface!=='invest'||!read)return {kind:'pass',surface};
  if(documents.has(decoded))return {kind:'rewrite',path:'/invest/'+locale+'/index.html',surface,locale};
- const service=/^\/(en|nb)\/(support|request|systems\/(?:bot|engine))(?:\/index\.html|\/)?$/.exec(decoded);
+ const service=/^\/(en|nb)\/(support|request|research|systems\/(?:bot|engine))(?:\/index\.html|\/)?$/.exec(decoded);
  if(service)return {kind:'rewrite',path:'/invest/'+service[1]+'/'+service[2]+'/index.html',surface,locale:service[1]};
  return {kind:'pass',surface};
 }

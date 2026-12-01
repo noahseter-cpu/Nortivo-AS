@@ -7,6 +7,7 @@ import {previewResponse} from './serve.mjs';
 import {createMasterFixtures} from './master-preview-fixtures.mjs';
 import {masterComparisonResponse} from './master-review-comparison.mjs';
 import {createTerminalHandler} from '../netlify/functions/terminal.mjs';
+import {createInvestResearch} from '../netlify/functions/invest-research.mjs';
 import {createWorkflowInbox} from '../netlify/functions/workflow-inbox.mjs';
 import {createKorvntService} from '../netlify/functions/korvnt-service.mjs';
 import {createKorvntInbox} from '../netlify/functions/korvnt-inbox.mjs';
@@ -33,6 +34,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
  const allowedHosts=new Set([...Object.values(REVIEW_HOSTS),'localhost','127.0.0.1']);
  const baseHeaders={...securityHeaders({https:false,api:false}),'Cache-Control':'private, no-store','X-Nortivo-Review':'isolated-local-fixtures','X-Robots-Tag':'noindex, nofollow'};
  const blockedFetch=async()=>{throw Error('External providers are disabled in the local review.');};
+ const research=createInvestResearch({env:{},fetcher:blockedFetch,fixture:true,previewPort:port});
  function context(origin){
   if(handlers.has(origin))return handlers.get(origin);
   const currentHost=new URL(origin).hostname;
@@ -84,6 +86,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
     else if(['korvnt','security'].includes(surface))result=adminJson(404,{error:'This service is not available on this website.'});
     else if(surface==='company'&&name==='korvnt-inbox')result=await ctx.korvntInbox(event);
     else if(name==='terminal')result=await ctx.terminal(event);
+    else if(surface==='invest'&&name==='invest-research')result=await research(event);
     else if(surface==='company'&&name==='admin-login')result=await ctx.admin.login(event);
     else if(surface==='company'&&name==='admin-session')result=await ctx.admin.session(event);
     else if(surface==='company'&&name==='admin-logout')result=await ctx.admin.logout(event);

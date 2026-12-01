@@ -404,3 +404,11 @@ This repair preserves the black, ivory and titanium identity. Public request tra
 Public signup context is neutral account branding with the selected product and interval immediately below its heading. The new presentation class is restricted to unauthenticated nonterminal account entry. KORVNT enquiry-data information and technical controls have distinct labels and destinations. Loading, delivery uncertainty and unavailable controls use actual state rather than optimistic success. Newly generated undecided values carry locale-independent provenance; manually entered and ambiguous older text stays intact.
 
 See `docs/ux-repair-20261201/README.md` for local operation, source boundaries, evidence and the unapplied database prerequisite. This update is local only.
+
+## Nortivo and Invest research direction
+
+The public Nortivo homepage opens on a dark titanium landscape. A lightweight canvas projects the points in Nortivo’s existing 2026 equity series into a decorative horizon. The report section carries the exact figures and interactive chart. The opening’s two actions lead into research and the report, and a compact directory links to companies, currencies, systems and reported history.
+
+The public Invest pages use a quieter version of the same graphite and lilac palette. The research desk puts company lookup and filed figures on the main reading line and groups reference rates, economic releases and official announcements alongside them. Each source has its own date, units and availability. The company directory, method notes and published Nortivo reports anchor the experience even when a provider is unavailable.
+
+The Andra archive informed the atmospheric opening and the path from an overview into underlying sources. The typography, composition, motion and artwork use Nortivo’s own assets and data. The narrow layout prioritizes the headline and actions, then stacks the research panels. The canvas draws on resize and uses a single short entrance, with a static rendering for reduced motion.

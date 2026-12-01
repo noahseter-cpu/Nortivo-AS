@@ -13,6 +13,10 @@
       else if (url.origin === location.origin) url.href = service === 'security' ? 'https://korvnt.no/' : 'https://invest.nortivo.no/';
       url.pathname = '/' + locale + '/' + (anchor.dataset.brandPath || '').replace(/^\/+/, '');
       if (service === 'security' && anchor.hasAttribute('data-ticket-korvnt-return')) url.hash = 'track';
+      if (service === 'invest' && url.pathname.endsWith('/research/')) {
+        const section = anchor.dataset.researchSection;
+        if (section === 'markets' || section === 'companies') url.hash = section;
+      }
       anchor.href = url.href;
     }
   }

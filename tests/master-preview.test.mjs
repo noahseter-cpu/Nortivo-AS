@@ -24,7 +24,10 @@ test('combined local preview preserves complete HTML and isolates public hosts',
   assert.equal(security.status,200);assert.equal(Number(security.headers['content-length']),security.body.byteLength);
   assert.match(security.body.toString(),/<footer[\s\S]*?Nortivo[\s\S]*?<\/footer>/);assert.match(security.body.toString(),/<\/html>\s*$/);
   assert.match(security.body.toString(),new RegExp(`http://nortivo.localhost:${port}/en/`));
-  const invest=await read(port,'invest.localhost','/nb/');assert.equal(invest.status,200);assert.match(invest.body.toString().replace(/<[^>]+>/g,' '),/Analyser\s+markedet/i);assert.doesNotMatch(invest.body.toString(),/product-client\.js/);
+  const invest=await read(port,'invest.localhost','/nb/');
+  assert.equal(invest.status,200);
+  assert.match(invest.body.toString(),/href="\/nb\/research\//);
+  assert.doesNotMatch(invest.body.toString(),/product-client\.js/);
   const canonical=await read(port,'korvnt.localhost','/nb/');assert.equal(canonical.status,200);assert.match(canonical.body.toString(),/data-workflow-business="korvnt"/);
   assert.match(canonical.body.toString(),new RegExp(`rel="canonical" href="http://korvnt.localhost:${port}/nb/"`));
   const parent=await read(port,'nortivo.localhost','/nb/security/');assert.equal(parent.status,200);assert.match(parent.body.toString(),/datterselskap/);assert.notEqual(parent.body.toString(),canonical.body.toString());

@@ -14,8 +14,8 @@ async function output(file, content) {
 export async function buildPublicPages(distDir = path.join(root,'dist')) {
   const catalog = getPlanCatalog();
   for (const lang of ['en','nb']) {
-    for (const page of ['home','bot','engine','support','request']) {
-      const route = page === 'home' ? '' : ['support','request'].includes(page) ? page : path.join('systems',page);
+    for (const page of ['home','bot','engine','support','request','research']) {
+      const route = page === 'home' ? '' : ['support','request','research'].includes(page) ? page : path.join('systems',page);
       const html = investPage(lang,page,catalog);
       await output(path.join(distDir,'invest',lang,route,'index.html'), html);
       if (lang === 'en' && page === 'home') await output(path.join(distDir,'invest/index.html'), html);

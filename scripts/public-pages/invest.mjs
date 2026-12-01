@@ -1,6 +1,10 @@
+import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
+
 const logo = '/assets/brand/nortivo-approved.png';
 const preview = '/assets/invest/terminal-reference.jpg';
 const symbol = '/assets/security-core/core-symbol.svg';
+const escapeText = value => String(value).replace(/[&<>"']/g, character =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[character]);
 const iconPaths = {
   arrow: '<path d="M4 10h12m-5-5 5 5-5 5"/>',
   external: '<path d="M5 15 15 5M6 5h9v9"/>',
@@ -18,24 +22,29 @@ export function icon(name) {
 export function investPage(lang, page, catalog) {
   const t = (en, nb) => lang === 'nb' ? nb : en;
   const base = `/${lang}/`, company = `https://nortivo.no${base}`, security = `https://korvnt.no${base}`;
-  const path = page === 'home' ? '' : ['support','request'].includes(page) ? page+'/' : `systems/${page}/`;
+  const path = page === 'home' ? '' : ['support','request','research'].includes(page) ? page+'/' : `systems/${page}/`;
   const terminal = base+'terminal/', portfolio = base+'portfolio/', pricing = base+'pricing/';
   const request = base+'request/';
+  const research = base+'research/';
+  const researchEntry = page === 'home' || page === 'research';
   const dedicated = ['bot','engine','request'].includes(page);
   const account = portfolio+'?tab=account&amp;workspace=terminal';
-  const title = {home:t('Market research and trading systems','Markedsanalyse og handelssystemer'),bot:t('Custom crypto bots','Skreddersydde kryptoboter'),engine:t('Custom trading engines','Skreddersydde handelsmotorer'),support:t('Customer support','Kundestøtte'),request:t('Custom system request','Prosjektforespørsel')}[page];
-  const desc = t('Explore the Nortivo trading terminal, compare Portfolio and Terminal Pro, or discuss the requirements for your own trading system.','Utforsk Nortivos handelsterminal, sammenlign Portfolio og Terminal Pro, eller beskriv kravene til ditt eget handelssystem.');
+  const title = {home:t('Market research and trading systems','Markedsanalyse og handelssystemer'),research:t('Market research','Markedsanalyse'),bot:t('Custom crypto bots','Skreddersydde kryptoboter'),engine:t('Custom trading engines','Skreddersydde handelsmotorer'),support:t('Customer support','Kundestøtte'),request:t('Custom system request','Prosjektforespørsel')}[page];
+  const desc = page === 'research'
+    ? t('Look up US companies, read their filings and compare currency rates alongside upcoming economic releases.','Finn amerikanske selskaper, les innrapporterte tall og se valutakurser og kommende nøkkeltall.')
+    : t('Explore the Nortivo trading terminal, compare Portfolio and Terminal Pro, or discuss the requirements for your own trading system.','Utforsk Nortivos handelsterminal, sammenlign Portfolio og Terminal Pro, eller beskriv kravene til ditt eget handelssystem.');
   const homeLink = (hash) => (page === 'home' ? '' : base) + hash;
   const link = (label, url, style = 'link', glyph = 'arrow', attrs='') => `<a class="iv-${style}" href="${url}" ${attrs}>${label}${glyph ? icon(glyph) : ''}</a>`;
   const brand = `<a class="iv-brand" href="${base}" aria-label="Nortivo Invest"><img src="${logo}" alt="" width="41" height="41"><b>NORTIVO</b><span>Invest</span></a>`;
   const langSwitch = `<div class="iv-lang" aria-label="${t('Language','Språk')}">${['nb','en'].map(l => `<a href="/${l}/${path}" lang="${l}" hreflang="${l}"${l === lang ? ' aria-current="true"' : ''}>${l==='nb'?'NO':'EN'}</a>`).join('')}</div>`;
   const navlinks = [
+    ...(researchEntry ? [[t('Research','Analyse'),research]] : []),
     [t('Platform','Plattform'),homeLink('#platform')],[t('Custom systems','Skreddersøm'),page==='home'?'#systems':request],
     [t('Plans','Abonnement'),pricing],[t('Support','Kundestøtte'),page==='support'?'#support':base+'support/']
-  ].map(([label,href])=>`<a href="${href}"${dedicated && href===request || page==='support' && href==='#support' ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+  ].map(([label,href])=>`<a href="${href}"${dedicated && href===request || page==='support' && href==='#support' || page==='research' && href===research ? ' aria-current="page"' : ''}>${label}</a>`).join('');
   const openTerminal = t('Open terminal','Åpne terminalen');
   const accountLabel=t('Sign in / Account','Logg inn / Konto');
-  const fallbackNavigation=page==='home'?`<nav class="iv-fallback-nav iv-wrap" aria-label="${t('Explore Nortivo Invest','Utforsk Nortivo Invest')}">${navlinks}<a href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'primary','external')}</nav>`:'';
+  const fallbackNavigation=researchEntry?`<nav class="iv-fallback-nav iv-wrap" aria-label="${t('Explore Nortivo Invest','Utforsk Nortivo Invest')}">${navlinks}<a href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'primary',null)}</nav>`:'';
   const header = `<a class="iv-skip" href="#main">${t('Skip to content','Hopp til innhold')}</a>
 <header class="iv-header"><div class="iv-wrap iv-header-inner">${brand}<nav class="iv-nav" aria-label="${t('Main navigation','Hovedmeny')}">${navlinks}</nav><div class="iv-tools">${langSwitch}<a class="iv-account" href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'header-action',null)}<button class="iv-menu-button" type="button" aria-expanded="false" aria-controls="iv-mobile-nav">${icon('menu')}<span>${t('Menu','Meny')}</span></button></div></div><nav hidden class="iv-mobile-nav iv-wrap" id="iv-mobile-nav" aria-label="${t('Mobile navigation','Mobilmeny')}">${navlinks}<a href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'primary','external')}</nav>${fallbackNavigation}</header>`;
   const badge = `<a class="iv-devbadge" href="${security}"><img src="${symbol}" alt="" width="21" height="24">KORVNT <span>— ${t('In development','Under utvikling')}</span></a>`;
@@ -63,14 +72,62 @@ export function investPage(lang, page, catalog) {
     <a class="iv-preview-image" href="${preview}" data-enlarge aria-label="${t('Enlarge the complete terminal preview','Forstørr forhåndsvisningen av hele terminalen')}"><img width="1920" height="1061" src="${preview}" alt="${t('Complete desktop Terminal Pro reference with a watchlist, candlestick chart, news and risk controls.','Hele designreferansen for Terminal Pro med overvåkingsliste, kursgraf, nyheter og risikopaneler.')}"></a>
     <figcaption><a class="iv-enlarge" href="${preview}" data-enlarge>${icon('expand')}${t('Enlarge preview','Forstørr bildet')}</a><span>${t('Design reference · fictional market data','Designreferanse · fiktive markedsdata')}</span></figcaption></figure>
     <dialog class="iv-preview-dialog" aria-labelledby="iv-preview-title" aria-describedby="iv-preview-hint" data-zoomed="false"><div class="iv-dialog-bar"><h2 id="iv-preview-title">Terminal Pro · ${t('Design reference','Designreferanse')}</h2><div class="iv-dialog-controls"><button class="iv-dialog-zoom" type="button" data-preview-zoom aria-pressed="false" aria-controls="iv-preview-image">${t('Full size','Full størrelse')}</button><button class="iv-dialog-close" autofocus type="button">${icon('close')}${t('Close','Lukk')}</button></div></div><p id="iv-preview-hint">${t('Static preview with fictional sample data. Full size enables panning inside the image; use arrow keys to inspect it. Escape closes the preview.','Statisk forhåndsvisning med fiktive eksempeldata. Full størrelse lar deg rulle inne i bildet; bruk piltastene for å undersøke det. Escape lukker forhåndsvisningen.')}</p><div class="iv-dialog-image" id="iv-preview-image" tabindex="0" role="region" aria-label="${t('Terminal preview image','Forhåndsvisning av terminalen')}" aria-describedby="iv-preview-hint"><img src="${preview}" alt="${t('Complete terminal reference in its original proportions.','Hele terminalreferansen i originale proporsjoner.')}" width="1920" height="1061"></div></dialog></section>`;
-  const headline = t(['Research','markets.','Build your','system.'],['Analyser','markedet.','Bygg ditt','system.']);
-  const hero = `<section class="iv-opening" aria-labelledby="iv-h1"><div class="iv-wrap">
-    <div class="iv-hero"><h1 id="iv-h1">${headline.map(part=>`<span>${part}</span>`).join(' ')}</h1>
-    <div class="iv-hero-aside"><p>${t('Your entry to Nortivo’s market-analysis and manual portfolio workspaces. Explore the terminal, keep your own records, or define a system you want to build.','Inngangen til Nortivos arbeidsområder for markedsanalyse og manuell porteføljeføring. Utforsk terminalen, før egne opplysninger eller beskriv et system du vil bygge.')}</p>
-    <div class="iv-actions">${link(openTerminal,terminal,'primary')}${link(t('Request a custom system','Be om et eget system'),request,'link')}</div>
-    ${link(t('2026 trading report — results, risk and methodology','Handelsrapport 2026 — resultater, risiko og metode'),company+'report-2026/','report','arrow')}</div></div>
+  const researchTopics = [
+    ['companies',t('Companies','Selskaper'),t('US issuers, filings and financial statements','Amerikanske selskaper, meldinger og regnskap')],
+    ['markets',t('Currencies','Valuta'),t('ECB daily reference rates','Daglige referansekurser fra ECB')],
+    ['calendar',t('Economic calendar','Økonomisk kalender'),t('Scheduled US economic releases','Planlagte amerikanske publiseringer')]
+  ];
+  const hero = `<section class="iv-research-opening" aria-labelledby="iv-h1"><div class="iv-wrap">
+    <div class="iv-research-mast">
+      <div class="iv-research-intro">
+        <h1 id="iv-h1">${t('Read the market.','Les markedet.')}<br><em>${t('Build a view.','Bygg en forståelse.')}</em></h1>
+        <p>${t('Follow companies, currencies and economic releases. Then take your research into Nortivo’s trading and portfolio workspaces.','Følg selskaper, valuta og økonomiske nøkkeltall. Ta analysen videre i Nortivos handels- og porteføljeverktøy.')}</p>
+        <div class="iv-research-actions">${link(t('Open market research','Åpne markedsanalysen'),research,'primary',null)}${link(openTerminal,terminal,'secondary',null)}</div>
+      </div>
+      <div class="iv-research-index">
+        <h2>${t('Research directory','Analysekatalog')}</h2>
+        <ul>${researchTopics.map(([id,label,text])=>`<li><a href="${research}#${id}"><strong>${label}</strong><span>${text}</span></a></li>`).join('')}</ul>
+        <a class="iv-research-index-report" href="${company}report-2026/">${t('2026 trading report · Results, risk and methodology','Handelsrapport 2026 · Resultater, risiko og metode')}</a>
+      </div>
+    </div>
     <nav class="iv-entry-options" aria-label="${t('Find your workspace','Finn arbeidsområdet ditt')}"><a href="#platform"><b>Terminal Pro</b><span>${t('Analyse markets and strategy signals','Undersøk markeder og strategisignaler')}</span>${icon('arrow')}</a><a href="#plans"><b>Portfolio</b><span>${t('Record your own holdings and transactions','Før egne beholdninger og transaksjoner')}</span>${icon('arrow')}</a><a href="#systems"><b>${t('Custom systems','Skreddersydde systemer')}</b><span>${t('Scope a separate development request','Avklar et eget utviklingsoppdrag')}</span>${icon('arrow')}</a></nav>
     </div></section>${previewFigure}`;
+  const researchPanel = (id, label) => `<section class="iv-research-panel" id="${id}" aria-labelledby="${id}-title">
+    <h2 id="${id}-title">${label}</h2><div data-research-panel="${id}" data-initial-state>${t('Data loads when the research desk opens.','Data lastes når analysen åpnes.')}</div></section>`;
+  const researchDesk = `<div class="iv-wrap iv-research-desk" data-research-desk data-research-route="${research}">
+    <div class="iv-research-page-intro">
+      <h1>${t('Market research','Markedsanalyse')}</h1>
+      <p>${t('Company filings, currency reference rates and the dates behind the next economic releases.','Selskapsmeldinger, referansekurser og datoene for kommende økonomiske nøkkeltall.')}</p>
+      <p class="iv-research-mode" data-research-mode hidden></p>
+    </div>
+    <nav class="iv-research-jump" aria-label="${t('Research sections','Analyseseksjoner')}" >${researchTopics.map(([id,label])=>`<a href="#${id}">${label}</a>`).join('')}<a href="#sources">${t('Sources','Kilder')}</a></nav>
+    <div class="iv-research-grid">
+      <section class="iv-research-company" id="companies" aria-labelledby="companies-title">
+        <h2 id="companies-title">${t('Companies','Selskaper')}</h2>
+        <form class="iv-research-search" method="get" action="${research}" role="search" aria-label="${t('Find a company','Finn et selskap')}">
+          <label for="research-symbol">${t('Company name or ticker','Selskapsnavn eller ticker')}</label>
+          <div><input type="search" id="research-symbol" name="symbol" maxlength="80" autocomplete="off" spellcheck="false" placeholder="${t('e.g. AAPL or Apple','f.eks. AAPL eller Apple')}" disabled required><button type="submit" disabled>${t('Find company','Finn selskap')}</button></div>
+        </form>
+        <p class="iv-research-search-status" role="status" data-research-search-status></p>
+        <ul class="iv-research-directory" data-research-directory aria-label="${t('Company directory','Selskapskatalog')}">${researchCompanies.map(({symbol,name,exchange,sourceUrl})=>`<li><a href="${escapeText(sourceUrl)}" data-research-symbol="${symbol}"><span class="iv-research-ticker">${symbol}</span><strong class="iv-research-company-name">${escapeText(name)}</strong><span class="iv-research-exchange">${escapeText(exchange)}</span></a></li>`).join('')}</ul>
+        <section class="iv-company-result" id="company-detail" aria-labelledby="research-company-title" data-research-detail hidden>
+          <h3 id="research-company-title" tabindex="-1"></h3>
+          <div data-research-detail-panels></div>
+        </section>
+        <noscript><p>${t('Enable JavaScript to search the company directory and load data.','Aktiver JavaScript for å søke i selskapskatalogen og laste data.')}</p></noscript>
+      </section>
+      <aside class="iv-research-context" aria-label="${t('Market context','Markedskontekst')}">
+        ${researchPanel('markets',t('Currency reference rates','Valutakurser'))}
+        ${researchPanel('calendar',t('Next economic releases','Kommende nøkkeltall'))}
+        ${researchPanel('news',t('Central bank releases','Sentralbankmeldinger'))}
+      </aside>
+    </div>
+    <section class="iv-research-sources" id="sources" aria-labelledby="research-sources-title">
+      <div><h2 id="research-sources-title">${t('Sources and coverage','Kilder og dekning')}</h2>
+      <p>${t('Each panel shows its source and the date of the observation or release. The calendar uses Oslo time. Trading data is available in Terminal Pro according to your access and provider coverage.','Hvert panel viser kilden og datoen for observasjonen eller publiseringen. Kalenderen bruker Oslo-tid. Handelsdata finnes i Terminal Pro i henhold til tilgang og leverandørdekning.')}</p></div>
+      <nav aria-label="${t('Primary research sources','Primærkilder for analyse')}"><a href="https://www.sec.gov/edgar/search/">SEC EDGAR</a><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">ECB</a><a href="https://www.bls.gov/schedule/">US Bureau of Labor Statistics</a><a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm">Federal Reserve</a></nav>
+    </section>
+  </div>`;
   const workflows = {
     portfolio:t('Keep a manual record of trades and holdings. Review transaction history, corrections and values in their original currencies.','Før handler og beholdninger manuelt. Se transaksjonshistorikk, korrigeringer og verdier i opprinnelig valuta.'),
     pro:t('Work with watchlists, price charts and strategy signals. Source, venue and freshness labels show what the connected provider can supply.','Arbeid med overvåkingslister, kursgrafer og strategisignaler. Kilde, handelsplass og tidsstempel viser hvilke data leverandøren tilbyr.')
@@ -108,7 +165,10 @@ export function investPage(lang, page, catalog) {
   ];
   const faqs = `<section class="iv-section iv-wrap iv-grid" id="questions"><div class="iv-five"><h2>${t('Common questions.','Vanlige spørsmål.')}</h2></div><div class="iv-seven iv-faq">${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
 
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101111"><meta name="description" content="${desc}"><title>${title} — Nortivo Invest</title><link rel="canonical" href="https://invest.nortivo.no${base}${path}"><link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/${path}"><link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/${path}"><link rel="icon" type="image/png" href="${logo}">${page==='home'?'<link rel="preload" as="image" fetchpriority="high" href="/assets/brand/invest-titanium.png">':''}<link rel="stylesheet" href="/assets/invest/public.css"><link rel="stylesheet" href="/assets/workflows.css">${page==='home'?'<link rel="stylesheet" href="/assets/invest/home-refinement.css"><script defer src="/assets/invest/home-refinement.js"></script>':''}<script defer src="/assets/invest/public.js"></script><script type="module" src="/assets/workflows.js"></script></head><body class="iv-site ${dedicated?'iv-workspace-page':page==='home'?'iv-home':'iv-support-page'}">${header}<main id="main">${page==='home'?hero+plans+systems+resources+homeHelp:page==='support'?support+faqs:requestSection}</main>${footer}</body></html>\n`;
+  const homeAssets = '<link rel="stylesheet" href="/assets/invest/home-refinement.css"><script defer src="/assets/invest/home-refinement.js"></script>';
+  const researchStyles = '<link rel="stylesheet" href="/assets/invest/research.css">';
+  const researchScript = '<script type="module" src="/assets/invest/research.js"></script>';
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101111"><meta name="description" content="${desc}"><title>${title} — Nortivo Invest</title><link rel="canonical" href="https://invest.nortivo.no${base}${path}"><link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/${path}"><link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/${path}"><link rel="icon" type="image/png" href="${logo}"><link rel="stylesheet" href="/assets/invest/public.css"><link rel="stylesheet" href="/assets/workflows.css">${page==='home'?homeAssets:''}${researchEntry?researchStyles:''}<script defer src="/assets/invest/public.js"></script>${page==='research'?researchScript:'<script type="module" src="/assets/workflows.js"></script>'}</head><body class="iv-site ${dedicated?'iv-workspace-page':page==='home'?'iv-home':page==='research'?'iv-research-page':'iv-support-page'}">${header}<main id="main">${page==='home'?hero+plans+systems+resources+homeHelp:page==='research'?researchDesk:page==='support'?support+faqs:requestSection}</main>${footer}</body></html>\n`;
 }
 
 

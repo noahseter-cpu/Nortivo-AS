@@ -1,0 +1,196 @@
+import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
+import { createEcb } from '../../services/market-data/providers/ecb.mjs';
+import { createPublicFeeds } from '../../services/market-data/providers/public-feeds.mjs';
+import { createSec } from '../../services/market-data/providers/sec.mjs';
+import { createTransport } from '../../services/market-data/transport.mjs';
+import { securityHeaders } from '../../services/security-core/src/headers.mjs';
+import { createResearchCache } from '../research/cache.mjs';
+import { filedSnapshot } from '../research/filing-snapshots.mjs';
+import { APPLICATION_HOSTS, REVIEW_HOSTS } from '../routing/application-routes.mjs';
+
+const endpoint = '/.netlify/functions/invest-research';
+const companyBySymbol = new Map(researchCompanies.map(company => [company.symbol, company]));
+const ecbSource = { source: 'ECB statistics', sourceUrl: 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html' };
+const blsSource = { source: 'Bureau of Labor Statistics', sourceUrl: 'https://www.bls.gov/schedule/' };
+const fedSource = { source: 'Federal Reserve', sourceUrl: 'https://www.federalreserve.gov/newsevents/pressreleases.htm' };
+const currencyCodes = ['USD', 'NOK', 'GBP'];
+const fundamentalsLabels = {
+  Revenues: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet'],
+  OperatingIncomeLoss: ['OperatingIncomeLoss'],
+  NetIncomeLoss: ['NetIncomeLoss'],
+};
+
+function panel(source, items = [], settings = {}) {
+  return { ...source, items, status: 'available', asOf: null, retrievedAt: null, ...settings };
+}
+
+function sourcePanel(source, response, asOf, basis) {
+  return panel(source, response.data, { asOf, retrievedAt: response.meta.retrievedAt ?? response.meta.fetchedAt ?? null, basis });
+}
+
+function unavailable(source, error) {
+  const status = error?.code === 'requires_configuration' ? 'requires_configuration' : 'unavailable';
+  const reason = {
+    requires_configuration: 'source_configuration',
+    rate_limited: 'provider_busy',
+    not_found: 'source_no_data',
+  }[error?.code] ?? 'source_unavailable';
+  return panel(source, [], { status, reason });
+}
+
+function compareSnapshot(company) {
+  if (company.type === 'etf') return panel({ source: 'SEC EDGAR', sourceUrl: company.sourceUrl }, [], {
+    status: 'unavailable', reason: 'no_fund_comparison', basis: 'selected_research_universe',
+  });
+  const items = researchCompanies.filter(item => item.type === 'equity' && item.symbol !== company.symbol).slice(0, 4).map(item => {
+    const { facts, asOf, sourceUrl } = filedSnapshot(item);
+    return {
+      ...item, sourceUrl, fiscalEnd: asOf, unit: 'USD',
+      revenue: facts[0].value, operatingIncome: facts[1].value, netIncome: facts[2].value,
+    };
+  });
+  return panel({ source: 'SEC EDGAR', sourceUrl: 'https://www.sec.gov/edgar/search/' }, items, {
+    basis: 'selected_research_universe',
+  });
+}
+
+function selectedAnnualFacts(facts) {
+  const selected = new Map();
+  for (const fact of facts) {
+    if (!/^10-K(?:\/A)?$/.test(fact.form) || fact.unit !== 'USD' || !(fact.durationDays >= 350 && fact.durationDays <= 380)) continue;
+    const tag = Object.keys(fundamentalsLabels).find(name => fundamentalsLabels[name].includes(fact.tag));
+    if (!tag) continue;
+    const key = tag + ':' + fact.end;
+    if (!selected.has(key)) selected.set(key, { ...fact, tag, reportedTag: fact.tag });
+  }
+  const periods = [...new Set([...selected.values()].map(fact => fact.end))].sort().reverse().slice(0, 3);
+  return periods.flatMap(end => Object.keys(fundamentalsLabels).map(tag => selected.get(tag + ':' + end)).filter(Boolean));
+}
+
+function sampleOverview(now) {
+  const iso = offset => new Date(now + offset).toISOString();
+  const date = iso(-86_400_000).slice(0, 10);
+  const fixture = { source: 'Local test fixture', sourceUrl: null };
+  const observation = { basis: 'synthetic_preview', status: 'fixture' };
+  return {
+    fx: panel(fixture, [
+      { base: 'EUR', quote: 'USD', rate: 1.15, observationDate: date },
+      { base: 'EUR', quote: 'NOK', rate: 11.60, observationDate: date },
+      { base: 'EUR', quote: 'GBP', rate: 0.87, observationDate: date },
+    ], { ...observation, asOf: date }),
+    calendar: panel(fixture, [
+      { title: 'Sample employment release', time: iso(86_400_000), timeZone: 'UTC', country: 'United States', sourceUrl: null },
+      { title: 'Sample consumer prices release', time: iso(259_200_000), timeZone: 'UTC', country: 'United States', sourceUrl: null },
+      { title: 'Sample producer prices release', time: iso(432_000_000), timeZone: 'UTC', country: 'United States', sourceUrl: null },
+    ], observation),
+    news: panel(fixture, [
+      { title: 'Sample monetary policy statement', publishedAt: iso(-3_600_000), source: 'Local test fixture', url: null },
+      { title: 'Sample central bank research release', publishedAt: iso(-86_400_000), source: 'Local test fixture', url: null },
+    ], { ...observation, asOf: iso(-3_600_000) }),
+  };
+}
+
+function response(statusCode, body, cacheSeconds = 0) {
+  const headers = { ...securityHeaders({ https: true }), 'Content-Type': 'application/json; charset=utf-8' };
+  if (statusCode === 405) headers.Allow = 'GET';
+  if (cacheSeconds > 0) {
+    headers['Cache-Control'] = 'public, max-age=60';
+    headers['Netlify-CDN-Cache-Control'] = 'public, durable, s-maxage=' + cacheSeconds + ', stale-while-revalidate=180';
+    headers['Netlify-Vary'] = 'query=symbol';
+  }
+  return { statusCode, headers, body: JSON.stringify(body) };
+}
+
+export function createInvestResearch({ env = process.env, fetcher = fetch, clock = Date.now, fixture = false, previewPort } = {}) {
+  if (fixture && (!Number.isInteger(previewPort) || previewPort < 1024 || previewPort > 65535 || env.CONTEXT === 'production' || env.NETLIFY === 'true')) {
+    throw new Error('Research fixtures are restricted to the local preview.');
+  }
+  const origin = fixture ? 'http://' + REVIEW_HOSTS.invest + ':' + previewPort : 'https://' + APPLICATION_HOSTS.invest;
+  const transport = createTransport({ store: createResearchCache(clock), clock, fetcher, timeoutMs: 3200 });
+  const feeds = createPublicFeeds({ transport, clock });
+  const ecb = createEcb({ transport, clock });
+  const sec = createSec({ transport, clock, userAgent: env.SEC_USER_AGENT });
+
+  async function overview() {
+    const [rates, calendar, news] = await Promise.all([
+      Promise.allSettled(currencyCodes.map(quote => ecb.fx({ base: 'EUR', quote }))),
+      feeds.events({ limit: 24 }).then(result => {
+        const data = result.data.filter(event => Date.parse(event.time) >= clock()).slice(0, 12);
+        return sourcePanel(blsSource, { ...result, data }, null, 'announced_release_schedule');
+      }).catch(error => unavailable(blsSource, error)),
+      feeds.news({ limit: 8 }).then(result => sourcePanel(fedSource, result, result.data[0]?.publishedAt ?? null, 'official_press_releases')).catch(error => unavailable(fedSource, error)),
+    ]);
+    const received = rates.filter(result => result.status === 'fulfilled').map(result => result.value);
+    const fx = received.length ? panel(ecbSource, received.map(result => result.data), {
+      asOf: received.map(result => result.data.observationDate).sort().at(-1),
+      retrievedAt: received.map(result => result.meta.retrievedAt).sort().at(-1),
+      basis: 'daily_reference_rates',
+      ...(received.length < currencyCodes.length ? { reason: 'partial_coverage' } : {}),
+    }) : unavailable(ecbSource, rates[0]?.reason);
+    return { fx, calendar, news };
+  }
+
+  async function detail(company) {
+    const snapshot = filedSnapshot(company);
+    const secSource = { source: 'SEC EDGAR', sourceUrl: company.sourceUrl };
+    const snapshotSource = { source: 'SEC EDGAR', sourceUrl: snapshot.sourceUrl };
+    const archived = { asOf: snapshot.asOf, basis: 'filed_snapshot' };
+    let profile = panel(secSource, [{ ...company, tickers: [company.symbol], exchanges: [company.exchange] }], { basis: 'selected_issuer_directory' });
+    let filings = panel(snapshotSource, snapshot.filings, archived);
+    let fundamentals = panel(snapshotSource, snapshot.facts, archived);
+    if (!fixture && env.SEC_USER_AGENT) {
+      const [companyResult, filingResult, factsResult] = await Promise.allSettled([
+        sec.company({ cik: company.cik }),
+        sec.filings({ cik: company.cik, limit: 16 }),
+        company.type === 'equity' ? sec.fundamentals({ cik: company.cik, limit: 5000 }) : null,
+      ]);
+      if (companyResult.status === 'fulfilled') {
+        const result = companyResult.value;
+        profile = sourcePanel(secSource, { data: [{ ...result.data, website: null }], meta: result.meta }, null, 'issuer_metadata');
+      }
+      if (filingResult.status === 'fulfilled' && filingResult.value.data.length) {
+        const result = filingResult.value;
+        filings = sourcePanel(secSource, result, result.data[0].filed, 'recent_submissions');
+      }
+      if (factsResult.status === 'fulfilled' && factsResult.value) {
+        const result = factsResult.value;
+        const facts = selectedAnnualFacts(result.data.facts);
+        const latestRows = facts.filter(fact => fact.end === facts[0]?.end);
+        if (latestRows.length === Object.keys(fundamentalsLabels).length && facts[0].end >= snapshot.asOf) {
+          fundamentals = sourcePanel(secSource, { data: facts, meta: result.meta }, facts[0].end, 'reported_annual_facts');
+        }
+      }
+    }
+    return {
+      profile, filings, fundamentals, peers: compareSnapshot(company),
+      price: panel({ source: 'Terminal Pro', sourceUrl: null }, [], { status: 'restricted', reason: 'terminal_data_access' }),
+      analysts: panel({ source: null, sourceUrl: null }, [], { status: 'restricted', reason: 'licensed_analyst_data' }),
+    };
+  }
+
+  return async function handler(event) {
+    let url;
+    try { url = new URL(event.rawUrl); }
+    catch { return response(400, { error: 'invalid_request' }); }
+    if (url.origin !== origin || url.pathname !== endpoint || url.username || url.password) {
+      return response(404, { error: 'not_found' });
+    }
+    if (event.httpMethod !== 'GET') return response(405, { error: 'method_not_allowed' });
+    if (url.search.length > 40 || [...url.searchParams.keys()].some(key => key !== 'symbol') || url.searchParams.getAll('symbol').length > 1) {
+      return response(400, { error: 'invalid_request' });
+    }
+    const symbol = url.searchParams.get('symbol');
+    const meta = { mode: fixture ? 'fixture' : 'public', generatedAt: new Date(clock()).toISOString() };
+    if (symbol === null) {
+      const data = fixture ? sampleOverview(clock()) : await overview();
+      const usable = Object.values(data).some(section => section.status === 'available');
+      return response(200, { ...meta, companies: researchCompanies, overview: data }, usable ? 180 : 0);
+    }
+    if (!/^[A-Z]{1,6}$/.test(symbol)) return response(400, { error: 'invalid_symbol' });
+    const company = companyBySymbol.get(symbol);
+    if (!company) return response(404, { error: 'unknown_symbol' });
+    return response(200, { ...meta, company, detail: await detail(company) }, fixture ? 0 : 300);
+  };
+}
+
+export const handler = createInvestResearch();
