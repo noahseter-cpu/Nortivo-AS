@@ -1,0 +1,94 @@
+/* The public market edition's ruled, chart-first desk. */
+#app > .pt-terminal-shell:not(.pt-entry-shell) {
+  --desk-panel: #0d0e11;
+  --desk-panel-raised: #121318;
+  --desk-chart-rule: #484553;
+  --desk-motion: 120ms cubic-bezier(.2,.75,.25,1);
+
+  & .appbar { border-bottom-color: var(--app-border); }
+  & .pt-modebar { min-height: 38px; padding-block: 8px; }
+  & .pt-modebar .badge { font-size: .68rem; font-weight: 650; letter-spacing: .03em; }
+  & .kpis { margin-block-end: 14px; }
+  & .kpis:focus-visible { outline-offset: 2px; }
+  & .kpis > .kpi { padding-block: 10px; }
+  & .kpi-label { letter-spacing: .015em; }
+  & .kpi-value { font-variant-numeric: tabular-nums; }
+
+  & :is(.main-grid, .bottom-grid) .panel { background: var(--desk-panel); }
+  & .main-grid > .chart-panel {
+    background: var(--desk-panel);
+    border-top-color: var(--desk-chart-rule);
+  }
+  & .main-grid .panel-heading { background: var(--desk-panel-raised); }
+  & .main-grid .panel-heading h2 { font-size: .88rem; letter-spacing: -.012em; }
+  & .chart-header { min-height: 54px; background: var(--desk-panel-raised); }
+  & .chart-symbol strong { font-size: 1.05rem; letter-spacing: -.014em; }
+  & .chart-company { color: var(--app-subtle); }
+  & .chart-quote { align-items: baseline; }
+  & .chart-price { font-size: 1.43rem; line-height: 1.2; }
+  & .chart-change { font-variant-numeric: tabular-nums; }
+  & .chart-meta { border-bottom: 1px solid var(--app-border); }
+  & .chart-provenance { padding-block: 6px; }
+  & .chart-surface canvas:focus-visible { outline-offset: -2px; }
+  & .chart-footer { background: var(--desk-panel-raised); }
+  & .chart-data summary { padding-block: 7px; }
+  & .chart-data summary:focus-visible { outline-offset: -2px; }
+  & .pt-breadth-ring-value small { font-size: .65rem; white-space: nowrap; }
+  & .watch-table th { font-size: .7rem; letter-spacing: .018em; }
+  & .watch-table td { font-variant-numeric: tabular-nums; }
+  & .pt-calendar-source { padding-block: 8px; }
+
+  @media (min-width: 1230px) and (max-width: 1280px) {
+    & .main-grid {
+      grid-template-columns: minmax(180px,.78fr) minmax(0,2.7fr) minmax(220px,1fr);
+      column-gap: 12px;
+    }
+    & .main-grid > .chart-panel:not(.chart-expanded) { min-height: 442px; }
+    & .main-grid .right-column {
+      contain: size;
+      grid-column: auto;
+      grid-template-columns: minmax(0,1fr);
+      grid-template-rows: minmax(0,1.2fr) minmax(0,1fr);
+      min-height: 0;
+    }
+    & .main-grid .right-column .panel-heading > button { white-space: nowrap; flex-shrink: 0; }
+    & .main-grid .right-column > .panel { display: flex; flex-direction: column; min-height: 0; }
+    & .main-grid :is(.news-list,.calendar-list) { flex: 1; min-height: 0; overflow: auto; }
+  }
+
+  @media (max-width: 760px) {
+    & .kpis {
+      grid-template-columns: none;
+      grid-template-rows: none;
+      grid-auto-flow: column;
+      grid-auto-columns: max(144px,45%);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      margin-block-end: 10px;
+      scrollbar-width: thin;
+    }
+    & .kpis > .kpi:nth-child(n) {
+      border-top: 0;
+      border-inline-end: 1px solid var(--app-border);
+      padding: 8px 10px;
+    }
+    & .kpis > .kpi:last-child { border-inline-end: 0; }
+    & .kpis:focus-visible { outline-offset: -2px; }
+    & .chart-price { font-size: 1.26rem; }
+    & .chart-provenance { font-size: .7rem; }
+  }
+
+  /* Animate the control's response rather than new DOM on a quote refresh. */
+  @media (prefers-reduced-motion: no-preference) {
+    & :is(.timeframes button, .chart-footer button, .chart-controls button, .mobile-tabs button, .pt-mode-actions button) {
+      transition: transform var(--desk-motion);
+    }
+    & :is(.timeframes button, .chart-footer button, .chart-controls button, .mobile-tabs button, .pt-mode-actions button):active:not(:disabled) {
+      transform: scale(.97);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    & .chart-controls { transform: translateY(4px); transition: opacity var(--desk-motion), transform var(--desk-motion); }
+    & .chart-surface:is(:hover,:focus-within) .chart-controls { transform: translateY(0); }
+  }
+}
