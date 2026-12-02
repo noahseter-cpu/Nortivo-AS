@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import * as core from '../dist/assets/product-core.js';
+import { researchCompanies } from '../dist/assets/invest/research-directory.mjs';
 
 const source = (await readFile(new URL('../dist/assets/product-client.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '')
@@ -15,7 +16,7 @@ function harness({ owner = true, locale = 'en', billing = { status: 'none' }, us
     querySelector: () => ({}), addEventListener() {},
   };
   const nodes = new Map([['#billing-plan-form', form], ['#billing-readiness-note', {}], ['#billing-plan-disclosure', {}]]);
-  const context = vm.createContext({ ...core, esc: core.escapeHtml, MarketChart: class {}, URL, URLSearchParams, Intl, Set, Map, Date,
+  const context = vm.createContext({ ...core, researchCompanies, esc: core.escapeHtml, MarketChart: class {}, URL, URLSearchParams, Intl, Set, Map, Date,
     console, crypto: webcrypto,
     location: { pathname: `/${locale}/portfolio/`, search: '', origin: 'https://invest.nortivo.no', assign: () => {} },
     history: { replaceState() {} },
@@ -84,6 +85,17 @@ test('owner has no software AI request ceiling but provider availability still c
   const unavailable = harness({ ready: false });
   assert.match(unavailable.run('aiPanel(true)').match(/<button type="submit"[^>]*>/)?.[0] || '', /disabled/);
   assert.match(unavailable.run('aiPanel(true)'), /Service unavailable/);
+});
+
+test('terminal research offers filed facts for an exact listing and excludes private quotes from AI', () => {
+  const h = harness();
+  h.run("selectedInstrument={id:'XNAS:AAPL:USD',symbol:'AAPL'};snapshot.readiness.market={privateOwnerUse:true};");
+  const html = h.run('aiPanel(true)');
+  assert.match(html, /value="filing">Filed annual results · AAPL/);
+  assert.match(html, /value="education">General concepts/);
+  assert.doesNotMatch(html, /value="quote"/);
+  h.run("selectedInstrument.id='XNYS:AAPL:USD';");
+  assert.doesNotMatch(h.run('aiPanel(true)'), /value="filing"/);
 });
 
 test('ordinary paid customers retain quota display and subscription management', async () => {

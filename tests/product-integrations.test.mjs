@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createLocalStore } from '../netlify/terminal/store-local.mjs';
+import { commandDigest } from '../netlify/terminal/security.mjs';
 import { createDataProviders, normalizeCatalog, normalizeQuote, normalizeEconomicCalendar, normalizeCandles } from '../netlify/product/providers-data.mjs';
 import { createProviderTransport, rightsFor, SYSTEM_OWNER, change, listAllRecords } from '../netlify/product/providers-core.mjs';
 import { getIntegrationReadiness, handleIntegrations } from '../netlify/product/providers.mjs';
 import { reserveAi, settleAi, getAiUsage, explainAi, buildAiEvidence } from '../netlify/product/ai.mjs';
+import { createOwnerGrant } from '../netlify/product/owner.mjs';
 import { encryptBrokerToken, decryptBrokerToken, createBrokerClient, connectBroker, handleBrokerCallback, brokerControl, syncBroker, brokerOAuthCookieName } from '../netlify/product/broker.mjs';
 import { approvalBytes, liveRelease } from '../netlify/product/broker-release.mjs';
 import { acquireAccountLease, assertAccountLease, enqueueOrder, mergeBrokerOrder, validateRisk, processOrder, reconcileIntent } from '../netlify/product/execution.mjs';
@@ -87,6 +89,75 @@ test('AI source IDs are server-authorized, credentials stay server-side, private
   await assert.rejects(explainAi(ctx, { requestId: 'private-attempt', question: 'Explain holdings', portfolioId: 'private' }, {}), { code: 'NOT_FOUND' });
   ctx.fetcher = async (url, options) => { assert.equal(url, 'https://api.openai.com/v1/responses'); const input = JSON.parse(options.body); assert.equal(input.store, false); assert.equal(input.tools, undefined); assert.match(input.instructions, /untrusted/); return json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ text: 'Diversification spreads exposure.', citations: ['invented'], uncertainty: '' }) }] }], usage: { input_tokens: 100, output_tokens: 20 } }); };
   await assert.rejects(explainAi(ctx, { requestId: 'bad-citation-123', question: 'Explain diversification' }, {}), { code: 'AI_INVALID_RESPONSE' });
+});
+test('advanced filing explanations cite the selected SEC report without any quote request', async t => {
+  const ctx = await fixture(t, { OPENAI_API_KEY: 'fixture-not-an-api-key' });
+  const features = [];
+  ctx.requireFeature = async feature => features.push(feature);
+  let modelCalls = 0;
+  ctx.fetcher = async (url, options) => {
+    modelCalls++;
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    const { evidence } = JSON.parse(JSON.parse(options.body).input);
+    assert.equal(evidence.sources.length, 1);
+    assert.equal(evidence.sources[0].asOf, '2026-09-26');
+    assert.match(evidence.sources[0].url, /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/320193\//);
+    const [fact] = evidence.facts;
+    assert.equal(fact.type, 'sec_filed_annual_facts');
+    assert.equal(fact.filedAt, '2026-11-03');
+    assert.equal(fact.metrics.length, 9);
+    assert.equal(fact.metrics[0].value, 478_834_000_000);
+    assert.equal(fact.metrics[0].unit, 'USD');
+    assert.ok(evidence.limitations.some(text => text.includes('historical fiscal periods')));
+    const answer = { text: 'Revenue for the period was 478.834 billion USD.', citations: ['filing'], uncertainty: 'See the fiscal dates.' };
+    return json({
+      status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(answer) }] }],
+      usage: { input_tokens: 100, output_tokens: 50 },
+    });
+  };
+  const body = { requestId: 'filing-request-001', kind: 'advanced', filingInstrumentId: 'XNAS:AAPL:USD', question: 'Explain annual revenue.' };
+  const result = await explainAi(ctx, body, { quotes: () => assert.fail('Filings do not fetch quotes') });
+  assert.deepEqual(features, ['ai.advanced']);
+  assert.equal(result.canExecuteOrders, false);
+  assert.equal(result.sources[0].basis, 'filed_snapshot');
+  assert.equal(result.sources[0].id, 'filing');
+  assert.equal((await explainAi(ctx, body, {})).replayed, true);
+  await assert.rejects(explainAi(ctx, { ...body, filingInstrumentId: 'XNAS:NVDA:USD' }, {}), { code: 'IDEMPOTENCY_CONFLICT' });
+  assert.equal(modelCalls, 1);
+});
+test('filing selection requires an advanced request and the exact supported listing', async t => {
+  const ctx = await fixture(t);
+  const body = { requestId: 'filing-request-002', kind: 'advanced', question: 'Explain the annual report.' };
+  await assert.rejects(explainAi(ctx, { ...body, kind: 'basic', filingInstrumentId: 'XNAS:AAPL:USD' }, {}), { code: 'AI_FILING_REQUIRES_ADVANCED' });
+  await assert.rejects(explainAi(ctx, { ...body, filingInstrumentId: null }, {}), { code: 'UNSUPPORTED_INSTRUMENT' });
+  await assert.rejects(explainAi(ctx, { ...body, filingInstrumentId: 'XNAS:AAPL:NOK' }, {}), { code: 'UNSUPPORTED_INSTRUMENT' });
+  for (const filingInstrumentId of ['XNYS:AAPL:USD', 'XNAS:GOOG:USD', 'XNAS:SPY:USD']) {
+    await assert.rejects(explainAi(ctx, { ...body, filingInstrumentId }, {}), { code: 'AI_FILING_UNAVAILABLE' });
+  }
+  await assert.rejects(explainAi(ctx, { ...body, filingInstrumentId: 'XNAS:AAPL:USD', instrumentId: 'XNAS:AAPL:USD' }, {}), { code: 'AI_CONFLICTING_EVIDENCE' });
+  assert.equal((await getAiUsage(ctx, 'pro')).remainingRequests, 200);
+  const { facts, sources } = await buildAiEvidence(ctx, { ...body, filingInstrumentId: 'ARCX:SPY:USD' }, {});
+  assert.equal(facts[0].form, 'N-30D');
+  assert.equal(facts[0].metrics.length, 3);
+  assert.equal(facts[0].metrics.find(metric => metric.tag === 'NetAssetValuePerUnit').unit, 'USD/unit');
+  assert.equal(sources[0].filedAt, null);
+});
+test('AI keeps old request digests compatible and checks private IEX scope independently of quote rights', async t => {
+  const ctx = await fixture(t), question = 'Explain diversification.';
+  const requestId = 'old-request-001';
+  const digest = commandDigest({ question, portfolioId: null, instrumentId: null, strategyId: null, newsId: null, eventId: null, advanced: false });
+  await put(ctx, 'ai_requests', `${USER}:${requestId}`, { digest, state: 'completed', result: { text: 'Historical explanation.' } });
+  assert.equal((await explainAi(ctx, { requestId, question }, {})).replayed, true);
+
+  const body = { instrumentId: 'XNAS:AAPL:USD' };
+  const allowedQuote = { ...quote(), source: 'Twelve Data' };
+  assert.equal((await buildAiEvidence(ctx, body, { quotes: async () => ({ quote: allowedQuote }) })).sources[0].id, 'quote');
+  for (const denied of [{ quote: { ...allowedQuote, privateOwnerUse: true } }, { quote: allowedQuote, privateOwnerUse: true }, { quote: { ...allowedQuote, source: 'Nortivo Data · Alpaca IEX (single venue)' } }]) {
+    await assert.rejects(buildAiEvidence(ctx, body, { quotes: async () => denied }), { code: 'AI_DATA_PERMISSION_REQUIRED' });
+  }
+  const noQuote = { quotes: () => assert.fail('Unauthorized quote should never be fetched') };
+  await assert.rejects(buildAiEvidence({ ...ctx, env: {} }, body, noQuote), { code: 'AI_DATA_PERMISSION_REQUIRED' });
+  await assert.rejects(buildAiEvidence({ ...ctx, account: { ...ctx.account, access: createOwnerGrant(NOW) }, env: { ...ctx.env, PRODUCT_OWNER_MARKET_PROVIDER: 'nortivo' } }, body, noQuote), { code: 'AI_DATA_PERMISSION_REQUIRED' });
 });
 test('broker encryption binds actor, connection and paper/live mode; tampering fails closed', () => {
   const encrypted = encryptBrokerToken({ accessToken: 'fixture' }, USER, 'connection1', ENV);

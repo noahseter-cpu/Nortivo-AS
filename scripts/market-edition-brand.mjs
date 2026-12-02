@@ -157,6 +157,8 @@ export function brandMarketHtml(html, relativePath) {
 
   if (relativePath === 'index.html') {
     output = output
+      .replace('<h1>Markets, on the record.</h1>', '<h1>Engineering the future of trading</h1>')
+      .replaceAll('Nortivo: markets research platform', 'Nortivo | Engineering the future of trading')
       .replace(/href="[^"]*horse-particles\.webp(?:\?[^"]*)?" as="image" type="image\/webp"/i, `href="${logo}" as="image" type="image/png"`)
       .replace(/"horse"\s*:\s*"[^"]*horse-particles\.webp(?:\?[^"]*)?"/i, `"mark":"${logo}"`)
       .replace(/(src="[^"]*\/home\.js)(?:\?[^"]*)?"/i, '$1?v=nortivo-mark-1"')
