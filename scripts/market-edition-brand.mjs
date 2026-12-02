@@ -1,3 +1,5 @@
+import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
+
 const name = 'Nortivo';
 const origin = 'https://nortivo.no';
 const investOrigin = 'https://invest.nortivo.no';
@@ -73,9 +75,9 @@ function brandHomepageRenderer(text) {
   if (!text.includes(sampler) || !text.includes(image)) {
     throw new Error('The homepage particle renderer has changed. Check the Nortivo mark integration.');
   }
-  return text
+  return optimizeHomepageRenderer(text
     .replace(sampler, `${prepareNortivoLogoMask.toString()}\nfunction Pe(e){var t=prepareNortivoLogoMask(e),o=t.getContext("2d");e=t;`)
-    .replace(image, 'Ft.src=x0.mark');
+    .replace(image, 'Ft.src=x0.mark'));
 }
 
 function descriptions(html, copy) {
@@ -161,7 +163,7 @@ export function brandMarketHtml(html, relativePath) {
       .replaceAll('Nortivo: markets research platform', 'Nortivo | Engineering the future of trading')
       .replace(/href="[^"]*horse-particles\.webp(?:\?[^"]*)?" as="image" type="image\/webp"/i, `href="${logo}" as="image" type="image/png"`)
       .replace(/"horse"\s*:\s*"[^"]*horse-particles\.webp(?:\?[^"]*)?"/i, `"mark":"${logo}"`)
-      .replace(/(src="[^"]*\/home\.js)(?:\?[^"]*)?"/i, '$1?v=nortivo-mark-1"')
+      .replace(/(src="[^"]*\/home\.js)(?:\?[^"]*)?"/i, '$1?v=nortivo-motion-2"')
       .replace(/(<nav class="nav"[^>]*>[\s\S]*?)<a href="contact\/">Contact<\/a>/i, `$1${terminalLink()}`)
       .replace(/(<nav\b[^>]*\bid="sheet"[^>]*>[\s\S]*?)(<\/nav>)/i, `$1${terminalLink()}$2`)
       .replace(/(<footer class="foot">[\s\S]*?)(<\/footer>)/i, `$1<span>${terminalLink()}</span>$2`);

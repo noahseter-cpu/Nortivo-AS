@@ -30,7 +30,7 @@ function fixture(t){
   const canvas=new Target();let width=300,height=150;
   Object.defineProperties(canvas,{width:{get:()=>width,set:value=>{width=value;stats.bitmapWrites++;}},height:{get:()=>height,set:value=>{height=value;stats.bitmapWrites++;}}});
   canvas.getContext=()=>context;canvas.getBoundingClientRect=()=>{stats.layoutReads++;return {...dimensions};};canvas.setPointerCapture=noop;
-  canvas.attrs={};canvas.setAttribute=(name,value)=>{canvas.attrs[name]=value;stats.ariaWrites++;};
+  canvas.style={touchAction:''};canvas.attrs={};canvas.setAttribute=(name,value)=>{canvas.attrs[name]=value;stats.ariaWrites++;};
   canvas.ownerDocument={createElement(name){
     assert.equal(name,'canvas');
     const overlayContext=drawingContext({clearRect(){stats.overlayDraws++;},stroke(){stats.overlayStrokes++;}});
@@ -49,11 +49,50 @@ function fixture(t){
 test('repeated same-canvas mounts release every canvas/control listener and observer',t=>{
   const f=fixture(t);let chart;
   for(let cycle=0;cycle<8;cycle++){
-    chart=f.create();assert.equal(f.canvas.listenerCount(),7);assert(f.controls.every(button=>button.listenerCount()===1));
+    chart=f.create();assert.equal(f.canvas.listenerCount(),6);assert(f.controls.every(button=>button.listenerCount()===1));
     chart.destroy();assert.equal(f.canvas.listenerCount(),0);assert(f.controls.every(button=>button.listenerCount()===0));
+    assert.equal(f.canvas.style.touchAction,'');
   }
   const before=f.stats.draws;f.canvas.emit('wheel',{deltaY:1,shiftKey:false});f.canvas.emit('pointermove',{clientX:200,clientY:120});f.controls[0].emit('click');
   assert.equal(f.stats.draws,before);assert.equal(f.frames.size,0);assert(f.observers.every(observer=>observer.active===false));
+});
+
+test('wheel scrolling and trackpad pinch over a mounted chart schedule no chart work',t=>{
+  const f=fixture(t),chart=f.create();const before={...f.stats},view=chart.getViewState();
+  for(const modifiers of [{},{shiftKey:true},{ctrlKey:true}]){
+    const event=f.canvas.emit('wheel',{deltaY:30,...modifiers});
+    assert.equal(event.defaultPrevented,false);
+  }
+  assert.equal(f.canvas.registered.has('wheel'),false);
+  assert.equal(f.frames.size,0);
+  assert.deepEqual(f.stats,before);
+  assert.deepEqual(chart.getViewState(),view);
+  chart.destroy();
+});
+
+test('vertical touch leaves the chart alone and a primary horizontal swipe can pan',t=>{
+  const f=fixture(t),chart=f.create(),before={...f.stats};
+  const touch={pointerId:1,pointerType:'touch',isPrimary:true};
+  assert.equal(f.canvas.style.touchAction,'pan-y pinch-zoom');
+  f.canvas.emit('pointerdown',{...touch,button:0,clientX:200,clientY:160});
+  const vertical=f.canvas.emit('pointermove',{...touch,clientX:206,clientY:210});
+  assert.equal(vertical.defaultPrevented,false);
+  assert.equal(f.frames.size,0);
+  f.canvas.emit('pointercancel',touch);f.frame();
+  assert.equal(chart.offset,0);
+  assert.equal(f.stats.draws,before.draws);
+  f.canvas.emit('pointerdown',{...touch,button:0,clientX:200,clientY:160});
+  const secondary={...touch,pointerId:2,isPrimary:false};
+  f.canvas.emit('pointerdown',{...secondary,button:0,clientX:300,clientY:190});
+  f.canvas.emit('pointermove',{...secondary,clientX:440,clientY:190});
+  f.canvas.emit('pointerup',secondary);
+  assert.equal(f.frames.size,0);
+  f.canvas.emit('pointermove',{...touch,clientX:260,clientY:165});
+  f.canvas.emit('pointerup',touch);
+  assert(chart.offset>0);
+  assert.equal(f.stats.draws,before.draws+1);
+  assert.equal(f.frames.size,0);
+  chart.destroy();
 });
 
 test('a pointer burst draws one frame with latest coordinates without per-event layout reads',t=>{
@@ -112,8 +151,9 @@ test('keyboard and chart controls remain immediate and supersede an already queu
 });
 
 test('dragging uses the final pending pointer before release and resize notifications coalesce',t=>{
-  const f=fixture(t),chart=f.create();f.canvas.emit('pointerdown',{clientX:200,pointerId:1});f.canvas.emit('pointermove',{clientX:350,clientY:150});
-  f.canvas.emit('pointerup');assert(chart.offset>0);assert.equal(chart.drag,null);assert.equal(f.frames.size,0);
+  const f=fixture(t),chart=f.create(),mouse={pointerId:1,pointerType:'mouse',isPrimary:true};
+  f.canvas.emit('pointerdown',{...mouse,button:0,clientX:200,clientY:150});f.canvas.emit('pointermove',{...mouse,clientX:350,clientY:150});
+  f.canvas.emit('pointerup',mouse);assert(chart.offset>0);assert.equal(chart.drag,null);assert.equal(f.frames.size,0);
   const before=f.stats.draws;f.dimensions.width+=20;
   for(let index=0;index<5;index++)f.observers[0].callback();assert.equal(f.frames.size,1);f.frame();assert.equal(f.stats.draws,before+1);chart.destroy();
 });

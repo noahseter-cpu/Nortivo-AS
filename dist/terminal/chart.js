@@ -75,13 +75,38 @@ export class MarketChart {
   constructor(container, options) {
     this.container = container; this.options = options; this.canvas = container.querySelector('canvas'); this.tip = container.querySelector('.chart-tooltip'); this.ctx = this.canvas.getContext('2d'); this.offset = 0; this.count = this.defaultCount(); this.userZoomed = false; this.crosshair = null; this.marker = null; this.drag = null; this.palette = chartPalette(container);
     this.listeners = []; this.frame = null; this.pendingPointer = null; this.destroyed = false;
+    this.originalTouchAction = this.canvas.style.touchAction;
+    // The chart owns horizontal drags. Vertical scrolling and pinch zoom stay native.
+    this.canvas.style.touchAction = 'pan-y pinch-zoom';
     this.resize = new ResizeObserver(() => {if(this.destroyed)return;if(!this.userZoomed)this.count=this.defaultCount();this.requestDraw();});
     this.resize.observe(container);
-    this.listen(this.canvas,'wheel',e=>{e.preventDefault();if(e.shiftKey)this.offset=Math.max(0,Math.min(Math.max(0,this.bars.length-5),this.offset+Math.sign(e.deltaY)*5));else{this.count=Math.max(12,Math.min(300,this.count+Math.sign(e.deltaY)*8));this.userZoomed=true;}this.requestDraw();},{passive:false});
-    this.listen(this.canvas,'pointerdown',e=>{this.drag={x:e.clientX,offset:this.offset};this.canvas.setPointerCapture(e.pointerId);});
-    this.listen(this.canvas,'pointermove',e=>{this.pendingPointer={x:e.clientX,y:e.clientY};this.requestDraw();});
-    this.listen(this.canvas,'pointerup',()=>{if(this.pendingPointer)this.draw();this.drag=null;});
-    this.listen(this.canvas,'pointercancel',()=>{this.drag=null;this.pendingPointer=null;this.crosshair=null;this.tip.classList.remove('visible');this.requestDraw();});
+    this.listen(this.canvas,'pointerdown',e=>{
+      if(this.drag||e.button!==0||!e.isPrimary)return;
+      this.pendingPointer=null;
+      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,offset:this.offset,panning:e.pointerType!=='touch'};
+      this.canvas.setPointerCapture(e.pointerId);
+    });
+    this.listen(this.canvas,'pointermove',e=>{
+      if(this.drag){
+        if(e.pointerId!==this.drag.id)return;
+        if(!this.drag.panning){
+          const dx=Math.abs(e.clientX-this.drag.x),dy=Math.abs(e.clientY-this.drag.y);
+          if(dx<8||dx<=dy)return;
+          this.drag.panning=true;
+        }
+      }else if(e.pointerType==='touch')return;
+      this.pendingPointer={x:e.clientX,y:e.clientY};
+      this.requestDraw();
+    });
+    this.listen(this.canvas,'pointerup',e=>{
+      if(!this.drag||e.pointerId!==this.drag.id)return;
+      if(this.pendingPointer)this.draw(true);
+      this.drag=null;
+    });
+    this.listen(this.canvas,'pointercancel',e=>{
+      if(this.drag&&e.pointerId!==this.drag.id)return;
+      this.drag=null;this.pendingPointer=null;this.crosshair=null;this.tip.classList.remove('visible');this.requestDraw();
+    });
     this.listen(this.canvas,'pointerleave',()=>{if(!this.drag){this.pendingPointer=null;this.crosshair=null;this.tip.classList.remove('visible');this.requestDraw();}});
     this.listen(this.canvas,'keydown',e=>{if(['ArrowLeft','ArrowRight','+','-','Home','End'].includes(e.key)){e.preventDefault();if(e.key==='ArrowLeft')this.offset=Math.min(Math.max(0,this.bars.length-5),this.offset+5);if(e.key==='ArrowRight')this.offset=Math.max(0,this.offset-5);if(e.key==='+'){this.count=Math.max(12,this.count-8);this.userZoomed=true;}if(e.key==='-'){this.count=Math.min(300,this.count+8);this.userZoomed=true;}if(e.key==='Home')this.offset=Math.max(0,this.bars.length-this.count);if(e.key==='End')this.offset=0;this.draw();}});
     container.querySelectorAll('[data-chart-action]').forEach(button=>this.listen(button,'click',()=>{const a=button.dataset.chartAction;if(a==='in'){this.count=Math.max(12,this.count-15);this.userZoomed=true;}if(a==='out'){this.count=Math.min(300,this.count+15);this.userZoomed=true;}if(a==='reset'){this.offset=0;this.count=this.defaultCount();this.userZoomed=false;}this.draw();}));
@@ -117,8 +142,10 @@ export class MarketChart {
     this.draw();
   }
   destroy(){
+    if(this.destroyed)return;
     this.destroyed=true;this.resize.disconnect();this.cancelDraw();
     for(const remove of this.listeners)remove();this.listeners=[];
+    this.canvas.style.touchAction=this.originalTouchAction;
     this.pendingPointer=null;this.drag=null;this.crosshair=null;this.tip.classList.remove('visible');
     this.overlay?.remove();
     this.overlay=null;this.overlayCtx=null;this.plot=null;this.hoveredBar=null;
