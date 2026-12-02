@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import { createHomeFrameLoop } from '../scripts/market-edition-home-motion.mjs';
+import { createHomeFrameLoop, createHomeParticleBudget, homeSurfaceScale } from '../scripts/market-edition-home-motion.mjs';
 
 function frameHarness({ animate = false, hidden = false } = {}) {
   const document = { hidden };
@@ -63,13 +63,35 @@ test('normal motion suspends while hidden and resumes with one scheduled frame',
   assert.equal(pending.size, 0);
 });
 
+test('homepage render surfaces stay inside the pixel budget on high DPI displays', () => {
+  assert.equal(homeSurfaceScale(1366,768,1,1_600_000), 1);
+  const scale=homeSurfaceScale(3840,2160,2,1_600_000);
+  assert.ok(scale < 1, 'the backing scale can go below CSS pixel density');
+  assert.ok(Math.abs(3840 * 2160 * scale ** 2 - 1_600_000) < 1);
+});
+
+test('particle density drops for consecutive slow frames and recovers inside bounded limits', () => {
+  const budget=createHomeParticleBudget(160000,36000);
+  let count;
+  for (let index=0;index<8;index++) count=budget.update(30,true);
+  assert.equal(count,115200);
+  for (let index=0;index<120;index++) count=budget.update(45,true);
+  assert.equal(count,36000);
+  for (let index=0;index<256;index++) count=budget.update(16.7,true);
+  assert.equal(count,160000);
+  for (let index=0;index<32;index++) count=budget.update(50,false);
+  assert.equal(count,160000);
+});
+
 test('published homepage ships the managed frame loop and only paints a visible figure layer', () => {
   const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
-  const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8');
-  assert.match(home, /home\.js\?v=nortivo-motion-2/);
-  assert.ok(renderer.includes(createHomeFrameLoop.toString()));
+  const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
+  for (const asset of ['home.js','home.css','space.js']) assert.ok(home.includes(asset+'?v=nortivo-motion-3'));
+  assert.ok(renderer.includes(createHomeFrameLoop.toString().replaceAll('\r\n','\n')));
   assert.doesNotMatch(renderer, /requestAnimationFrame\(re\)/);
   assert.match(renderer, /nortivoHomeFrames\.start\(\)/);
   assert.match(renderer, /weight>=\.01[\s\S]*nortivoFigureVisible=false;[\s\S]*nortivoFigureVisible=true;/);
   assert.match(renderer, /scale\("\+n\*c\/f\+"\)"/);
+  assert.match(renderer, /nortivoCopyFrames\.invalidate\(\)/);
+  assert.doesNotMatch(renderer, /style\.setProperty\("--on"/);
 });
