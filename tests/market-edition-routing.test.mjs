@@ -47,3 +47,14 @@ test('the archive page response provides only the widget and public tile policy 
   assert.equal(missing.status, 404);
   assert.deepEqual(calls.at(-1), {path:'/market-edition/404.html', method:'GET'});
 });
+
+test('contact and localized research aliases reach the actual form and archive', () => {
+  const contact = applicationRoute(company + '/contact/?project=bot', {...routing,language:'nb'});
+  assert.equal(contact.status,307);
+  assert.equal(contact.location,company + '/nb/contact/?project=bot');
+  assert.equal(applicationRoute(contact.location,routing).kind,'pass');
+  const research = applicationRoute(company + '/en/research/',routing);
+  assert.equal(research.location,company + '/research/');
+  assert.equal(applicationRoute(research.location,routing).path,'/market-edition/research/');
+  assert.equal(applicationRoute('https://invest.nortivo.no/en/research/',routing).path,'/invest/en/research/index.html');
+});

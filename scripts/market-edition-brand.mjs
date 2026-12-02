@@ -1,5 +1,6 @@
 import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
-import { optimizeHomepageSpace, optimizeHomepageStyle } from './market-edition-scroll-style.mjs';
+import { optimizeSharedSpace, optimizeSharedSpaceStyle, optimizeHomepageStyle } from './market-edition-scroll-style.mjs';
+import { optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-motion.mjs';
 
 const name = 'Nortivo';
 const origin = 'https://nortivo.no';
@@ -155,6 +156,7 @@ export function brandMarketHtml(html, relativePath) {
     .replace(/,"sameAs":\["https:\/\/www\.linkedin\.com\/company\/andramarkets\/","https:\/\/www\.tiktok\.com\/@andramarkets"\]/g, '')
     .replace(/<ul class="foot__social"[^>]*>[\s\S]*?<\/ul>/gi,
       `<ul class="foot__social" aria-label="Nortivo services"><li>${terminalLink()}</li><li><a href="${support}">Support</a></li></ul>`)
+    .replace(/(src="[^"]*\/(?:library-map|tools-atoms)\.js)(?:\?[^"]*)?"/gi, '$1?v=nortivo-map-motion-2"')
     .replace(/Coming with the Nortivo subscription: a full memo on [^.]+, written for professionals\./gi,
       `Explore the company figures, valuation and source notes on this page. <a href="${investOrigin}/en/pricing/">Compare Nortivo plans</a> for platform access.`);
 
@@ -164,7 +166,7 @@ export function brandMarketHtml(html, relativePath) {
       .replaceAll('Nortivo: markets research platform', 'Nortivo | Engineering the future of trading')
       .replace(/href="[^"]*horse-particles\.webp(?:\?[^"]*)?" as="image" type="image\/webp"/i, `href="${logo}" as="image" type="image/png"`)
       .replace(/"horse"\s*:\s*"[^"]*horse-particles\.webp(?:\?[^"]*)?"/i, `"mark":"${logo}"`)
-      .replace(/((?:src|href)="[^"]*\/(?:home\.js|home\.css|space\.js))(?:\?[^"]*)?"/gi, '$1?v=nortivo-motion-3"')
+      .replace(/((?:src|href)="[^"]*\/(?:home\.js|home\.css|space\.js))(?:\?[^"]*)?"/gi, '$1?v=nortivo-motion-4"')
       .replace(/(<nav class="nav"[^>]*>[\s\S]*?)<a href="contact\/">Contact<\/a>/i, `$1${terminalLink()}`)
       .replace(/(<nav\b[^>]*\bid="sheet"[^>]*>[\s\S]*?)(<\/nav>)/i, `$1${terminalLink()}$2`)
       .replace(/(<footer class="foot">[\s\S]*?)(<\/footer>)/i, `$1<span>${terminalLink()}</span>$2`);
@@ -193,9 +195,12 @@ export function brandMarketHtml(html, relativePath) {
 export function brandMarketAsset(text, relativePath) {
   let output = brandText(text);
   if (relativePath === 'assets/home.js') output = brandHomepageRenderer(output);
-  if (relativePath === 'assets/space.js') output = optimizeHomepageSpace(output);
+  if (relativePath === 'assets/space.js') output = optimizeSharedSpace(output);
   if (relativePath === 'assets/home.css') output = optimizeHomepageStyle(output);
+  if (relativePath === 'assets/library-map.js') output = optimizeLibraryMap(output);
+  if (relativePath === 'assets/tools-atoms.js') output = optimizeToolsAtoms(output);
   if (relativePath === 'assets/theme.css') {
+    output = optimizeSharedSpaceStyle(output);
     output += '\n.market-edition-terminal-mobile{display:none}@media(max-width:960px){.market-edition-terminal-mobile{display:block}}\nbody.has-scene:has(nav.tools-map){overflow-x:clip}\n@media(max-width:1440px){.wrap>.tools-map.is-live{margin-inline:calc(-1 * var(--gutter))}}\n';
   }
   if (/^assets\/hf\/[a-z-]+\.css$/i.test(relativePath)) {

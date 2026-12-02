@@ -40,18 +40,39 @@
 <script defer src="/assets/investment-v2.js"></script>
 <link rel="stylesheet" href="/assets/brand/company.css"><script defer src="/assets/brand/company.js"></script>
   <link rel="stylesheet" href="/assets/field/public-interiors.css">
+  <link rel="stylesheet" href="/assets/field/contact-aligned.css">
+<link rel="stylesheet" href="/assets/field/customer-journey.css">
+<script defer src="/assets/field/customer-journey.js"></script>
+<link rel="stylesheet" href="/assets/field/company-shell.css">
+<script defer src="/assets/field/company-search.js"></script>
 </head>
 <body class="invest market interior-page company-pages nt-site public-interior" data-page="contact">
 <a class="skip-link" href="#main" data-i18n="nav.skip">Skip to content</a>
-<header class="site-header nt-header"><div class="nav-shell"><a href="/en/" class="brand" aria-label="Nortivo"><img class="company-symbol" src="/assets/brand/nortivo-approved.png" alt="" width="38" height="38">NORTIVO</a><nav class="desktop-nav" aria-label="Main navigation" data-i18n-aria="nav.label"><a class="nt-platform-nav" href="https://invest.nortivo.no/en/" data-brand-destination="invest">Nortivo Invest</a><a href="/research-map/" data-i18n="v2.research">Research</a><a href="/en/services/#bot" data-i18n="master.systemsNav">Systems</a><a href="/en/services/#guide" data-i18n="master.guidesNav">Guides</a><a href="/en/security/" data-security-link>KORVNT Security</a><a href="/en/about/" data-i18n="nav.about">About Nortivo</a><a href="/en/report-2026/" class="master-nav-report" data-i18n="master.reportAction">View trading report</a></nav><div class="header-tools"><div class="invest-languages" role="group" aria-label="Language" data-i18n-aria="footer.language"><button type="button" data-language="nb" lang="nb" aria-pressed="false">NO</button><button type="button" data-language="en" lang="en" aria-pressed="true">EN</button></div><button type="button" class="menu-toggle" aria-controls="mobile-nav" aria-expanded="false"><span data-i18n="nav.menu">Menu</span></button></div></div><nav id="mobile-nav" class="mobile-nav" aria-label="Main navigation" data-i18n-aria="nav.label" hidden><a class="nt-platform-nav" href="https://invest.nortivo.no/en/" data-brand-destination="invest">Nortivo Invest</a><a href="/research-map/" data-i18n="v2.research">Research</a><a href="/en/services/#bot" data-i18n="master.systemsNav">Systems</a><a href="/en/services/#guide" data-i18n="master.guidesNav">Guides</a><a href="/en/security/" data-security-link>KORVNT Security</a><a href="/en/about/" data-i18n="nav.about">About Nortivo</a><a href="/en/report-2026/" class="master-nav-report" data-i18n="master.reportAction">View trading report</a><div class="master-mobile-utility"><a class="" href="/en/contact/" data-i18n="nav.contact">Get in touch</a><a class="" href="/en/support/" data-i18n="master.supportLabel">Customer support</a></div></nav></header>
-<main id="main">
+<header class="site-header nt-header company-site-header">
+  <div class="nav-shell">
+    <a href="/en/" class="brand" aria-label="Nortivo"><img class="company-symbol" src="/assets/brand/nortivo-approved.png" alt="" width="28" height="28">NORTIVO</a>
+    <nav class="desktop-nav" aria-label="Main navigation" data-i18n-aria="nav.label"><a href="/markets/" data-i18n="publicMaster.shellMarkets">Markets</a><a href="/research-map/" data-i18n="publicMaster.shellResearch">Research</a><a href="/hedge-fund-data/" data-i18n="publicMaster.shellFunds">Hedge Fund Data</a><a href="/tools-map/" data-i18n="publicMaster.shellTools">Tools</a><a href="/crypto/" data-i18n="publicMaster.shellCrypto">Crypto</a><a href="/careers/" data-i18n="publicMaster.shellCareers">Careers</a><a href="https://invest.nortivo.no/en/terminal/" data-brand-destination="invest" data-brand-path="terminal/" data-i18n="publicMaster.shellTerminal">Trading Terminal</a><a href="/en/contact/" aria-current="page" data-i18n="publicMaster.shellContact">Contact</a></nav>
+    <div class="header-tools">
+      <button type="button" class="company-search-trigger" aria-haspopup="dialog" aria-controls="company-search" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4 4"/></svg><span>Search</span></button>
+      <div class="invest-languages" role="group" aria-label="Language" data-i18n-aria="footer.language"><button type="button" lang="nb" data-language="nb" aria-label="Norsk" aria-pressed="false">NO</button><button type="button" lang="en" data-language="en" aria-label="English" aria-pressed="true">EN</button></div>
+      <button type="button" class="menu-toggle" aria-controls="mobile-nav" aria-expanded="false"><span data-i18n="nav.menu">Menu</span></button>
+    </div>
+  </div>
+  <nav id="mobile-nav" class="mobile-nav" aria-label="Main navigation" data-i18n-aria="nav.label" hidden><a href="/markets/" data-i18n="publicMaster.shellMarkets">Markets</a><a href="/research-map/" data-i18n="publicMaster.shellResearch">Research</a><a href="/hedge-fund-data/" data-i18n="publicMaster.shellFunds">Hedge Fund Data</a><a href="/tools-map/" data-i18n="publicMaster.shellTools">Tools</a><a href="/crypto/" data-i18n="publicMaster.shellCrypto">Crypto</a><a href="/careers/" data-i18n="publicMaster.shellCareers">Careers</a><a href="https://invest.nortivo.no/en/terminal/" data-brand-destination="invest" data-brand-path="terminal/" data-i18n="publicMaster.shellTerminal">Trading Terminal</a><a href="/en/contact/" aria-current="page" data-i18n="publicMaster.shellContact">Contact</a></nav>
+</header>
+<main id="main" class="contact-aligned customer-journey">
+<section class="contact-opening" aria-labelledby="contact-title"><div class="wrap"><div class="contact-intro">
+<h1 data-i18n="publicMaster.contact.aligned.title" id="contact-title">Talk to Nortivo.</h1>
+<p data-i18n="publicMaster.contact.aligned.lead">Have a question about research, trading software or a new project? Tell us what you have in mind.</p>
+</div></div></section>
 <section id="contact" class="section contact-section company-contact" aria-labelledby="contact-title">
 <div class="wrap company-contact-inner">
-<div class="contact-intro">
-<h1 data-i18n="contact.title" id="contact-title">Tell us about your project</h1>
-<p data-i18n="contact.text" >Tell us about the market research, trading system, automation or investment guide you have in mind. We can agree on the scope and data needed.</p>
-<div class="company-contact-image" aria-hidden="true"></div>
+<div class="journey-tabs" id="contact-choices" role="tablist" data-i18n-aria="publicMaster.customer.contactChoices" aria-label="Contact options" hidden>
+<button type="button" role="tab" id="contact-compose-tab" aria-controls="contact-compose-panel" aria-selected="true" tabindex="0" data-i18n="publicMaster.customer.newEnquiry">New enquiry</button>
+<button type="button" role="tab" id="contact-continue-tab" aria-controls="contact-destinations" aria-selected="false" tabindex="-1" data-i18n="publicMaster.customer.continue">Continue a request</button>
 </div>
+<div id="contact-compose-panel" class="contact-form-area" role="tabpanel" aria-labelledby="contact-compose-tab">
+<h2 id="contact-form-title" data-i18n="publicMaster.contact.aligned.formTitle">Send an enquiry</h2>
 <form id="contact-form" class="form-grid" method="post" novalidate>
 <p class="form-note field full" id="contact-controller-note"><span data-i18n="ticketHelp.controllerLoading">The form is loading. If sending stays unavailable, keep a copy of your message and</span> <a href="/en/contact/" data-i18n="ticketHelp.reloadForm">reload this form</a>.</p>
 <noscript>
@@ -61,7 +82,7 @@
 <label for="company">Company</label>
 <input id="company" name="company" tabindex="-1" autocomplete="off">
 </div>
-<div class="field">
+<fieldset class="journey-fieldset field full"><legend data-i18n="publicMaster.customer.yourDetails">Your details</legend><div class="journey-fields"><div class="field">
 <label data-i18n="contact.name" for="contact-name">Name</label>
 <input id="contact-name" name="name" required maxlength="80" autocomplete="name" aria-describedby="contact-name-error">
 <span class="field-error" id="contact-name-error">
@@ -73,7 +94,8 @@
 <span class="field-error" id="contact-email-error">
 </span>
 </div>
-<div class="field full">
+</div></fieldset>
+<fieldset class="journey-fieldset field full"><legend data-i18n="publicMaster.customer.requestDetails">Your request</legend><div class="journey-fields"><div class="field full">
 <label data-i18n="contact.type" for="project-type">What is it about?</label>
 <select id="project-type" name="type">
 <option data-i18n="contact.guide" value="guide">Investment guide</option>
@@ -93,6 +115,7 @@
 <span class="field-error" id="contact-message-error">
 </span>
 </div>
+</div></fieldset>
 <p class="form-note field full">
 <span data-i18n="contact.privacy">We use your name, email and message to handle your enquiry. Please do not send passwords or sensitive information.</span> <a href="/en/privacy/" data-i18n="footer.privacy">About your information</a>
 </p>
@@ -106,40 +129,41 @@
 </div>
 <div id="contact-feedback" class="form-feedback" role="status" aria-live="polite" tabindex="-1"></div>
 </form>
-</div>
-</section>
-<div class="wrap contact-secondary company-contact-help">
 <div class="contact-next"><h2 data-i18n="contact.nextTitle">What happens next?</h2><p data-i18n="contact.nextText">You receive a confirmation with a reference number. We follow up by email to clarify your needs, scope and possible next steps. Sending an enquiry is not an order.</p></div>
-<aside class="help-inline">
-<h2 data-i18n="ticketHelp.title">Find an email support ticket</h2>
-<p data-i18n="ticketHelp.text">Use your NT ticket number and the email address from your enquiry. Invest conversations and development requests, and KORVNT enquiries, have their own return routes.</p>
-<a href="/en/support/#find" class="text-link">
-<span data-i18n="ticketHelp.action">Find my email ticket</span>
-<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-<path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-</a>
-<p><span data-i18n="ticketHelp.other">For another request, return to the service you contacted.</span> <a href="https://invest.nortivo.no/en/support/" data-brand-destination="invest" data-brand-path="/support/" data-i18n="ticketHelp.invest">Invest support and development requests</a> · <a href="https://korvnt.no/en/#track" data-ticket-korvnt-return data-brand-destination="security" data-brand-path="/" data-i18n="ticketHelp.korvnt">KORVNT enquiries</a></p>
+</div>
+<aside class="contact-destinations" id="contact-destinations" role="tabpanel" aria-labelledby="contact-continue-tab">
+<h2 id="contact-destinations-title" data-i18n="publicMaster.contact.aligned.returnTitle">Already in touch?</h2>
+<p data-i18n="publicMaster.contact.aligned.returnText">Continue your conversation with the service you contacted.</p>
+<ul>
+<li><a href="/en/support/#find"><span data-i18n="ticketHelp.action">Find my email ticket</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+<li><a href="https://invest.nortivo.no/en/support/" data-brand-destination="invest" data-brand-path="/support/"><span data-i18n="ticketHelp.invest">Invest support and development requests</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+<li><a href="https://korvnt.no/en/#track" data-ticket-korvnt-return data-brand-destination="security" data-brand-path="/"><span data-i18n="ticketHelp.korvnt">KORVNT enquiries</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+</ul>
+
+<p class="contact-linkedin"><a href="https://www.linkedin.com/in/noah-julian-christensen-s%C3%A6ter-a54791431/" target="_blank" rel="noopener noreferrer" data-i18n="publicMaster.contact.aligned.linkedin">Connect with Noah on LinkedIn</a></p>
 </aside>
 </div>
+</section>
 </main>
-<footer class="site-footer market-footer">
-  <div class="footer-shell">
-    <div><a class="brand invest-brand" href="/en/"><img class="company-symbol" src="/assets/brand/nortivo-approved.png" alt="" width="38" height="38">NORTIVO</a><p data-i18n="market.footer">Investment intelligence &amp; trading technology</p></div>
-    <nav class="footer-links" aria-label="Footer navigation" data-i18n-aria="nav.footer"><a href="https://invest.nortivo.no/en/pricing/" data-i18n="product.plans">Plans</a><a href="/en/products/" data-i18n="editorialMenu.tools">Trading tools</a>
-      <a href="/en/contact/" data-i18n="nav.contact">Get in touch</a>
-      <a href="/en/support/" data-i18n="nav.support">Support</a>
-      <a href="/en/reviews/" data-i18n="market.reviews">Feedback</a>
-      <a href="/en/privacy/" data-i18n="market.privacy">Privacy</a>
-      <a href="/en/studio/" data-i18n="invest.archive">Nortivo archive</a>
-      <a href="/en/admin/" data-i18n="studio.admin">Admin</a>
+<footer class="site-footer company-site-footer">
+  <div class="company-footer-inner">
+    <div class="company-footer-identity"><a href="/en/" class="brand" aria-label="Nortivo"><img class="company-symbol" src="/assets/brand/nortivo-approved.png" alt="" width="28" height="28">NORTIVO</a><span data-i18n="footer.rights">© 2026 Nortivo</span></div>
+    <nav class="company-footer-navigation" data-i18n-aria="nav.footer" aria-label="Footer navigation">
+      <div><h2 data-i18n="aboutRefine.footerCompany">Company</h2><div class="company-footer-links"><a href="/en/about/" data-i18n="nav.about">About Nortivo</a><a href="https://invest.nortivo.no/en/" data-brand-destination="invest">Nortivo Invest</a><a href="/en/services/" data-i18n="nav.services">Services</a><a href="/en/products/" data-i18n="nav.products">Products</a><a href="/en/report-2026/" data-i18n="publicMaster.shellReport">2026 trading report</a><a href="/en/studio/">Project archive</a><a href="/en/security/">KORVNT Security</a></div></div>
+      <div><h2 data-i18n="aboutRefine.footerContact">Contact</h2><div class="company-footer-links"><a href="/en/contact/" data-i18n="publicMaster.shellContact">Contact</a><a href="/en/support/" data-i18n="master.supportLabel">Customer support</a><a href="/en/reviews/" data-i18n="audit.feedbackTitle">Feedback</a><a href="/en/privacy/" data-i18n="publicMaster.shellPrivacy">Privacy</a><a href="/en/admin/">Administration</a></div></div>
     </nav>
   </div>
-  <a class="nt-footer-wordmark" href="/en/" aria-label="Nortivo home">NORTIVO</a>
-<div class="footer-bottom wrap">
-    <span data-i18n="founder">Founded by Noah J.C. Sæter</span>
-    <span data-i18n="footer.rights">© 2026 Nortivo</span><a class="company-devbadge" href="/en/security/" data-security-link><img src="/assets/security-core/core-symbol.svg" width="18" height="21" alt="">KORVNT <span data-i18n="publicMaster.badge">— In development</span></a>
-  </div>
 </footer>
+<dialog id="company-search" class="company-search" aria-labelledby="company-search-title">
+  <div class="company-search__header">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4 4"/></svg>
+    <label id="company-search-title" class="company-search__sr" for="company-search-input">Search Nortivo</label>
+    <input id="company-search-input" type="search" role="combobox" aria-controls="company-search-results" aria-expanded="false" aria-autocomplete="list" placeholder="Search companies, tools or pages" autocomplete="off" spellcheck="false">
+    <button type="button" class="company-search__close" aria-label="Close search"><span>Esc</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10m0-10L7 17"/></svg></button>
+  </div>
+  <div id="company-search-results" class="company-search__results" role="listbox" aria-labelledby="company-search-title"></div>
+  <div class="company-search__status" role="status" aria-live="polite"></div>
+  <div class="company-search__keys" aria-hidden="true">↑ ↓ to move · Enter to open</div>
+</dialog>
 </body>
 </html>

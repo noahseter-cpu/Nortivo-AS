@@ -1,0 +1,236 @@
+/* Contact and email support share an explicit choice, then one focused task. */
+.customer-journey { --journey-rule: #343536; --journey-muted: #b0b1b4; --journey-ink: #ededeb; --journey-plane: #101113; }
+.customer-journey [hidden] { display: none !important; }
+body.nt-site.public-interior .contact-aligned .contact-opening {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 76px 0 68px;
+  background: #050607;
+}
+.contact-aligned .contact-opening::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, #08090b, #08090b2b 65%, #08090b70), url('/assets/field/space-stars-near.webp') center 42% / 1140px auto, url('/assets/field/space-cloud.webp') center 60% / cover;
+  filter: grayscale(1);
+  opacity: .74;
+  pointer-events: none;
+}
+body.nt-site.public-interior .contact-aligned .contact-opening .contact-intro { padding: 0; text-align: center; background: transparent; }
+body.nt-site.public-interior .contact-aligned .contact-intro #contact-title {
+  max-width: none;
+  margin: 0 0 20px;
+  font-size: clamp(2.75rem, 5.2vw, 4.5rem);
+  letter-spacing: -.035em;
+}
+body.nt-site.public-interior .contact-aligned .contact-opening .contact-intro > p {
+  max-width: 55ch;
+  margin: 0 auto;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+body.nt-site.public-interior .contact-aligned .company-contact-inner {
+  display: block;
+  width: min(820px, calc(100% - 64px));
+  padding-block: 0 80px;
+}
+.customer-journey .journey-tabs {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 30px;
+  min-height: 62px;
+  margin: 0 0 36px;
+  border: 0;
+  border-bottom: 1px solid var(--journey-rule);
+  background: transparent;
+}
+.customer-journey .journey-tabs [role="tab"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 62px;
+  min-width: 0;
+  margin: 0;
+  padding: 15px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--journey-muted);
+  font: 500 .9375rem/1.4 Inter, sans-serif;
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+}
+.customer-journey .journey-tabs [role="tab"][aria-selected="true"] { color: var(--journey-ink); }
+.customer-journey .journey-tabs [role="tab"][aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--journey-ink);
+}
+.customer-journey .journey-tabs[data-marker-ready] [role="tab"]::after { display: none; }
+.customer-journey .journey-tab-marker {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 1px;
+  height: 2px;
+  background: var(--journey-ink);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+body.nt-site.public-interior .contact-aligned .contact-form-area {
+  grid-area: auto;
+  margin: 0;
+  padding: 34px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--journey-plane);
+}
+.contact-aligned .contact-form-area > h2 { margin-bottom: 28px; font-size: 1.5rem; }
+body.nt-site.public-interior.company-pages .contact-aligned .company-contact #contact-form { display: block; }
+.customer-journey .journey-fieldset {
+  display: block;
+  min-width: 0;
+  margin: 0 0 26px;
+  padding: 0;
+  border: 0;
+}
+body.nt-site.public-interior .contact-aligned #contact-form .journey-fieldset { margin: 0 0 26px; }
+.customer-journey .journey-fieldset legend {
+  margin: 0 0 16px;
+  padding: 0;
+  color: var(--journey-muted);
+  font: 500 .8125rem/1.5 Inter, sans-serif;
+}
+.customer-journey .journey-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+body.nt-site.public-interior .contact-aligned #contact-form > .form-note { margin-bottom: 22px; }
+body.nt-site.public-interior .contact-aligned #contact-form :is(input,select,textarea) { background: #08090b; }
+.contact-aligned #contact-form .form-feedback:not(:empty) { margin-top: 22px; }
+.contact-aligned .contact-next { margin-top: 30px; }
+body.nt-site.public-interior .contact-aligned .contact-destinations {
+  grid-area: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.contact-aligned .contact-destinations > h2 { font-size: 1.5rem; margin-bottom: 12px; }
+.contact-aligned .contact-destinations > p { max-width: 65ch; }
+.contact-aligned .contact-destinations ul { margin-top: 26px; }
+.contact-aligned .contact-destinations li a { min-height: 76px; padding-block: 20px; font-size: 1.0625rem; }
+.contact-aligned .contact-destinations .contact-linkedin { margin-top: 24px; }
+.customer-journey form[aria-busy="true"] button[type="submit"] { cursor: progress; opacity: .58; }
+.customer-journey :is(.form-feedback,.message):not(:empty) { border: 1px solid var(--journey-rule); padding: 14px 16px; line-height: 1.6; }
+.customer-journey :is(.form-feedback,.message).error { border-color: #a06868; color: #efb2b2; background: #211718; }
+.customer-journey :is(.form-feedback,.message).success { border-color: #62766e; color: #d7e8df; background: #15201b; }
+/* Existing customers can choose a service or work with an NT email ticket. */
+body.nt-site.public-interior .customer-journey.support-center .support-intro { padding-block: 58px 34px; }
+body.nt-site.public-interior .customer-journey.support-center .support-intro h1 { max-width: 18ch; font-size: clamp(2.5rem, 4.3vw, 3.75rem); }
+body.nt-site.public-interior .customer-journey.support-center .support-intro::before { display: none; }
+body.nt-site.public-interior .customer-journey .support-center-grid {
+  display: grid;
+  grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
+  align-items: start;
+  gap: clamp(40px, 7vw, 100px);
+  padding-block: 6px 76px;
+}
+.customer-journey .support-route-directory { min-width: 0; }
+body.nt-site.public-interior .customer-journey .company-invest-support {
+  display: block;
+  width: auto;
+  margin: 0;
+  padding: 26px 0;
+  border: 0;
+  border-top: 1px solid var(--journey-rule);
+}
+body.nt-site.public-interior .customer-journey .company-invest-support h2 { font-size: 1.25rem; line-height: 1.35; margin: 0 0 14px; }
+body.nt-site.public-interior .customer-journey .company-invest-support p { margin: 0 0 10px; max-width: 47ch; font-size: .875rem; line-height: 1.7; }
+body.nt-site.public-interior .customer-journey .company-invest-support .button {
+  display: inline-flex;
+  justify-content: flex-start;
+  min-height: 44px;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--journey-ink);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  font-size: .875rem;
+  box-shadow: none;
+}
+.customer-journey .support-service-return {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 62px;
+  padding-block: 16px;
+  border-block: 1px solid var(--journey-rule);
+  color: var(--journey-ink);
+  font-size: .9375rem;
+  text-decoration: none;
+}
+.customer-journey .support-service-return svg { width: 18px; height: 18px; }
+body.nt-site.public-interior .customer-journey .support-route-directory .support-guide { margin-top: 34px; padding: 0; border: 0; }
+.customer-journey .support-guide .support-steps { padding: 0; list-style: none; }
+.customer-journey .support-guide .support-steps li { display: block; padding: 0 0 18px; margin: 0 0 18px; border: 0; border-bottom: 1px solid var(--journey-rule); }
+.customer-journey .support-guide .support-steps li::before { display: none; }
+.customer-journey .support-guide .support-step-title { margin-bottom: 5px; font-size: .875rem; }
+.customer-journey .support-guide .support-steps li p + p { font-size: .8125rem; line-height: 1.65; color: var(--journey-muted); }
+.customer-journey .support-email-workspace { min-width: 0; }
+body.nt-site.public-interior .customer-journey .support-workspace { border: 0; border-radius: 4px; overflow: visible; background: transparent; }
+body.nt-site.public-interior .customer-journey .support-workspace .journey-tabs { margin-bottom: 0; justify-content: flex-start; background: transparent; }
+body.nt-site.public-interior .customer-journey .support-workspace .journey-tabs .tab { flex: none; min-height: 62px; padding: 15px 0; background: transparent; }
+body.nt-site.public-interior .customer-journey .support-workspace .journey-tabs .tab[aria-selected="true"] { background: transparent; color: var(--journey-ink); }
+body.nt-site.public-interior .customer-journey .support-workspace .portal-card-body { padding: 30px; background: var(--journey-plane); border-radius: 0 0 4px 4px; }
+.customer-journey .support-workspace .panel > h2 { margin: 0 0 12px; font-size: 1.5rem; line-height: 1.3; }
+.customer-journey .support-workspace .panel-intro { max-width: 63ch; font-size: .875rem; line-height: 1.65; }
+.customer-journey .support-workspace .support-note { margin-top: 18px; font-size: .8125rem; line-height: 1.65; }
+.customer-journey .support-workspace .form-grid { margin-top: 26px; gap: 22px 20px; }
+.customer-journey .support-workspace label { margin-bottom: 9px; font-size: .875rem; font-weight: 500; }
+body.nt-site.public-interior .customer-journey .support-workspace :is(input,textarea) { min-height: 50px; border-color: #505153; border-radius: 4px; background: #08090b; font-size: 1rem; }
+.customer-journey .support-workspace textarea { min-height: 142px; resize: vertical; }
+.customer-journey .support-workspace .field-help { margin-top: 9px; font-size: .8125rem; line-height: 1.65; }
+body.nt-site.public-interior .customer-journey .support-workspace .button:not(.secondary) { background: #ededeb; color: #111214; border-color: #ededeb; }
+.customer-journey .support-workspace .form-actions { margin-top: 26px; }
+.customer-journey .support-workspace .ticket-result { margin-top: 26px; padding: 22px 0 0; border: 0; border-top: 1px solid var(--journey-rule); background: transparent; }
+.customer-journey .support-workspace .ticket-number { font-variant-numeric: tabular-nums; }
+.customer-journey .support-workspace .message:empty { display: none; }
+.customer-journey :focus-visible { outline: 2px solid var(--journey-ink); outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .customer-journey .journey-tabs [role="tab"]:hover,
+  .customer-journey .support-service-return:hover { color: #fff; }
+}
+@media (max-width: 900px) {
+  body.nt-site.public-interior .customer-journey .support-center-grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 32px; }
+  body.nt-site.public-interior .customer-journey .support-workspace .portal-card-body { padding: 24px; }
+}
+@media (max-width: 700px) {
+  body.nt-site.public-interior .contact-aligned .contact-opening { padding-block: 46px 40px; }
+  body.nt-site.public-interior .contact-aligned .contact-intro #contact-title { font-size: 2.75rem; }
+  body.nt-site.public-interior .contact-aligned .contact-opening .contact-intro > p { max-width: 37ch; font-size: 1rem; }
+  body.nt-site.public-interior .contact-aligned .company-contact-inner { width: calc(100% - 32px); padding-bottom: 48px; }
+  body.nt-site.public-interior .contact-aligned .contact-form-area { padding: 24px 18px; }
+  .customer-journey .journey-tabs { gap: 26px; margin-bottom: 24px; }
+  .customer-journey .journey-tabs [role="tab"] { min-height: 60px; font-size: .875rem; }
+  .customer-journey .journey-fields { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .contact-aligned .contact-destinations > h2 { font-size: 1.35rem; }
+  .contact-aligned .contact-destinations li a { min-height: 68px; font-size: .9375rem; }
+  body.nt-site.public-interior .customer-journey.support-center .support-intro { padding-block: 38px 26px; }
+  body.nt-site.public-interior .customer-journey .support-center-grid { display: flex; flex-direction: column; gap: 30px; }
+  .customer-journey .support-route-directory,
+  .customer-journey .support-email-workspace { width: 100%; }
+  body.nt-site.public-interior .customer-journey .company-invest-support { padding-block: 20px; }
+  body.nt-site.public-interior .customer-journey .company-invest-support p { max-width: 68ch; }
+  body.nt-site.public-interior .customer-journey .support-route-directory .support-guide { display: none; }
+  body.nt-site.public-interior .customer-journey .support-workspace .portal-card-body { padding: 24px 18px; }
+  .customer-journey .support-workspace .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .customer-journey .support-workspace .form-actions .button { width: 100%; }
+}

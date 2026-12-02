@@ -284,3 +284,38 @@ test('same market read key is deduplicated briefly and cleared after session exp
   h.run(`clearPrivateWorkspace()`);
   assert.equal(h.run('marketReadCache.size'), 0);
 });
+
+test('sample symbol selection refreshes the mounted context and falls back when no reusable chart exists', async () => {
+  const h = harness(() => { throw Error('sample selection must not read a provider'); });
+  h.run(`
+    terminalMode='sample';root={querySelector:()=>null};
+    globalThis.canPatch=true;globalThis.patches=[];globalThis.fullRenders=0;
+    refreshSampleChart=()=>{patches.push(selectedInstrument.symbol);return canPatch;};
+    renderTerminal=()=>{fullRenders++;};
+  `);
+  await h.run("selectMarket({id:'AMD',symbol:'AMD',name:'AMD'})");
+  assert.deepEqual(Array.from(h.context.patches), ['AMD']);
+  assert.equal(h.context.fullRenders, 0);
+  assert.equal(h.run('terminalSelections.sample.symbol'), 'AMD');
+  h.run('canPatch=false;');
+  await h.run("selectMarket({id:'MSFT',symbol:'MSFT',name:'Microsoft'})");
+  assert.deepEqual(Array.from(h.context.patches), ['AMD', 'MSFT']);
+  assert.equal(h.context.fullRenders, 1);
+  assert.equal(h.requests.length, 0);
+});
+
+test('incremental sample chart rendering does not touch provider, account, dialog or non-chart screens', () => {
+  const h = harness(() => { throw Error('unexpected provider read'); });
+  h.run(`root={querySelector(){throw Error('unexpected DOM patch')}};chart={};dialog={open:false};`);
+  for (const configuration of [
+    "terminalMode='provider';surface='workspace';terminalView='overview';",
+    "terminalMode='sample';surface='account';terminalView='overview';",
+    "terminalMode='sample';surface='workspace';terminalView='research';",
+    "terminalMode='sample';surface='workspace';terminalView='overview';dialog.open=true;",
+    "terminalMode='sample';surface='workspace';terminalView='overview';dialog.open=false;chart=null;",
+  ]) {
+    h.run(configuration);
+    assert.equal(h.run('refreshSampleChart()'), false);
+  }
+  assert.equal(h.requests.length, 0);
+});

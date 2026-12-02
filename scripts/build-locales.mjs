@@ -5,6 +5,7 @@ import { loadReport, renderReportValues, syncDedicatedReports } from './report-p
 import { buildTerminalLocales } from './build-terminal-locales.mjs';
 import { buildProductLocales } from './build-product-locales.mjs';
 import { buildPublicPages } from './build-public-pages.mjs';
+import { alignCompanyPage } from './public-pages/company-shell.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const pages = ['home', 'products', 'support', 'admin', 'privacy', 'about', 'services', 'contact', 'restaurant', 'studio', 'arc', 'studio/services', 'reviews'];
@@ -183,6 +184,7 @@ export async function buildLocales({ distDir = path.join(projectRoot, 'dist'), o
     for (const locale of locales) {
       let html = renderLocale(source, dictionaries[locale], locale, page, origin);
       if (report) html = renderReportValues(html, report.summary, report.rows, locale);
+      html = alignCompanyPage(html, locale, page);
       outputs.push({ path: path.join(distDir, locale, relative), html });
     }
   }

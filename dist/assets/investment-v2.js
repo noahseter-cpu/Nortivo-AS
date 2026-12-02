@@ -9,6 +9,19 @@
   const observers = [];
   const motionAllowed = () => !reducedMotion.matches && !saveData;
 
+  if (document.querySelector('.company-site-header')) {
+    const settleNavigation = ({ viewTransition }) => {
+      if (!viewTransition) return;
+      // A destination can decline a cross-document transition. The link
+      // navigation still completes, just as it does on the market edition.
+      viewTransition.ready.catch(() => {});
+      viewTransition.finished.catch(() => {});
+      if (!motionAllowed()) viewTransition.skipTransition();
+    };
+    window.addEventListener('pageswap', settleNavigation);
+    window.addEventListener('pagereveal', settleNavigation);
+  }
+
   function runMotion(element, frames, duration, delay = 0) {
     if (!motionAllowed() || !element?.animate) return;
     const animation = element.animate(frames, { duration, delay, easing: ease });

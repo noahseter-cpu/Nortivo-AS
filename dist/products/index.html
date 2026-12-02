@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="/assets/brand/company.css"><script defer src="/assets/brand/company.js"></script>
   <link rel="stylesheet" href="/assets/field-home.css">
   <link rel="stylesheet" href="/assets/field/public-interiors.css">
+  <script defer src="/assets/field/product-journeys.js"></script>
 </head>
 <body class="invest market interior-page systems-page nt-site field-interior public-interior" data-page="products">
 <a class="skip-link" href="#main" data-i18n="nav.skip">Skip to content</a>
@@ -38,8 +39,13 @@
 <main id="main">
   <section class="invest-shell systems-product-intro" aria-labelledby="products-heading">
     <h1 id="products-heading" data-i18n="market.toolsTitle">Trading simulation</h1>
-    <div><p data-i18n="market.toolsIntro">Choose a fictional price and see how the rule decides whether to create a simulated order.</p> <a class="text-link" href="#backtest" data-i18n="backtest.title">2026 SPY backtest</a></div>
+    <p data-i18n="market.toolsIntro">Choose a fictional price and see how the rule decides whether to create a simulated order.</p>
   </section>
+  <nav class="invest-shell field-reading-index products-reading-index" data-journey-index aria-label="On this page" data-i18n-aria="homeIndex.contents">
+    <a href="#simulation" data-i18n="invest.lab">Test a trading rule</a>
+    <a href="#backtest" data-i18n="backtest.title">2026 SPY backtest</a>
+    <a href="#method" data-i18n="market.method">From rule to test</a>
+  </nav>
   <section class="invest-lab systems-lab" id="simulation" aria-labelledby="lab-heading">
     <div class="invest-shell systems-lab-inner">
       <div class="invest-lab-header">
@@ -118,7 +124,7 @@
       </div>
     </div>
   </section>
-<section class="invest-shell market-tool-notes systems-method"><h2 data-i18n="market.method">From rule to test</h2><p data-i18n="market.methodLead">A bot needs clear rules about when it trades, how much it can trade, and when it should stop.</p><div><article><h3 data-i18n="market.limitTitle">Define the limits</h3><p data-i18n="market.limitText">Decide how large a position can be, and what the bot should do if a price is missing or an order is rejected.</p></article><article><h3 data-i18n="market.testTitle">Test with realistic assumptions</h3><p data-i18n="market.testText">Historical tests and simulations can show how rules respond to different prices and costs. Future results can differ.</p></article></div><a class="text-link interior-discuss" href="/contact/?project=bot" data-i18n="market.practice">Discuss a bot</a></section>
+<section class="invest-shell market-tool-notes systems-method" id="method"><h2 data-i18n="market.method">From rule to test</h2><p data-i18n="market.methodLead">A bot needs clear rules about when it trades, how much it can trade, and when it should stop.</p><div><article><h3 data-i18n="market.limitTitle">Define the limits</h3><p data-i18n="market.limitText">Decide how large a position can be, and what the bot should do if a price is missing or an order is rejected.</p></article><article><h3 data-i18n="market.testTitle">Test with realistic assumptions</h3><p data-i18n="market.testText">Historical tests and simulations can show how rules respond to different prices and costs. Future results can differ.</p></article></div><a class="text-link interior-discuss" href="/contact/?project=bot" data-i18n="market.practice">Discuss a bot</a></section>
 </main>
 <footer class="site-footer market-footer">
   <div class="footer-shell">

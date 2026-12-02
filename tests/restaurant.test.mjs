@@ -79,30 +79,31 @@ test('public studio styling remains separate from the private workspace and rest
   assert.match(read('dist/assets/studio-refresh.css'),/prefers-reduced-motion:reduce/);
 });
 
-test('home and support share complete localized desktop and mobile navigation', () => {
+test('localized company pages share the market edition navigation on desktop and mobile', () => {
   for(const lang of ['nb','en']){
     const expected=[
-      `https://invest.nortivo.no/${lang}/`,
+      '/markets/',
       '/research-map/',
-      `/${lang}/services/#bot`,
-      `/${lang}/services/#guide`,
-      `/${lang}/security/`,
-      `/${lang}/about/`,
-      `/${lang}/report-2026/`,
+      '/hedge-fund-data/',
+      '/tools-map/',
+      '/crypto/',
+      '/careers/',
+      `https://invest.nortivo.no/${lang}/terminal/`,
+      `/${lang}/contact/`,
     ];
     const parentSecurity=read('dist/'+lang+'/security/index.html');
     assert.ok(parentSecurity.includes('id="controls"'));
     assert.ok(parentSecurity.includes('href="https://korvnt.no/'+lang+'/"'));
-    for(const route of ['','support/']){
+    for(const route of ['contact/','support/','about/','services/','products/','privacy/','studio/','studio/services/','arc/','reviews/']){
       const html=read('dist/'+lang+'/'+route+'index.html');
       for(const selector of ['class="desktop-nav"','id="mobile-nav"']){
         const nav=[...html.matchAll(/<nav\b[^>]*>[\s\S]*?<\/nav>/g)].find(match=>match[0].includes(selector))?.[0];
         assert.ok(nav,lang+route+' '+selector);
-        const destinations=selector==='id="mobile-nav"' ? [...expected,...['contact','support'].map(route=>'/'+lang+'/'+route+'/')] : expected;
-        assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),destinations);
+        assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),expected);
       }
       assert.match(html,/aria-controls="mobile-nav" aria-expanded="false"/);
       assert.ok(html.includes('href="/'+lang+'/products/"'));
+      assert.ok(html.includes('href="/'+lang+'/support/"'));
       assert.match(html,new RegExp('<a[^>]*href="/'+lang+'/"[^>]*aria-label="Nortivo"'));
     }
   }

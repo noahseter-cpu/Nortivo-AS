@@ -1,0 +1,91 @@
+.nt-site .privacy-contents a,
+.nt-site .report-toc a {
+  position: relative;
+  text-decoration: none;
+}
+
+.public-interior.nt-site .privacy-contents a {
+  padding-inline-start: 12px;
+}
+
+.nt-site .privacy-contents a::before,
+.nt-site .report-toc a::after {
+  position: absolute;
+  content: '';
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nt-site .privacy-contents a::before {
+  inset-block: 25%;
+  inset-inline-start: 0;
+  width: 2px;
+  transform: scaleY(.35);
+}
+
+.nt-site .report-toc a::after {
+  inset: auto 0 4px;
+  height: 2px;
+  transform: scaleX(.35);
+  transform-origin: left;
+}
+
+.nt-site .privacy-contents a[aria-current="location"],
+.nt-site .report-toc a[aria-current="location"] {
+  color: var(--page-accent, var(--blue, #f2f3f5));
+}
+
+.nt-site .privacy-contents a[aria-current="location"]::before,
+.nt-site .report-toc a[aria-current="location"]::after {
+  opacity: 1;
+  transform: none;
+}
+
+.nt-site :is(.privacy-contents, .report-toc) a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.nt-site .privacy-body .privacy-section {
+  scroll-margin-top: 96px;
+}
+
+.report-publication.nt-site {
+  --reading-header-height: 77px;
+  --reading-toc-height: 58px;
+}
+
+.report-publication.nt-site .report-toc a {
+  min-height: 44px;
+}
+
+@media (max-width: 1160px) {
+  .report-publication.nt-site { --reading-header-height: 65px; }
+}
+
+@media (min-width: 880px) {
+  .report-publication.nt-site .report-toc {
+    position: sticky;
+    z-index: 10;
+    inset-block-start: var(--reading-header-height);
+    gap: 0 clamp(12px, 2vw, 26px);
+    padding-block: 6px;
+    background: var(--ink, #08090b);
+  }
+
+  .report-publication.nt-site .company-site-header ~ #report-content :is(#report-summary, #report-equity, #report-monthly, #report-risk, #methodology, #daily-values, #monthly) {
+    scroll-margin-top: calc(var(--reading-header-height) + var(--reading-toc-height) + 16px);
+  }
+}
+
+@media (max-height: 560px) {
+  .public-interior.nt-site .privacy-contents { position: static; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nt-site .privacy-contents a::before,
+  .nt-site .report-toc a::after {
+    transition: opacity 140ms ease, transform 140ms var(--ease-out, ease-out);
+  }
+}

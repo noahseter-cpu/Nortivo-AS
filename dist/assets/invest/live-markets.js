@@ -33,6 +33,7 @@ function start(root) {
   let columns = 1;
   const indicators = new Set();
   const frameState = new WeakMap();
+  const parkTimers = new WeakMap();
   const pendingSettings = new WeakMap();
   const studies = {
     ma50: { id: 'MASimple@tv-basicstudies', inputs: { length: 50 } },
@@ -56,14 +57,16 @@ function start(root) {
     return url.href;
   }
 
-  function unmount(slot) {
+  function unmount(slot, parked = false) {
     clearTimeout(frameState.get(slot)?.timer);
     frameState.delete(slot);
     const mount = slot.querySelector('[data-widget-frame]');
     mount.querySelector('iframe')?.remove();
     const placeholder = mount.querySelector('[data-widget-placeholder]');
     placeholder.hidden = false;
-    placeholder.textContent = t('Connecting to TradingView…', 'Kobler til TradingView …');
+    placeholder.textContent = parked
+      ? t('Loads when this quote comes into view.', 'Lastes når kursen kommer til syne.')
+      : t('Connecting to TradingView…', 'Kobler til TradingView …');
     slot.removeAttribute('data-widget-state');
   }
 
@@ -301,17 +304,31 @@ function start(root) {
   }
   for (const control of root.querySelectorAll('[data-chart-category], [data-chart-instruments], [data-lm-search], [data-chart-layout], [data-chart-tools], [data-widget-option]')) control.hidden = false;
 
+  // Benchmark quotes are read-only summaries. Park their frames outside the
+  // visible area to reserve browser capacity for the workspace and tools.
+  const canPark = widget => ['ticker-tape','mini-symbol-overview'].includes(widget.dataset.lmWidget);
   const lazily = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting || target.closest('[hidden]')) continue;
-      mountWidget(target);
-      lazily.unobserve(target);
+      if (target.closest('[hidden]')) continue;
+      clearTimeout(parkTimers.get(target));
+      parkTimers.delete(target);
+      if (isIntersecting) {
+        mountWidget(target);
+        if (!canPark(target)) lazily.unobserve(target);
+      } else if (canPark(target) && frameState.has(target)) {
+        const timer = setTimeout(() => {
+          parkTimers.delete(target);
+          const frame = frameState.get(target)?.iframe;
+          if (frame && document.activeElement !== frame) unmount(target,true);
+        },1500);
+        parkTimers.set(target,timer);
+      }
     }
   }, { rootMargin: '180px' }) : null;
   for (const widget of root.querySelectorAll('[data-lm-widget]')) {
     if (widget.closest('[hidden]')) continue;
     if (widget.hasAttribute('data-eager') || !lazily) mountWidget(widget);
-    else lazily.observe(widget);
+    if (lazily && (!widget.hasAttribute('data-eager') || canPark(widget))) lazily.observe(widget);
   }
   void loadReferenceRates(root.querySelector('[data-ecb-rates]'), t, norwegian);
 }

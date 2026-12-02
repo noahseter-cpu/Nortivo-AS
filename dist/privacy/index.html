@@ -28,6 +28,8 @@
 <script defer src="/assets/investment-v2.js"></script>
 <link rel="stylesheet" href="/assets/brand/company.css"><script defer src="/assets/brand/company.js"></script>
   <link rel="stylesheet" href="/assets/field/public-interiors.css">
+  <link rel="stylesheet" href="/assets/field/reading-flow.css">
+  <script defer src="/assets/field/reading-flow.js"></script>
 </head>
 <body class="invest market interior-page utility-page nt-site public-interior" data-page="privacy">
 <a class="skip-link" href="#main" data-i18n="nav.skip">Skip to content</a>
@@ -68,7 +70,14 @@
         <h2 id="privacy-workspace-title" data-i18n="privacy.workspace.title">Accounts and investment workspaces</h2>
         <p data-i18n="privacy.workspace.text">Registered accounts store an email address, optional name, password hash, email-verification state, session records and security events. Portfolios store manually entered holdings, transactions, corrections, notes and observed valuations. Pro workspaces also store strategies, order intents and relevant broker state when connected. Broker tokens are encrypted on the server; brokerage passwords are never requested. Customer records, sample replay and Nortivo’s company report remain separate.</p>
       </section>
-      <section class="privacy-section" id="privacy-ai"><h2 data-i18n="privacy.ai.title">AI explanations and external data</h2><p data-i18n="privacy.ai.text">When an AI provider is configured and you request an explanation, Nortivo sends the necessary selected portfolio facts and authorized source excerpts to OpenAI. Brokerage credentials, password hashes and payment details are excluded. Responses are not sent to an execution engine. Providers are not declared connected merely because their adapter is installed. Check the workspace’s source and timestamp labels.</p></section><section class="privacy-section" id="privacy-billing"><h2 data-i18n="privacy.billing.title">Subscriptions and account requests</h2><p data-i18n="privacy.billing.text">Billing stores the Stripe customer/subscription identifiers, plan, provider-confirmed dates, invoice references and deduplicated payment events. USD subscription charges are separate from the currency used to display a portfolio. Broker funding and investment custody stay with the broker. Use account billing for supported changes and support for deletion or privacy requests.</p></section>
+      <section class="privacy-section" id="privacy-ai" aria-labelledby="privacy-ai-title">
+        <h2 id="privacy-ai-title" data-i18n="privacy.ai.title">AI explanations and external data</h2>
+        <p data-i18n="privacy.ai.text">When an AI provider is configured and you request an explanation, Nortivo sends the necessary selected portfolio facts and authorized source excerpts to OpenAI. Brokerage credentials, password hashes and payment details are excluded. Responses are not sent to an execution engine. Providers are not declared connected merely because their adapter is installed. Check the workspace’s source and timestamp labels.</p>
+      </section>
+      <section class="privacy-section" id="privacy-billing" aria-labelledby="privacy-billing-title">
+        <h2 id="privacy-billing-title" data-i18n="privacy.billing.title">Subscriptions and account requests</h2>
+        <p data-i18n="privacy.billing.text">Billing stores the Stripe customer/subscription identifiers, plan, provider-confirmed dates, invoice references and deduplicated payment events. USD subscription charges are separate from the currency used to display a portfolio. Broker funding and investment custody stay with the broker. Use account billing for supported changes and support for deletion or privacy requests.</p>
+      </section>
       <section class="privacy-section" id="privacy-retention" aria-labelledby="privacy-retention-title">
         <h2 id="privacy-retention-title" data-i18n="privacy.retention.title">Sessions and retention</h2>
         <p data-i18n="privacy.retention.text">Registered sessions last seven days unless revoked sooner. Verification and recovery tokens expire and can be used once. Portfolio history, corrections, billing receipts and order audit records are retained for account continuity; stopping a subscription does not erase them. Request deletion through support. Active subscriptions, connected accounts and outstanding orders must be resolved before records are removed. No automatic account-deletion schedule is currently applied.</p>

@@ -1,7 +1,9 @@
 const starOverscan = 144;
 
-// Serialized into the shared browser asset. Only the homepage calls this version.
-function mountHomepageSpace(overscan) {
+export const homepageFigureStyle = '\n#figs.scene-figure-paused{opacity:0}@media(prefers-reduced-motion:no-preference){#figs{transition:opacity 140ms ease-out}}\n';
+
+// Serialized into the shared browser asset used by the market edition.
+function mountMarketSpace(overscan) {
   if (!window.matchMedia || !document.body || !window.requestAnimationFrame) return;
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -89,18 +91,28 @@ function replaceRequired(source, needle, replacement, asset) {
   return source.replace(needle, replacement);
 }
 
-export function optimizeHomepageSpace(source) {
-  const start = '(function(){if(!window.matchMedia';
-  return replaceRequired(source, start, `(function(){\n${mountHomepageSpace.toString()}\nif (document.getElementById('home-data')) {\n  mountHomepageSpace(${starOverscan});\n  return;\n}\nif(!window.matchMedia`, 'space.js');
+export function optimizeSharedSpace(source) {
+  if (!source.startsWith('(function(){if(!window.matchMedia') || !source.includes('function w(){l=!1')) {
+    throw new Error('The imported space.js changed. Check the shared parallax integration.');
+  }
+  return `(${mountMarketSpace.toString()})(${starOverscan});\n`;
 }
 
-export function optimizeHomepageStyle(source) {
+export function optimizeSharedSpaceStyle(source, asset = 'theme.css') {
   const replacements = [
     ['.space i{position:absolute;display:block;will-change:transform;backface-visibility:hidden}', '.space i{position:absolute;display:block}'],
     ...['far', 'near'].map(layer => [
       `top:calc(-1*var(--t-${layer}));height:calc(100% + var(--t-${layer}));background:url(space-stars-${layer}.webp) 0 0/`,
       `top:-${starOverscan}px;bottom:-${starOverscan}px;background:url(space-stars-${layer}.webp) 0 ${starOverscan}px/`,
     ]),
+  ];
+  for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement, asset);
+  return source;
+}
+
+export function optimizeHomepageStyle(source) {
+  source = optimizeSharedSpaceStyle(source, 'home.css');
+  const replacements = [
     ['will-change:opacity,transform', ''],
     ['width:8px;height:1px;background:var(--ink-3);transition:width .4s,background .4s}.rail a.on:after{width:22px;background:var(--ink)}', 'width:22px;height:1px;background:var(--ink-3);transform:scaleX(.364);transform-origin:right;transition:transform .4s,background .4s}.rail a.on:after{transform:scaleX(1);background:var(--ink)}'],
     ['transform:translateY(24px);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}', 'transform:translateY(24px)}to{opacity:1;transform:none}'],
@@ -109,5 +121,5 @@ export function optimizeHomepageStyle(source) {
     ['{animation:home-in 2.6s ease .5s both}', '{opacity:1;animation:home-in 2.6s ease .5s backwards}'],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement, 'home.css');
-  return source;
+  return source + homepageFigureStyle;
 }

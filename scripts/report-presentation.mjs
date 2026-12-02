@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { alignPublicReport } from './public-pages/company-shell.mjs';
 
 export function validateReport(summary, rows) {
   for (const key of ['openingEquityOre', 'closingEquityOre', 'profitOre', 'sessions', 'trades']) {
@@ -116,6 +117,8 @@ export async function syncDedicatedReports(distDir, report) {
     const html = await readFile(file, 'utf8');
     // Dedicated report documents do not load the public brand-link script.
     const currentLinks = html.replace(/https:\/\/security\.nortivo\.no\/(en|nb)\//g, 'https://korvnt.no/$1/');
-    await writeFile(file, renderReportValues(currentLinks, report.summary, report.rows, prefix === 'nb/' ? 'nb' : 'en'));
+    const locale = prefix === 'nb/' ? 'nb' : 'en';
+    const rendered = renderReportValues(currentLinks, report.summary, report.rows, locale);
+    await writeFile(file, alignPublicReport(rendered, locale));
   }
 }

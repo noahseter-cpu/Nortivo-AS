@@ -59,6 +59,35 @@ export function createHomeParticleBudget(max, min) {
   };
 }
 
+// Decorative canvases have a lower cadence than the scroll-driven copy.
+// Use callback timing, including skipped frames, to measure pressure.
+export function createHomeSceneCadence(conserve = false) {
+  let lastFrame = null;
+  let lastPaint = -Infinity;
+  let slowUntil = 0;
+  let missed = 0;
+  return {
+    frame(time, scrolling, intro) {
+      const gap = lastFrame === null ? 0 : time - lastFrame;
+      lastFrame = time;
+      if (gap > 18.5 && gap < 150) missed = Math.min(6,missed + 2);
+      else if (gap > 0 && gap <= 18.5) missed = Math.max(0,missed - 1);
+      if (missed >= 4) slowUntil = time + 1600;
+      const limited = conserve || time < slowUntil;
+      const interval = limited ? 45 : intro && !scrolling ? 0 : 31;
+      if (time - lastPaint < interval) return null;
+      lastPaint = time;
+      return gap;
+    },
+    limited(time) { return conserve || time < slowUntil; },
+    reset() {
+      lastFrame = null;
+      lastPaint = -Infinity;
+      missed = slowUntil = 0;
+    },
+  };
+}
+
 function createHomeGlowPainter(surface) {
   const sprites = new Map();
   const size = 96;
@@ -255,7 +284,7 @@ nortivoCopyFrames.start();`,
     ],
     [
       'var t=(e-Et)/1e3,o=Oe(),a=u0?1:.09;E0+=(o[1]-E0)*(u0?1:.12)',
-      'nortivoScrolling=window.__clock==null&&e-nortivoLastScroll<180;var t=(e-Et)/1e3,o=Oe(),elapsed=Ht?e-Ht:16.7,step=window.__clock!=null?1:Math.max(.2,Math.min(4,elapsed/16.7)),a=u0?1:1-Math.pow(.91,step);E0+=(o[1]-E0)*(u0?1:1-Math.pow(.88,step))',
+      'nortivoScrolling=!u0&&window.__clock==null&&e-nortivoLastScroll<180;var t=(e-Et)/1e3,o=Oe(),elapsed=Ht?e-Ht:16.7,step=window.__clock!=null?1:Math.max(.2,Math.min(4,elapsed/16.7)),a=u0?1:1-Math.pow(.91,step);E0+=(o[1]-E0)*(u0?1:1-Math.pow(.88,step))',
     ],
     [
       'D[0]+=(Z0[0]-D[0])*.05,D[1]+=(Z0[1]-D[1])*.05;',
@@ -313,6 +342,108 @@ function g0(e,t,o,a){nortivoPaintGlow(e,t,o,a*$,z)}`,
     [
       '($*C*(.4+.6*(.5+.5*Math.cos(a0)))).toFixed(3)',
       'Math.min(1,$*C*(nortivoScrolling?1.55:1)*(.4+.6*(.5+.5*Math.cos(a0)))).toFixed(3)',
+    ],
+  ];
+  for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
+  return paceHomeScene(source);
+}
+
+export function paceHomeScene(source) {
+  const replacements = [
+    [
+      'I.getContext("webgl",{antialias:!1,alpha:!1,premultipliedAlpha:!1})',
+      'I.getContext("webgl",{antialias:!1,alpha:!1,premultipliedAlpha:!1,failIfMajorPerformanceCaveat:!0})',
+    ],
+    [
+      'Y=T0?64000:160000',
+      'Y=T0?48000:120000',
+    ],
+    [
+      'window.devicePixelRatio||1),950000)',
+      'window.devicePixelRatio||1),520000)',
+    ],
+    [
+      'Math.min(900,Math.round(2.05*fullSize))',
+      'Math.min(680,Math.round(2.05*fullSize))',
+    ],
+    [
+      'Math.min(1.5,window.devicePixelRatio||1),1600000)',
+      'Math.min(1.25,window.devicePixelRatio||1),1000000)',
+    ],
+    [
+      'var nortivoHomeFrames=createHomeFrameLoop(re,function(){return !u0||window.__clock!=null});',
+      `${createHomeSceneCadence.toString()}
+var nortivoSceneCadence=createHomeSceneCadence(navigator.connection?.saveData===true||Boolean(navigator.deviceMemory&&navigator.deviceMemory<=4));
+var nortivoLowDetail=false,nortivoFigurePaused=false,nortivoReducedRetry=null;
+var nortivoHomeFrames=createHomeFrameLoop(nortivoPaintScene,function(){return !u0||window.__clock!=null});
+function nortivoPaintScene(time){
+  if (window.__clock!=null) { re(time,0); return }
+  var scrolling=time-nortivoLastScroll<170;
+  var gap=nortivoSceneCadence.frame(time,scrolling||u0,!u0&&time-Et<1200);
+  if (gap===null) {
+    if (u0&&nortivoReducedRetry===null) nortivoReducedRetry=setTimeout(function(){
+      nortivoReducedRetry=null;
+      nortivoHomeFrames.invalidate();
+    },45);
+    return;
+  }
+  clearTimeout(nortivoReducedRetry);
+  nortivoReducedRetry=null;
+  nortivoLowDetail=nortivoSceneCadence.limited(time);
+  re(time,gap);
+}`,
+    ],
+    [
+      'Ht=0,nortivoHomeFrames.visibilityChanged(),nortivoCopyFrames.visibilityChanged()',
+      'Ht=0,nortivoSceneCadence.reset(),nortivoHomeFrames.visibilityChanged(),nortivoCopyFrames.visibilityChanged()',
+    ],
+    [
+      'u0=event.matches;\n  e0=null;',
+      'u0=event.matches;\n  nortivoSceneCadence.reset();\n  e0=null;',
+    ],
+    [
+      'function re(e){window.__clock!=null',
+      'function re(e,displayGap){window.__clock!=null',
+    ],
+    [
+      'fe=e-Ht;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);r.uniform1f(O.uGain,Math.min(5,.3*16e5/f0)*(T0?.2:1))',
+      'fe=displayGap;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);var drawCount=nortivoScrolling?Math.min(f0,T0?24000:56000):f0;r.uniform1f(O.uGain,Math.min(5,.3*16e5/drawCount)*(T0?.2:1))',
+    ],
+    [
+      'et||r.drawArrays(r.POINTS,0,f0),(et||f0<Y-U0)&&r.drawArrays(r.POINTS,Y-U0,U0)',
+      'et||r.drawArrays(r.POINTS,0,Math.min(drawCount,Y-U0)),r.drawArrays(r.POINTS,Y-U0,U0)',
+    ],
+    [
+      'function Te(e,t,o,a,n,f){',
+      `function Te(e,t,o,a,n,f){
+  // Keep the particle shapes moving while scrolling. The second canvas
+  // draws its detailed paths only once the viewport settles.
+  if(nortivoFigurePaused!==nortivoScrolling){
+    nortivoFigurePaused=nortivoScrolling;
+    n0.classList.toggle("scene-figure-paused",nortivoFigurePaused);
+    if(G) G.c.style.visibility=nortivoFigurePaused?"hidden":"";
+  }
+  if(nortivoFigurePaused)return;`,
+    ],
+    [
+      'nortivoStrands=nortivoScrolling?',
+      'nortivoStrands=nortivoLowDetail?',
+    ],
+    [
+      'nortivoStrandGain=nortivoScrolling?',
+      'nortivoStrandGain=nortivoLowDetail?',
+    ],
+    [
+      'trailStep=nortivoScrolling?',
+      'trailStep=nortivoLowDetail?',
+    ],
+    [
+      'if(nortivoScrolling&&index>=3)',
+      'if(nortivoLowDetail&&index>=3)',
+    ],
+    [
+      'C*(nortivoScrolling?1.55:1)',
+      'C*(nortivoLowDetail?1.55:1)',
     ],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);

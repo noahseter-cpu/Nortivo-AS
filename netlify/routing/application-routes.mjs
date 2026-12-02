@@ -70,6 +70,16 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  }
  if(decoded===endpoint || (decoded===staffEndpoint && surface!=='company') || /^\/korvnt(?:\/|$)/i.test(decoded))return deny();
  if(read && marketEdition && surface==='company'){
+  if(/^\/contact(?:\/index\.html|\/)?$/.test(decoded)){
+   const target=new URL(url.href);
+   target.pathname=`/${locale}/contact/`;
+   return {kind:'redirect',status:307,location:target.href,surface};
+  }
+  if(/^\/(en|nb)\/research(?:\/index\.html|\/)?$/.test(decoded)){
+   const target=new URL(url.href);
+   target.pathname='/research/';
+   return {kind:'redirect',status:307,location:target.href,surface};
+  }
   const path=marketEditionPath(decoded);
   if(path)return {kind:'rewrite',path,surface,locale:'en',page:'market-edition',html:isMarketEditionDocument(path)};
  }

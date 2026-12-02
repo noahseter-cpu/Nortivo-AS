@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import { createHomeFrameLoop, createHomeParticleBudget, homeSurfaceScale } from '../scripts/market-edition-home-motion.mjs';
+import { createHomeFrameLoop, createHomeParticleBudget, createHomeSceneCadence, homeSurfaceScale } from '../scripts/market-edition-home-motion.mjs';
 
 function frameHarness({ animate = false, hidden = false } = {}) {
   const document = { hidden };
@@ -83,10 +83,27 @@ test('particle density drops for consecutive slow frames and recovers inside bou
   assert.equal(count,160000);
 });
 
+test('homepage decorative rendering yields frames during scrolling and slows further after dropped frames', () => {
+  const cadence = createHomeSceneCadence();
+  assert.equal(cadence.frame(0,true,true),0);
+  assert.equal(cadence.frame(16.7,true,true),null);
+  assert.ok(cadence.frame(33.4,true,true)>0);
+  assert.equal(cadence.frame(58.4,true,false),null);
+  assert.equal(Math.round(cadence.frame(83.4,true,false)),25);
+  assert.equal(cadence.frame(116.8,true,false),null,'a second miss keeps the scene rate reduced');
+  cadence.reset();
+  assert.equal(cadence.frame(200,false,true),0);
+  assert.ok(cadence.frame(216.7,false,true)>0,'the opening can paint at display cadence');
+  const low = createHomeSceneCadence(true);
+  assert.equal(low.frame(0,false,true),0);
+  assert.equal(low.frame(33.4,false,true),null);
+  assert.ok(low.frame(50.1,false,true)>0);
+});
+
 test('published homepage ships the managed frame loop and only paints a visible figure layer', () => {
   const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
   const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
-  for (const asset of ['home.js','home.css','space.js']) assert.ok(home.includes(asset+'?v=nortivo-motion-3'));
+  for (const asset of ['home.js','home.css','space.js']) assert.ok(home.includes(asset+'?v=nortivo-motion-4'));
   assert.ok(renderer.includes(createHomeFrameLoop.toString().replaceAll('\r\n','\n')));
   assert.doesNotMatch(renderer, /requestAnimationFrame\(re\)/);
   assert.match(renderer, /nortivoHomeFrames\.start\(\)/);
