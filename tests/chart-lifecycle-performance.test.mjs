@@ -17,23 +17,33 @@ function fixture(t){
   const originals=new Map(['window','ResizeObserver','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
   t.after(()=>{for(const [key,descriptor] of originals)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];});
   const frames=new Map(),observers=[];let nextFrame=0;
-  const stats={draws:0,bitmapWrites:0,layoutReads:0};const dimensions={left:0,top:0,width:1000,height:400};
+  const stats={draws:0,bitmapWrites:0,layoutReads:0,chartFills:0,overlayDraws:0,overlayStrokes:0,ariaWrites:0,tooltipWrites:0};const dimensions={left:0,top:0,width:1000,height:400};
   globalThis.window={devicePixelRatio:2};
   globalThis.requestAnimationFrame=callback=>{const id=++nextFrame;frames.set(id,callback);return id;};
   globalThis.cancelAnimationFrame=id=>frames.delete(id);
   globalThis.getComputedStyle=()=>({getPropertyValue:()=>''});
   globalThis.ResizeObserver=class{constructor(callback){this.callback=callback;this.active=false;observers.push(this);}observe(){this.active=true;}disconnect(){this.active=false;}};
   const noop=()=>{};
-  const context=new Proxy({clearRect(){stats.draws++;},measureText:text=>({width:text.length*6})},{get:(target,key)=>target[key]||noop,set:(target,key,value)=>{target[key]=value;return true;}});
+  const drawingContext=methods=>new Proxy(methods,{get:(target,key)=>target[key]||noop});
+  const context=drawingContext({clearRect(){stats.draws++;},fillRect(){stats.chartFills++;},measureText:text=>({width:text.length*6})});
+  const overlays=new Set();
   const canvas=new Target();let width=300,height=150;
   Object.defineProperties(canvas,{width:{get:()=>width,set:value=>{width=value;stats.bitmapWrites++;}},height:{get:()=>height,set:value=>{height=value;stats.bitmapWrites++;}}});
   canvas.getContext=()=>context;canvas.getBoundingClientRect=()=>{stats.layoutReads++;return {...dimensions};};canvas.setPointerCapture=noop;
-  canvas.attrs={};canvas.setAttribute=(name,value)=>canvas.attrs[name]=value;
-  const visible=new Set(),tip={classList:{add:value=>visible.add(value),remove:value=>visible.delete(value)}};
+  canvas.attrs={};canvas.setAttribute=(name,value)=>{canvas.attrs[name]=value;stats.ariaWrites++;};
+  canvas.ownerDocument={createElement(name){
+    assert.equal(name,'canvas');
+    const overlayContext=drawingContext({clearRect(){stats.overlayDraws++;},stroke(){stats.overlayStrokes++;}});
+    const overlay={width:300,height:150,style:{},attrs:{},getContext:()=>overlayContext,setAttribute(key,value){this.attrs[key]=value;},remove(){overlays.delete(this);}};
+    return overlay;
+  }};
+  canvas.after=overlay=>overlays.add(overlay);
+  const visible=new Set();
+  const tip={label:'',get textContent(){return this.label;},set textContent(value){this.label=value;stats.tooltipWrites++;},classList:{add:value=>visible.add(value),remove:value=>visible.delete(value)}};
   const controls=['in','out','reset'].map(action=>{const button=new Target();button.dataset.chartAction=action;return button;});
   const container={getBoundingClientRect:()=>{stats.layoutReads++;return {...dimensions};},querySelector:selector=>selector==='canvas'?canvas:tip,querySelectorAll:()=>controls};
   const create=()=>{const chart=new MarketChart(container,{t:key=>key,time:time=>time.slice(11,16),date:time=>time});chart.update(market,settings);return chart;};
-  return {stats,dimensions,canvas,controls,tip,frames,observers,create,frame(){const scheduled=[...frames.entries()];for(const [id,callback] of scheduled){frames.delete(id);callback();}}};
+  return {stats,dimensions,canvas,controls,tip,frames,observers,overlays,visible,create,frame(){const scheduled=[...frames.entries()];for(const [id,callback] of scheduled){frames.delete(id);callback();}}};
 }
 
 test('repeated same-canvas mounts release every canvas/control listener and observer',t=>{
@@ -50,14 +60,41 @@ test('a pointer burst draws one frame with latest coordinates without per-event 
   const f=fixture(t),chart=f.create();const before={...f.stats};
   for(let index=0;index<60;index++)f.canvas.emit('pointermove',{clientX:100+index*5,clientY:150});
   assert.equal(f.stats.draws,before.draws);assert.equal(f.stats.layoutReads,before.layoutReads);assert.equal(f.frames.size,1);
-  f.frame();assert.equal(f.stats.draws,before.draws+1);assert.equal(f.stats.bitmapWrites,before.bitmapWrites);assert(f.stats.layoutReads-before.layoutReads<=2);
+  f.frame();assert.equal(f.stats.draws,before.draws);assert.equal(f.stats.overlayDraws,before.overlayDraws+1);assert.equal(f.stats.bitmapWrites,before.bitmapWrites);assert(f.stats.layoutReads-before.layoutReads<=2);
   assert.deepEqual(chart.crosshair,{x:395,y:150});assert.match(f.tip.textContent,/O .* H .* L .* C .* V /);chart.destroy();
+});
+
+test('hover paints only crosshair strokes and updates tooltip text when the candle changes',t=>{
+  const f=fixture(t),chart=f.create();const before={...f.stats};
+  assert.equal(f.overlays.size,0);
+  assert.equal(before.chartFills,157);
+  for(let index=0;index<30;index++){
+    f.canvas.emit('pointermove',{clientX:200,clientY:100+index});
+    f.frame();
+  }
+  assert.equal(f.stats.draws,before.draws);
+  assert.equal(f.stats.chartFills,before.chartFills);
+  assert.equal(f.stats.ariaWrites,before.ariaWrites);
+  assert.equal(f.stats.overlayStrokes,30);
+  assert.equal(f.stats.tooltipWrites,1);
+  const [overlay]=f.overlays;
+  assert.equal(overlay.attrs['aria-hidden'],'true');
+  assert.equal(overlay.style.pointerEvents,'none');
+  assert.equal(overlay.width,f.canvas.width);
+  assert.equal(overlay.height,f.canvas.height);
+  f.canvas.emit('pointermove',{clientX:240,clientY:150});f.frame();
+  assert.equal(f.stats.tooltipWrites,2);
+  f.canvas.emit('pointermove',{clientX:980,clientY:150});f.frame();
+  assert.equal(f.visible.has('visible'),false);
+  assert.equal(f.stats.overlayStrokes,31);
+  chart.destroy();
+  assert.equal(f.overlays.size,0);
 });
 
 test('destroy cancels pending frame and stale callbacks cannot repaint a remounted canvas',t=>{
   const f=fixture(t),old=f.create();f.canvas.emit('pointermove',{clientX:200,clientY:150});const stale=[...f.frames.values()][0];
   old.destroy();assert.equal(f.frames.size,0);const current=f.create(),before=f.stats.draws;stale();f.frame();assert.equal(f.stats.draws,before);
-  f.canvas.emit('pointermove',{clientX:210,clientY:160});f.frame();assert.equal(f.stats.draws,before+1);current.destroy();
+  f.canvas.emit('pointermove',{clientX:210,clientY:160});f.frame();assert.equal(f.stats.draws,before);assert.equal(f.stats.overlayStrokes,1);current.destroy();
 });
 
 test('bitmap dimensions reset only for actual CSS-size or pixel-ratio changes',t=>{
@@ -77,7 +114,8 @@ test('keyboard and chart controls remain immediate and supersede an already queu
 test('dragging uses the final pending pointer before release and resize notifications coalesce',t=>{
   const f=fixture(t),chart=f.create();f.canvas.emit('pointerdown',{clientX:200,pointerId:1});f.canvas.emit('pointermove',{clientX:350,clientY:150});
   f.canvas.emit('pointerup');assert(chart.offset>0);assert.equal(chart.drag,null);assert.equal(f.frames.size,0);
-  const before=f.stats.draws;for(let index=0;index<5;index++)f.observers[0].callback();assert.equal(f.frames.size,1);f.frame();assert.equal(f.stats.draws,before+1);chart.destroy();
+  const before=f.stats.draws;f.dimensions.width+=20;
+  for(let index=0;index<5;index++)f.observers[0].callback();assert.equal(f.frames.size,1);f.frame();assert.equal(f.stats.draws,before+1);chart.destroy();
 });
 
 test('the public update/draw lifecycle preserves a restored viewport, real series and accessible values',t=>{

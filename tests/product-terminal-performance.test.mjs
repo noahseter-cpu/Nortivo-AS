@@ -191,8 +191,9 @@ test('terminal startup renders from the compact product snapshot without loading
   const snapshot = { user: { id: 'owner-boot', kind: 'user', email: 'owner@example.test', emailVerified: true }, csrfToken: 'csrf-boot', entitlements: { tier: 'pro', features: [] }, broker: { connections: [{ id: 'cached-paper' }] }, readiness: {}, billing: { status: 'none' } };
   const h = bootHarness(url => {
     const action = url.searchParams.get('action');
-    if (action === 'product') return Promise.resolve(response(snapshot));
-    if (action === 'product-plans') return Promise.resolve(response({ productEnabled: true, ready: false, capabilities: {} }));
+    if (action === 'product-entry') return Promise.resolve(response({
+      capabilities: { productEnabled: true }, sessionKind: 'user', product: snapshot,
+    }));
     throw new Error(`unexpected startup GET: ${action}`);
   });
   h.run(`globalThis.rendered=0;globalThis.backgroundStarted=0;bindEvents=()=>{};renderWorkspace=()=>{globalThis.rendered++};loadTerminalReport=()=>{};loadTerminalData=()=>{globalThis.backgroundStarted++;return new Promise(()=>{})};`);
@@ -204,7 +205,56 @@ test('terminal startup renders from the compact product snapshot without loading
   assert.equal(h.run('brokerStatus.connections[0].id'), 'cached-paper');
   assert.equal(h.context.rendered, 1);
   assert.equal(h.context.backgroundStarted, 1);
-  assert.deepEqual(h.requests.map(request => request.url.searchParams.get('action')).sort(), ['product', 'product-plans']);
+  assert.deepEqual(h.requests.map(request => request.url.searchParams.get('action')), ['product-entry']);
+});
+
+test('signed-out entry waits to request a report or create a demo session', async () => {
+  const h = bootHarness(url => {
+    assert.equal(url.searchParams.get('action'), 'product-entry');
+    return response({ capabilities: { productEnabled: true, signupEnabled: true }, sessionKind: null, product: null });
+  });
+  h.run(`bindEvents=()=>{};renderWorkspace=()=>{};loadTerminalReport=()=>{throw Error('eager report')};loadTerminalData=()=>{throw Error('eager data')};`);
+  assert.equal(await h.run('startProduct()'), true);
+  assert.equal(h.run('terminalSessionKind'), null);
+  assert.equal(h.run('catalog.capabilities.signupEnabled'), true);
+  assert.equal(h.requests.length, 1);
+});
+
+test('opening the first demo skips the anonymous session read and recovers from a concurrent login', async () => {
+  const h = harness(() => { throw Error('unexpected fetch'); });
+  h.run(`
+    globalThis.actions=[];globalThis.recover=false;globalThis.arrivals=0;
+    globalThis.trigger={innerHTML:'Demo',isConnected:true,closest:()=>({}),setAttribute(){},removeAttribute(){}};
+    globalThis.fixture={user:{kind:'guest'},state:{catalog:[{symbol:'NVDA'}]}};
+    globalThis.window={scrollTo(){}};
+    root={querySelector:()=>null};terminalSessionKind=null;loadTerminalReport=()=>{};
+    renderTerminal=()=>{arrivals++};
+    post=async action=>{actions.push(action);if(recover)throw{code:'CSRF_FAILED',status:403};return fixture;};
+    api=async action=>{actions.push(action);return fixture;};
+  `);
+  await h.run('openTerminalSample(trigger)');
+  assert.deepEqual(Array.from(h.context.actions), ['guest']);
+  assert.equal(h.run('selectedInstrument.symbol'), 'NVDA');
+  h.run("actions.length=0;terminalSessionKind=null;terminalMode='provider';recover=true;");
+  await h.run('openTerminalSample(trigger)');
+  assert.deepEqual(Array.from(h.context.actions), ['guest', 'session']);
+  assert.equal(h.context.arrivals, 2);
+});
+
+test('a delayed demo response keeps the sign-in dialog and active surface in place', async () => {
+  const result = deferred(), h = harness(() => { throw Error('unexpected fetch'); });
+  h.context.result = result.promise;
+  h.run(`
+    globalThis.trigger={innerHTML:'Demo',isConnected:true,closest:()=>({}),setAttribute(){},removeAttribute(){}};
+    terminalSessionKind=null;loadTerminalReport=()=>{};renderTerminal=()=>{throw Error('late repaint')};
+    post=()=>result;
+  `);
+  const pending = h.run('openTerminalSample(trigger)');
+  h.run('dialog={open:true};');
+  result.resolve({ user: { kind:'guest' }, state:{catalog:[{symbol:'NVDA'}]} });
+  await pending;
+  assert.equal(h.run('terminalMode'), 'provider');
+  assert.equal(h.run('sampleState'), null);
 });
 
 test('portfolio callers still await optional context loading', async () => {

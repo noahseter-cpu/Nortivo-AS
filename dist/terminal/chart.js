@@ -89,8 +89,8 @@ export class MarketChart {
   listen(target,type,listener,options){target.addEventListener(type,listener,options);this.listeners.push(()=>target.removeEventListener(type,listener,options));}
   requestDraw(){
     if(this.destroyed||this.frame!==null)return;
-    if(typeof requestAnimationFrame!=='function'){this.draw();return;}
-    this.frame=requestAnimationFrame(()=>{this.frame=null;if(!this.destroyed)this.draw();});
+    if(typeof requestAnimationFrame!=='function'){this.draw(true);return;}
+    this.frame=requestAnimationFrame(()=>{this.frame=null;if(!this.destroyed)this.draw(true);});
   }
   cancelDraw(){if(this.frame!==null){cancelAnimationFrame(this.frame);this.frame=null;}}
   applyPointer(){
@@ -120,19 +120,27 @@ export class MarketChart {
     this.destroyed=true;this.resize.disconnect();this.cancelDraw();
     for(const remove of this.listeners)remove();this.listeners=[];
     this.pendingPointer=null;this.drag=null;this.crosshair=null;this.tip.classList.remove('visible');
+    this.overlay?.remove();
+    this.overlay=null;this.overlayCtx=null;this.plot=null;this.hoveredBar=null;
   }
-  draw(){
+  draw(reusePlot=false){
     this.cancelDraw();
     if(this.destroyed||!this.market)return;
     this.applyPointer();
     const {width:w,height:h}=this.container.getBoundingClientRect();if(!w||!h)return;
-    const dpr=Math.min(window.devicePixelRatio||1,2),pixelWidth=Math.floor(w*dpr),pixelHeight=Math.floor(h*dpr);if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;this.ctx.setTransform(dpr,0,0,dpr,0,0);const c=this.ctx;c.clearRect(0,0,w,h);
+    const dpr=Math.min(window.devicePixelRatio||1,2),plot=this.plot;
+    if(reusePlot&&plot&&plot.w===w&&plot.h===h&&plot.dpr===dpr&&plot.offset===this.offset&&plot.count===this.count){
+      this.drawCrosshair();
+      return;
+    }
+    const pixelWidth=Math.floor(w*dpr),pixelHeight=Math.floor(h*dpr);if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;this.ctx.setTransform(dpr,0,0,dpr,0,0);const c=this.ctx;c.clearRect(0,0,w,h);
     const right=61,left=7,top=12,bottom=25,volumeH=h*.15,priceBottom=h-bottom-volumeH-10,pw=w-right-left,ph=priceBottom-top;
     const end=Math.max(1,this.bars.length-this.offset),start=Math.max(0,end-this.count),visible=this.bars.slice(start,end);
+    this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,visible};
     const p=this.palette;
     const labelFont=`12px ${p.font}`;
     c.font=labelFont;c.textBaseline='middle';
-    if(!visible.length){c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);return;}
+    if(!visible.length){c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);this.drawCrosshair();return;}
     const low=Math.min(...visible.map(b=>b.low)),high=Math.max(...visible.map(b=>b.high)),range=Math.max(this.priceScale,high-low),min=low-range*.09,max=high+range*.09;
     const y=p=>top+(max-p)/(max-min)*ph,x=i=>left+(i+.5)*pw/visible.length;
     c.strokeStyle=p.grid;c.lineWidth=.7;c.textAlign='left';
@@ -145,7 +153,45 @@ export class MarketChart {
     [['ema9',p.fast],['ema20',p.slow],['vwap',p.vwap]].forEach(([key,color])=>{if(!this.settings.indicators?.[key])return;c.strokeStyle=color;c.lineWidth=1.2;c.beginPath();let pen=false;this.series[key].slice(start,end).forEach((value,i)=>{if(value===null){pen=false;return;}if(key==='vwap'&&i&&visible[i].time.slice(0,10)!==visible[i-1].time.slice(0,10))pen=false;if(!pen){c.moveTo(x(i),y(value));pen=true;}else c.lineTo(x(i),y(value));});c.stroke();});
     const last=visible.at(-1);const yy=y(last.close);c.setLineDash([3,4]);c.strokeStyle=p.muted;c.globalAlpha=.5;c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.globalAlpha=1;c.setLineDash([]);c.fillStyle=last.close>last.open?p.positive:last.close<last.open?p.negative:p.text;c.fillRect(w-right,yy-10,right,20);c.fillStyle=p.ink;c.textAlign='center';c.font=`12px ${p.numbers}`;c.fillText((last.close/this.priceScale).toFixed(this.priceDecimals),w-right/2,yy);
     if(this.marker?.time){const mt=+new Date(this.marker.time),idx=visible.findIndex(b=>+new Date(b.time)>=mt);if(idx>=0){const xx=x(idx);c.strokeStyle=p.warning;c.setLineDash([4,3]);c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();c.setLineDash([]);c.fillStyle=p.warning;c.beginPath();c.arc(xx,y(visible[idx].close),5,0,Math.PI*2);c.stroke();const label=this.marker.label||this.options.t('event');c.font=labelFont;const tw=Math.min(pw-15,c.measureText(label).width+16),lx=Math.min(w-right-tw,Math.max(8,xx-tw/2));c.fillStyle=p.surface;c.fillRect(lx,top+5,tw,25);c.strokeStyle=p.warning;c.strokeRect(lx,top+5,tw,25);c.fillStyle=p.text;c.textAlign='center';c.fillText(label.slice(0,42),lx+tw/2,top+18);}}
-    if(this.crosshair&&!this.drag){const {x:cx,y:cy}=this.crosshair;if(cx>left&&cx<w-right&&cy<h-bottom){const idx=Math.max(0,Math.min(visible.length-1,Math.floor((cx-left)/pw*visible.length))),bar=visible[idx],xx=x(idx);c.strokeStyle=p.muted;c.lineWidth=.7;c.setLineDash([3,3]);c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.moveTo(left,cy);c.lineTo(w-right,cy);c.stroke();c.setLineDash([]);this.tip.textContent=`${this.options.date(bar.time)} · O ${(bar.open/this.priceScale).toFixed(this.priceDecimals)}  H ${(bar.high/this.priceScale).toFixed(this.priceDecimals)}  L ${(bar.low/this.priceScale).toFixed(this.priceDecimals)}  C ${(bar.close/this.priceScale).toFixed(this.priceDecimals)} · V ${bar.volume.toLocaleString()}`;this.tip.classList.add('visible');}}else this.tip.classList.remove('visible');
+    this.drawCrosshair(true);
     this.canvas.setAttribute('aria-label',`${this.market.symbol} ${this.options.t('chart')} ${this.timeframe}, ${visible.length} ${this.options.t('bars')}, ${this.options.t('lastPrice')} ${(last.close/this.priceScale).toFixed(this.priceDecimals)} ${this.market.currency||'USD'}. ${this.options.t('chartKeyboard')}`);
+  }
+  drawCrosshair(plotChanged=false){
+    const {w,h,dpr,left,right,top,bottom,pw,visible}=this.plot;
+    const withinPlot=this.crosshair&&this.crosshair.x>left&&this.crosshair.x<w-right&&this.crosshair.y<h-bottom;
+    if(!visible.length||this.drag||!withinPlot){
+      if(this.hoveredBar){
+        this.overlayCtx.resetTransform();
+        this.overlayCtx.clearRect(0,0,this.overlay.width,this.overlay.height);
+        this.tip.classList.remove('visible');
+        this.hoveredBar=null;
+      }
+      return;
+    }
+
+    // Hover needs only two strokes. Keep the price and volume bitmap in place.
+    if(!this.overlay){
+      this.overlay=this.canvas.ownerDocument.createElement('canvas');
+      this.overlay.setAttribute('aria-hidden','true');
+      this.overlay.style.pointerEvents='none';
+      this.overlayCtx=this.overlay.getContext('2d');
+      this.canvas.after(this.overlay);
+    }
+    const pixelWidth=this.canvas.width,pixelHeight=this.canvas.height;
+    if(this.overlay.width!==pixelWidth)this.overlay.width=pixelWidth;
+    if(this.overlay.height!==pixelHeight)this.overlay.height=pixelHeight;
+    const c=this.overlayCtx;
+    c.setTransform(dpr,0,0,dpr,0,0);
+    c.clearRect(0,0,w,h);
+    const {x:cx,y:cy}=this.crosshair;
+    const idx=Math.min(visible.length-1,Math.floor((cx-left)/pw*visible.length));
+    const bar=visible[idx],xx=left+(idx+.5)*pw/visible.length;
+    c.strokeStyle=this.palette.muted;c.lineWidth=.7;c.setLineDash([3,3]);c.beginPath();
+    c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.moveTo(left,cy);c.lineTo(w-right,cy);c.stroke();
+    if(plotChanged||bar!==this.hoveredBar){
+      this.tip.textContent=`${this.options.date(bar.time)} · O ${(bar.open/this.priceScale).toFixed(this.priceDecimals)}  H ${(bar.high/this.priceScale).toFixed(this.priceDecimals)}  L ${(bar.low/this.priceScale).toFixed(this.priceDecimals)}  C ${(bar.close/this.priceScale).toFixed(this.priceDecimals)} · V ${bar.volume.toLocaleString()}`;
+      this.tip.classList.add('visible');
+      this.hoveredBar=bar;
+    }
   }
 }

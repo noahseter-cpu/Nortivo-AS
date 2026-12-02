@@ -42,6 +42,52 @@ async function fixture(t,{limit=180}={}){
  return {legacy,env,fetcher,request,counts,upstream,hash,advance(ms){time+=ms;},clock:()=>time,get peakReads(){return peakReads;}};
 }
 
+test('terminal entry gives a signed-out visitor the old capability flags without a session lookup or provider reads',async t=>{
+ const f=await fixture(t),headers={cookie:''};
+ const plans=await f.request('product-plans',{headers});assert.equal(plans.statusCode,200);
+ const original=f.legacy.getSession.bind(f.legacy);let sessionReads=0;
+ f.legacy.getSession=async (...args)=>{sessionReads++;return original(...args);};
+ f.counts.clear();
+ const result=await f.request('product-entry',{headers});assert.equal(result.statusCode,200);
+ assert.deepEqual(JSON.parse(result.body),{capabilities:JSON.parse(plans.body).capabilities,sessionKind:null,product:null});
+ assert.equal(sessionReads,0);assert.equal(f.counts.size,0);assert.equal(f.upstream.length,0);
+ assert.equal((await f.request('product-entry',{headers:{...headers,origin:'https://other.test'}})).statusCode,403);
+ assert.equal((await f.request('product-entry',{headers,body:{}})).statusCode,404);
+});
+
+test('terminal entry verifies an existing guest cookie without reading account or integration records',async t=>{
+ const f=await fixture(t),id=crypto.randomUUID(),raw=crypto.randomBytes(32).toString('base64url'),hash=sha256(raw);
+ await f.legacy.createUser({id,kind:'guest',created_at:NOW,expires_at:NOW+86400000},createInitialState({now:NOW}));
+ await f.legacy.createSession({token_hash:hash,user_id:id,created_at:NOW,expires_at:NOW+3600000});
+ const headers={cookie:'nortivo_terminal='+raw};
+ const result=await f.request('product-entry',{headers});assert.equal(result.statusCode,200);
+ const data=JSON.parse(result.body);assert.equal(data.sessionKind,'guest');assert.equal(data.product,null);assert.equal(data.capabilities.admin,false);
+ assert.equal(f.counts.size,0);assert.equal(f.upstream.length,0);
+ await f.legacy.deleteSession(hash);
+ assert.equal(JSON.parse((await f.request('product-entry',{headers})).body).sessionKind,null);
+});
+
+test('signed-in terminal entry returns the same compact authorized snapshot as the product action',async t=>{
+ const f=await fixture(t),entry=await f.request('product-entry');assert.equal(entry.statusCode,200);
+ const data=JSON.parse(entry.body);assert.equal(data.sessionKind,'user');assert.equal(data.capabilities.admin,true);
+ assert.equal(f.counts.get('get:accounts:'+USER),1);assert.equal(f.upstream.length,0);
+ const product=await f.request('product');assert.equal(product.statusCode,200);
+ assert.deepEqual(data.product,JSON.parse(product.body));
+});
+
+test('guest session issuance overlaps independent readiness and replay reads after session creation',async t=>{
+ const f=await fixture(t),get=f.legacy.product.get.bind(f.legacy.product),getState=f.legacy.getState.bind(f.legacy),createSession=f.legacy.productCreateSession.bind(f.legacy);
+ let stateRead=false,sessionWritten=false,readinessRead=false;
+ f.legacy.productCreateSession=async(...args)=>{await createSession(...args);sessionWritten=true;};
+ f.legacy.product.get=async(...args)=>{
+  if(args[0]==='provider_health'){readinessRead=true;await new Promise(resolve=>setImmediate(resolve));assert.ok(stateRead);}
+  return get(...args);
+ };
+ f.legacy.getState=async(...args)=>{assert.ok(sessionWritten);stateRead=true;return getState(...args);};
+ const result=await f.request('guest',{headers:{cookie:''},body:{}});assert.equal(result.statusCode,200);
+ assert.ok(readinessRead);assert.ok(stateRead);assert.equal(JSON.parse(result.body).user.kind,'guest');
+});
+
 test('snapshot reads account/market/broker once and overlaps independent evidence reads',async t=>{
  const f=await fixture(t);const result=await f.request('product');assert.equal(result.statusCode,200);
  assert.equal(f.counts.get('get:accounts:'+USER),1);
