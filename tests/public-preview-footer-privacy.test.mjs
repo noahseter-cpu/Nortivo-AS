@@ -109,15 +109,15 @@ for (const surface of ['Invest', 'Homepage']) {
 }
 
 for (const lang of ['en', 'nb']) {
-  test(`Invest ${lang} exposes its complete unchanged static reference and optional full size control`, () => {
+  test(`Invest ${lang} exposes the current terminal screenshot and optional full size control`, () => {
     const html = investPage(lang, 'home', getPlanCatalog());
     const dialog = html.match(/<dialog class="iv-preview-dialog"[\s\S]*?<\/dialog>/)[0];
     assert.match(dialog, /data-zoomed="false"/);
     assert.match(dialog, /data-preview-zoom aria-pressed="false" aria-controls="iv-preview-image"/);
     assert.match(dialog, /id="iv-preview-image" tabindex="0" role="region"/);
     assert.match(dialog, /src="\/assets\/invest\/terminal-reference.jpg"/);
-    assert.match(dialog, /width="1920" height="1061"/);
-    assert.ok(dialog.includes(lang === 'en' ? 'Static preview with fictional sample data.' : 'Statisk forhåndsvisning med fiktive eksempeldata.'));
+    assert.match(dialog, /width="1526" height="894"/);
+    assert.ok(dialog.includes(lang === 'en' ? 'fictional market data.' : 'fiktive markedsdata.'));
   });
   test(`KORVNT ${lang} separates collection information from technical qualifications`, () => {
     const html = securityPage(lang);

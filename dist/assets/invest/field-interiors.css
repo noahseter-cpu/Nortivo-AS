@@ -1,36 +1,45 @@
-/* The editorial Invest pages share the Nortivo palette and Andra’s ruled layout. */
+/* Invest uses the market edition's type, dark surfaces and section rules. */
 .iv-site.iv-field {
-  --canvas: #090b10;
-  --surface: #101219;
-  --ink: #f1f0ec;
-  --dim: #bec0ca;
-  --line: #565965;
-  --quiet-line: #32343e;
+  --canvas: #08090b;
+  --surface: #101113;
+  --ink: #f0efec;
+  --dim: #acafb9;
+  --dark: #08090b;
+  --line: #55575e;
+  --quiet-line: #28292d;
+  --font-sans: var(--market-body-font, "Inter", sans-serif);
+  --iv-display: var(--market-display-font, "Schibsted Grotesk", sans-serif);
   --field-accent: #c3b9ff;
   --field-accent-hover: #ded8ff;
-  --field-input: #12141c;
-  --gutter: clamp(18px, 3.4vw, 52px);
+  --field-input: #121315;
+  --gutter: clamp(16px, 4vw, 56px);
   accent-color: var(--field-accent);
-  scrollbar-color: #696778 var(--canvas);
 }
 
-.iv-field .iv-wrap { max-width: 1320px; }
+.iv-field .iv-wrap { width: min(calc(100% - 2 * var(--gutter)), 1440px); }
+.iv-field :where(h1, h2, h3) { font-family: var(--iv-display); }
 .iv-field :focus-visible { outline-color: var(--field-accent); }
 .iv-field ::selection { background: var(--field-accent); color: var(--canvas); }
 .iv-field :where(input, textarea) { caret-color: var(--field-accent); }
 .iv-field #main [id] { scroll-margin-top: 92px; }
 
 .iv-field .iv-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   background: var(--canvas);
   border-color: var(--quiet-line);
 }
 
-.iv-field .iv-header-inner { gap: clamp(8px, 1.3vw, 22px); min-height: 68px; }
+.iv-field .iv-header-inner { gap: clamp(8px, 1.3vw, 22px); min-height: 64px; }
 .iv-field .iv-nav, .iv-field .iv-tools { column-gap: clamp(8px, 1.1vw, 18px); }
 .iv-field .iv-nav a { color: var(--dim); font-size: .82rem; font-weight: 400; white-space: nowrap; }
 .iv-field .iv-nav a:hover, .iv-field .iv-nav a[aria-current] { color: var(--ink); }
 .iv-field .iv-nav a[aria-current] { text-decoration-thickness: 1px; text-decoration-color: var(--field-accent); }
-.iv-field .iv-brand span { border-color: var(--quiet-line); color: var(--dim); }
+.iv-field .iv-brand { gap: 7px; }
+.iv-field .iv-brand img { width: 32px; }
+.iv-field .iv-brand b { font-size: .95rem; font-weight: 650; letter-spacing: .13em; }
+.iv-field .iv-brand span { border-color: var(--quiet-line); color: var(--dim); font-size: .76rem; margin-left: 5px; padding-inline-start: 10px; }
 .iv-field .iv-lang a { display: inline-flex; align-items: center; min-height: 44px; }
 .iv-field .iv-header-action, .iv-field .iv-account { padding-inline: 10px; }
 .iv-field .iv-header-action { background: transparent; border-color: var(--line); color: var(--ink); }
@@ -40,28 +49,61 @@
 .iv-field .iv-menu-button { min-width: 44px; }
 .iv-field .iv-mobile-nav > a { min-height: 44px; }
 .iv-field .iv-mobile-nav > a[aria-current] { color: var(--field-accent); }
+.iv-field .iv-mobile-nav { max-height: calc(100dvh - 64px); overflow: auto; }
 
-.iv-field .iv-primary {
-  background: var(--field-accent);
-  border-color: var(--field-accent);
+.iv-field .iv-primary,
+.iv-field.iv-home .iv-research-actions .iv-primary {
+  background: var(--ink);
+  border-color: var(--ink);
   color: var(--canvas);
 }
-.iv-field .iv-primary:hover { background: var(--field-accent-hover); border-color: var(--field-accent-hover); }
+.iv-field .iv-primary:hover,
+.iv-field.iv-home .iv-research-actions .iv-primary:hover { background: #fff; border-color: #fff; }
 .iv-field .iv-secondary { border-color: var(--line); }
 .iv-field .iv-secondary:hover { border-color: var(--field-accent); }
-.iv-field .iv-link { color: var(--field-accent); }
+.iv-field .iv-link { color: var(--ink); }
+.iv-field .iv-link:hover { color: var(--field-accent-hover); }
 
-.iv-field .iv-research-opening,
+.iv-field .iv-research-opening {
+  background: linear-gradient(180deg, #08090b32, var(--canvas) 66%),
+    url('/market-edition/assets/space.webp') center top / cover no-repeat;
+  border-color: var(--quiet-line);
+}
 .iv-field.iv-workspace-page .iv-spec-head {
-  background: linear-gradient(90deg, var(--canvas) 10%, rgb(9 11 16 / 71%) 76%),
-    url('/assets/field/space-cloud.webp') center 45% / cover no-repeat;
+  background: var(--canvas);
   border-color: var(--quiet-line);
 }
 
+.iv-field.iv-home .iv-research-mast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: clamp(370px, 41vw, 520px);
+  padding-block: clamp(42px, 7vw, 94px);
+  text-align: center;
+}
+.iv-field.iv-home .iv-research-intro { min-width: 0; }
+.iv-field.iv-home .iv-research-intro h1 { max-width: 18ch; margin-inline: auto; font-size: clamp(2.9rem, 6vw, 5.5rem); }
+.iv-field.iv-home .iv-research-intro p { max-width: 50ch; margin-inline: auto; }
+.iv-field .iv-research-actions { justify-content: center; }
+.iv-field.iv-home .iv-research-index {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 24px;
+  padding-block: 28px;
+  border-top: 1px solid var(--quiet-line);
+}
+.iv-field.iv-home .iv-research-index h2 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.8rem); }
+.iv-field.iv-home .iv-research-index ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
 .iv-field .iv-research-index a { text-decoration-color: var(--field-accent); }
-.iv-field .iv-research-index-report { color: var(--field-accent); }
+.iv-field .iv-research-index-report { grid-row: 1; grid-column: 2; border-top: 0; color: var(--dim); text-decoration-thickness: 1px; }
 .iv-field .iv-research-page-intro > .iv-link { margin-top: 12px; }
-.iv-field .iv-research-opening .iv-entry-options { background: transparent; }
+.iv-field.iv-home .iv-research-opening .iv-entry-options { margin-top: 0; background: transparent; border-color: var(--quiet-line); }
+.iv-field.iv-home .iv-entry-options a + a { border-color: var(--quiet-line); }
+.iv-field.iv-home .iv-platform-intro { margin-bottom: 24px; }
+.iv-field.iv-home :is(.iv-capture-bar, .iv-preview-image, .iv-plan-grid, .iv-plan+.iv-plan) { border-color: var(--quiet-line); }
+.iv-field.iv-home .iv-capture-bar .iv-enlarge { flex: none; }
 
 .iv-field.iv-home .iv-offering {
   --dim: #bec0ca;
@@ -150,20 +192,34 @@
 
 /* The pricing and portfolio roots load this skin independently of Terminal Pro. */
 :is(.p-field-pricing, .p-field-account) {
-  --app-bg: #090b10;
-  --app-surface: #12141c;
-  --app-border: #343642;
-  --app-border-strong: #737584;
-  --app-control-border: #595b69;
-  --app-selected: #232032;
-  --app-ivory: #c3b9ff;
-  --app-on-ivory: #090b10;
-  --app-focus: #ded8ff;
+  --app-bg: #08090b;
+  --app-surface: #101113;
+  --app-raised: #151618;
+  --app-hover: #1b1d21;
+  --app-border: #28292d;
+  --app-border-strong: #696b74;
+  --app-control-border: #53555e;
+  --app-selected: #23212c;
+  --app-text: #f0efec;
+  --app-muted: #acafb9;
+  --app-ivory: #f0efec;
+  --app-on-ivory: #08090b;
+  --app-focus: #c3b9ff;
+  --app-font: var(--market-body-font, "Inter", sans-serif);
+  --app-control-radius: 2px;
+  --app-panel-radius: 0;
   background: var(--app-bg);
 }
+:is(.p-field-pricing, .p-field-account) :is(h1, h2) { font-family: var(--market-display-font, "Schibsted Grotesk", sans-serif); }
+:is(.p-field-pricing, .p-field-account) .p-header { min-height: 64px; }
+:is(.p-field-pricing, .p-field-account) .p-brand { font-size: .95rem; font-weight: 650; letter-spacing: .13em; }
+:is(.p-field-pricing, .p-field-account) .p-nav a[aria-current=page] { background: transparent; border-bottom-color: var(--app-focus); }
+.p-field-account .p-auth { background: transparent; }
+.p-field-account .p-auth-tabs button[aria-pressed=true] { border-bottom-color: var(--app-focus); }
 .p-field-pricing .p-price-page .p-shell { max-width: 1210px; padding-top: clamp(26px, 5vw, 72px); }
 .p-field-pricing .p-price-heading h1 { font-size: clamp(2.5rem, 5.2vw, 4.7rem); line-height: 1.03; }
 .p-field-pricing .p-price-heading p { font-size: 1rem; }
+.p-field-pricing .p-billing-toggle button[aria-pressed=true] { background: transparent; border-bottom-color: var(--app-focus); }
 .p-field-pricing .p-plan-grid { gap: 0; border-block: 1px solid var(--app-border); }
 .p-field-pricing .p-plan { background: transparent; border: 0; padding: 28px clamp(18px, 4vw, 54px) 28px 0; }
 .p-field-pricing .p-plan + .p-plan { padding-inline: clamp(18px, 4vw, 54px) 0; border-inline-start: 1px solid var(--app-border); }
@@ -197,7 +253,10 @@
   .iv-field .iv-footer-main nav { margin-top: 24px; }
   .iv-field .iv-support-conversation { margin-top: 26px; }
   .iv-field .iv-footer-main nav a { font-size: .83rem; }
-  .iv-field .iv-research-opening { background-position: 65% center; }
+  .iv-field .iv-research-opening { background-position: 65% top; }
+  .iv-field.iv-home .iv-research-index { display: block; }
+  .iv-field.iv-home .iv-research-index ul { display: block; margin-top: 14px; }
+  .iv-field .iv-research-index-report { border-top: 1px solid var(--quiet-line); }
   .p-field-pricing .p-price-faq { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 440px) {

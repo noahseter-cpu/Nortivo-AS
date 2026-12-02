@@ -390,7 +390,7 @@ html[data-input="keyboard"] .v2-action-face, html[data-input="keyboard"] .v2-act
 .nt-platform-dialog-media { display: flex; align-items: center; justify-content: center; overflow: hidden; max-height: calc(92dvh - 230px); overscroll-behavior: contain; background: #08090b; }
 .nt-platform-dialog-media img { display: block; width: auto; max-width: 100%; max-height: calc(92dvh - 230px); height: auto; object-fit: contain; }
 .nt-platform-dialog[data-zoomed="true"] .nt-platform-dialog-media { display: block; height: calc(92dvh - 230px); overflow: auto; }
-.nt-platform-dialog[data-zoomed="true"] .nt-platform-dialog-media img { width: 1920px; max-width: none; max-height: none; }
+.nt-platform-dialog[data-zoomed="true"] .nt-platform-dialog-media img { width: auto; max-width: none; max-height: none; }
 @media(max-width:1100px) { .nt-header .desktop-nav { gap: 12px; } .nt-header .nav-shell { gap: 24px; } .nt-platform-heading { gap: 35px; } }
 @media(max-width:900px) { .nt-platform-heading { grid-template-columns: minmax(0,1fr); gap: 24px; } .nt-platform-features { gap: 24px; } }
 @media(max-width:600px) { .nt-platform-showcase { padding-block: 60px; } .nt-platform-actions { align-items: start; gap: 14px 22px; } .nt-platform-actions .nt-platform-mode { width: 100%; } .nt-platform-features { grid-template-columns: minmax(0,1fr); gap: 25px; } .nt-platform-dialog { padding: 18px; } .nt-platform-dialog-head { align-items: start; gap: 15px; } .nt-platform-dialog-head h2 { font-size: 1rem; } }

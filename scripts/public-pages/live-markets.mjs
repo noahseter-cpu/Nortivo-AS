@@ -70,11 +70,12 @@ export function liveMarketsPage(lang) {
   return `<!doctype html>
 <html lang="${lang}"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#090b10"><meta name="description" content="${html(desc)}">
+  <meta name="theme-color" content="#08090b"><meta name="description" content="${html(desc)}">
   <title>${title} — Nortivo Invest</title><link rel="icon" href="/assets/brand/nortivo-approved.png">
   <link rel="canonical" href="https://invest.nortivo.no${route}">
   <link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/live-markets/">
   <link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/live-markets/">
+  <link rel="stylesheet" href="/assets/market-edition-type.css">
   <link rel="stylesheet" href="/assets/invest/live-markets.css">
   <script type="module" src="/assets/invest/live-markets.js"></script>
 </head><body class="lm-site">
@@ -139,6 +140,6 @@ export function liveMarketsPage(lang) {
       <div>${tvLink(t('TradingView market coverage','Markedsdekning fra TradingView'), 'https://www.tradingview.com/widget-docs/available-markets/')} ${tvLink(t('TradingView privacy policy','TradingViews personvernpolicy'),'https://www.tradingview.com/privacy-policy/')} <a href="https://nortivo.no${base}privacy/">${t('Nortivo privacy','Nortivos personvern')}</a></div></section>
     </div>
   </main>
-  <footer class="lm-footer"><div class="lm-wrap lm-footer-inner">${brand}<nav aria-label="${t('Footer navigation','Bunnmeny')}"><a href="https://nortivo.no${base}">Nortivo</a><a href="${base}research/">${t('Research','Analyse')}</a><a href="${base}support/">${t('Support','Kundestøtte')}</a></nav><small>© 2026 Nortivo</small></div></footer>
+  <footer class="lm-footer"><div class="lm-wrap lm-footer-inner">${brand}<nav aria-label="${t('Footer navigation','Bunnmeny')}"><a href="https://nortivo.no/markets/">${t('Market directory','Markedsoversikt')}</a><a href="${base}research/">${t('Research','Analyse')}</a><a href="${base}support/">${t('Support','Kundestøtte')}</a></nav><small>© 2026 Nortivo</small></div></footer>
 </body></html>`;
 }

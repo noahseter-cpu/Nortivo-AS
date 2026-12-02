@@ -43,8 +43,9 @@ function initializeQuickFind() {
   const status = dialog.querySelector('[data-quick-status]');
   const route = dialog.dataset.researchRoute;
   const report = document.querySelector('.iv-footer a[href*="/report-2026/"]');
+  const liveMarkets = document.querySelector('a[data-live-markets-link]');
   const sectionLinks = [
-    [t('Live Markets', 'Live-markeder'), `/${language}/live-markets/`, 'prices quotes indices crypto kurser indekser krypto'],
+    [t('Live Markets', 'Live-markeder'), liveMarkets?.href, 'prices quotes indices crypto kurser indekser krypto'],
     [t('Companies', 'Selskaper'), route + '#companies', 'stocks equities issuer selskap aksjer'],
     [t('Currency reference rates', 'Valutakurser'), route + '#markets', 'currencies forex fx nok usd eur ecb valuta'],
     [t('Economic calendar', 'Økonomisk kalender'), route + '#calendar', 'bls employment inflation releases jobb inflasjon'],

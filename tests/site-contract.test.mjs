@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { marketEditionPath } from '../netlify/routing/market-edition.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -207,7 +208,11 @@ test('local navigation links and same-page/cross-page fragments resolve', () => 
     const url = new URL(href, 'https://nortivo.no' + relative);
     if (url.origin !== 'https://nortivo.no') continue;
     const normalized = url.pathname.replace(/^\/(nb|en)(?=\/)/, '');
-    const target = normalized.endsWith('/') ? normalized.slice(1) + 'index.html' : normalized.slice(1);
+    let target = normalized.endsWith('/') ? normalized.slice(1) + 'index.html' : normalized.slice(1);
+    if (!existsSync(path.join(dist, target))) {
+      const edition = marketEditionPath(normalized);
+      if (edition) target = edition.endsWith('/') ? edition.slice(1) + 'index.html' : edition.slice(1);
+    }
     assert.ok(existsSync(path.join(dist, target)), `${file}: missing route ${href}`);
     if (url.hash) assert.ok(ids(read(target)).includes(decodeURIComponent(url.hash.slice(1))), `${file}: missing anchor ${href}`);
   }

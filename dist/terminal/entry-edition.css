@@ -1,0 +1,317 @@
+/* Terminal entry shares the market site's type and rules. */
+.terminal-edition {
+  --entry-ink: #090a0e;
+  --entry-surface: #111219;
+  --entry-text: #f1f0f5;
+  --entry-muted: #b8b7c5;
+  --entry-rule: #34333e;
+  --entry-focus: #d9ceff;
+  --entry-max: 1320px;
+  --entry-gutter: clamp(18px, 4vw, 56px);
+}
+
+.terminal-edition :is(.pt-entry-shell, .pt-terminal-auth, .p-auth, .product-app:has(> .p-header)) {
+  --app-bg: var(--entry-ink);
+  --app-surface: var(--entry-surface);
+  --app-text: var(--entry-text);
+  --app-muted: var(--entry-muted);
+  --app-border: var(--entry-rule);
+  --app-ivory: var(--entry-focus);
+  --app-focus: var(--entry-focus);
+  --app-on-ivory: #151222;
+  --app-font: var(--market-body-font, Inter, sans-serif);
+  --terminal-action-bg: var(--entry-focus);
+  --terminal-action-text: var(--app-on-ivory);
+  --terminal-action-border: var(--entry-focus);
+  font-family: var(--app-font);
+}
+
+.terminal-edition .boot {
+  color: var(--entry-text);
+  background: var(--entry-ink);
+  font-family: var(--market-body-font, Inter, sans-serif);
+}
+
+.terminal-edition .boot .brand {
+  font-family: var(--market-display-font, 'Schibsted Grotesk', sans-serif);
+}
+
+.terminal-edition .product-app > .p-header {
+  min-height: 65px;
+  border-color: var(--entry-rule);
+  padding-inline: max(var(--entry-gutter), calc((100vw - var(--entry-max)) / 2));
+}
+
+.terminal-edition .product-app > .p-shell {
+  width: min(var(--entry-max), calc(100% - 2 * var(--entry-gutter)));
+  padding-inline: 0;
+}
+
+.terminal-edition .p-header .p-brand {
+  font: 730 20px/1 var(--market-display-font, 'Schibsted Grotesk', sans-serif);
+  letter-spacing: -.025em;
+}
+
+.terminal-edition .pt-entry-shell {
+  background: linear-gradient(180deg, #090a0e4d 0%, var(--entry-ink) 680px),
+    linear-gradient(90deg, var(--entry-ink) 8%, #090a0ee0 55%, #090a0e95),
+    url('/market-edition/assets/space-cloud.webp') center top / min(1800px, 100%) auto no-repeat,
+    var(--entry-ink);
+}
+
+.terminal-edition .pt-entry-shell .appbar {
+  min-height: 65px;
+  padding: 8px max(var(--entry-gutter), calc((100vw - var(--entry-max)) / 2));
+  border-bottom: 1px solid var(--entry-rule);
+  background: var(--entry-ink);
+  gap: 14px;
+}
+
+.terminal-edition .pt-entry-mast {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.terminal-edition .pt-entry-mast .brand {
+  gap: 6px;
+  font: 730 20px/1 var(--market-display-font, 'Schibsted Grotesk', sans-serif);
+  letter-spacing: -.025em;
+  color: var(--entry-text);
+}
+
+.terminal-edition .pt-entry-mast .brand-mark.nortivo-symbol {
+  width: 34px;
+  height: 34px;
+}
+
+.terminal-edition .pt-entry-product {
+  border-color: var(--entry-rule);
+  padding-inline-start: 15px;
+  white-space: nowrap;
+  color: var(--entry-muted);
+}
+
+.terminal-edition .pt-entry-nav {
+  justify-content: end;
+  gap: 7px 20px;
+}
+
+.terminal-edition .pt-entry-nav > a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin: 0;
+  padding: 6px 0;
+  color: var(--entry-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.terminal-edition .pt-entry-nav .p-language {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.terminal-edition .pt-entry {
+  width: min(var(--entry-max), calc(100% - 2 * var(--entry-gutter)));
+  max-width: none;
+  padding: clamp(36px, 8vh, 90px) 0 36px;
+}
+
+.terminal-edition .pt-entry-panel {
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, .72fr);
+  gap: clamp(32px, 7vw, 108px);
+  align-items: center;
+  padding: clamp(22px, 5vw, 66px) 0 clamp(38px, 6vw, 80px);
+  border: 0;
+  border-bottom: 1px solid var(--entry-rule);
+  border-radius: 0;
+  background: transparent;
+}
+
+.terminal-edition .pt-entry-main {
+  padding: 0;
+}
+
+.terminal-edition .pt-entry h1 {
+  max-width: 16ch;
+  font: 735 clamp(36px, 6vw, 82px)/1.04 var(--market-display-font, 'Schibsted Grotesk', sans-serif);
+  letter-spacing: -.038em;
+  margin: 0 0 20px;
+  overflow-wrap: anywhere;
+}
+
+.terminal-edition .pt-entry .pt-entry-lead {
+  max-width: 46ch;
+  font-size: 16px;
+  color: var(--entry-muted);
+}
+
+.terminal-edition .pt-entry-actions {
+  margin-top: 24px;
+}
+
+.terminal-edition .pt-entry-shell button,
+.terminal-edition .pt-terminal-auth button {
+  min-height: 44px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.terminal-edition .pt-entry-shell button.primary,
+.terminal-edition .pt-terminal-auth .p-primary {
+  border-color: var(--entry-focus);
+  background: var(--entry-focus);
+  color: var(--app-on-ivory);
+}
+
+.terminal-edition .pt-entry-shell :focus-visible,
+.terminal-edition .pt-terminal-auth :focus-visible {
+  outline-color: var(--entry-focus);
+}
+
+.terminal-edition .pt-entry-next {
+  padding: 4px 0 0;
+  border: 0;
+  min-width: 0;
+}
+
+.terminal-edition .pt-entry-next h2,
+.terminal-edition .pt-entry-demo h2 {
+  font: 680 22px/1.2 var(--market-display-font, 'Schibsted Grotesk', sans-serif);
+  letter-spacing: -.018em;
+}
+
+.terminal-edition .pt-entry-next h2 {
+  margin-bottom: 14px;
+}
+
+.terminal-edition .pt-entry-info {
+  margin: 0;
+  font-size: 13px;
+}
+
+.terminal-edition .pt-entry-info > div {
+  padding: 11px 0;
+  border-top: 1px solid var(--entry-rule);
+}
+
+.terminal-edition .pt-entry-info dt {
+  font-weight: 640;
+}
+
+.terminal-edition .pt-entry-info dd {
+  margin: 3px 0 0;
+  color: var(--entry-muted);
+}
+
+.terminal-edition .pt-entry-demo {
+  padding: 23px 0;
+}
+
+.terminal-edition .pt-entry-demo p {
+  font-size: 14px;
+  color: var(--entry-muted);
+}
+
+.terminal-edition .pt-entry-footer {
+  padding: 16px 0 0;
+  gap: 4px 24px;
+}
+
+.terminal-edition .pt-entry-footer a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin: 0;
+  color: var(--entry-muted);
+}
+
+.terminal-edition .pt-terminal-auth.p-dialog,
+.terminal-edition .p-auth.p-panel {
+  border: 1px solid var(--entry-rule);
+  border-radius: 3px;
+  background: var(--entry-surface);
+  color: var(--entry-text);
+}
+
+.terminal-edition .pt-terminal-auth .p-panel-head {
+  border-color: var(--entry-rule);
+  background: var(--entry-surface);
+}
+
+.terminal-edition :is(.pt-terminal-auth, .p-auth) :is(h1, h2) {
+  font: 700 27px/1.15 var(--market-display-font, 'Schibsted Grotesk', sans-serif);
+  letter-spacing: -.025em;
+}
+
+.terminal-edition .pt-terminal-auth .p-auth-tabs {
+  gap: 0;
+  margin-block: 18px;
+  border-bottom: 1px solid var(--entry-rule);
+}
+
+.terminal-edition .pt-terminal-auth .p-auth-tabs button {
+  padding-inline: 5px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--entry-muted);
+}
+
+.terminal-edition .pt-terminal-auth .p-auth-tabs button[aria-pressed='true'] {
+  border-bottom-color: var(--entry-focus);
+  color: var(--entry-text);
+}
+
+.terminal-edition .pt-terminal-auth .p-form input {
+  border-radius: 3px;
+}
+
+.terminal-edition .pt-terminal-auth .p-password input {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.terminal-edition .pt-terminal-auth .p-password button {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .terminal-edition .pt-entry-shell button:hover:not(:disabled),
+  .terminal-edition .pt-terminal-auth button:hover:not(:disabled) {
+    border-color: var(--entry-focus);
+  }
+
+  .terminal-edition .pt-entry-shell :is(.pt-entry-nav, .pt-entry-footer) > a:hover {
+    color: var(--entry-text);
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+}
+
+@media (max-width: 760px) {
+  .terminal-edition .pt-entry-nav > .pt-entry-plans { display: none; }
+  .terminal-edition .pt-entry-panel { grid-template-columns: minmax(0, 1fr); }
+  .terminal-edition .pt-entry-next { padding: 0; }
+  .terminal-edition .pt-entry-shell .appbar { min-height: 58px; }
+}
+
+@media (max-width: 510px) {
+  .terminal-edition .pt-entry-product { display: none; }
+  .terminal-edition .pt-entry-mast { gap: 6px; }
+  .terminal-edition .pt-entry-mast .brand { font-size: 18px; }
+  .terminal-edition .pt-entry-nav { gap: 6px 12px; }
+  .terminal-edition .pt-entry-demo { display: grid; gap: 12px; justify-items: start; }
+  .terminal-edition .pt-terminal-auth .p-panel-body { padding: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-edition .pt-entry-shell button,
+  .terminal-edition .pt-terminal-auth,
+  .terminal-edition .pt-terminal-auth button { transition: none; }
+}

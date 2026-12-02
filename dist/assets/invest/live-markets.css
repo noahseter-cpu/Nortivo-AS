@@ -1,29 +1,16 @@
-@font-face {
-  font-family: Markets Manrope;
-  src: url("/assets/fonts/manrope-regular.ttf") format("truetype");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: Markets Manrope;
-  src: url("/assets/fonts/manrope-bold.ttf") format("truetype");
-  font-weight: 700;
-  font-display: swap;
-}
-
 .lm-site {
-  --lm-bg: #090b10;
-  --lm-surface: #101118;
-  --lm-heading: #f0eeed;
-  --lm-text: #d7d6dd;
-  --lm-muted: #a7a5b5;
+  --lm-bg: #08090b;
+  --lm-surface: #101113;
+  --lm-heading: #f0efec;
+  --lm-text: #d9d9dd;
+  --lm-muted: #acafb9;
   --lm-accent: #c3b9ff;
-  --lm-line: #30303c;
+  --lm-line: #28292d;
   color-scheme: dark;
   margin: 0;
   background: var(--lm-bg);
   color: var(--lm-text);
-  font: 400 1rem/1.55 Markets Manrope, system-ui, sans-serif;
+  font: 400 1rem/1.55 var(--market-body-font, "Inter", sans-serif);
 }
 .lm-site *, .lm-site *::before, .lm-site *::after { box-sizing: border-box; }
 .lm-site [hidden] { display: none !important; }
@@ -34,10 +21,10 @@
 .lm-wrap { width: min(1300px, calc(100% - 80px)); margin-inline: auto; }
 .lm-skip { position: fixed; top: 8px; left: 8px; z-index: 3; padding: 12px; background: var(--lm-surface); transform: translateY(-150%); }
 .lm-skip:focus { transform: translateY(0); }
-.lm-header { position: sticky; top: 0; z-index: 2; background: #090b10; border-block-end: 1px solid var(--lm-line); }
-.lm-header-inner, .lm-footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 65px; }
+.lm-header { position: sticky; top: 0; z-index: 2; background: var(--lm-bg); border-block-end: 1px solid var(--lm-line); }
+.lm-header-inner, .lm-footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 64px; }
 .lm-site .lm-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--lm-heading); text-decoration: none; }
-.lm-brand strong { font-size: 1.04rem; letter-spacing: .095em; }
+.lm-brand strong { font-size: .95rem; font-weight: 650; letter-spacing: .13em; }
 .lm-brand span { padding-inline-start: 9px; color: var(--lm-muted); border-inline-start: 1px solid var(--lm-line); font-size: .8rem; }
 .lm-primary, .lm-language, .lm-footer nav { display: flex; align-items: center; gap: clamp(10px, 2.8vw, 42px); }
 .lm-site :is(.lm-primary,.lm-language,.lm-footer nav) a {
@@ -56,14 +43,13 @@
 }
 .lm-language { gap: 4px; }
 .lm-language a { justify-content: center; width: 35px; }
-.lm-tape { border-block-end: 1px solid var(--lm-line); background: #0b0d13; }
+.lm-tape { border-block-end: 1px solid var(--lm-line); background: var(--lm-surface); }
 .lm-tape .lm-widget-source { justify-content: end; padding-inline: max(16px, calc((100% - 1300px)/2)); }
 .lm-hero {
   position: relative;
   border-block-end: 1px solid var(--lm-line);
-  background: linear-gradient(90deg, #090b10 1%, #0c0e167d 61%, #1410245c),
-    url("/assets/field/space-stars-far.webp") 58% 40% / 980px,
-    url("/assets/field/space-cloud.webp") center 40% / cover;
+  background: linear-gradient(90deg, #08090bed 4%, #08090b6b 66%, #08090b4d),
+    url("/market-edition/assets/space.webp") center 40% / cover;
 }
 .lm-hero-inner {
   display: flex;
@@ -72,7 +58,7 @@
   gap: 26px 52px;
   padding-block: clamp(42px, 6vw, 76px) 38px;
 }
-.lm-site h1, .lm-site h2 { color: var(--lm-heading); line-height: 1.05; letter-spacing: -.045em; }
+.lm-site h1, .lm-site h2 { color: var(--lm-heading); font-family: var(--market-display-font, "Schibsted Grotesk", sans-serif); line-height: 1.05; letter-spacing: -.04em; }
 .lm-site h1 { margin-block-end: 13px; font-size: clamp(3.2rem, 7vw, 6rem); }
 .lm-hero-inner > div p { max-width: 45ch; color: var(--lm-text); font-size: clamp(1rem, 1.5vw, 1.16rem); }
 .lm-data-source { flex: 0 1 27ch; color: var(--lm-muted); text-align: right; font-size: .85rem; }
@@ -168,7 +154,7 @@
 .lm-rates p { color: var(--lm-muted); font-size: .85rem; }
 .lm-rates dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-block-start: 8px; }
 .lm-rates dd { color: var(--lm-heading); font: 700 clamp(.95rem,2vw,1.3rem)/1.5 ui-monospace,monospace; }
-.lm-rates :is(dt,time) { display: block; color: var(--lm-muted); font: 400 .8rem/1.5 Markets Manrope, sans-serif; }
+.lm-rates :is(dt,time) { display: block; color: var(--lm-muted); font-size: .8rem; }
 .lm-sources { padding-block: 28px 38px; }
 .lm-sources p { max-width: 75ch; margin-block: 10px; color: var(--lm-muted); font-size: .91rem; }
 .lm-sources > div { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .85rem; }

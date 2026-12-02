@@ -1,5 +1,5 @@
 /* Shared product primitives with the owner's green-charcoal trading workspace. */
-.product-app{min-width:320px;background:var(--app-bg);color:var(--app-text);font:14px/1.5 var(--app-font);overflow-wrap:break-word}
+.product-app{min-width:0;background:var(--app-bg);color:var(--app-text);font:14px/1.5 var(--app-font);overflow-wrap:break-word}
 .product-app *{box-sizing:border-box}
 .product-app button,.product-app .p-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid var(--app-control-border);border-radius:var(--app-control-radius);background:var(--app-surface);color:var(--app-text);font:700 13px/1.4 var(--app-font);text-decoration:none;cursor:pointer;transition:background-color var(--app-feedback) ease,border-color var(--app-feedback) ease,color var(--app-feedback) ease}
 .product-app button:disabled{cursor:not-allowed;opacity:.55}

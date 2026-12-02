@@ -83,7 +83,9 @@ test('home and support share complete localized desktop and mobile navigation', 
   for(const lang of ['nb','en']){
     const expected=[
       `https://invest.nortivo.no/${lang}/`,
-      ...['research','systems','education'].map(id=>`/${lang}/#${id}`),
+      '/research-map/',
+      `/${lang}/services/#bot`,
+      `/${lang}/services/#guide`,
       `/${lang}/security/`,
       `/${lang}/about/`,
       `/${lang}/report-2026/`,

@@ -1,15 +1,17 @@
-/* Public reading and task surfaces use the same colors as the Nortivo field. */
+@import url('/assets/market-edition-type.css');
+
+/* Shared typography and rules for pages linked from the market edition. */
 body.nt-site.public-interior {
-  --ink: #08090d;
-  --paper: #eeedf3;
-  --surface: #101118;
-  --surface-raised: #191a24;
-  --muted: #b4b4c3;
-  --line: #32333e;
-  --blue: #cec3ff;
-  --page-accent: #cec3ff;
-  --page-rule-strong: #58596c;
-  --page-display: Manrope, system-ui, sans-serif;
+  --ink: #08090b;
+  --paper: #f0efec;
+  --surface: #111217;
+  --surface-raised: #191b21;
+  --muted: #b0b1bb;
+  --line: #303239;
+  --blue: #c3b9ff;
+  --page-accent: #c3b9ff;
+  --page-rule-strong: #565963;
+  --page-display: var(--market-display-font);
   --page-h1: clamp(2.5rem, 5.5vw, 5rem);
   --page-padding: clamp(44px, 7.4vw, 104px);
   --page-gutter: clamp(16px, 4.2vw, 62px);
@@ -46,6 +48,8 @@ body.nt-site.public-interior {
   --about-paper-line: var(--line);
   background: var(--ink);
   color: var(--paper);
+  font-family: var(--market-body-font);
+  color-scheme: dark;
 }
 
 .public-interior.nt-site :is(.nt-header,.site-footer) {
@@ -57,8 +61,18 @@ body.nt-site.public-interior {
   color: var(--paper);
   text-transform: none;
   font-size: .82rem;
-  font-weight: 550;
+  font-family: var(--market-body-font);
+  font-weight: 500;
 }
+.public-interior.nt-site .nt-header .nav-shell { min-height: 68px; }
+.public-interior.nt-site .nt-header .brand {
+  gap: 9px;
+  font: 700 .92rem/1 var(--page-display);
+  letter-spacing: .14em;
+}
+.public-interior.nt-site .nt-header .brand .company-symbol { width: 32px; height: 32px; }
+.public-interior.nt-site :is(main h2, main h3) { font-family: var(--page-display); }
+.public-interior.nt-site :is(input, select, textarea, button) { font-family: var(--market-body-font); }
 .public-interior.nt-site .nt-header .desktop-nav a[aria-current="page"] { color: var(--page-accent); }
 .public-interior.nt-site .nt-header .desktop-nav a.master-nav-report { border-color: var(--page-rule-strong); }
 .public-interior.nt-site .nt-header .mobile-nav { background: var(--surface); }
@@ -294,4 +308,12 @@ body.nt-site.public-interior[data-page="contact"] .company-contact { background:
   .public-interior.nt-site .reviews-intro { padding-block: var(--page-padding) 26px; }
   .public-interior.nt-site .privacy-contents { position: static; }
   .public-interior.nt-site .privacy-banner h1 { width: auto; }
+}
+
+@media (max-width: 360px) {
+  .public-interior.nt-site .nt-header .nav-shell { width: calc(100% - 24px); gap: 8px; }
+  .public-interior.nt-site .nt-header .header-tools { gap: 6px; margin-inline-start: auto; }
+  .public-interior.nt-site .nt-header .invest-languages { gap: 2px; }
+  .public-interior.nt-site .nt-header .invest-languages button { min-width: 28px; }
+  .public-interior.nt-site .nt-header .menu-toggle { padding-inline: 10px; }
 }

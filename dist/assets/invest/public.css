@@ -85,7 +85,7 @@
 .iv-dialog-image{display:flex;align-items:center;justify-content:center;overflow:hidden;max-height:calc(92dvh - 170px);overscroll-behavior:contain;border-top:1px solid var(--line);background:#08090b}
 .iv-dialog-image img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(92dvh - 170px);object-fit:contain}
 .iv-preview-dialog[data-zoomed="true"] .iv-dialog-image{display:block;height:calc(92dvh - 170px);overflow:auto}
-.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image img{width:1920px;max-width:none;max-height:none}
+.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image img{width:auto;max-width:none;max-height:none}
 .iv-offering{border-block:1px solid #838486;padding-block:clamp(35px,5.1vw,78px) clamp(35px,4.5vw,68px);background:var(--paper);color:#171819;--dim:#444547;color-scheme:light}
 .iv-offering :focus-visible{outline-color:#174e84}
 .iv-offering .iv-primary{border-color:#292a2c;background:#161719;color:#faf9f5}
