@@ -2,12 +2,14 @@ export function createCanvasSceneFrames(draw, animate) {
   let inView = true;
   let frame = 0;
   let timer = 0;
-  let quietUntil = 0;
+  let scrollingUntil = 0;
+  let lastDraw = null;
   let previous = null;
 
   function invalidate() {
     if (!inView || document.hidden || frame || timer) return;
-    const wait = quietUntil - performance.now();
+    const now = performance.now();
+    const wait = now < scrollingUntil && lastDraw !== null ? lastDraw + 90 - now : 0;
     if (wait > 0) {
       timer = setTimeout(() => {
         timer = 0;
@@ -19,8 +21,9 @@ export function createCanvasSceneFrames(draw, animate) {
     frame = requestAnimationFrame(time => {
       frame = 0;
       if (!inView || document.hidden) return;
-      const elapsed = previous === null ? 0 : Math.min(50, time - previous);
+      const elapsed = previous === null ? 0 : Math.min(100, time - previous);
       previous = time;
+      lastDraw = time;
       draw(time, elapsed);
       if (animate()) invalidate();
       else previous = null;
@@ -32,15 +35,17 @@ export function createCanvasSceneFrames(draw, animate) {
     if (timer) clearTimeout(timer);
     frame = timer = 0;
     previous = null;
+    lastDraw = null;
+    scrollingUntil = 0;
   }
 
-  // Leave the last composition visible and give native scrolling the frame budget.
+  // Keep the visible composition alive at a capped cadence during native scroll.
+  // New scroll events must not postpone an already scheduled visible update.
   window.addEventListener('scroll', () => {
-    if (!inView || document.hidden) return;
-    quietUntil = performance.now() + 100;
+    if (!inView || document.hidden || !animate()) return;
+    scrollingUntil = performance.now() + 100;
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
-    previous = null;
     invalidate();
   }, { passive: true });
   document.addEventListener('visibilitychange', () => {
@@ -120,14 +125,14 @@ export function optimizeLibraryMap(source) {
     ['function bt(t,n,i,e){var l=r.createRadialGradient(t,n,0,t,n,i);l.addColorStop(0,"rgba(255,255,255,"+e+")"),l.addColorStop(.25,"rgba(215,230,255,"+e*.45+")"),l.addColorStop(1,"rgba(180,210,255,0)"),r.fillStyle=l,r.fillRect(t-i,n-i,i*2,i*2)}',
       'function bt(t,n,i,e){r.globalAlpha=e;r.drawImage(libraryGlow,t-i,n-i,i*2,i*2);r.globalAlpha=1}'],
     ['var Et=1,it=1,at=0,rt=0,J=0;function Rt(){H=Math.min(window.devicePixelRatio||1,2)*Et,_.width=Math.round(G*H),_.height=Math.round(N*H)}',
-      'var Et=1,it=.625,at=0,rt=0;function Rt(){H=canvasSceneScale(G,N,1e6)*Et;var w=Math.round(G*H),h=Math.round(N*H);if(_.width!==w)_.width=w;if(_.height!==h)_.height=h}'],
+      'var Et=1,it=1,at=0,rt=0;function Rt(){H=canvasSceneScale(G,N,1e6)*Et;var w=Math.round(G*H),h=Math.round(N*H);if(_.width!==w)_.width=w;if(_.height!==h)_.height=h}'],
     ['function Ht(t,n,i,e,l,a,h){for(var c=0;c<l;c++){var u=a+c*6.2832/l,p=i*(c%2?2.2:4.6),d=t+Math.cos(u)*p,k=n+Math.sin(u)*p,M=r.createLinearGradient(t,n,d,k);M.addColorStop(0,"rgba(255,255,255,"+(.85*e).toFixed(3)+")"),M.addColorStop(.3,"rgba(215,230,255,"+(.3*e).toFixed(3)+")"),M.addColorStop(1,"rgba(200,220,255,0)"),r.strokeStyle=M,r.lineWidth=h*X,r.beginPath(),r.moveTo(t,n),r.lineTo(d,k),r.stroke()}}',
       'function Ht(t,n,i,e,a){var size=i*11;r.save();r.translate(t,n);r.rotate(a);r.globalAlpha=e;r.drawImage(librarySpark,-size/2,-size/2,size,size);r.restore()}'],
     ['Ht(e.vx,e.vy,u*c,h,4,e.ph+(O?0:n*.1),.7)', 'Ht(e.vx,e.vy,u*c,h,e.ph+(O?0:n*.1))'],
     ['e<8&&(e=8),W.style.width=i+"px",W.style.left=e+"px",W.style.top=Math.max(8,Math.min(N-96,n-18))+"px"',
       'e<8&&(e=8);var cardWidth=i+"px";if(W.style.width!==cardWidth)W.style.width=cardWidth;W.style.transform="translate3d("+e+"px,"+Math.max(8,Math.min(N-96,n-18))+"px,0)"'],
     ['var lt=0,St=!0;function qt(t){lt=0,J&&(at+=Math.min(t-J,500),(++rt===30||rt>=6&&at>1e3)&&(at/rt>26&&(Et>.5?(Et*=.78,Rt()):it>.35&&(it*=.75)),at=0,rt=0)),J=t,Xt(t),!O&&St?lt=requestAnimationFrame(qt):J=0}function V(){lt||(J=0,lt=requestAnimationFrame(qt))}',
-      'var libraryFrames=createCanvasSceneFrames(qt,function(){return !O});function qt(t,elapsed){if(elapsed){at+=elapsed;if(++rt===12){if(at/rt>24){if(it>.4)it*=.8;else if(Et>.6){Et*=.85;Rt()}}at=rt=0}}Xt(t)}function V(){libraryFrames.invalidate()}'],
+      'var libraryFrames=createCanvasSceneFrames(qt,function(){return !O});function qt(t){var started=performance.now();Xt(t);at+=performance.now()-started;if(++rt===12){if(at/rt>24){if(it>.4)it*=.8;else if(Et>.6){Et*=.85;Rt()}}at=rt=0}}function V(){libraryFrames.invalidate()}'],
     ['window.addEventListener("resize",function(){_t(),V()}),"IntersectionObserver"in window&&new IntersectionObserver(function(t){St=t[0].isIntersecting,St&&V()}).observe(g),g.hidden=!1,_t(),ht()',
       'window.addEventListener("resize",function(){if(g.clientWidth!==G||g.clientHeight!==N)_t();V()});libraryMotion.addEventListener("change",function(event){O=event.matches;if(O)nt=1;V()});if("IntersectionObserver"in window)new IntersectionObserver(function(entries){libraryFrames.setVisible(entries[0].isIntersecting)}).observe(g);g.hidden=!1;_t();ht()'],
   ]);

@@ -103,7 +103,7 @@ test('homepage decorative rendering yields frames during scrolling and slows fur
 test('published homepage ships the managed frame loop and only paints a visible figure layer', () => {
   const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
   const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
-  for (const asset of ['home.js','home.css','space.js']) assert.ok(home.includes(asset+'?v=nortivo-motion-4'));
+  for (const asset of ['home.js','home.css','space.js']) assert.ok(home.includes(asset+'?v=nortivo-motion-5'));
   assert.ok(renderer.includes(createHomeFrameLoop.toString().replaceAll('\r\n','\n')));
   assert.doesNotMatch(renderer, /requestAnimationFrame\(re\)/);
   assert.match(renderer, /nortivoHomeFrames\.start\(\)/);
@@ -111,4 +111,15 @@ test('published homepage ships the managed frame loop and only paints a visible 
   assert.match(renderer, /scale\("\+n\*c\/f\+"\)"/);
   assert.match(renderer, /nortivoCopyFrames\.invalidate\(\)/);
   assert.doesNotMatch(renderer, /style\.setProperty\("--on"/);
+});
+
+test('homepage keeps the chapter composition visible and retries WebGL with a smaller software budget', () => {
+  const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8');
+  const styles = readFileSync(new URL('../dist/market-edition/assets/home.css', import.meta.url), 'utf8');
+  assert.match(renderer, /if\(nortivoSoftware\) r=I.getContext\("webgl",\{antialias:false,alpha:false,premultipliedAlpha:false\}\)/);
+  assert.match(renderer, /nortivoSoftware\?400000:1000000/);
+  assert.match(renderer, /nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<\.085/);
+  assert.doesNotMatch(renderer + styles, /scene-figure-paused/);
+  assert.match(styles, /\.no-gl \.sec--hero::before/);
+  assert.match(styles, /\.no-gl #record::before[\s\S]*nortivo-approved\.png/);
 });

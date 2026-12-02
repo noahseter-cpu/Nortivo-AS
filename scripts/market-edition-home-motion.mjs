@@ -351,12 +351,19 @@ function g0(e,t,o,a){nortivoPaintGlow(e,t,o,a*$,z)}`,
 export function paceHomeScene(source) {
   const replacements = [
     [
-      'I.getContext("webgl",{antialias:!1,alpha:!1,premultipliedAlpha:!1})',
-      'I.getContext("webgl",{antialias:!1,alpha:!1,premultipliedAlpha:!1,failIfMajorPerformanceCaveat:!0})',
+      'r=I.getContext("webgl",{antialias:!1,alpha:!1,premultipliedAlpha:!1}),k=document',
+      `r=I.getContext("webgl",{antialias:false,alpha:false,premultipliedAlpha:false,failIfMajorPerformanceCaveat:true}),
+nortivoSoftware=!r,
+k=document`,
+    ],
+    [
+      'if(!r){document.documentElement.classList.add("no-gl","is-live");return}',
+      `if(nortivoSoftware) r=I.getContext("webgl",{antialias:false,alpha:false,premultipliedAlpha:false});
+if(!r){document.documentElement.classList.add("no-gl","is-live");return}`,
     ],
     [
       'Y=T0?64000:160000',
-      'Y=T0?48000:120000',
+      'Y=nortivoSoftware?T0?24000:48000:T0?48000:120000',
     ],
     [
       'window.devicePixelRatio||1),950000)',
@@ -368,18 +375,18 @@ export function paceHomeScene(source) {
     ],
     [
       'Math.min(1.5,window.devicePixelRatio||1),1600000)',
-      'Math.min(1.25,window.devicePixelRatio||1),1000000)',
+      'Math.min(1.25,window.devicePixelRatio||1),nortivoSoftware?400000:1000000)',
     ],
     [
       'var nortivoHomeFrames=createHomeFrameLoop(re,function(){return !u0||window.__clock!=null});',
       `${createHomeSceneCadence.toString()}
-var nortivoSceneCadence=createHomeSceneCadence(navigator.connection?.saveData===true||Boolean(navigator.deviceMemory&&navigator.deviceMemory<=4));
-var nortivoLowDetail=false,nortivoFigurePaused=false,nortivoReducedRetry=null;
+var nortivoSceneCadence=createHomeSceneCadence(nortivoSoftware||navigator.connection?.saveData===true||Boolean(navigator.deviceMemory&&navigator.deviceMemory<=4));
+var nortivoLowDetail=false,nortivoFigurePaint=-Infinity,nortivoReducedRetry=null;
 var nortivoHomeFrames=createHomeFrameLoop(nortivoPaintScene,function(){return !u0||window.__clock!=null});
 function nortivoPaintScene(time){
   if (window.__clock!=null) { re(time,0); return }
   var scrolling=time-nortivoLastScroll<170;
-  var gap=nortivoSceneCadence.frame(time,scrolling||u0,!u0&&time-Et<1200);
+  var gap=nortivoSceneCadence.frame(time,scrolling||u0,!u0&&time-Et<j*1000);
   if (gap===null) {
     if (u0&&nortivoReducedRetry===null) nortivoReducedRetry=setTimeout(function(){
       nortivoReducedRetry=null;
@@ -407,43 +414,38 @@ function nortivoPaintScene(time){
     ],
     [
       'fe=e-Ht;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);r.uniform1f(O.uGain,Math.min(5,.3*16e5/f0)*(T0?.2:1))',
-      'fe=displayGap;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);var drawCount=nortivoScrolling?Math.min(f0,T0?24000:56000):f0;r.uniform1f(O.uGain,Math.min(5,.3*16e5/drawCount)*(T0?.2:1))',
+      'fe=displayGap;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);var scrollLimit=nortivoSoftware?(T0?15000:30000):(T0?24000:56000),drawCount=nortivoScrolling?Math.min(f0,scrollLimit):f0;r.uniform1f(O.uGain,Math.min(5,.3*16e5/drawCount)*(T0?.2:1))',
     ],
     [
       'et||r.drawArrays(r.POINTS,0,f0),(et||f0<Y-U0)&&r.drawArrays(r.POINTS,Y-U0,U0)',
       'et||r.drawArrays(r.POINTS,0,Math.min(drawCount,Y-U0)),r.drawArrays(r.POINTS,Y-U0,U0)',
     ],
     [
-      'function Te(e,t,o,a,n,f){',
-      `function Te(e,t,o,a,n,f){
-  // Keep the particle shapes moving while scrolling. The second canvas
-  // draws its detailed paths only once the viewport settles.
-  if(nortivoFigurePaused!==nortivoScrolling){
-    nortivoFigurePaused=nortivoScrolling;
-    n0.classList.toggle("scene-figure-paused",nortivoFigurePaused);
-    if(G) G.c.style.visibility=nortivoFigurePaused?"hidden":"";
-  }
-  if(nortivoFigurePaused)return;`,
+      '  nortivoFigureVisible=true;',
+      `  // Keep the last detailed composition visible between scroll paints.
+  if(nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<.085)return;
+  nortivoFigurePaint=e;
+  nortivoFigureVisible=true;`,
     ],
     [
       'nortivoStrands=nortivoScrolling?',
-      'nortivoStrands=nortivoLowDetail?',
+      'nortivoStrands=nortivoScrolling||nortivoLowDetail?',
     ],
     [
       'nortivoStrandGain=nortivoScrolling?',
-      'nortivoStrandGain=nortivoLowDetail?',
+      'nortivoStrandGain=nortivoScrolling||nortivoLowDetail?',
     ],
     [
       'trailStep=nortivoScrolling?',
-      'trailStep=nortivoLowDetail?',
+      'trailStep=nortivoScrolling||nortivoLowDetail?',
     ],
     [
       'if(nortivoScrolling&&index>=3)',
-      'if(nortivoLowDetail&&index>=3)',
+      'if((nortivoScrolling||nortivoLowDetail)&&index>=3)',
     ],
     [
       'C*(nortivoScrolling?1.55:1)',
-      'C*(nortivoLowDetail?1.55:1)',
+      'C*(nortivoScrolling||nortivoLowDetail?1.55:1)',
     ],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);

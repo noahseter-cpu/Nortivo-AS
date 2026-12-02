@@ -53,7 +53,7 @@ function canvasLoopFixture() {
   };
 }
 
-test('canvas maps yield drawing while the page is scrolling then resume without a clock jump', () => {
+test('visible canvas maps keep updating every 90ms during continuous scrolling without accumulating work', () => {
   const scene = canvasLoopFixture();
   scene.loop.invalidate();
   scene.loop.invalidate();
@@ -61,15 +61,18 @@ test('canvas maps yield drawing while the page is scrolling then resume without 
   assert.deepEqual(scene.draws, [[16, 0]]);
 
   scene.scroll();
-  scene.tick(60);
-  scene.scroll();
-  scene.tick(120);
-  scene.tick(159);
-  assert.equal(scene.draws.length, 1);
-  assert.equal(scene.timers.size, 1);
-  scene.tick(160);
-  scene.tick(176);
-  assert.deepEqual(scene.draws.slice(1), [[160, 0], [176, 16]]);
+  for (let time = 26; time <= 466; time += 10) {
+    scene.tick(time);
+    scene.scroll();
+    assert.ok(scene.frames.size + scene.timers.size <= 1);
+  }
+  assert.deepEqual(scene.draws, [[16, 0], [106, 90], [196, 90], [286, 90], [376, 90], [466, 90]]);
+
+  // Once scrolling ends, normal animation resumes instead of staying capped.
+  scene.tick(556);
+  scene.tick(646);
+  scene.tick(662);
+  assert.deepEqual(scene.draws.slice(-3), [[556, 90], [646, 90], [662, 16]]);
 });
 
 test('offscreen and hidden maps clear pending work and reduced motion draws only when invalidated', () => {
@@ -95,4 +98,21 @@ test('offscreen and hidden maps clear pending work and reduced motion draws only
   scene.tick(232);
   assert.equal(scene.frames.size, 0);
   assert.deepEqual(scene.draws.at(-1), [232, 0]);
+  scene.scroll();
+  scene.tick(400);
+  assert.equal(scene.frames.size + scene.timers.size, 0);
+  assert.equal(scene.draws.length, 3);
+});
+
+test('a delayed frame is bounded and returning from an offscreen map resets its animation clock', () => {
+  const scene = canvasLoopFixture();
+  scene.loop.invalidate();
+  scene.tick(16);
+  scene.tick(500);
+  assert.deepEqual(scene.draws.at(-1), [500, 100]);
+  scene.loop.setVisible(false);
+  scene.tick(1000);
+  scene.loop.setVisible(true);
+  scene.tick(1016);
+  assert.deepEqual(scene.draws.at(-1), [1016, 0]);
 });

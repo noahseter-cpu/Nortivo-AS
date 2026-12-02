@@ -2,12 +2,14 @@
   let inView = true;
   let frame = 0;
   let timer = 0;
-  let quietUntil = 0;
+  let scrollingUntil = 0;
+  let lastDraw = null;
   let previous = null;
 
   function invalidate() {
     if (!inView || document.hidden || frame || timer) return;
-    const wait = quietUntil - performance.now();
+    const now = performance.now();
+    const wait = now < scrollingUntil && lastDraw !== null ? lastDraw + 90 - now : 0;
     if (wait > 0) {
       timer = setTimeout(() => {
         timer = 0;
@@ -19,8 +21,9 @@
     frame = requestAnimationFrame(time => {
       frame = 0;
       if (!inView || document.hidden) return;
-      const elapsed = previous === null ? 0 : Math.min(50, time - previous);
+      const elapsed = previous === null ? 0 : Math.min(100, time - previous);
       previous = time;
+      lastDraw = time;
       draw(time, elapsed);
       if (animate()) invalidate();
       else previous = null;
@@ -32,15 +35,17 @@
     if (timer) clearTimeout(timer);
     frame = timer = 0;
     previous = null;
+    lastDraw = null;
+    scrollingUntil = 0;
   }
 
-  // Leave the last composition visible and give native scrolling the frame budget.
+  // Keep the visible composition alive at a capped cadence during native scroll.
+  // New scroll events must not postpone an already scheduled visible update.
   window.addEventListener('scroll', () => {
-    if (!inView || document.hidden) return;
-    quietUntil = performance.now() + 100;
+    if (!inView || document.hidden || !animate()) return;
+    scrollingUntil = performance.now() + 100;
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
-    previous = null;
     invalidate();
   }, { passive: true });
   document.addEventListener('visibilitychange', () => {

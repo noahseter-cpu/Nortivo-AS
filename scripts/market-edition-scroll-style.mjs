@@ -1,6 +1,35 @@
 const starOverscan = 144;
 
-export const homepageFigureStyle = '\n#figs.scene-figure-paused{opacity:0}@media(prefers-reduced-motion:no-preference){#figs{transition:opacity 140ms ease-out}}\n';
+const homepageFallbackStyle = `
+.no-gl .sec--hero::before,
+.no-gl #record::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.no-gl .sec--hero::before {
+  inset: 50% 0 0;
+  background:
+    radial-gradient(ellipse 18% 21% at 50% 45%, #dce6ff54, transparent),
+    radial-gradient(ellipse 67% 103% at 50% 147%, #000 98.5%, #dbe4f7 99.2%, #7e8da96e 100%, transparent 101.7%);
+}
+.no-gl #record::before {
+  top: 25svh;
+  left: 65%;
+  width: min(33vw, 390px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  background: url(/assets/brand/nortivo-approved.png) center / contain no-repeat;
+  opacity: .8;
+}
+@media (max-width: 860px) {
+  .no-gl #record::before { top: 27svh; left: 50%; width: min(52vw, 280px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.no-gl.opening.is-live .sec--hero::before { animation: home-in 1.8s ease-out .2s backwards; }
+}
+`;
 
 // Serialized into the shared browser asset used by the market edition.
 function mountMarketSpace(overscan) {
@@ -121,5 +150,5 @@ export function optimizeHomepageStyle(source) {
     ['{animation:home-in 2.6s ease .5s both}', '{opacity:1;animation:home-in 2.6s ease .5s backwards}'],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement, 'home.css');
-  return source + homepageFigureStyle;
+  return source + homepageFallbackStyle;
 }
