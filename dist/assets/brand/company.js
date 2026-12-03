@@ -22,6 +22,16 @@
   }
   localizeDestinations();
   document.addEventListener('nortivo:language', localizeDestinations);
+  const embeddedCopy = document.getElementById('company-page-copy');
+  if (embeddedCopy) {
+    try {
+      site.register(JSON.parse(embeddedCopy.textContent));
+      localizeDestinations();
+      return;
+    } catch {
+      // Legacy documents can still use the shared dictionary.
+    }
+  }
   // The same entries drive the static locale build and the in-page switcher.
   fetch('/assets/portal-copy.json', {credentials:'omit'}).then(res => res.ok ? res.json() : null).then(copy => {
     if (!copy) return;

@@ -29,8 +29,8 @@
 <script defer src="/assets/investment-v2.js"></script>
 <link rel="stylesheet" href="/assets/brand/company.css"><script defer src="/assets/brand/company.js"></script>
   <link rel="stylesheet" href="/assets/field/public-interiors.css">
-  <link rel="stylesheet" href="/assets/field/contact-aligned.css">
 <link rel="stylesheet" href="/assets/field/customer-journey.css">
+<link rel="stylesheet" href="/assets/field/contact-aligned.css">
 <script defer src="/assets/field/customer-journey.js"></script>
 </head>
 <body class="invest market interior-page company-pages nt-site public-interior" data-page="contact">
@@ -48,7 +48,7 @@
 <button type="button" role="tab" id="contact-continue-tab" aria-controls="contact-destinations" aria-selected="false" tabindex="-1" data-i18n="publicMaster.customer.continue">Continue a request</button>
 </div>
 <div id="contact-compose-panel" class="contact-form-area" role="tabpanel" aria-labelledby="contact-compose-tab">
-<h2 id="contact-form-title" data-i18n="publicMaster.contact.aligned.formTitle">Send an enquiry</h2>
+<div class="contact-editorial-note"><h2 id="contact-form-title" data-i18n="publicMaster.contact.aligned.formTitle">Send an enquiry</h2><div class="contact-next"><h2 data-i18n="contact.nextTitle">What happens next?</h2><p data-i18n="contact.nextText">You receive a confirmation with a reference number. We follow up by email to clarify your needs, scope and possible next steps. Sending an enquiry is not an order.</p></div></div>
 <form id="contact-form" class="form-grid" method="post" novalidate>
 <p class="form-note field full" id="contact-controller-note"><span data-i18n="ticketHelp.controllerLoading">The form is loading. If sending stays unavailable, keep a copy of your message and</span> <a href="/contact/" data-i18n="ticketHelp.reloadForm">reload this form</a>.</p>
 <noscript>
@@ -105,18 +105,15 @@
 </div>
 <div id="contact-feedback" class="form-feedback" role="status" aria-live="polite" tabindex="-1"></div>
 </form>
-<div class="contact-next"><h2 data-i18n="contact.nextTitle">What happens next?</h2><p data-i18n="contact.nextText">You receive a confirmation with a reference number. We follow up by email to clarify your needs, scope and possible next steps. Sending an enquiry is not an order.</p></div>
 </div>
 <aside class="contact-destinations" id="contact-destinations" role="tabpanel" aria-labelledby="contact-continue-tab">
-<h2 id="contact-destinations-title" data-i18n="publicMaster.contact.aligned.returnTitle">Already in touch?</h2>
-<p data-i18n="publicMaster.contact.aligned.returnText">Continue your conversation with the service you contacted.</p>
-<ul>
+<div class="contact-editorial-note"><h2 id="contact-destinations-title" data-i18n="publicMaster.contact.aligned.returnTitle">Already in touch?</h2>
+<p data-i18n="publicMaster.contact.aligned.returnText">Continue your conversation with the service you contacted.</p></div>
+<div class="contact-route-list"><ul>
 <li><a href="/support/#find"><span data-i18n="ticketHelp.action">Find my email ticket</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
 <li><a href="https://invest.nortivo.no/en/support/" data-brand-destination="invest" data-brand-path="/support/"><span data-i18n="ticketHelp.invest">Invest support and development requests</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
 <li><a href="https://korvnt.no/en/#track" data-ticket-korvnt-return data-brand-destination="security" data-brand-path="/"><span data-i18n="ticketHelp.korvnt">KORVNT enquiries</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
-</ul>
-
-<p class="contact-linkedin"><a href="https://www.linkedin.com/in/noah-julian-christensen-s%C3%A6ter-a54791431/" target="_blank" rel="noopener noreferrer" data-i18n="publicMaster.contact.aligned.linkedin">Connect with Noah on LinkedIn</a></p>
+</ul><p class="contact-linkedin"><a href="https://www.linkedin.com/in/noah-julian-christensen-s%C3%A6ter-a54791431/" target="_blank" rel="noopener noreferrer" data-i18n="publicMaster.contact.aligned.linkedin">Connect with Noah on LinkedIn</a></p></div>
 </aside>
 </div>
 </section>

@@ -34,6 +34,31 @@ export function homeSurfaceScale(width, height, density, pixelBudget) {
   return Math.min(density, Math.sqrt(pixelBudget / Math.max(1, width * height)));
 }
 
+// Work in the full scene coordinates, but allocate backing pixels only for
+// the foreground artwork. Rounded bounds keep the canvas stable across frames.
+export function homeFigureViewport(width, height, centerX, centerY, size, dpr, software) {
+  const margin = size * 1.65 + 32;
+  const tile = 64;
+  const left = Math.max(0, Math.floor((centerX - margin) / tile) * tile);
+  const top = Math.max(0, Math.floor((centerY - margin) / tile) * tile);
+  const right = Math.min(width, Math.ceil((centerX + margin) / tile) * tile);
+  const bottom = Math.min(height, Math.ceil((centerY + margin) / tile) * tile);
+  const frameWidth = Math.max(1, right - left);
+  const frameHeight = Math.max(1, bottom - top);
+  const scale = homeSurfaceScale(frameWidth, frameHeight, Math.min(2, dpr || 1), software ? 1_120_000 : 3_200_000);
+  return { left, top, width: frameWidth, height: frameHeight, scale };
+}
+
+export function homePlanetRows(size, roll, tilt) {
+  // The sphere fits within .42 clip units. Project the outer ring's radius
+  // onto the vertical axis and allow for the shader's subpixel samples.
+  const ringRadius = .42 * 2.3 * Math.hypot(Math.sin(roll), Math.cos(roll) * Math.sin(tilt));
+  const radius = Math.max(.42, ringRadius);
+  const bottom = Math.max(0, Math.floor((1 - radius) * size / 2) - 2);
+  const top = Math.min(size, Math.ceil((1 + radius) * size / 2) + 2);
+  return [bottom, top - bottom];
+}
+
 // Chrome may hit a long frame before the adaptive loop has enough samples.
 // Bound buffer allocation up front, then adapt the number of points drawn.
 export function createHomeParticleBudget(max, min) {
@@ -86,6 +111,56 @@ export function createHomeSceneCadence(conserve = false) {
       missed = slowUntil = 0;
     },
   };
+}
+
+export function createHomeOrbitGeometry(nodes, edges) {
+  const segments = 10;
+  const wave = Array.from({ length: segments + 1 }, (_, index) => Math.sin(3.14159 * index / segments));
+  const paths = edges.map(({ a, b }) => {
+    const start = nodes[a];
+    const end = nodes[b];
+    const samples = wave.map((_, index) => {
+      const progress = index / segments;
+      const x = start[0] * (1 - progress) + end[0] * progress;
+      const y = start[1] * (1 - progress) + end[1] * progress;
+      const z = start[2] * (1 - progress) + end[2] * progress;
+      const radius = (1 + .05 * Math.sin(3.14159 * progress)) / Math.sqrt(x * x + y * y + z * z);
+      return [x * radius, y * radius, z * radius];
+    });
+    return { samples, projected: samples.map(() => [0, 0, 0]) };
+  });
+  return { wave, paths, projectedNodes: nodes.map(() => [0, 0, 0]) };
+}
+
+export function prepareHomePlanetNearSection(section, prepare, isPrepared) {
+  if (!section || !window.IntersectionObserver || !window.requestIdleCallback || navigator.connection?.saveData) return;
+  let near = false;
+  let pending = false;
+
+  function request() {
+    if (pending || !near || document.hidden) return;
+    if (isPrepared()) {
+      observer.disconnect();
+      return;
+    }
+    pending = true;
+    requestIdleCallback(deadline => {
+      pending = false;
+      if (!near || document.hidden) return;
+      if (isPrepared()) observer.disconnect();
+      else if (deadline.timeRemaining() >= 8) {
+        observer.disconnect();
+        prepare();
+      } else request();
+    });
+  }
+
+  const observer = new IntersectionObserver(([entry]) => {
+    near = entry.isIntersecting;
+    request();
+  }, { rootMargin: '65% 0px' });
+  observer.observe(section);
+  document.addEventListener('visibilitychange', request);
 }
 
 function createHomeGlowPainter(surface) {
@@ -363,25 +438,57 @@ if(!r){document.documentElement.classList.add("no-gl","is-live");return}`,
     ],
     [
       'Y=T0?64000:160000',
-      'Y=nortivoSoftware?T0?24000:48000:T0?48000:120000',
+      'Y=nortivoSoftware?T0?32000:56000:T0?64000:156000',
     ],
     [
-      'window.devicePixelRatio||1),950000)',
-      'window.devicePixelRatio||1),520000)',
+      'var l=homeSurfaceScale(F0,h0,Math.min(1.2,window.devicePixelRatio||1),950000),s=Math.round(F0*l),c=Math.round(h0*l);(n0.width!==s||n0.height!==c)&&(n0.width=s,n0.height=c),u.setTransform(1,0,0,1,0,0),u.clearRect(0,0,s,c),u.globalCompositeOperation="lighter";var i=(o*.5+.5)*s,h=(.5-a*.5)*c,m=n*c*.5*2.75/3.4;',
+      `if(F0<1||h0<1)return;
+var centerX=(o*.5+.5)*F0,centerY=(.5-a*.5)*h0,size=n*h0*.5*2.75/3.4;
+var viewport=homeFigureViewport(F0,h0,centerX,centerY,size,window.devicePixelRatio,nortivoSoftware);
+var l=viewport.scale,s=Math.round(F0*l),c=Math.round(h0*l);
+var width=Math.round(viewport.width*l),height=Math.round(viewport.height*l);
+var bounds=[viewport.left,viewport.top,viewport.width,viewport.height].join(",");
+if(bounds!==nortivoFigureBounds){
+  nortivoFigureBounds=bounds;
+  n0.style.left=viewport.left+"px";
+  n0.style.top=viewport.top+"px";
+  n0.style.width=viewport.width+"px";
+  n0.style.height=viewport.height+"px";
+}
+if(n0.width!==width)n0.width=width;
+if(n0.height!==height)n0.height=height;
+u.setTransform(1,0,0,1,0,0);
+u.clearRect(0,0,width,height);
+u.setTransform(1,0,0,1,-Math.round(viewport.left*l),-Math.round(viewport.top*l));
+u.globalCompositeOperation="lighter";
+var i=(o*.5+.5)*s,h=(.5-a*.5)*c,m=n*c*.5*2.75/3.4;`,
     ],
     [
       'Math.min(900,Math.round(2.05*fullSize))',
-      'Math.min(680,Math.round(2.05*fullSize))',
+      'Math.min(nortivoSoftware?850:1400,Math.round(2.05*fullSize))',
+    ],
+    [
+      'v===3?Le(e,i,h,d,m):',
+      'v===3?Le(e,i,h,d,m,s):',
+    ],
+    [
+      'function Le(e,t,o,a,fullSize){',
+      'function Le(e,t,o,a,fullSize,sceneWidth){',
+    ],
+    [
+      'var c=F0/n0.width;',
+      'var c=F0/sceneWidth;',
     ],
     [
       'Math.min(1.5,window.devicePixelRatio||1),1600000)',
-      'Math.min(1.25,window.devicePixelRatio||1),nortivoSoftware?400000:1000000)',
+      'Math.min(nortivoSoftware?1:1.6,window.devicePixelRatio||1),nortivoSoftware?630000:2050000)',
     ],
     [
       'var nortivoHomeFrames=createHomeFrameLoop(re,function(){return !u0||window.__clock!=null});',
-      `${createHomeSceneCadence.toString()}
+      `${homeFigureViewport.toString()}
+${createHomeSceneCadence.toString()}
 var nortivoSceneCadence=createHomeSceneCadence(nortivoSoftware||navigator.connection?.saveData===true||Boolean(navigator.deviceMemory&&navigator.deviceMemory<=4));
-var nortivoLowDetail=false,nortivoFigurePaint=-Infinity,nortivoReducedRetry=null;
+var nortivoLightFigure=false,nortivoFigurePaint=-Infinity,nortivoFigureBounds="",nortivoReducedRetry=null;
 var nortivoHomeFrames=createHomeFrameLoop(nortivoPaintScene,function(){return !u0||window.__clock!=null});
 function nortivoPaintScene(time){
   if (window.__clock!=null) { re(time,0); return }
@@ -396,7 +503,7 @@ function nortivoPaintScene(time){
   }
   clearTimeout(nortivoReducedRetry);
   nortivoReducedRetry=null;
-  nortivoLowDetail=nortivoSceneCadence.limited(time);
+  nortivoLightFigure=scrolling&&nortivoSceneCadence.limited(time);
   re(time,gap);
 }`,
     ],
@@ -414,7 +521,7 @@ function nortivoPaintScene(time){
     ],
     [
       'fe=e-Ht;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);r.uniform1f(O.uGain,Math.min(5,.3*16e5/f0)*(T0?.2:1))',
-      'fe=displayGap;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);var scrollLimit=nortivoSoftware?(T0?15000:30000):(T0?24000:56000),drawCount=nortivoScrolling?Math.min(f0,scrollLimit):f0;r.uniform1f(O.uGain,Math.min(5,.3*16e5/drawCount)*(T0?.2:1))',
+      'fe=displayGap;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);var scrollLimit=nortivoSoftware?(T0?20000:38000):(T0?36000:72000),drawCount=nortivoScrolling?Math.min(f0,scrollLimit):f0;r.uniform1f(O.uGain,Math.min(5,.3*16e5/drawCount)*(T0?.2:1))',
     ],
     [
       'et||r.drawArrays(r.POINTS,0,f0),(et||f0<Y-U0)&&r.drawArrays(r.POINTS,Y-U0,U0)',
@@ -428,24 +535,180 @@ function nortivoPaintScene(time){
   nortivoFigureVisible=true;`,
     ],
     [
-      'nortivoStrands=nortivoScrolling?',
-      'nortivoStrands=nortivoScrolling||nortivoLowDetail?',
+      'nortivoStrands=nortivoScrolling?Math.ceil(f.length/4)',
+      'nortivoStrands=nortivoLightFigure?Math.ceil(f.length/2)',
     ],
     [
       'nortivoStrandGain=nortivoScrolling?',
-      'nortivoStrandGain=nortivoScrolling||nortivoLowDetail?',
+      'nortivoStrandGain=nortivoLightFigure?',
     ],
     [
       'trailStep=nortivoScrolling?',
-      'trailStep=nortivoScrolling||nortivoLowDetail?',
+      'trailStep=nortivoLightFigure?',
     ],
     [
       'if(nortivoScrolling&&index>=3)',
-      'if((nortivoScrolling||nortivoLowDetail)&&index>=3)',
+      'if(nortivoLightFigure&&index>=5)',
     ],
     [
       'C*(nortivoScrolling?1.55:1)',
-      'C*(nortivoScrolling||nortivoLowDetail?1.55:1)',
+      'C*(nortivoLightFigure?1.22:1)',
+    ],
+  ];
+  for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
+  return distributeHomeRendering(reuseHomeArtworkGeometry(source));
+}
+
+function distributeHomeRendering(source) {
+  const replacements = [
+    [
+      'function At(e,t,o,a,n,f,l,s,c,i,h){',
+      'var nortivoTrailHead=[0,0],nortivoTrailTail=[0,0];\nfunction At(e,t,o,a,n,f,l,s,c,i,h){',
+    ],
+    [
+      'function C(_){var L=1-_;return[L*L*L*e+3*L*L*_*g+3*L*_*_*T+_*_*_*o,L*L*L*t+3*L*L*_*E+3*L*_*_*P+_*_*_*a]}',
+      'function C(_,position){var L=1-_;position[0]=L*L*L*e+3*L*L*_*g+3*L*_*_*T+_*_*_*o;position[1]=L*L*L*t+3*L*L*_*E+3*L*_*_*P+_*_*_*a;return position}',
+    ],
+    [
+      'var q=C(W?1-i0:i0),V=C(W?1-S:S);',
+      'var q=C(W?1-i0:i0,nortivoTrailHead),V=C(W?1-S:S,nortivoTrailTail);',
+    ],
+    [
+      'var d0=C(W?1-R:R);',
+      'var d0=C(W?1-R:R,nortivoTrailHead);',
+    ],
+    [
+      'function Ae(e,t,o,a,n,f){var l=e.k.map(function(s,c){var i=s[2]?.012:.02;return[o+(s[0]+Math.sin(t*.42+s[3]*2)*i)*n,a-(s[1]+Math.cos(t*.36+s[3]*3)*i)*n]});',
+      `function Ae(e,t,o,a,n,f){
+var l=e.screen||(e.screen=e.k.map(function(){return [0,0]}));
+for(var index=0;index<e.k.length;index++){
+  var s=e.k[index],i=s[2]?.012:.02;
+  l[index][0]=o+(s[0]+Math.sin(t*.42+s[3]*2)*i)*n;
+  l[index][1]=a-(s[1]+Math.cos(t*.36+s[3]*3)*i)*n;
+}`,
+    ],
+    [
+      'attribute vec2 aFa,aFb; attribute vec4 aR;',
+      'attribute vec2 aFa; attribute vec4 aR;',
+    ],
+    [
+      'float fe=0.0; float fw=1.0;',
+      'float fw=1.0;',
+    ],
+    [
+      'mix(aFa,aFb,fe)/10000.0',
+      'aFa/10000.0',
+    ],
+    [
+      ',fb:r.getAttribLocation(r0,"aFb")',
+      '',
+    ],
+    [
+      'var Be=0,oe=Math.floor(Be*V0)%V0,Ue=(oe+1)%V0,ne=w0.fa,ie=w0.fb;r.bindBuffer(r.ARRAY_BUFFER,dt[oe]),r.enableVertexAttribArray(ne),r.vertexAttribPointer(ne,2,r.SHORT,!1,0,0),r.bindBuffer(r.ARRAY_BUFFER,dt[Ue]),r.enableVertexAttribArray(ie),r.vertexAttribPointer(ie,2,r.SHORT,!1,0,0)',
+      'var ne=w0.fa;r.bindBuffer(r.ARRAY_BUFFER,dt[0]),r.enableVertexAttribArray(ne),r.vertexAttribPointer(ne,2,r.SHORT,!1,0,0)',
+    ],
+    [
+      'function Le(e,t,o,a,fullSize,sceneWidth){',
+      `${homePlanetRows.toString()}
+function Le(e,t,o,a,fullSize,sceneWidth){`,
+    ],
+    [
+      'l.uniform2f(G.u.tilt,.24,-.4+D[1]*.04),l.clearColor(0,0,0,0),l.clear(l.COLOR_BUFFER_BIT),l.drawArrays(l.TRIANGLE_STRIP,0,4);',
+      `l.uniform2f(G.u.tilt,.24,-.4+D[1]*.04);
+var rows=homePlanetRows(f,.24,-.4+D[1]*.04);
+l.clearColor(0,0,0,0);
+l.clear(l.COLOR_BUFFER_BIT);
+l.enable(l.SCISSOR_TEST);
+l.scissor(0,rows[0],f,rows[1]);
+l.drawArrays(l.TRIANGLE_STRIP,0,4);
+l.disable(l.SCISSOR_TEST);`,
+    ],
+    [
+      'function nortivoPaintScene(time){',
+      `var nortivoPendingFigure=null;
+function nortivoQueueFigure(time,weights,x,y,size){
+  if(u0||window.__clock!=null){
+    nortivoPendingFigure=null;
+    Te(time,weights,x,y,size,1);
+  }else{
+    nortivoPendingFigure=[time,weights,x,y,size,1];
+  }
+}
+function nortivoFlushFigure(){
+  var figure=nortivoPendingFigure;
+  nortivoPendingFigure=null;
+  if(figure) Te.apply(null,figure);
+}
+function nortivoPaintScene(time){`,
+    ],
+    [
+      'if (gap===null) {\n    if (u0',
+      'if (gap===null) {\n    nortivoFlushFigure();\n    if (u0',
+    ],
+    [
+      '  re(time,gap);',
+      `  // Give the high-resolution figure its own frame when WebGL is waiting.
+  // Consecutive WebGL paints still include the latest figure instead of
+  // holding it until the introductory animation ends.
+  var figureWaiting=nortivoPendingFigure!==null;
+  re(time,gap);
+  if(figureWaiting)nortivoFlushFigure();`,
+    ],
+    [
+      'Te(u0?4:t,[0,c(1),c(2),c(3),c(4),c(5),c(6)],F,A,b,1)}',
+      'nortivoQueueFigure(u0?4:t,[0,c(1),c(2),c(3),c(4),c(5),c(6)],F,A,b)}',
+    ],
+    [
+      'Ht=0,nortivoSceneCadence.reset(),nortivoHomeFrames.visibilityChanged()',
+      'Ht=0,nortivoPendingFigure=null,nortivoSceneCadence.reset(),nortivoHomeFrames.visibilityChanged()',
+    ],
+    [
+      'u0=event.matches;\n  nortivoSceneCadence.reset();',
+      'u0=event.matches;\n  nortivoPendingFigure=null;\n  nortivoSceneCadence.reset();',
+    ],
+  ];
+  for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
+  return source;
+}
+
+function reuseHomeArtworkGeometry(source) {
+  const replacements = [
+    [
+      'function Ee(e,t,o,a){',
+      `${createHomeOrbitGeometry.toString()}
+// Geometry is stable. The globe still projects every point as it rotates.
+var nortivoOrbit=createHomeOrbitGeometry(D0.k,D0.e);
+function Ee(e,t,o,a){`,
+    ],
+    [
+      'function h(p,d,b){var M=p*l+b*s,x=-p*s+b*l,g=d*c-x*i,E=d*i+x*c,T=1/(1-E*.14);return[t+M*a*T,o-g*a*T,E]}',
+      'function h(p,d,b,out){var M=p*l+b*s,x=-p*s+b*l,g=d*c-x*i,E=d*i+x*c,T=1/(1-E*.14);out[0]=t+M*a*T;out[1]=o-g*a*T;out[2]=E}',
+    ],
+    [
+      'var v=D0.k.map(function(p){return h(p[0],p[1],p[2])});D0.e.forEach(function(p,d){var b=D0.k[p.a],M=D0.k[p.b],x=[],g,E=0;for(g=0;g<=10;g++){var T=g/10,P=b[0]*(1-T)+M[0]*T,F=b[1]*(1-T)+M[1]*T,A=b[2]*(1-T)+M[2]*T,w=(1+.05*Math.sin(3.14159*T))/Math.sqrt(P*P+F*F+A*A),U=h(P*w,F*w,A*w);x.push(U),E+=U[2]/11}',
+      `var v=nortivoOrbit.projectedNodes;
+D0.k.forEach(function(p,index){h(p[0],p[1],p[2],v[index])});
+D0.e.forEach(function(p,d){
+  var path=nortivoOrbit.paths[d],x=path.projected,g,E=0;
+  for(g=0;g<=10;g++){
+    var sample=path.samples[g],out=x[g];
+    h(sample[0],sample[1],sample[2],out);
+    E+=out[2]/11;
+  }`,
+    ],
+    [
+      'var b0=Math.sin(3.14159*g/10)*K;',
+      'var b0=nortivoOrbit.wave[g]*K;',
+    ],
+    [
+      'function _e(){var e=document.createElement("canvas")',
+      `${prepareHomePlanetNearSection.toString()}
+function _e(){var e=document.createElement("canvas")`,
+    ],
+    [
+      'document.documentElement.classList.add("is-live"),nortivoHomeFrames.start()',
+      `document.documentElement.classList.add("is-live"),nortivoHomeFrames.start(),
+prepareHomePlanetNearSection(document.getElementById("hedge-fund-data"),_e,function(){return G!==null})`,
     ],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);

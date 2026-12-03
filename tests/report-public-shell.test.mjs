@@ -58,6 +58,12 @@ test('dedicated report synchronization adds the shared shell once without changi
     assert.ok(header.includes(`href="https://invest.nortivo.no/${locale}/terminal/"`), `${route}: matching terminal route`);
     assert.ok(header.includes(`href="/${locale}/contact/"`), `${route}: matching contact route`);
 
+    const embeddedCopy = [...html.matchAll(/<script type="application\/json" id="company-page-copy">([^<]+)<\/script>/g)];
+    assert.equal(embeddedCopy.length, 1, `${route}: shared navigation copy ships with the document once`);
+    const translations = JSON.parse(embeddedCopy[0][1]);
+    assert.equal(translations.en['publicMaster.shellContact'], 'Contact');
+    assert.equal(translations.nb['publicMaster.shellContact'], 'Kontakt');
+
     for (const asset of ['/report-2026/explorer.js', '/report-2026/report.css', '/assets/field/company-shell.css', '/assets/site.js', '/assets/brand/company.js']) {
       assert.equal(html.split(`"${asset}"`).length - 1, 1, `${route}: ${asset} is included exactly once`);
     }

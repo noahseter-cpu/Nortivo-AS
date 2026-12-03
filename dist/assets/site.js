@@ -23,21 +23,27 @@
       if (!['/', '/products/', '/support/', '/admin/', '/privacy/', '/about/', '/services/', '/contact/', '/restaurant/', '/studio/', '/arc/', '/studio/services/', '/reviews/', '/report-2026/', ...platformBases].includes(base)) return;
       url.pathname = '/' + language + base;
       url.searchParams.delete('lang');
-      link.setAttribute('href', (isPlatform ? platformOrigin : '') + url.pathname + url.search + url.hash);
+      const localized = (isPlatform ? platformOrigin : '') + url.pathname + url.search + url.hash;
+      if (localized !== raw) link.setAttribute('href', localized);
     });
   }
   function applyTranslations(root = document) {
     root.querySelectorAll('[data-i18n]').forEach(el => {
       const key = el.dataset.i18n;
-      if (dictionaries[language]?.[key] !== undefined) el.textContent = translate(key);
+      const value = dictionaries[language]?.[key];
+      if (value !== undefined && el.textContent !== value) el.textContent = value;
     });
     for (const [attribute, destination] of [['data-i18n-placeholder', 'placeholder'], ['data-i18n-aria', 'aria-label'], ['data-i18n-title', 'title'], ['data-i18n-alt', 'alt']]) {
       root.querySelectorAll('[' + attribute + ']').forEach(el => {
         const key = el.getAttribute(attribute);
-        if (dictionaries[language]?.[key] !== undefined) el.setAttribute(destination, translate(key));
+        const value = dictionaries[language]?.[key];
+        if (value !== undefined && el.getAttribute(destination) !== value) el.setAttribute(destination, value);
       });
     }
-    root.querySelectorAll('[data-language]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.language === language)));
+    root.querySelectorAll('[data-language]').forEach(button => {
+      const pressed = String(button.dataset.language === language);
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+    });
     const page = document.body?.dataset.page;
     if (page && dictionaries[language]?.['meta.' + page + '.title']) {
       document.title = translate('meta.' + page + '.title');

@@ -2,11 +2,11 @@
 
 .nt-site .nt-header.company-site-header,
 .nt-site .company-site-footer {
-  --company-surface: #08090b;
+  --company-surface: #060607;
   --company-text: #f2f3f5;
   --company-muted: #afb2bb;
   --company-divider: #282a31;
-  --company-gutter: clamp(20px, 5vw, 72px);
+  --company-gutter: clamp(20px, 3.9vw, 56px);
   background: var(--company-surface);
   border-color: var(--company-divider);
   color: var(--company-text);
@@ -32,7 +32,7 @@
   justify-content: space-between;
   align-items: center;
   gap: clamp(14px, 1.7vw, 28px);
-  min-height: 76px;
+  min-height: 64px;
 }
 
 .nt-site .nt-header.company-site-header .brand,
@@ -60,7 +60,89 @@
   align-items: center;
   flex: 0 1 auto;
   gap: clamp(14px, 2vw, 30px);
-  margin-inline-start: auto;
+  margin-inline: clamp(14px, 3vw, 46px) auto;
+}
+
+/* Use the same cloud, star layers and bounded parallax as the market archive. */
+body.company-atmosphere {
+  isolation: isolate;
+  background: #060607;
+}
+
+.company-atmosphere > .space,
+html:not(.has-space) .company-atmosphere::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.company-atmosphere > .space {
+  --far-stars: 1100px;
+  --near-stars: 1500px;
+  contain: strict;
+  opacity: .88;
+}
+
+.company-atmosphere > .space i { position: absolute; display: block; }
+.company-atmosphere .space__cloud {
+  inset: -56px;
+  background: url('/market-edition/assets/space-cloud.webp') center / cover no-repeat;
+}
+.company-atmosphere .space__far,
+.company-atmosphere .space__near { inset: -144px -56px; }
+.company-atmosphere .space__far {
+  background: url('/market-edition/assets/space-stars-far.webp') 0 144px / var(--far-stars) repeat;
+}
+.company-atmosphere .space__near {
+  background: url('/market-edition/assets/space-stars-near.webp') 0 144px / var(--near-stars) repeat;
+}
+html:not(.has-space) .company-atmosphere::before {
+  content: '';
+  display: block;
+  background: url('/market-edition/assets/space.webp') center / cover no-repeat;
+  opacity: .88;
+}
+
+body.nt-site.public-interior.company-atmosphere :is(.privacy-banner,.reviews-masthead) {
+  background: linear-gradient(180deg, #06060706 35%, #060607);
+}
+body.nt-site.public-interior.company-atmosphere :is(.privacy-banner,.reviews-masthead)::before { display: none; }
+
+body.company-atmosphere[data-page="privacy"] #main {
+  background: linear-gradient(180deg, transparent 70px, #060607 600px);
+}
+body.nt-site.public-interior.company-atmosphere .privacy-banner {
+  background: none;
+  text-align: center;
+}
+body.nt-site.public-interior.company-atmosphere .privacy-banner h1 {
+  margin-inline: auto;
+  color: #d7d9db;
+}
+body.nt-site.public-interior.company-atmosphere .privacy-banner p { margin-inline: auto; }
+
+body.company-atmosphere:is([data-page="products"],[data-page="services"],[data-page="studio"]) #main {
+  background: linear-gradient(180deg, transparent 70px, #060607 520px);
+}
+body.nt-site.public-interior.company-atmosphere .systems-service-hero { background: none; }
+body.nt-site.public-interior.company-atmosphere :is(.systems-service-intro,.systems-product-intro,.studio-intro) h1 {
+  color: #d7d9db;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes market-interior-enter {
+    from { opacity: .76; transform: translateY(8px); }
+  }
+  .company-atmosphere :is(.market-interior-masthead,.privacy-banner,.reviews-masthead) > .wrap,
+  .company-atmosphere :is(.systems-service-intro,.systems-product-intro,.studio-intro) {
+    animation: market-interior-enter 360ms cubic-bezier(.23, 1, .32, 1);
+  }
+}
+
+@media (max-width: 760px) {
+  .company-atmosphere > .space { --far-stars: 720px; --near-stars: 980px; }
 }
 
 .nt-site .nt-header.company-site-header :is(.desktop-nav, .mobile-nav) a {

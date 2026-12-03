@@ -1,8 +1,10 @@
 import shellCopy from '../../dist/assets/portal-copy.json' with { type: 'json' };
 
 const companyPages = new Set(['about', 'arc', 'contact', 'privacy', 'products', 'reviews', 'services', 'studio', 'studio/services', 'support']);
+const atmospherePages = new Set(['contact', 'privacy', 'products', 'reviews', 'services', 'studio', 'support']);
 const stylesheet = '<link rel="stylesheet" href="/assets/field/company-shell.css">';
 const searchScript = '<script defer src="/assets/field/company-search.js"></script>';
+const atmosphereScript = '<script defer src="/market-edition/assets/space.js?v=nortivo-motion-5"></script>';
 const reportNavigation = '<link rel="stylesheet" href="/assets/field/reading-flow.css">\n<script defer src="/assets/field/reading-flow.js"></script>';
 const searchIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4 4"/></svg>';
 const primary = [
@@ -105,13 +107,35 @@ function footer(locale) {
 </footer>`;
 }
 
+function embedCompanyCopy(html) {
+  const previous = /<script type="application\/json" id="company-page-copy">[\s\S]*?<\/script>\n?/;
+  const document = html.replace(previous, '');
+  const keys = new Set(Array.from(
+    document.matchAll(/\bdata-i18n(?:-placeholder|-aria|-title|-alt)?="(publicMaster\.[^"]+)"/g),
+    match => match[1],
+  ));
+  if (!keys.size) return document;
+  const copy = Object.fromEntries(['en', 'nb'].map(locale => [
+    locale,
+    Object.fromEntries([...keys].filter(key => Object.hasOwn(shellCopy[locale], key))
+      .map(key => [key, shellCopy[locale][key]])),
+  ]));
+  const serialized = JSON.stringify(copy).replaceAll('<', '\\u003c');
+  return document.replace('</body>', `<script type="application/json" id="company-page-copy">${serialized}</script>\n</body>`);
+}
+
 export function alignCompanyPage(html, locale, page) {
   if (!companyPages.has(page)) return html;
-  return html
+  if (atmospherePages.has(page)) {
+    html = html
+      .replace(/(<body\b[^>]*\bclass=")/, '$1company-atmosphere ')
+      .replace('</head>', `${atmosphereScript}\n</head>`);
+  }
+  return embedCompanyCopy(html
     .replace('</head>', `${stylesheet}\n${searchScript}\n</head>`)
     .replace(/<header class="site-header nt-header"[^>]*>[\s\S]*?<\/header>/, header(locale,page))
     .replace(/<footer class="site-footer[^"]*"[^>]*>[\s\S]*?<\/footer>/, footer(locale))
-    .replace('</body>', `${searchDialog(locale)}\n</body>`);
+    .replace('</body>', `${searchDialog(locale)}\n</body>`));
 }
 
 export function alignPublicReport(html, locale) {
@@ -128,7 +152,8 @@ export function alignPublicReport(html, locale) {
   html = sharedFooter.test(html)
     ? html.replace(sharedFooter, footer(locale))
     : html.replace('</main>', `</main>\n${footer(locale)}`);
-  return sharedSearch.test(html)
+  const withSearch = sharedSearch.test(html)
     ? html.replace(sharedSearch, searchDialog(locale))
     : html.replace('</body>', `${searchDialog(locale)}\n</body>`);
+  return embedCompanyCopy(withSearch);
 }

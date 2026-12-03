@@ -39,10 +39,12 @@
   <link rel="stylesheet" href="/assets/field/public-interiors.css">
 <link rel="stylesheet" href="/assets/field/customer-journey.css">
 <script defer src="/assets/field/customer-journey.js"></script>
+<link rel="stylesheet" href="/assets/field/support-market.css">
+<script defer src="/market-edition/assets/space.js?v=nortivo-motion-5"></script>
 <link rel="stylesheet" href="/assets/field/company-shell.css">
 <script defer src="/assets/field/company-search.js"></script>
 </head>
-  <body class="portal-page invest market interior-page utility-page nt-site public-interior" data-page="support">
+  <body class="company-atmosphere portal-page invest market interior-page utility-page nt-site public-interior" data-page="support">
     <a class="skip-link" href="#main" data-i18n="support.skip">Hopp til innhold</a>
     <header class="site-header nt-header company-site-header">
   <div class="nav-shell">
@@ -57,36 +59,25 @@
   <nav id="mobile-nav" class="mobile-nav" aria-label="Hovedmeny" data-i18n-aria="nav.label" hidden><a href="/markets/" data-i18n="publicMaster.shellMarkets">Markeder</a><a href="/research-map/" data-i18n="publicMaster.shellResearch">Analyse</a><a href="/hedge-fund-data/" data-i18n="publicMaster.shellFunds">Hedgefonddata</a><a href="/tools-map/" data-i18n="publicMaster.shellTools">Verktøy</a><a href="/crypto/" data-i18n="publicMaster.shellCrypto">Krypto</a><a href="/careers/" data-i18n="publicMaster.shellCareers">Karriere</a><a href="https://invest.nortivo.no/nb/terminal/" data-brand-destination="invest" data-brand-path="terminal/" data-i18n="publicMaster.shellTerminal">Handelsterminal</a><a href="/nb/contact/" data-i18n="publicMaster.shellContact">Kontakt</a></nav>
 </header>
     <main id="main" class="support-center customer-journey">
-<div class="support-intro">
+      <header class="support-intro market-interior-masthead">
         <div class="wrap">
-          <h1 data-i18n="support.heading">Hva kan vi hjelpe deg med?</h1>
-          <p class="portal-lead" data-i18n="publicMaster.supportLead">Finn samtalen eller henvendelsen i tjenesten der du startet den.</p>
+          <h1 data-i18n="publicMaster.support.titleShort">Kundestøtte</h1>
+          <p class="portal-lead" data-i18n="publicMaster.support.introShort">Send en supportsak til Nortivo eller bruk saksnummeret til å finne et svar.</p>
+          <a class="support-channel-jump" href="#support-other-title" data-i18n="publicMaster.support.channelJump">Hjelp med Invest og KORVNT</a>
         </div>
-      </div>
-<div class="wrap support-center-grid"><aside class="support-route-directory"><section class="company-invest-support" aria-labelledby="invest-conversation-title">
-        <div>
-          <h2 id="invest-conversation-title" data-i18n="publicMaster.conversation">Fortsett en Invest-samtale</h2>
-          <p data-i18n="publicMaster.conversationText">Åpne en Invest-samtale for å se meldinger og svar. Utviklingsforespørsler bruker en egen prosjektreferanse og privat sporingsnøkkel.</p>
-          <p data-i18n="publicMaster.emailTickets">Bruk skjemaene nedenfor for å opprette eller finne en Nortivo-supportsak fra e-post. Du trenger NT-nummeret og den opprinnelige e-postadressen for å komme tilbake.</p>
-          <p data-local-support-note hidden data-i18n="publicMaster.localEmail">Sending av e-post er slått av i denne lokale forhåndsvisningen.</p>
-        </div>
-        <a class="button primary" href="https://invest.nortivo.no/nb/support/" data-brand-destination="invest" data-brand-path="/support/" data-i18n="publicMaster.openChat">Fortsett en Invest-samtale</a>
-      </section><a class="support-service-return" href="https://korvnt.no/nb/#track" data-ticket-korvnt-return data-brand-destination="security" data-brand-path="/"><span>KORVNT Security</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><aside class="support-guide">
-          <ol class="support-steps">
-            <li><p class="support-step-title" data-i18n="support.step1Title">Send inn saken</p><p data-i18n="support.step1">Ta med produktnavnet og hva du trenger hjelp med.</p></li>
-            <li><p class="support-step-title" data-i18n="support.step2Title">Ta vare på saksnummeret</p><p data-i18n="support.step2">Du får det her med en gang saken er lagret.</p></li>
-            <li><p class="support-step-title" data-i18n="support.step3Title">Følg samtalen</p><p data-i18n="support.step3">Få svar på e-post, eller åpne saken sikkert her.</p></li>
-          </ol>
-          <a class="utility-link" href="/nb/privacy/" data-i18n="market.privacy">Personvern</a>
-        </aside></aside><div class="support-email-workspace"><div><p class="support-note" id="support-controller-note"><span data-i18n="support.controllerLoading">E-postskjemaene lastes. Hvis du fortsatt ikke kan sende, ta en kopi av meldingen og</span> <a href="/nb/support/" data-i18n="support.reloadForm">last siden på nytt</a>.</p></div><section class="portal-card support-workspace" aria-label="Nortivo supportportal" data-i18n-aria="support.portal">
+      </header>
+      <div class="wrap support-center-grid">
+        <div class="support-email-workspace">
+          <p class="support-note" id="support-controller-note"><span data-i18n="support.controllerLoading">E-postskjemaene lastes. Hvis du fortsatt ikke kan sende, ta en kopi av meldingen og</span> <a href="/nb/support/" data-i18n="support.reloadForm">last siden på nytt</a>.</p>
+          <section class="portal-card support-workspace" aria-label="Nortivo supportportal" data-i18n-aria="support.portal">
         <div class="tabs journey-tabs" role="tablist" aria-label="Supportalternativer" data-i18n-aria="support.options">
-<button class="tab active" id="new-tab" type="button" role="tab" aria-controls="new-panel" aria-selected="true" tabindex="0" data-i18n="support.newTab">Ny e-postsak</button>
-<button class="tab" id="lookup-tab" type="button" role="tab" aria-controls="lookup-panel" aria-selected="false" tabindex="-1" data-i18n="support.lookupTab">Finn e-postsak</button>
+<button class="tab active" id="new-tab" type="button" role="tab" aria-controls="new-panel" aria-selected="true" tabindex="0" data-i18n="support.newTab">Ny sak</button>
+<button class="tab" id="lookup-tab" type="button" role="tab" aria-controls="lookup-panel" aria-selected="false" tabindex="-1" data-i18n="support.lookupTab">Finn sak</button>
 </div>
         <div class="portal-card-body">
           <div class="panel" id="new-panel" role="tabpanel" aria-labelledby="new-tab" tabindex="0">
-            <h2 data-i18n="support.createHeading">Opprett en supportsak på e-post</h2>
-<p class="panel-intro" data-i18n="support.required">Alle feltene må fylles ut.</p>
+            <h2 data-i18n="support.createHeading">Send en henvendelse</h2>
+<p class="panel-intro" data-i18n="publicMaster.support.formLead">Vi svarer på e-postadressen du fyller inn nedenfor.</p>
             <p class="support-note"><span data-i18n="support.privacy">Ikke ta med passord, betalingsopplysninger eller andre sensitive opplysninger.</span> <a href="/nb/privacy/" data-i18n="market.privacy">Personvern</a></p>
             <form id="ticket-form" method="post" novalidate>
 <div class="form-grid">
@@ -121,6 +112,7 @@
 <input id="company" name="company" tabindex="-1" autocomplete="off" />
 </div>
             </div>
+<p class="support-note" data-local-support-note hidden data-i18n="publicMaster.localEmail">Sending av e-post er slått av i denne lokale forhåndsvisningen.</p>
 <div class="form-actions">
 <button class="button" type="submit" data-i18n="support.send" disabled>Send sak</button>
 </div>
@@ -139,8 +131,8 @@
 </section>
           </div>
           <div class="panel" id="lookup-panel" role="tabpanel" aria-labelledby="lookup-tab" tabindex="0" hidden>
-            <h2 id="find" data-i18n="support.findHeading">Finn en supportsak fra e-post</h2>
-<p class="panel-intro" data-i18n="support.findIntro">Bruk NT-saksnummeret og e-postadressen fra henvendelsen. Vi sender en sikker lenke på e-post. Invest-prosjektreferanser og KORVNT-henvendelser har egne returveier.</p>
+            <h2 id="find" data-i18n="support.findHeading">Finn saken din</h2>
+<p class="panel-intro" data-i18n="publicMaster.support.findShort">Skriv inn saksnummeret og e-postadressen du brukte. Vi sender deg en sikker lenke.</p>
             <form id="lookup-form" method="post" novalidate>
 <div class="form-grid">
               <div class="field full">
@@ -181,7 +173,31 @@
 </section>
           </div>
         </div>
-      </section></div></div>
+          </section>
+        </div>
+        <aside class="support-route-directory" aria-labelledby="support-other-title">
+          <h2 id="support-other-title" data-i18n="publicMaster.support.otherTitle">Andre steder å få hjelp</h2>
+          <div class="support-service-list">
+            <a class="support-service-return" href="https://invest.nortivo.no/nb/support/" data-brand-destination="invest" data-brand-path="/support/">
+              <span><strong>Nortivo Invest</strong><span data-i18n="publicMaster.support.investRoute">Åpne en samtale om plattformen eller sjekk en utviklingsforespørsel.</span></span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <a class="support-service-return" href="https://korvnt.no/nb/#track" data-ticket-korvnt-return data-brand-destination="security" data-brand-path="/">
+              <span><strong>KORVNT Security</strong><span data-i18n="publicMaster.support.korvntRoute">Åpne eller følg en sikkerhetshenvendelse hos KORVNT.</span></span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+          <h2 id="ticket-help" data-i18n="publicMaster.support.helpTitle">Hjelp med supportsaken din</h2>
+          <details class="support-ticket-help">
+            <summary data-i18n="publicMaster.support.numberQuestion">Hvor finner jeg saksnummeret?</summary>
+            <p data-i18n="publicMaster.support.numberAnswer">Se etter NT-nummeret i e-postbekreftelsen eller på skjermen etter at du sendte inn saken. Sjekk søppelpostmappen hvis du ikke finner bekreftelsen.</p>
+          </details>
+          <details class="support-ticket-help">
+            <summary data-i18n="publicMaster.support.replyQuestion">Hvor kan jeg se svarene?</summary>
+            <p data-i18n="publicMaster.support.replyAnswer">Du får svar på e-postadressen du oppga. Du kan også bruke saksnummeret og e-postadressen under Finn sak for å få en sikker lenke til samtalen.</p>
+          </details>
+        </aside>
+      </div>
 <noscript><p class="no-script">This support form needs JavaScript. / Skjemaet krever JavaScript.</p></noscript>
 </main>
     <footer class="site-footer company-site-footer">
@@ -204,5 +220,6 @@
   <div class="company-search__status" role="status" aria-live="polite"></div>
   <div class="company-search__keys" aria-hidden="true">↑ ↓ for å bla · Enter for å åpne</div>
 </dialog>
+<script type="application/json" id="company-page-copy">{"en":{"publicMaster.shellMarkets":"Markets","publicMaster.shellResearch":"Research","publicMaster.shellFunds":"Hedge Fund Data","publicMaster.shellTools":"Tools","publicMaster.shellCrypto":"Crypto","publicMaster.shellCareers":"Careers","publicMaster.shellTerminal":"Trading Terminal","publicMaster.shellContact":"Contact","publicMaster.support.titleShort":"Support","publicMaster.support.introShort":"Open an email ticket with Nortivo or find a reply using your ticket number.","publicMaster.support.channelJump":"Invest and KORVNT support","publicMaster.support.formLead":"We’ll reply to the email address you enter below.","publicMaster.localEmail":"Email delivery is disabled in this local review.","publicMaster.support.findShort":"Enter your ticket number and the email address you used. We’ll send you a secure link.","publicMaster.support.otherTitle":"Other support channels","publicMaster.support.investRoute":"Open a platform conversation or check a development request.","publicMaster.support.korvntRoute":"Open or track a security enquiry with KORVNT.","publicMaster.support.helpTitle":"Help with your ticket","publicMaster.support.numberQuestion":"Where is my ticket number?","publicMaster.support.numberAnswer":"Look for the NT number in your confirmation email or on the screen after sending your ticket. Check your spam folder if the email is missing.","publicMaster.support.replyQuestion":"Where can I see replies?","publicMaster.support.replyAnswer":"Replies go to the email address you used. You can also use your ticket number and email in Find ticket to request a secure link to your conversation.","publicMaster.shellReport":"2026 trading report","publicMaster.shellPrivacy":"Privacy"},"nb":{"publicMaster.shellMarkets":"Markeder","publicMaster.shellResearch":"Analyse","publicMaster.shellFunds":"Hedgefonddata","publicMaster.shellTools":"Verktøy","publicMaster.shellCrypto":"Krypto","publicMaster.shellCareers":"Karriere","publicMaster.shellTerminal":"Handelsterminal","publicMaster.shellContact":"Kontakt","publicMaster.support.titleShort":"Kundestøtte","publicMaster.support.introShort":"Send en supportsak til Nortivo eller bruk saksnummeret til å finne et svar.","publicMaster.support.channelJump":"Hjelp med Invest og KORVNT","publicMaster.support.formLead":"Vi svarer på e-postadressen du fyller inn nedenfor.","publicMaster.localEmail":"Sending av e-post er slått av i denne lokale forhåndsvisningen.","publicMaster.support.findShort":"Skriv inn saksnummeret og e-postadressen du brukte. Vi sender deg en sikker lenke.","publicMaster.support.otherTitle":"Andre steder å få hjelp","publicMaster.support.investRoute":"Åpne en samtale om plattformen eller sjekk en utviklingsforespørsel.","publicMaster.support.korvntRoute":"Åpne eller følg en sikkerhetshenvendelse hos KORVNT.","publicMaster.support.helpTitle":"Hjelp med supportsaken din","publicMaster.support.numberQuestion":"Hvor finner jeg saksnummeret?","publicMaster.support.numberAnswer":"Se etter NT-nummeret i e-postbekreftelsen eller på skjermen etter at du sendte inn saken. Sjekk søppelpostmappen hvis du ikke finner bekreftelsen.","publicMaster.support.replyQuestion":"Hvor kan jeg se svarene?","publicMaster.support.replyAnswer":"Du får svar på e-postadressen du oppga. Du kan også bruke saksnummeret og e-postadressen under Finn sak for å få en sikker lenke til samtalen.","publicMaster.shellReport":"Handelsrapport 2026","publicMaster.shellPrivacy":"Personvern"}}</script>
 </body>
 </html>

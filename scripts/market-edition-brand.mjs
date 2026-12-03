@@ -156,7 +156,7 @@ export function brandMarketHtml(html, relativePath) {
     .replace(/,"sameAs":\["https:\/\/www\.linkedin\.com\/company\/andramarkets\/","https:\/\/www\.tiktok\.com\/@andramarkets"\]/g, '')
     .replace(/<ul class="foot__social"[^>]*>[\s\S]*?<\/ul>/gi,
       `<ul class="foot__social" aria-label="Nortivo services"><li>${terminalLink()}</li><li><a href="${support}">Support</a></li></ul>`)
-    .replace(/(src="[^"]*\/(?:library-map|tools-atoms)\.js)(?:\?[^"]*)?"/gi, '$1?v=nortivo-map-motion-3"')
+    .replace(/(src="[^"]*\/(?:library-map|tools-atoms)\.js)(?:\?[^"]*)?"/gi, '$1?v=nortivo-map-motion-4"')
     .replace(/Coming with the Nortivo subscription: a full memo on [^.]+, written for professionals\./gi,
       `Explore the company figures, valuation and source notes on this page. <a href="${investOrigin}/en/pricing/">Compare Nortivo plans</a> for platform access.`);
 
@@ -166,7 +166,8 @@ export function brandMarketHtml(html, relativePath) {
       .replaceAll('Nortivo: markets research platform', 'Nortivo | Engineering the future of trading')
       .replace(/href="[^"]*horse-particles\.webp(?:\?[^"]*)?" as="image" type="image\/webp"/i, `href="${logo}" as="image" type="image/png"`)
       .replace(/"horse"\s*:\s*"[^"]*horse-particles\.webp(?:\?[^"]*)?"/i, `"mark":"${logo}"`)
-      .replace(/((?:src|href)="[^"]*\/(?:home\.js|home\.css|space\.js))(?:\?[^"]*)?"/gi, '$1?v=nortivo-motion-5"')
+      .replace(/((?:src|href)="[^"]*\/(home\.js|home\.css|space\.js))(?:\?[^"]*)?"/gi,
+        (_, assetLink, asset) => `${assetLink}?v=nortivo-motion-${asset === 'home.js' ? 8 : 5}"`)
       .replace(/(<nav class="nav"[^>]*>[\s\S]*?)<a href="contact\/">Contact<\/a>/i, `$1${terminalLink()}`)
       .replace(/(<nav\b[^>]*\bid="sheet"[^>]*>[\s\S]*?)(<\/nav>)/i, `$1${terminalLink()}$2`)
       .replace(/(<footer class="foot">[\s\S]*?)(<\/footer>)/i, `$1<span>${terminalLink()}</span>$2`);

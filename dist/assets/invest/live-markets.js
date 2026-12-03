@@ -35,6 +35,13 @@ function start(root) {
   const frameState = new WeakMap();
   const parkTimers = new WeakMap();
   const pendingSettings = new WeakMap();
+  const pendingMounts = new Set();
+  const interactedWidgets = new WeakSet();
+  const reusableWidgets = new Set([
+    'ticker-tape', 'mini-symbol-overview', 'symbol-info', 'market-quotes',
+    'market-overview', 'hotlists', 'timeline', 'stock-heatmap', 'forex-cross-rates',
+  ]);
+  let mountFrame = 0;
   const studies = {
     ma50: { id: 'MASimple@tv-basicstudies', inputs: { length: 50 } },
     ma200: { id: 'MASimple@tv-basicstudies', inputs: { length: 200 } },
@@ -304,24 +311,48 @@ function start(root) {
   }
   for (const control of root.querySelectorAll('[data-chart-category], [data-chart-instruments], [data-lm-search], [data-chart-layout], [data-chart-tools], [data-widget-option]')) control.hidden = false;
 
-  // Benchmark quotes are read-only summaries. Park their frames outside the
-  // visible area to reserve browser capacity for the workspace and tools.
-  const canPark = widget => ['ticker-tape','mini-symbol-overview'].includes(widget.dataset.lmWidget);
+  function scheduleMount() {
+    if (mountFrame || document.hidden || !pendingMounts.size) return;
+    mountFrame = requestAnimationFrame(() => {
+      mountFrame = 0;
+      const slot = pendingMounts.values().next().value;
+      pendingMounts.delete(slot);
+      if (slot && !slot.closest('[hidden]')) mountWidget(slot);
+      scheduleMount();
+    });
+  }
+
+  function rememberFocusedWidget() {
+    const frame = document.activeElement;
+    if (frame?.tagName !== 'IFRAME') return;
+    const slot = frame.closest('[data-lm-widget]');
+    if (slot && root.contains(slot)) interactedWidgets.add(slot);
+  }
+
+  // A visitor can interact with the embeds themselves. Preserve those
+  // sessions and the main charts while parking untouched summaries.
+  root.addEventListener('focusin', rememberFocusedWidget);
+  window.addEventListener('blur', () => setTimeout(rememberFocusedWidget, 0));
+  document.addEventListener('visibilitychange', scheduleMount);
+  const canPark = widget => reusableWidgets.has(widget.dataset.lmWidget);
   const lazily = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
       if (target.closest('[hidden]')) continue;
       clearTimeout(parkTimers.get(target));
       parkTimers.delete(target);
       if (isIntersecting) {
-        mountWidget(target);
-        if (!canPark(target)) lazily.unobserve(target);
-      } else if (canPark(target) && frameState.has(target)) {
-        const timer = setTimeout(() => {
-          parkTimers.delete(target);
-          const frame = frameState.get(target)?.iframe;
-          if (frame && document.activeElement !== frame) unmount(target,true);
-        },1500);
-        parkTimers.set(target,timer);
+        if (!frameState.has(target)) pendingMounts.add(target);
+        scheduleMount();
+      } else {
+        pendingMounts.delete(target);
+        if (canPark(target) && frameState.has(target) && !interactedWidgets.has(target)) {
+          const timer = setTimeout(() => {
+            parkTimers.delete(target);
+            rememberFocusedWidget();
+            if (!interactedWidgets.has(target) && frameState.has(target)) unmount(target,true);
+          },1500);
+          parkTimers.set(target,timer);
+        }
       }
     }
   }, { rootMargin: '180px' }) : null;
@@ -330,7 +361,17 @@ function start(root) {
     if (widget.hasAttribute('data-eager') || !lazily) mountWidget(widget);
     if (lazily && (!widget.hasAttribute('data-eager') || canPark(widget))) lazily.observe(widget);
   }
-  void loadReferenceRates(root.querySelector('[data-ecb-rates]'), t, norwegian);
+  const referenceRates = root.querySelector('[data-ecb-rates]');
+  if (referenceRates && lazily) {
+    const ratesObserver = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      ratesObserver.disconnect();
+      void loadReferenceRates(referenceRates, t, norwegian);
+    }, { rootMargin: '320px' });
+    ratesObserver.observe(referenceRates);
+  } else if (referenceRates) {
+    void loadReferenceRates(referenceRates, t, norwegian);
+  }
 }
 
 async function loadReferenceRates(mount, t, norwegian) {

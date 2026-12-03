@@ -104,6 +104,30 @@ function canvasSparkSprite() {
   return sprite;
 }
 
+export function canvasNearbyDistance(x, y, limit) {
+  // Repulsion only uses distances inside this radius. Reject far pairs before
+  // the square root while keeping the exact force and pair-processing order.
+  return Math.abs(x) < limit && Math.abs(y) < limit ? Math.hypot(x, y) || 1 : limit;
+}
+
+export function cachedCanvasOrbit(strand, x, y, radiusX, radiusY, cosine, sine) {
+  if (typeof Path2D !== 'function') return null;
+  const cached = strand.canvasOrbit;
+  if (cached && cached.x === x && cached.y === y && cached.radiusX === radiusX
+      && cached.radiusY === radiusY && cached.cosine === cosine && cached.sine === sine) return cached.path;
+  const path = new Path2D();
+  for (let index = 0; index <= 72; index++) {
+    const angle = index / 72 * (Math.PI * 2);
+    const horizontal = radiusX * Math.cos(angle), vertical = radiusY * Math.sin(angle);
+    const px = x + horizontal * cosine - vertical * sine;
+    const py = y + horizontal * sine + vertical * cosine;
+    if (index) path.lineTo(px, py);
+    else path.moveTo(px, py);
+  }
+  strand.canvasOrbit = { x, y, radiusX, radiusY, cosine, sine, path };
+  return path;
+}
+
 function patchMap(source, edits) {
   for (const [search, replacement] of edits) {
     if (!source.includes(search)) throw new Error('The map renderer changed near ' + search.slice(0, 75));
@@ -117,11 +141,13 @@ const shared = [createCanvasSceneFrames, canvasSceneScale, canvasGlowSprite].map
 export function optimizeLibraryMap(source) {
   return patchMap(source, [
     ['var O=window.matchMedia("(prefers-reduced-motion: reduce)").matches,vt=3;',
-      [shared, canvasSparkSprite.toString(),
+      [shared, canvasNearbyDistance.toString(), canvasSparkSprite.toString(),
         'var libraryMotion=matchMedia("(prefers-reduced-motion: reduce)"),O=libraryMotion.matches,vt=3;',
         'var libraryGlow=canvasGlowSprite("215,230,255","180,210,255",.45),librarySpark=canvasSparkSprite();',
         'W.style.left="0";W.style.top="0";',
       ].join('\n')],
+    ['L=Math.hypot(k,M)||1,F=32;if(L<F)', 'F=32,L=canvasNearbyDistance(k,M,F);if(L<F)'],
+    ['T=Math.hypot(x,b)||1;T<46', 'T=canvasNearbyDistance(x,b,46);T<46'],
     ['function bt(t,n,i,e){var l=r.createRadialGradient(t,n,0,t,n,i);l.addColorStop(0,"rgba(255,255,255,"+e+")"),l.addColorStop(.25,"rgba(215,230,255,"+e*.45+")"),l.addColorStop(1,"rgba(180,210,255,0)"),r.fillStyle=l,r.fillRect(t-i,n-i,i*2,i*2)}',
       'function bt(t,n,i,e){r.globalAlpha=e;r.drawImage(libraryGlow,t-i,n-i,i*2,i*2);r.globalAlpha=1}'],
     ['var Et=1,it=1,at=0,rt=0,J=0;function Rt(){H=Math.min(window.devicePixelRatio||1,2)*Et,_.width=Math.round(G*H),_.height=Math.round(N*H)}',
@@ -141,7 +167,7 @@ export function optimizeLibraryMap(source) {
 export function optimizeToolsAtoms(source) {
   return patchMap(source, [
     ['var R=window.matchMedia("(prefers-reduced-motion: reduce)").matches,k=Math.PI*2,H="214,228,255",z=7;',
-      [shared, 'var atomMotion=matchMedia("(prefers-reduced-motion: reduce)"),R=atomMotion.matches,k=Math.PI*2,H="214,228,255",z=7;',
+      [shared, cachedCanvasOrbit.toString(), 'var atomMotion=matchMedia("(prefers-reduced-motion: reduce)"),R=atomMotion.matches,k=Math.PI*2,H="214,228,255",z=7;',
         'var electronGlow=canvasGlowSprite(H,H,.35);'].join('\n')],
     ['S.className="atom__tool",r.appendChild(S),L.push($);',
       'S.className="atom__tool";S.style.left=S.style.top="0";r.appendChild(S);L.push($);'],
@@ -151,7 +177,10 @@ export function optimizeToolsAtoms(source) {
     ['return n.addEventListener("pointerenter",function(){f.held=!0}),n.addEventListener("pointerleave",function(){f.held=!1}),n.addEventListener("focusin",function(){f.held=!0}),n.addEventListener("focusout",function(){f.held=!1}),f',
       'function hold(){f.held=n.matches(":hover")||n.contains(document.activeElement);f.dirty=true;U()}return n.addEventListener("pointerenter",hold),n.addEventListener("pointerleave",hold),n.addEventListener("focusin",hold),n.addEventListener("focusout",function(event){f.held=n.matches(":hover")||n.contains(event.relatedTarget);f.dirty=true;U()}),f'],
     ['function W(){var t=Math.min(window.devicePixelRatio||1,2);J.forEach(function(e){e.d=t;var n=e.stage.clientWidth,r=e.stage.clientHeight;n&&(e.S=n,e.H=r,e.narrow=n<520,e.R=e.narrow?n*.29:Math.min(n*.4,r*.46,210),e.electrons.forEach(function(i){i.w=i.a.offsetWidth}),e.cv.width=Math.round(n*t),e.cv.height=Math.round(r*t),e.c.setTransform(t,0,0,t,0,0),e.oc||(e.oc=document.createElement("canvas"),e.ox=e.oc.getContext("2d")),e.oc.width=e.cv.width,e.oc.height=e.cv.height,e.ox.setTransform(t,0,0,t,0,0),e.okey=null)}),K(0)}',
-      'function W(){var sizes=J.map(function(atom){return [atom.stage.clientWidth,atom.stage.clientHeight,atom.electrons.map(function(item){return item.a.offsetWidth})]});J.forEach(function(e,index){var n=sizes[index][0],r=sizes[index][1];if(!n||!r)return;var t=canvasSceneScale(n,r,500000);e.d=t;e.S=n;e.H=r;e.narrow=n<520;e.R=e.narrow?n*.29:Math.min(n*.4,r*.46,210);e.electrons.forEach(function(item,i){item.w=sizes[index][2][i]});e.cv.width=Math.round(n*t);e.cv.height=Math.round(r*t);e.c.setTransform(t,0,0,t,0,0);if(!e.oc){e.oc=document.createElement("canvas");e.ox=e.oc.getContext("2d")}e.oc.width=e.cv.width;e.oc.height=e.cv.height;e.ox.setTransform(t,0,0,t,0,0);e.okey=null;e.dirty=true});U()}'],
+      'function W(){var sizes=J.map(function(atom){return [atom.stage.clientWidth,atom.stage.clientHeight,atom.electrons.map(function(item){return item.a.offsetWidth})]});J.forEach(function(e,index){var n=sizes[index][0],r=sizes[index][1];if(!n||!r)return;var t=canvasSceneScale(n,r,500000);if(e.S===n&&e.H===r&&e.d===t&&e.electrons.every(function(item,i){return item.w===sizes[index][2][i]}))return;e.d=t;e.S=n;e.H=r;e.narrow=n<520;e.R=e.narrow?n*.29:Math.min(n*.4,r*.46,210);e.electrons.forEach(function(item,i){item.w=sizes[index][2][i]});e.cv.width=Math.round(n*t);e.cv.height=Math.round(r*t);e.c.setTransform(t,0,0,t,0,0);if(!e.oc){e.oc=document.createElement("canvas");e.ox=e.oc.getContext("2d")}e.oc.width=e.cv.width;e.oc.height=e.cv.height;e.ox.setTransform(t,0,0,t,0,0);e.okey=null;e.dirty=true});U()}'],
+    ['e.beginPath();for(var b=0;b<=72;b++){var u=b/72*k,l=C*Math.cos(u),p=g*Math.sin(u);b?e.lineTo(r+l*h-p*v,i+l*v+p*h):e.moveTo(r+l*h-p*v,i+l*v+p*h)}e.strokeStyle=',
+      'var orbitPath=cachedCanvasOrbit(c,r,i,C,g,h,v);if(!orbitPath){e.beginPath();for(var b=0;b<=72;b++){var u=b/72*k,l=C*Math.cos(u),p=g*Math.sin(u);b?e.lineTo(r+l*h-p*v,i+l*v+p*h):e.moveTo(r+l*h-p*v,i+l*v+p*h)}}e.strokeStyle='],
+    ['e.lineWidth=c.a>.3?1.1:.7,e.stroke()})', 'e.lineWidth=c.a>.3?1.1:.7,orbitPath?e.stroke(orbitPath):e.stroke()})'],
     ['j(e,r+u,i+l,15,.9),e.fillStyle="#fff"', 'e.globalAlpha=.9;e.drawImage(electronGlow,r+u-15,i+l-15,30,30);e.globalAlpha=1;e.fillStyle="#fff"'],
     ['s.left=w+"px",s.top=i+l+(1-Math.abs(f))*d*22+"px",s.transform="translate(0,-50%)"',
       's.transform="translate3d("+w.toFixed(2)+"px,"+(i+l+(1-Math.abs(f))*d*22).toFixed(2)+"px,0) translateY(-50%)"'],

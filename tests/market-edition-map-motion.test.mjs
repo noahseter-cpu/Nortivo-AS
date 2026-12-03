@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
-import { createCanvasSceneFrames } from '../scripts/market-edition-map-motion.mjs';
+import { createCanvasSceneFrames, canvasNearbyDistance, cachedCanvasOrbit } from '../scripts/market-edition-map-motion.mjs';
 
 function canvasLoopFixture() {
   const listeners = new Map();
@@ -115,4 +115,61 @@ test('a delayed frame is bounded and returning from an offscreen map resets its 
   scene.loop.setVisible(true);
   scene.tick(1016);
   assert.deepEqual(scene.draws.at(-1), [1016, 0]);
+});
+
+test('nearby-pair pruning retains the complete iterative research-map layout exactly', () => {
+  const seed = Array.from({ length: 97 }, (_, index) => ({
+    x: 320 + Math.sin(index * 7.3) * 300,
+    y: 250 + Math.cos(index * 4.1) * 220,
+  }));
+  const relax = distance => {
+    const nodes = seed.map(node => ({ ...node }));
+    for (let pass = 0; pass < 80; pass++) {
+      for (let index = 0; index < nodes.length; index++) {
+        for (let next = index + 1; next < nodes.length; next++) {
+          const first = nodes[index], second = nodes[next];
+          const x = second.x - first.x, y = second.y - first.y;
+          const length = distance(x, y, 32);
+          if (length < 32) {
+            const force = (32 - length) / 2 / length;
+            first.x -= x * force; first.y -= y * force;
+            second.x += x * force; second.y += y * force;
+          }
+        }
+      }
+    }
+    return nodes;
+  };
+  assert.deepEqual(relax(canvasNearbyDistance), relax((x, y) => Math.hypot(x, y) || 1));
+  for (const [x, y] of [[0, 0], [1, 2], [-31, 0], [32, 0], [5, 50], [-100, 4]]) {
+    const expected = Math.hypot(x, y) || 1;
+    assert.equal(canvasNearbyDistance(x, y, 32) < 32, expected < 32);
+    if (expected < 32) assert.equal(canvasNearbyDistance(x, y, 32), expected);
+  }
+});
+
+test('cached orbit paths keep every original vertex and invalidate only when geometry changes', () => {
+  let constructions = 0;
+  class RecordedPath {
+    constructor() { this.commands = []; constructions++; }
+    moveTo(x, y) { this.commands.push(['moveTo', x, y]); }
+    lineTo(x, y) { this.commands.push(['lineTo', x, y]); }
+  }
+  const orbit = vm.runInNewContext('(' + cachedCanvasOrbit + ')', { Path2D: RecordedPath, Math });
+  const strand = {}, geometry = [317.5, 250, 201.23, 65.4, Math.cos(.76), Math.sin(.76)];
+  const path = orbit(strand, ...geometry);
+  const [x, y, radiusX, radiusY, cosine, sine] = geometry;
+  const expected = Array.from({ length: 73 }, (_, index) => {
+    const angle = index / 72 * (Math.PI * 2);
+    const horizontal = radiusX * Math.cos(angle), vertical = radiusY * Math.sin(angle);
+    return [index ? 'lineTo' : 'moveTo', x + horizontal * cosine - vertical * sine, y + horizontal * sine + vertical * cosine];
+  });
+  assert.deepEqual(path.commands, expected);
+  strand.lit = 1;
+  assert.equal(orbit(strand, ...geometry), path, 'highlighting reuses the same geometry');
+  assert.equal(constructions, 1);
+  assert.notEqual(orbit(strand, x, y, radiusX + 1, radiusY, cosine, sine), path);
+  assert.equal(constructions, 2);
+  const unsupported = vm.runInNewContext('(' + cachedCanvasOrbit + ')', { Math });
+  assert.equal(unsupported({}, ...geometry), null, 'older renderers keep the original drawing commands');
 });
