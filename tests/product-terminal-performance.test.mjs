@@ -220,6 +220,17 @@ test('signed-out entry waits to request a report or create a demo session', asyn
   assert.equal(h.requests.length, 1);
 });
 
+test('terminal startup consumes the entry response already in flight without a second request', async () => {
+  const h = bootHarness(() => { throw Error('duplicate terminal entry request'); });
+  h.context.prefetchedEntry = Promise.resolve(response({
+    capabilities: { productEnabled: true, signupEnabled: true }, sessionKind: null, product: null
+  }));
+  h.run('bindEvents=()=>{};renderWorkspace=()=>{};');
+  assert.equal(await h.run('startProduct({entryResponse:prefetchedEntry})'), true);
+  assert.equal(h.run('catalog.capabilities.signupEnabled'), true);
+  assert.equal(h.requests.length, 0);
+});
+
 test('opening the first demo skips the anonymous session read and recovers from a concurrent login', async () => {
   const h = harness(() => { throw Error('unexpected fetch'); });
   h.run(`
@@ -318,4 +329,74 @@ test('incremental sample chart rendering does not touch provider, account, dialo
     assert.equal(h.run('refreshSampleChart()'), false);
   }
   assert.equal(h.requests.length, 0);
+});
+
+test('quote-only queues patch the overview while broker and other full refreshes take precedence', async () => {
+  const h = harness(() => { throw Error('unexpected request'); });
+  h.run(`
+    root={contains:()=>false,querySelector:()=>null};dialog={open:false};surface='workspace';
+    globalThis.patches=0;globalThis.fullRenders=0;globalThis.canPatch=true;
+    refreshProviderOverview=()=>{patches++;return canPatch;};renderTerminal=()=>{fullRenders++;};
+  `);
+  h.run('queueTerminalRender({chartOnly:true});queueTerminalRender({chartOnly:true});');
+  await flush();
+  assert.equal(h.context.patches, 1);
+  assert.equal(h.context.fullRenders, 0);
+  for (const order of [
+    'queueTerminalRender({chartOnly:true});queueTerminalRender();',
+    'queueTerminalRender();queueTerminalRender({chartOnly:true});',
+  ]) { h.run(order); await flush(); }
+  assert.equal(h.context.patches, 1);
+  assert.equal(h.context.fullRenders, 2);
+  h.run('canPatch=false;queueTerminalRender({chartOnly:true});');
+  await flush();
+  assert.equal(h.context.fullRenders, 3);
+});
+
+test('provider selections patch both loading and completed quote states without changing request fencing', async () => {
+  const quote = deferred();
+  const h = harness(url => url.searchParams.get('action') === 'product-quotes' ? quote.promise : response({ items: [] }));
+  h.run(`
+    root={contains:()=>false,querySelector:()=>null};dialog={open:false};surface='workspace';terminalMode='provider';
+    globalThis.patches=[];globalThis.fullRenders=0;
+    refreshProviderOverview=()=>{patches.push({loading:marketLoading,quote:marketData?.quote?.instrumentId||null});return true;};
+    renderTerminal=()=>{fullRenders++;};loadMarketNews=async()=>{};
+  `);
+  const pending = h.run("selectMarket({id:'XNAS:AAPL:USD',symbol:'AAPL',name:'Apple'})");
+  await flush();
+  assert.equal(h.context.patches[0].loading, true);
+  assert.equal(h.context.patches[0].quote, null);
+  quote.resolve(response({ quote: { instrumentId: 'XNAS:AAPL:USD', symbol: 'AAPL', currency: 'USD', price: '100' } }));
+  await pending; await flush();
+  assert.equal(h.context.patches.at(-1).loading, false);
+  assert.equal(h.context.patches.at(-1).quote, 'XNAS:AAPL:USD');
+  assert.equal(h.context.fullRenders, 0);
+  assert.equal(h.requests.length, 1);
+});
+
+test('provider overview patches remain outside signed-out, non-Invest, dialog and draft screens', () => {
+  const h = harness(() => { throw Error('unexpected request'); });
+  h.run(`
+    root={contains:()=>false,querySelector:()=>null};dialog={open:false};surface='workspace';terminalMode='provider';terminalView='overview';
+    snapshot={user:{id:'reader',kind:'user',emailVerified:true}};
+    document.createElement=()=>{throw Error('unexpected DOM mutation')};
+  `);
+  for (const configuration of [
+    "snapshot=null;",
+    "snapshot={user:{id:'reader',kind:'user'}};location.origin='https://nortivo.no';",
+    "location.origin='https://invest.nortivo.no';dialog.open=true;",
+    "dialog.open=false;terminalView='research';",
+    "terminalView='overview';workspaceDraftFocused=()=>true;",
+  ]) { h.run(configuration); assert.equal(h.run('refreshProviderOverview()'), false); }
+});
+
+test('a draft opened after a quote was queued keeps its DOM and focus untouched', async () => {
+  const h = harness(() => { throw Error('unexpected request'); });
+  h.run(`
+    root={contains:()=>false,querySelector:()=>null};dialog={open:false};surface='workspace';
+    renderTerminal=refreshProviderOverview=()=>{throw Error('draft repaint')};
+    queueTerminalRender({chartOnly:true});workspaceDraftFocused=()=>true;
+  `);
+  await flush();
+  assert.equal(h.run('terminalRenderQueued'), false);
 });

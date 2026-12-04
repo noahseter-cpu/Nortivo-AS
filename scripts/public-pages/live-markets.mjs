@@ -77,6 +77,7 @@ export function liveMarketsPage(lang) {
   <link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/live-markets/">
   <link rel="stylesheet" href="/assets/market-edition-type.css">
   <link rel="stylesheet" href="/assets/invest/live-markets.css">
+  <link rel="stylesheet" href="/assets/invest-sections.css">
   <script type="module" src="/assets/invest/live-markets.js"></script>
 </head><body class="lm-site">
   <a class="lm-skip" href="#main">${t('Skip to content','Hopp til innhold')}</a>

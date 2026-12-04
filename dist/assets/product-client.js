@@ -69,7 +69,7 @@ function portfolioWatchlistPanel(){return panel(L('Watchlist','Overvåkingsliste
 function status(kind,included=true){const state=dataState(snapshot?.readiness?.[kind],included);return `<span class="p-status" data-state="${state}">${rawStateName(state)}</span>`;}
 function unavailable(kind,included=true){const state=dataState(snapshot?.readiness?.[kind],included),copy={upgrade:L('Available with Terminal Pro.','Tilgjengelig med Terminal Pro.'),connect:L('Connect this service to see your data here.','Koble til tjenesten for å se dataene dine her.'),unverified:L('This connection has not been checked yet.','Denne tilkoblingen er ikke kontrollert ennå.'),stale:L('The latest update is overdue. Previously received data keeps its original timestamp.','Siste oppdatering er forsinket. Tidligere mottatte data beholder sitt opprinnelige tidspunkt.'),unavailable:L('This service is currently unavailable. Check connections for details.','Tjenesten er utilgjengelig for øyeblikket. Se tilkoblingene for detaljer.')};return `<div class="pt-empty"><p>${copy[state]||L('No data is available for this view yet.','Det finnes ingen data for denne visningen ennå.')}</p>${button(state==='upgrade'?L('Compare plans','Sammenlign abonnementer'):L('View connections','Se tilkoblinger'),state==='upgrade'?'pricing':'integration-status')}</div>`;}
 function errorText(error){const map={AUTH_REQUIRED:L('Your session ended. Sign in again; your saved records remain available.','Økten er avsluttet. Logg inn igjen; lagrede registreringer er beholdt.'),LOGIN_FAILED:L('The email or password was not accepted. Try again.','E-postadressen eller passordet ble ikke godtatt. Prøv igjen.'),INVALID_CREDENTIALS:L('Enter a valid email and a password with at least 12 characters.','Skriv inn en gyldig e-postadresse og et passord med minst 12 tegn.'),EMAIL_NOT_VERIFIED:L('Verify your email before continuing. You can request a new link below.','Bekreft e-postadressen før du fortsetter. Du kan be om en ny lenke nedenfor.'),PLAN_REQUIRED:L('Choose a plan to use this feature. Your existing records remain available.','Velg et abonnement for å bruke funksjonen. Eksisterende registreringer er beholdt.'),UPGRADE_REQUIRED:L('This feature requires Terminal Pro.','Denne funksjonen krever Terminal Pro.'),PROVIDER_UNAVAILABLE:L('The provider could not be reached. Your draft is retained; try again later.','Leverandøren kunne ikke nås. Utkastet er beholdt; prøv igjen senere.'),PROVIDER_NOT_CONFIGURED:L('This service is awaiting provider configuration and permissions.','Tjenesten venter på leverandøroppsett og tillatelser.'),BILLING_NOT_READY:L('Subscriptions are not open yet. Required provider connections and permissions must be verified first.','Abonnementene er ikke åpnet ennå. Nødvendige leverandørtilkoblinger og tillatelser må bekreftes først.'),CSRF_FAILED:L('Your session changed. Refresh the page, then retry.','Økten er endret. Oppdater siden og prøv igjen.'),RATE_LIMITED:L('Too many requests. Wait a moment and retry.','For mange forespørsler. Vent litt og prøv igjen.'),AI_DATA_PERMISSION_REQUIRED:L('This market-data source is not licensed for AI. Choose filed results or general concepts.','Denne markedskilden er ikke lisensiert for KI. Velg innrapporterte resultater eller generelle begreper.'),AI_FILING_UNAVAILABLE:L('No filed annual results are available for this listing.','Ingen innrapporterte årsresultater er tilgjengelige for denne noteringen.'),AI_QUOTA_EXCEEDED:L('Your AI allowance is used up. See the reset time in the allowance panel.','KI-kvoten er brukt opp. Se tidspunktet for nullstilling i kvotepanelet.'),MFA_REQUIRED:L('Confirm with your authenticator before continuing.','Bekreft med autentiseringsappen før du fortsetter.'),TOKEN_INVALID:L('This link has expired or has already been used. Request a new link.','Lenken er utløpt eller allerede brukt. Be om en ny lenke.'),INVALID_TOKEN:L('This link has expired or has already been used. Request a new link.','Lenken er utløpt eller allerede brukt. Be om en ny lenke.'),OPTIONAL_FEED_TIMEOUT:L('The news or calendar feed did not respond in time. The workspace remains available; refresh to try again.','Nyhets- eller kalenderstrømmen svarte ikke i tide. Arbeidsområdet er tilgjengelig; oppdater for å prøve igjen.'),NETWORK_ERROR:L('Connection lost. Your draft is still here; reconnect and retry.','Tilkoblingen ble brutt. Utkastet er beholdt; koble til og prøv igjen.'),CONFLICT:L('Another tab changed this record. Refresh before editing it again.','En annen fane endret registreringen. Oppdater før du redigerer igjen.')};return map[error.code]||(locale==='en'?error.message:L('The request could not be completed. Check your fields and retry.','Forespørselen kunne ikke fullføres. Kontroller feltene og prøv igjen.'))+(error.code?` (${error.code})`:'');}
-async function api(action,{method='GET',body,params={},signal}={}){
+async function api(action,{method='GET',body,params={},signal,entryResponse}={}){
   const version=sessionVersion,url=new URL('/.netlify/functions/terminal',location.origin);
   url.searchParams.set('action',action);
   Object.entries(params).forEach(([key,value])=>{if(value!==undefined&&value!==null&&value!=='')url.searchParams.set(key,value);});
@@ -78,7 +78,10 @@ async function api(action,{method='GET',body,params={},signal}={}){
   const timeoutError={code:'OPTIONAL_FEED_TIMEOUT'},readSignal=controller?.signal||(method==='GET'?signal:null);let timer;
   const request=async()=>{
     let response;
-    try{response=await fetch(url,{method,credentials:'same-origin',headers:{...(body?{'Content-Type':'application/json'}:{}),...((snapshot?.csrfToken||session?.csrfToken)?{'X-CSRF-Token':snapshot?.csrfToken||session.csrfToken}:{})},...(readSignal?{signal:readSignal}:{}),...(body?{body:JSON.stringify(body)}:{})});}
+    try{
+      response=entryResponse?await entryResponse:await fetch(url,{method,credentials:'same-origin',headers:{...(body?{'Content-Type':'application/json'}:{}),...((snapshot?.csrfToken||session?.csrfToken)?{'X-CSRF-Token':snapshot?.csrfToken||session.csrfToken}:{})},...(readSignal?{signal:readSignal}:{}),...(body?{body:JSON.stringify(body)}:{})});
+      if(!response)throw new Error('No response');
+    }
     catch{throw readSignal?.aborted?(optionalFeed?timeoutError:{code:'REQUEST_SUPERSEDED'}):{code:'NETWORK_ERROR'};}
     if(readSignal?.aborted)throw optionalFeed?timeoutError:{code:'REQUEST_SUPERSEDED'};
     const data=await response.json().catch(()=>({}));
@@ -268,7 +271,7 @@ function renderTerminalEntry(){
           <span class="pt-entry-product">Terminal Pro</span>
         </div>
         <nav class="pt-entry-nav" aria-label="${L('Terminal navigation','Terminalnavigasjon')}">
-          <a href="${company}/live-markets/">${L('Live Markets','Markeder')}</a>
+          <a href="${siteOrigin('invest')}${path('live-markets')}">${L('Live Markets','Markeder')}</a>
           <a class="pt-entry-plans" href="${plans}">${L('Plans','Abonnementer')}</a>
           ${button(locale==='nb'?'EN':'NO','language','p-language',`aria-label="${L('Switch to Norwegian','Bytt til engelsk')}"`)}
         </nav>
@@ -276,23 +279,25 @@ function renderTerminalEntry(){
       <main class="pt-entry" id="workspace" tabindex="-1">
         <section class="pt-entry-panel" aria-labelledby="terminal-entry-title">
           <div class="pt-entry-main">
-            <h1 id="terminal-entry-title">${L('Open your trading workspace.','Åpne terminalen.')}</h1>
-            <p class="pt-entry-lead">${L('Sign in to Terminal Pro for your watchlist, market charts and trading tools.','Logg inn på Terminal Pro for overvåkingslisten din, kursgrafer og handelsverktøy.')}</p>
+            <h1 id="terminal-entry-title">Terminal Pro</h1>
+            <p class="pt-entry-lead">${L('Track your watchlist, study charts and follow market news in one workspace.','Følg overvåkingslisten din, analyser kursgrafer og les markedsnyheter på ett sted.')}</p>
+            <p class="pt-entry-access">${L('Sign in or create an account to open your workspace.','Logg inn eller opprett en konto for å åpne arbeidsområdet ditt.')}</p>
             <div class="pt-entry-actions">
               ${terminalButton(L('Sign in','Logg inn'),'login','','primary')}
               ${terminalButton(registrationOpen?L('Create a free account','Opprett gratis konto'):L('Registration unavailable','Registrering utilgjengelig'),'signup','','',registrationOpen?'':'disabled')}
             </div>
+            <div class="pt-entry-demo-action">
+              ${terminalButton(L('Open read-only demo','Åpne skrivebeskyttet demo'),'mode-sample','arrow-right')}
+              <span>${L('Sample prices · No account needed','Eksempelkurser · Uten konto')}</span>
+            </div>
           </div>
           <section class="pt-entry-demo" aria-labelledby="terminal-demo-title">
             <div class="pt-entry-figure">
-              <img src="/assets/invest/terminal-reference.jpg" width="1526" height="894" alt="${L('Terminal with a watchlist, candlestick chart and market news.','Terminal med overvåkingsliste, kursgraf og markedsnyheter.')}" fetchpriority="high" decoding="async">
+              <img src="/terminal/workspace-preview.jpg" width="1440" height="675" alt="${L('Terminal demo with a watchlist, candlestick chart and sample market news.','Terminaldemo med overvåkingsliste, kursgraf og eksempler på markedsnyheter.')}" fetchpriority="high" decoding="async">
             </div>
             <div class="pt-entry-demo-caption">
-              <div>
-                <h2 id="terminal-demo-title">${L('Read-only demo','Skrivebeskyttet demo')}</h2>
-                <p>${L('Explore the watchlist and charts with fixed sample prices.','Se overvåkingslisten og grafene med faste eksempelkurser.')}</p>
-              </div>
-              ${terminalButton(L('Open read-only demo','Åpne skrivebeskyttet demo'),'mode-sample','arrow-right')}
+              <h2 id="terminal-demo-title">${L('Inside the terminal','Slik ser terminalen ut')}</h2>
+              <p>${L('Watchlist, chart and market news in the overview.','Overvåkingsliste, kursgraf og markedsnyheter i oversikten.')}</p>
             </div>
           </section>
         </section>
@@ -316,7 +321,7 @@ function renderTerminalEntry(){
 }
 
 async function openTerminalSample(trigger) {
-  const entry = trigger.closest('.pt-entry-demo');
+  const entry = trigger.closest('.pt-entry-shell');
   const label = trigger.innerHTML;
   const version = sessionVersion;
   if (entry) {
@@ -355,7 +360,6 @@ async function openTerminalSample(trigger) {
     renderTerminal();
     if (entry) {
       const workspace = root.querySelector('#workspace');
-      workspace?.classList.add('pt-workspace-arrival');
       workspace?.focus({preventScroll: true});
       window.scrollTo({top: 0, behavior: 'instant'});
     }
@@ -405,6 +409,55 @@ function terminalNewsPanel(){const sample=terminalMode==='sample',items=sample?(
 function terminalCalendarPanel(){const sample=terminalMode==='sample',items=sample?sampleState?.calendar||[]:events;return `<section class="panel pt-terminal-calendar"><div class="panel-heading"><h2>${terminalIcon('calendar-event')}${L('Economic calendar','Økonomisk kalender')}</h2>${terminalButton(L('View all','Vis alle'),'terminal-view','arrow-right','',`data-view="calendar"`)}</div><div class="calendar-list">${items.slice(0,3).map(item=>`<article class="calendar-event"><time class="number">${terminalTime(item.scheduledAt||item.time)}</time><span class="country">${esc(item.country||item.currency||'')}</span><div>${esc(item.title)}<small>${sample?L('Fictional sample','Fiktivt eksempel'):esc(item.importance||'')}</small></div></article>`).join('')||`<div class="pt-compact-empty"><strong>${L('Awaiting calendar connection','Venter på kalendertilkobling')}</strong><p>${L('Scheduled events will appear with their source and local time.','Planlagte hendelser vises med kilde og lokal tid.')}</p></div>`}</div><div class="pt-calendar-source">${sample?L('Fixed fictional events','Faste fiktive hendelser'):esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}</div></section>`;}
 function productionChartPanel(){const market=chartMarket(),sample=terminalMode==='sample',quote=sample?market?.quote:marketData?.quote,symbol=selectedInstrument?.symbol||L('Select a market','Velg et marked'),change=quote?.changePercent;return `<section class="panel chart-panel ${terminalChartExpanded?'chart-expanded':''}" id="chart-panel" aria-label="${L('Market chart','Markedsgraf')}"><div class="chart-header"><div class="chart-symbol">${terminalInstrumentGlyph(selectedInstrument?.symbol||market?.symbol)}<strong>${esc(symbol)}</strong><span class="chart-company">${esc(selectedInstrument?.name||'')}</span></div><div class="chart-quote"><strong id="product-chart-value" class="chart-price number">${quote?sample?decimal(String(quote.priceMinor/100)):decimal(quote.price):'—'}</strong>${change!==undefined?`<span class="chart-change ${change>0?'positive':change<0?'negative':''}">${change>0?'+':''}${terminalPercent(change)}%</span>`:''}</div><div class="timeframes" role="group" aria-label="${L('Chart timeframe','Grafintervall')}">${['1m','5m','15m','1h','1d'].map(value=>button(value==='1d'?'D':value,'product-timeframe',resolution===value?'selected':'',`data-resolution="${value}" aria-pressed="${resolution===value}"`)).join('')}${terminalIconButton(terminalChartExpanded?L('Collapse chart','Lukk utvidet graf'):L('Expand chart','Utvid grafen'),'terminal-expand-chart','arrows-maximize',`aria-pressed="${terminalChartExpanded}"`)}</div></div><div class="chart-meta"><div class="chart-indicators">${[['ema9','EMA 9'],['ema20','EMA 20'],['vwap','VWAP']].map(([key,label])=>button(label,'chart-indicator',`pt-indicator ${chartIndicators[key]?'selected':''}`,`data-indicator="${key}" aria-pressed="${chartIndicators[key]}"`)).join('')}<span class="muted">${sample?L('Sample replay','Eksempelavspilling'):esc(marketData?.source||L('Awaiting provider','Venter på leverandør'))}</span></div><span>${esc(market?.currency||selectedInstrument?.currency||'USD')}</span></div>${market?`<p class="chart-provenance">${L('As of','Fra')}: ${date(quote.asOf)} · ${sample?L('Fixed fictional sample','Fast fiktivt eksempel'):rawStateName(quote.freshness==='market_closed'?'closed':quote.freshness||'unavailable')}${!sample&&quote.coverage?` · ${esc(quote.coverage)}`:''}</p><div class="chart-surface"><canvas tabindex="0" role="img" aria-label="${L('Candlestick chart','Lysestakegraf')}"></canvas><div class="chart-tooltip"></div><div class="chart-controls"><button data-chart-action="in" aria-label="${L('Zoom in','Zoom inn')}">+</button><button data-chart-action="out" aria-label="${L('Zoom out','Zoom ut')}">−</button><button data-chart-action="reset">${L('Reset','Tilbakestill')}</button></div></div>`:`<div class="p-chart-empty" ${marketLoading?'role="status" aria-live="polite"':''}><div class="pt-chart-empty-icon">${terminalIcon('chart-candle')}</div><h2>${marketLoading?L('Loading chart…','Laster graf…'):selectedInstrument?L('Chart unavailable','Grafen er utilgjengelig'):L('Your next decision starts here','Neste beslutning starter her')}</h2><p>${marketLoading?L('Fetching '+esc(symbol)+' candles. You can keep using the workspace.','Henter kurspunkter for '+esc(symbol)+'. Du kan fortsatt bruke arbeidsområdet.'):selectedInstrument?L('The provider did not return a chart. Refresh or choose another instrument.','Leverandøren returnerte ingen graf. Oppdater eller velg et annet instrument.'):L('Choose an instrument to open its chart, news and research in one workspace.','Velg et instrument for å samle graf, nyheter og analyse i ett arbeidsområde.')}</p><div class="p-actions">${terminalButton(L('Find instrument','Finn instrument'),'terminal-search','search')}${terminalButton(L('Explore sample','Se eksempel'),'mode-sample','player-play','primary')}</div><span class="p-meta">${rawStateName(dataState(snapshot?.readiness?.market,pro()))} · ${L('No illustrative prices in production','Ingen eksempelkurser i produksjon')}</span></div>`}<div class="chart-footer">${terminalButton(L('Trade','Handle'),'broker-order','adjustments-horizontal','primary',sample||!selectedInstrument||!connectionCanTrade()?'disabled':'')}${terminalButton(L('Signals','Signaler'),'terminal-view','activity','',`data-view="research"`)}${terminalButton(L('AI analysis','KI-analyse'),'focus-ai','file-search')}${terminalButton(L('News','Nyheter'),'terminal-view','news','',`data-view="news"`)}${terminalButton(L('Backtest','Historisk test'),'backtest','chart-histogram','',sample||!pro()?'disabled':'')}${terminalButton(L('Alerts','Varsler'),'reminders-list','bell','',sample?'disabled':'')}${terminalIconButton(L('Chart data','Grafdata'),'terminal-chart-data','list')}</div>${market?`<details class="chart-data"><summary>${L('Recent candles & keyboard guide','Siste kurspunkter og tastaturveiledning')}</summary><p class="p-meta">${L('Arrow keys pan. + / − zoom. Home / End move to first / latest candle.','Piltaster flytter. + / − zoomer. Home / End viser første / siste kurspunkt.')}</p><div class="p-table-wrap" role="region" tabindex="0" aria-label="${L('Scrollable data table','Rullbar datatabell')}">${chartTable(market)}</div></details>`:''}</section>`;}
 
+function refreshProviderOverview(){
+  if(terminalMode!=='provider'||terminalView!=='overview'||surface!=='workspace'||dialog?.open||!user()||!isTerminal()||workspaceDraftFocused()||location.origin!==siteOrigin('invest'))return false;
+  const current=el('#chart-panel',root),watch=el('.pt-watchlist',root),context=el('.pt-modebar',root);
+  if(!current||!watch||!context||!el('.main-grid',root))return false;
+  const parse=html=>{const template=document.createElement('template');template.innerHTML=html;return template.content.firstElementChild;};
+  const next=parse(productionChartPanel()),market=chartMarket(),oldSurface=el('.chart-surface',current);
+  const reusable=market&&chart&&chart.container===oldSurface&&chartViewKey?.startsWith('provider|')&&chart.market?.currency===market.currency;
+  if(market&&chart&&!reusable)return false;
+  const focused=root.contains(document.activeElement)?document.activeElement:null,focusData=focused?.dataset?{...focused.dataset}:null;
+  const details=el('.chart-data',current),table=details&&el('.p-table-wrap',details);
+  const tableState=details?{open:details.open,top:table?.scrollTop||0,left:table?.scrollLeft||0}:null;
+  const list=el('.table-wrap',watch),listTop=list?.scrollTop||0,listLeft=list?.scrollLeft||0;
+  if(reusable){
+    const previousKey=chartViewKey,viewState=chart.getViewState?.();
+    if(viewState&&previousKey)chartViews.set(previousKey,viewState);
+    // Update against the existing layout before replacing quote labels.
+    chartViewKey=chartCacheKey();
+    chart.update(market,{timeframe:resolution,indicators:{...chartIndicators}});
+    const saved=chartViews.get(chartViewKey);if(saved&&chartViewKey!==previousKey)chart.restoreViewState?.(saved);
+    // Never detach the canvas or its zoom controls: moving a focused node to a
+    // detached template loses browser focus even when its identity survives.
+    for(const selector of ['.chart-symbol','.chart-quote','.chart-provenance'])el(selector,current).replaceWith(el(selector,next));
+    for(const selector of ['.chart-indicators > span.muted','.chart-meta > span']){const from=el(selector,next),to=el(selector,current);if(from&&to&&from.textContent!==to.textContent)to.textContent=from.textContent;}
+    for(const control of current.querySelectorAll('[data-product="product-timeframe"],[data-product="chart-indicator"]')){
+      const selector=control.dataset.product==='product-timeframe'?`[data-resolution="${control.dataset.resolution}"]`:`[data-indicator="${control.dataset.indicator}"]`,from=el(selector,next);
+      if(from){control.className=from.className;control.setAttribute('aria-pressed',from.getAttribute('aria-pressed'));}
+    }
+    const fromTable=el('.chart-data .p-table-wrap',next),toTable=el('.chart-data .p-table-wrap',current);
+    if(fromTable&&toTable&&fromTable.innerHTML!==toTable.innerHTML)toTable.innerHTML=fromTable.innerHTML;
+    explainDisabledActions(next);
+    const fromFooter=el('.chart-footer',next),toFooter=el('.chart-footer',current);
+    if(fromFooter&&toFooter&&fromFooter.outerHTML!==toFooter.outerHTML)toFooter.replaceWith(fromFooter);
+    if(current.className!==next.className)current.className=next.className;
+  }else{destroyChart();current.replaceWith(next);}
+  const displayed=reusable?current:next,nextDetails=el('.chart-data',displayed);
+  if(nextDetails&&tableState){nextDetails.open=tableState.open;const target=el('.p-table-wrap',nextDetails);if(target&&tableState.open){if(tableState.top)target.scrollTop=tableState.top;if(tableState.left)target.scrollLeft=tableState.left;}}
+  const nextWatch=parse(marketListPanel());watch.replaceWith(nextWatch);
+  const nextList=el('.table-wrap',nextWatch);if(nextList){if(listTop)nextList.scrollTop=listTop;if(listLeft)nextList.scrollLeft=listLeft;}
+  context.replaceWith(parse(terminalModebar()));
+  // The same renderers remain authoritative for prices, freshness, access and
+  // selected-instrument news. Unrelated account/broker panels stay in place.
+  const feed=el('.right-column .pt-terminal-news',root);
+  if(feed&&!feed.contains(document.activeElement)){const html=terminalNewsPanel();if(feed.outerHTML!==html)feed.replaceWith(parse(html));}
+  if(!reusable)mountChart();
+  explainDisabledActions(displayed);
+  if(focused&&!focused.isConnected&&focusData?.product)[...root.querySelectorAll('[data-product]')].find(node=>Object.entries(focusData).every(([key,value])=>node.dataset[key]===value))?.focus({preventScroll:true});
+  return true;
+}
+
 function refreshSampleChart(){
   // A sample selection changes only chart context, never the account or feeds.
   // Keep the live canvas and delegated controls instead of rebuilding the desk.
@@ -448,10 +501,13 @@ function ordersPanel(){return panel(L('Order intents & broker status','Ordreinte
 function marketReadKey(instrumentId,requestedResolution=resolution){return [sessionVersion,user()?.id||'guest',terminalMode,instrumentId,requestedResolution].join('|');}
 function invalidateMarketReads(){marketSequence++;newsSequence++;marketPending?.controller.abort();marketPending=null;newsPending=null;marketReadCache.clear();marketLoading=false;}
 function workspaceDraftFocused(){return Boolean(root?.querySelector?.('#product-ai-form textarea')?.value?.trim())||root?.contains?.(document.activeElement)&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);}
-function queueTerminalRender(){
-  if(!root||!isTerminal()||surface!=='workspace'||dialog?.open||workspaceDraftFocused()||terminalRenderQueued)return;
+let terminalChartRenderOnly=false;
+function queueTerminalRender({chartOnly=false}={}){
+  if(!root||!isTerminal()||surface!=='workspace'||dialog?.open||workspaceDraftFocused())return;
+  if(terminalRenderQueued){if(!chartOnly)terminalChartRenderOnly=false;return;}
   terminalRenderQueued=true;
-  Promise.resolve().then(()=>{terminalRenderQueued=false;if(root&&isTerminal()&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused())renderTerminal();});
+  terminalChartRenderOnly=chartOnly;
+  Promise.resolve().then(()=>{const partial=terminalChartRenderOnly;terminalRenderQueued=false;terminalChartRenderOnly=false;if(root&&isTerminal()&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused()){if(!partial||!refreshProviderOverview())renderTerminal();}});
 }
 function refreshOverviewFeed(view, selector, render) {
   if (!root || !isTerminal() || terminalMode === 'sample' || surface !== 'workspace' || dialog?.open) return;
@@ -494,20 +550,19 @@ async function selectMarket(instrument){
   if(mode==='sample'){
     marketLoading=false;
     if(!refreshSampleChart())renderTerminal();
-    if(oldSymbol!==instrument.symbol)el('#chart-panel',root)?.classList.add('pt-chart-arrival');
     return;
   }
   if(oldSymbol!==instrument.symbol)news=[];
   const key=marketReadKey(instrument.id,requestedResolution),cached=marketReadCache.get(key);
   marketData=cached&&Date.now()-cached.receivedAt<MARKET_READ_TTL?cached.data:null;marketLoading=!marketData;
-  renderTerminal();
+  if(!refreshProviderOverview())renderTerminal();
   if(oldSymbol!==instrument.symbol)void loadMarketNews(instrument.symbol);
   try{
     const data=await readMarket(instrument.id,requestedResolution);
     if(version!==sessionVersion||sequence!==marketSequence||terminalMode!==mode||selectedInstrument?.id!==instrument.id||resolution!==requestedResolution)return;
-    if(marketData!==data||marketLoading){marketData=data;marketLoading=false;queueTerminalRender();}
+    if(marketData!==data||marketLoading){marketData=data;marketLoading=false;queueTerminalRender({chartOnly:true});}
   }catch(error){
-    if(version===sessionVersion&&sequence===marketSequence&&terminalMode===mode){marketLoading=false;if(error.code!=='REQUEST_SUPERSEDED')notify(errorText(error));queueTerminalRender();}
+    if(version===sessionVersion&&sequence===marketSequence&&terminalMode===mode){marketLoading=false;if(error.code!=='REQUEST_SUPERSEDED')notify(errorText(error));queueTerminalRender({chartOnly:true});}
   }
 }
 async function loadTerminalData({initial=false}={}){
@@ -549,13 +604,13 @@ function disconnectBroker(connectionId){showDialog(L('Disconnect brokerage acces
 function cancelBrokerOrder(intentId){showDialog(L('Request order cancellation','Be om ordrekansellering'),`<p>${L('The broker may fill an order before cancellation is confirmed. Refresh the original order status. Protective orders are not cancelled automatically by stopping automation.','Megleren kan utføre en ordre før kansellering er bekreftet. Oppdater den opprinnelige ordrestatusen. Beskyttelsesordrer kanselleres ikke automatisk når automatisering stanses.')}</p><form id="cancel-order-form">${formActions(L('Request cancellation','Be om kansellering'))}</form>`);const id=requestId();bindForm('#cancel-order-form',async()=>{await api('product-broker-cancel',{method:'POST',body:{requestId:id,intentId}});await loadTerminalData();closeDialog();renderTerminal();},{scope:dialog});}
 function accountRiskForm(){const connection=currentConnection();if(!connection)return;showDialog(L('Account risk limits','Kontorisikogrenser'),`<p><strong>${esc(connection.accountLabel)} · ${esc(connection.mode)}</strong></p><p class="p-muted">${L('Saving limits does not enable automation. New risk-increasing orders are checked against these limits and provider freshness.','Lagring av grenser aktiverer ikke automatisering. Nye ordrer som øker risiko, kontrolleres mot disse grensene og dataenes aktualitet.')}</p><form id="account-risk-form" class="p-form"><div class="p-fields">${field(L('Maximum order notional (USD)','Maksimalt ordrebeløp (USD)'),'maxOrderNotional',connection.risk?.maxOrderNotional||'','text','inputmode="decimal" required')}${field(L('Maximum position notional (USD)','Maksimalt posisjonsbeløp (USD)'),'maxPositionNotional',connection.risk?.maxPositionNotional||'','text','inputmode="decimal" required')}${field(L('Daily loss limit (USD)','Daglig tapsgrense (USD)'),'maxDailyLoss',connection.risk?.maxDailyLoss||'','text','inputmode="decimal" required')}${field(L('Maximum orders per day','Maksimalt antall ordrer per dag'),'maxOrdersPerDay',connection.risk?.maxOrdersPerDay||'','number','min="1" max="100" required')}</div>${formActions(L('Save limits with automation stopped','Lagre grenser med automatisering stanset'))}</form>`);const id=requestId();bindForm('#account-risk-form',async data=>{await api('product-broker-consent',{method:'POST',body:{requestId:id,connectionId:connection.id,automationEnabled:false,risk:{maxOrderNotional:data.maxOrderNotional,maxPositionNotional:data.maxPositionNotional,maxDailyLoss:data.maxDailyLoss,maxOrdersPerDay:Number(data.maxOrdersPerDay)}}});await loadTerminalData();closeDialog();renderTerminal();},{scope:dialog});}
 function requestDeletion(){showDialog(L('Request account deletion','Be om kontosletting'),`<p class="p-notice warning">${L('This records a deletion request and stops new risk-increasing access. Billing and broker connections must be resolved before records are deleted. Existing orders and protective stops remain at the broker. Export the records you need first.','Dette registrerer en sletteforespørsel og stanser ny tilgang som øker risiko. Betaling og meglertilkoblinger må håndteres før registreringer slettes. Eksisterende ordrer og beskyttelsesordrer forblir hos megleren. Eksporter registreringene du trenger først.')}</p><form id="deletion-request-form"><label class="p-check"><input type="checkbox" required><span>${L('I want support to resolve my subscription and connections before deleting this account.','Jeg ønsker at kundestøtte håndterer abonnementet og tilkoblingene før kontoen slettes.')}</span></label>${formActions(L('Record deletion request','Registrer sletteforespørselen'))}</form>`);const id=requestId();bindForm('#deletion-request-form',async()=>{await api('product-deletion-request',{method:'POST',body:{requestId:id}});await refreshSnapshot();closeDialog();await accountPage();notify(L('Deletion request recorded. Billing and broker review are required before deletion.','Sletteforespørselen er registrert. Betaling og megler må gjennomgås før sletting.'));},{scope:dialog});}
-export async function startProduct(){
+export async function startProduct({entryResponse}={}){
   root=el('#app');if(!root)return false;
   const terminal=isTerminal();
   let accountRead;
   try{
     if(terminal){
-      const entry=await api('product-entry');
+      const entry=await api('product-entry',{entryResponse});
       if(entry.capabilities?.productEnabled!==true)return false;
       catalog={productEnabled:true,capabilities:entry.capabilities};
       terminalSessionKind=entry.sessionKind;

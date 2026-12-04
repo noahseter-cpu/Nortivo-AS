@@ -22,7 +22,17 @@ for (const lang of ['en','nb']) {
       assert.ok(html.includes(`href="${url}"`),url);
     }
     assert.match(html,/<section class="iv-offering" id="systems"><div class="iv-wrap">/);
-    assert.ok(html.includes('/assets/invest/terminal-reference.jpg') && html.includes('/assets/brand/nortivo-approved.png'));
+    assert.ok(html.includes('/assets/brand/nortivo-approved.png'));
+    const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
+    assert.ok(main, 'Main content is present');
+    const opening = main.match(/<section\b[^>]*>[\s\S]*?<\/section>/)?.[0];
+    assert.ok(opening, 'The Terminal Pro opening section is present');
+    assert.match(opening, /<h1\b[^>]*>Terminal Pro<\/h1>/);
+    const firstLink = opening.match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+    assert.equal(firstLink?.[1], `/${lang}/terminal/`);
+    assert.ok(firstLink[2].includes(lang === 'en' ? 'Open Terminal Pro' : 'Åpne Terminal Pro'));
+    assert.match(opening, /<img\b[^>]*src="\/terminal\/workspace-preview\.jpg"/);
+    assert.ok(main.indexOf('id="research-overview"') > main.indexOf(opening) + opening.length, 'Research follows the Terminal Pro opening');
     assert.ok(html.includes(`https://nortivo.no/${lang}/report-2026/`));
     assert.ok(html.includes(`href="/${lang}/terminal/"`) && html.includes(`href="/${lang}/pricing/"`));
     assert.doesNotMatch(html,/src="[^"]*(?:terminal\/app|product-entry|product-client)\.js"/);

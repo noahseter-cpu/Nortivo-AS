@@ -111,12 +111,20 @@ for (const surface of ['Invest', 'Homepage']) {
 for (const lang of ['en', 'nb']) {
   test(`Invest ${lang} exposes the current terminal screenshot and optional full size control`, () => {
     const html = investPage(lang, 'home', getPlanCatalog());
+    const figure = html.match(/<figure class="iv-preview"[\s\S]*?<\/figure>/)?.[0];
+    assert.ok(figure, 'The showcase is present');
+    assert.match(figure, /href="\/terminal\/workspace-preview\.jpg"[^>]*data-enlarge/);
+    const image = figure.match(/<img\b[^>]*src="\/terminal\/workspace-preview\.jpg"[^>]*>/)?.[0];
+    assert.ok(image, 'The showcase uses the current workspace capture');
+    assert.match(image, /width="1440"/);
+    assert.match(image, /height="675"/);
+    assert.doesNotMatch(image, /loading="lazy"/);
     const dialog = html.match(/<dialog class="iv-preview-dialog"[\s\S]*?<\/dialog>/)[0];
     assert.match(dialog, /data-zoomed="false"/);
     assert.match(dialog, /data-preview-zoom aria-pressed="false" aria-controls="iv-preview-image"/);
     assert.match(dialog, /id="iv-preview-image" tabindex="0" role="region"/);
-    assert.match(dialog, /src="\/assets\/invest\/terminal-reference.jpg"/);
-    assert.match(dialog, /width="1526" height="894"/);
+    assert.match(dialog, /src="\/terminal\/workspace-preview\.jpg"/);
+    assert.match(dialog, /width="1440" height="675"/);
     assert.ok(dialog.includes(lang === 'en' ? 'fictional market data.' : 'fiktive markedsdata.'));
   });
   test(`KORVNT ${lang} separates collection information from technical qualifications`, () => {

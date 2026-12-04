@@ -31,7 +31,7 @@
     if (focusWasInside) home.querySelector('.iv-brand')?.focus();
   });
 
-  const allowedAnchors = new Set(['#platform', '#plans', '#systems', '#support', '#request']);
+  const allowedAnchors = new Set(['#market-opening', '#research-overview', '#platform', '#plans', '#systems', '#support', '#request']);
   const retainSection = () => {
     const hash = allowedAnchors.has(location.hash) ? location.hash : '';
     home.querySelectorAll('.iv-lang a').forEach(link => {
@@ -46,6 +46,55 @@
 
   const dialog = home.querySelector('.iv-preview-dialog');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const opening = home.querySelector('.iv-market-opening');
+  const motionToggle = home.querySelector('[data-market-motion-toggle]');
+  const chapterLinks = [...home.querySelectorAll('.iv-chapter-nav a')];
+  if (opening && motionToggle && typeof IntersectionObserver === 'function') {
+    let visible = false;
+    let paused = false;
+    const syncMotion = () => {
+      home.dataset.marketMotion = visible && !paused && !reduced.matches && !document.hidden ? 'running' : 'paused';
+      motionToggle.hidden = reduced.matches;
+      motionToggle.textContent = paused ? motionToggle.dataset.playLabel : motionToggle.dataset.pauseLabel;
+    };
+    const motionObserver = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting && entry.intersectionRatio >= .12;
+      syncMotion();
+    }, {rootMargin: '-65px 0px 0px', threshold: .12});
+    motionObserver.observe(opening);
+    motionToggle.addEventListener('click', () => { paused = !paused; syncMotion(); });
+    document.addEventListener('visibilitychange', syncMotion);
+    reduced.addEventListener('change', syncMotion);
+    syncMotion();
+
+    const chapters = new Map();
+    for (const link of chapterLinks) {
+      const section = document.getElementById(link.hash.slice(1));
+      if (section) chapters.set(section, link);
+    }
+    let activeLink = chapters.get(opening);
+    const chapterObserver = new IntersectionObserver(entries => {
+      const section = entries.find(entry => entry.isIntersecting)?.target;
+      if (!section) return;
+      const link = chapters.get(section);
+      if (link === activeLink) return;
+      activeLink?.removeAttribute('aria-current');
+      link.setAttribute('aria-current', 'location');
+      activeLink = link;
+    }, {rootMargin: '-37% 0px -58% 0px'});
+    chapters.forEach((_, section) => chapterObserver.observe(section));
+
+    const research = document.getElementById('research-overview');
+    if (research) {
+      const reveal = new IntersectionObserver(([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        delete research.dataset.emblem;
+        observer.disconnect();
+      }, {threshold: .22});
+      if (!reduced.matches && research.getBoundingClientRect().top >= innerHeight) research.dataset.emblem = 'waiting';
+      reveal.observe(research);
+    }
+  }
   let entrance;
   dialog?.addEventListener('toggle', event => {
     entrance?.cancel();

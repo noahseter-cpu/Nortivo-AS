@@ -1,3 +1,6 @@
-import { startProduct } from '/assets/product-client.js';
+const entryResponse = fetch('/.netlify/functions/terminal?action=product-entry', {
+  credentials: 'same-origin'
+}).catch(() => null);
 
-if (!await startProduct()) await import('./app.js');
+const { startProduct } = await import('/assets/product-client.js');
+if (!await startProduct({ entryResponse })) await import('./app.js');
