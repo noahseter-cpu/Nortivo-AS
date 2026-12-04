@@ -16,9 +16,13 @@ export const DEFAULT_LIMITS = Object.freeze({
   fed: { second: 1, minute: 5, day: 100 },
   bls: { second: 1, minute: 5, day: 100 },
 });
+const MAX_PENDING_PER_PROVIDER = 16;
 
 async function limitedBody(response, maxBytes) {
-  if (Number(response.headers.get('content-length')) > maxBytes) throw new ApiError('invalid_upstream_data', 'The upstream response exceeded the size limit.', 502);
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    await response.body?.cancel().catch(() => {});
+    throw new ApiError('invalid_upstream_data', 'The upstream response exceeded the size limit.', 502);
+  }
   const chunks = []; let length = 0;
   for await (const chunk of response.body || []) {
     length += chunk.byteLength;
@@ -30,6 +34,7 @@ async function limitedBody(response, maxBytes) {
 
 export function createTransport({ store, fetcher = fetch, clock = Date.now, limits = DEFAULT_LIMITS, timeoutMs = 12000, sleeper = wait } = {}) {
   const pending = new Map(), lastStart = new Map(), queues = new Map();
+  const pendingByProvider = new Map();
   async function paced(provider) {
     const previous = queues.get(provider) || Promise.resolve();
     const next = previous.catch(() => {}).then(async () => {
@@ -52,6 +57,11 @@ export function createTransport({ store, fetcher = fetch, clock = Date.now, limi
     const cached = ttlMs > 0 ? store.get(key) : null;
     if (cached) return { ...cached, cache: { hit: true, stale: false, ageMs: cached.ageMs }, sourceUrl };
     if (pending.has(key)) return structuredClone(await pending.get(key));
+    const providerPending = pendingByProvider.get(provider) ?? 0;
+    if (providerPending >= MAX_PENDING_PER_PROVIDER) {
+      throw new ApiError('rate_limited', 'The provider request queue is full.', 429, { provider, retryAfterSeconds: 1 });
+    }
+    pendingByProvider.set(provider, providerPending + 1);
     const task = (async () => {
       const health = store.health(provider);
       if (health.retryAt > clock()) throw new ApiError('temporarily_unavailable', 'This provider is in a short recovery period.', 503, { provider, retryAfterSeconds: Math.ceil((health.retryAt - clock()) / 1000) });
@@ -105,7 +115,14 @@ export function createTransport({ store, fetcher = fetch, clock = Date.now, limi
       throw lastError;
     })();
     pending.set(key, task);
-    try { return await task; } finally { pending.delete(key); }
+    try {
+      return await task;
+    } finally {
+      pending.delete(key);
+      const remaining = pendingByProvider.get(provider) - 1;
+      if (remaining === 0) pendingByProvider.delete(provider);
+      else pendingByProvider.set(provider, remaining);
+    }
   }
   return { request, stats: () => store.stats(limits), limits };
 }

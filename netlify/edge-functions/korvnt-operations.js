@@ -23,7 +23,7 @@ export default async function operationsHeaders(request, context, env=globalThis
   headers.set('X-Frame-Options', 'DENY');
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'no-referrer');
-  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   return new Response(response.body, { status:response.status, statusText:response.statusText, headers });
 }
 

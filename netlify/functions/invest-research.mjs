@@ -100,12 +100,13 @@ function sampleOverview(now) {
   };
 }
 
-function response(statusCode, body, cacheSeconds = 0) {
+function response(statusCode, body, cacheSeconds = 0, staleSeconds = 180) {
   const headers = { ...securityHeaders({ https: true }), 'Content-Type': 'application/json; charset=utf-8' };
   if (statusCode === 405) headers.Allow = 'GET';
   if (cacheSeconds > 0) {
-    headers['Cache-Control'] = 'public, max-age=60';
-    headers['Netlify-CDN-Cache-Control'] = 'public, durable, s-maxage=' + cacheSeconds + ', stale-while-revalidate=180';
+    headers['Cache-Control'] = 'public, max-age=' + Math.min(cacheSeconds, 60);
+    headers['Netlify-CDN-Cache-Control'] = 'public, durable, s-maxage=' + cacheSeconds +
+      (staleSeconds > 0 ? ', stale-while-revalidate=' + staleSeconds : '');
     headers['Netlify-Vary'] = 'query=symbol';
   }
   return { statusCode, headers, body: JSON.stringify(body) };
@@ -119,6 +120,7 @@ export function createInvestResearch({ env = process.env, fetcher = fetch, clock
   const transport = createTransport({ store: createResearchCache(clock), clock, fetcher, timeoutMs: 3200 });
   const feeds = createPublicFeeds({ transport, clock });
   const sec = createSec({ transport, clock, userAgent: env.SEC_USER_AGENT });
+  const pending = new Map();
 
   async function fxPanels() {
     try {
@@ -188,6 +190,20 @@ export function createInvestResearch({ env = process.env, fetcher = fetch, clock
     };
   }
 
+  async function publicResponse(company) {
+    const meta = { mode: fixture ? 'fixture' : 'public', generatedAt: new Date(clock()).toISOString() };
+    if (company) return response(200, { ...meta, company, detail: await detail(company) }, fixture ? 0 : 300);
+
+    const data = fixture ? sampleOverview(clock()) : await overview();
+    const body = { ...meta, companies: researchCompanies, overview: data };
+    if (fixture) return response(200, body);
+    if (Object.values(data).some(section => section.status === 'available')) return response(200, body, 180);
+
+    // Absorb repeated reads during an outage while keeping recovery visible
+    // within a short cache window.
+    return response(200, body, 15, 0);
+  }
+
   return async function handler(event) {
     let url;
     try { url = new URL(event.rawUrl); }
@@ -200,16 +216,16 @@ export function createInvestResearch({ env = process.env, fetcher = fetch, clock
       return response(400, { error: 'invalid_request' });
     }
     const symbol = url.searchParams.get('symbol');
-    const meta = { mode: fixture ? 'fixture' : 'public', generatedAt: new Date(clock()).toISOString() };
-    if (symbol === null) {
-      const data = fixture ? sampleOverview(clock()) : await overview();
-      const usable = Object.values(data).some(section => section.status === 'available');
-      return response(200, { ...meta, companies: researchCompanies, overview: data }, usable ? 180 : 0);
+    if (symbol !== null && !/^[A-Z]{1,6}$/.test(symbol)) return response(400, { error: 'invalid_symbol' });
+    const company = symbol === null ? null : companyBySymbol.get(symbol);
+    if (symbol !== null && !company) return response(404, { error: 'unknown_symbol' });
+
+    // Only the overview and allowlisted symbols can reserve a slot. Concurrent
+    // readers share one public document assembly in each warm instance.
+    if (!pending.has(symbol)) {
+      pending.set(symbol, publicResponse(company).finally(() => pending.delete(symbol)));
     }
-    if (!/^[A-Z]{1,6}$/.test(symbol)) return response(400, { error: 'invalid_symbol' });
-    const company = companyBySymbol.get(symbol);
-    if (!company) return response(404, { error: 'unknown_symbol' });
-    return response(200, { ...meta, company, detail: await detail(company) }, fixture ? 0 : 300);
+    return pending.get(symbol);
   };
 }
 

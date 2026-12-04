@@ -12,12 +12,12 @@ const tileSources = 'https://gibs.earthdata.nasa.gov https://ibasemaps-api.arcgi
 
 export const MARKET_EDITION_CSP = [
   "default-src 'self'",
-  "script-src 'self' https://s3.tradingview.com/external-embedding/ https://widgets.tradingview-widget.com",
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${tileSources}`,
   "font-src 'self'",
   `connect-src 'self' ${tileSources}`,
-  'frame-src https://www.tradingview-widget.com https://s.tradingview.com https://widgets.tradingview-widget.com',
+  'frame-src https://www.tradingview-widget.com',
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

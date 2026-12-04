@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { createInitialState, applyCommand, snapshot } from '../terminal/engine.mjs';
 import { createSupabaseStore } from '../terminal/store.mjs';
-import { credentials, hashPassword, verifyPassword } from '../terminal/auth.mjs';
+import { confirmIssuedPasswordSession, credentials, hashPassword, verifyPassword } from '../terminal/auth.mjs';
 import { createProviderAdapters, integrationStatus, brokerAdapter } from '../terminal/providers.mjs';
 import { TerminalError, fail, header, sessionSecret, token, sha256, csrfToken, equalToken, cookieToken, cookie, requireSameOrigin, parseBody, clientIdentifier, commandDigest, response, isLocalRuntime, COMMAND_QUOTAS, terminalCapabilities, GUEST_TTL, SESSION_TTL, GUEST_SESSION_TTL, workspaceSession, workspaceRateLimiter, authorizeWorkspaceRecord, secureWorkspaceResponse } from '../terminal/security.mjs';
 import { createProductHandler } from '../product/service.mjs';
@@ -71,7 +71,9 @@ export function createTerminalHandler({ store: providedStore, env = process.env,
       async function issue(user) {
         const ttl = user.kind === 'guest' ? GUEST_SESSION_TTL : SESSION_TTL;
         const newToken = token();
-        await store.createSession({token_hash:sha256(newToken),user_id:user.id,created_at:time,expires_at:time+ttl});
+        const newHash = sha256(newToken);
+        await store.createSession({token_hash:newHash,user_id:user.id,created_at:time,expires_at:time+ttl});
+        await confirmIssuedPasswordSession(store,user,newHash);
         if (rawToken) await store.deleteSession(sha256(rawToken));
         return response(200,await sessionData({...user,session_expires_at:time+ttl},newToken),{'Set-Cookie':cookie(newToken,ttl,isLocalRuntime(env))});
       }

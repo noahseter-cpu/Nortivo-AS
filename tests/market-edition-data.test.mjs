@@ -18,6 +18,7 @@ const json = response => JSON.parse(response.body);
 
 test('registers explicit Netlify routes and rejects unsupported inputs before fetching', async () => {
   assert.equal(config.path, endpoint + ':route');
+  assert.deepEqual(config.rateLimit, { windowLimit: 90, windowSize: 60, aggregateBy: ['ip', 'domain'] });
   let reads = 0;
   const handle = createMarketEditionData({ env, fetcher: async () => { reads++; } });
   for (const query of ['quote?', 'quote?t=AAPL&t=MSFT', 'quote?t=AAPL&proxy=example.com', 'quote?t=../../AAPL',

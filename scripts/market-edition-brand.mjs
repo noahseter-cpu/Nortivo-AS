@@ -1,6 +1,7 @@
 import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
 import { optimizeSharedSpace, optimizeSharedSpaceStyle, optimizeHomepageStyle } from './market-edition-scroll-style.mjs';
 import { optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-motion.mjs';
+import { isolateMarketWidgetController, isolateMarketWidgetHtml } from './market-edition-widget-isolation.mjs';
 
 const name = 'Nortivo';
 const origin = 'https://nortivo.no';
@@ -190,7 +191,7 @@ export function brandMarketHtml(html, relativePath) {
   } else if (relativePath === 'legal/index.html' || relativePath === 'privacy/index.html') {
     output = replacePolicyBody(output, relativePath.split('/')[0]);
   }
-  return output;
+  return isolateMarketWidgetHtml(output, relativePath);
 }
 
 export function brandMarketAsset(text, relativePath) {
@@ -200,6 +201,7 @@ export function brandMarketAsset(text, relativePath) {
   if (relativePath === 'assets/home.css') output = optimizeHomepageStyle(output);
   if (relativePath === 'assets/library-map.js') output = optimizeLibraryMap(output);
   if (relativePath === 'assets/tools-atoms.js') output = optimizeToolsAtoms(output);
+  if (relativePath === 'assets/markets.js') output = isolateMarketWidgetController(output);
   if (relativePath === 'assets/theme.css') {
     output = optimizeSharedSpaceStyle(output);
     output += '\n.market-edition-terminal-mobile{display:none}@media(max-width:960px){.market-edition-terminal-mobile{display:block}}\nbody.has-scene:has(nav.tools-map){overflow-x:clip}\n@media(max-width:1440px){.wrap>.tools-map.is-live{margin-inline:calc(-1 * var(--gutter))}}\n';

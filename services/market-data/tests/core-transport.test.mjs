@@ -35,6 +35,42 @@ test('deduplication makes concurrent identical data requests consume one upstrea
   } finally { store.close(); }
 });
 
+test('each provider has bounded admission and identical reads can still share work', async () => {
+  const store = createStore();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const calls = [];
+  const transport = createTransport({
+    store, sleeper: async () => {},
+    limits: { sec: { second: 64, minute: 90 }, ecb: { second: 2, minute: 20 } },
+    fetcher: async url => {
+      calls.push(url);
+      if (new URL(url).hostname === 'data.sec.gov') await gate;
+      return Response.json({ ok: true });
+    },
+  });
+  const read = number => ({
+    provider: 'sec',
+    url: 'https://data.sec.gov/submissions/CIK' + String(number).padStart(10, '0') + '.json',
+  });
+  const reads = Array.from({ length: 16 }, (_, i) => transport.request(read(i + 1)));
+  const joined = transport.request(read(1));
+  const settled = Promise.allSettled([...reads, joined]);
+  try {
+    await assert.rejects(transport.request(read(17)), { code: 'rate_limited', status: 429 });
+    await transport.request({ provider: 'ecb', url: 'https://data-api.ecb.europa.eu/service/data/EXR' });
+    release();
+    assert.ok((await settled).every(result => result.status === 'fulfilled'));
+    assert.equal(calls.filter(url => url === read(1).url).length, 1);
+    await transport.request(read(17));
+    assert.equal(calls.length, 18);
+  } finally {
+    release();
+    await settled;
+    store.close();
+  }
+});
+
 test('fixed provider destination policy rejects SSRF and redirects are disabled', async () => {
   const store = createStore(); let calls = 0;
   const transport = createTransport({ store, fetcher: async (_, options) => { calls++; assert.equal(options.redirect, 'error'); return Response.json({}); } });
@@ -91,6 +127,23 @@ test('upstream JSON and response byte bounds are enforced', async () => {
   const transport = createTransport({ store, fetcher: async () => new Response('{"large":"1234567890"}') });
   try { await assert.rejects(transport.request({ provider: 'kraken', url: 'https://api.kraken.com/0/public/Time', maxBytes: 5 }), { code: 'invalid_upstream_data' }); }
   finally { store.close(); }
+});
+
+test('an upstream response that declares an excessive size is canceled before reading', async () => {
+  const store = createStore();
+  let canceled = false;
+  const stream = new ReadableStream({ cancel() { canceled = true; } }, { highWaterMark: 0 });
+  const transport = createTransport({
+    store,
+    fetcher: async () => new Response(stream, { headers: { 'Content-Length': '1000' } }),
+  });
+  try {
+    await assert.rejects(
+      transport.request({ provider: 'ecb', url: 'https://data-api.ecb.europa.eu/service/data/EXR', maxBytes: 64 }),
+      { code: 'invalid_upstream_data' },
+    );
+    assert.equal(canceled, true);
+  } finally { store.close(); }
 });
 
 test('quota claims roll back all periods when one budget is exhausted', () => {

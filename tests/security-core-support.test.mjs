@@ -28,6 +28,32 @@ test('support protection rejects storage outages and audit sink outages before b
   const noAudit = createSharedSupportLimiter({ store: store(), env, auditSink() { throw Error('private-sink-diagnostic'); } });
   await assert.rejects(noAudit(event, 'ticket-read'), { code: 'AUDIT_UNAVAILABLE' });
 });
+test('support email volume uses a shared service limit and remembers confirmed denials until reset', async () => {
+  const shared = store(), logs = [];
+  let time = 10_000;
+  const options = { store: shared, env, now: () => time, auditSink: line => logs.push(line) };
+  const first = createSharedSupportLimiter(options);
+  const second = createSharedSupportLimiter(options);
+  const budget = { ipLimit: 1, serviceLimit: 1, windowMs: 60_000 };
+  const otherEvent = { headers: { 'x-nf-client-connection-ip': 'synthetic-other-connection' } };
+
+  assert.equal(await first(event, 'ticket-create', budget), true);
+  assert.equal(await first(event, 'ticket-create', budget), false);
+  const connectionCalls = shared.keys.length;
+  assert.equal(await first(event, 'ticket-create', budget), false);
+  assert.equal(shared.keys.length, connectionCalls);
+
+  assert.equal(await second(otherEvent, 'ticket-create', budget), false);
+  const serviceCalls = shared.keys.length;
+  const auditCount = logs.length;
+  assert.equal(await second(event, 'ticket-create', budget), false);
+  assert.equal(shared.keys.length, serviceCalls);
+  assert.equal(logs.length, auditCount);
+  assert.equal(await second(event, 'ticket-read', { ipLimit: 1 }), true);
+
+  time += budget.windowMs;
+  assert.equal(await second(otherEvent, 'ticket-create', budget), true);
+});
 test('support transports reject insecure storage origins and enforce redirect/time limits', async t => {
   const previous = Object.fromEntries(['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'RESEND_API_KEY', 'SUPPORT_FROM_EMAIL'].map(name => [name, process.env[name]]));
   t.after(() => { for (const [name, value] of Object.entries(previous)) value === undefined ? delete process.env[name] : process.env[name] = value; });

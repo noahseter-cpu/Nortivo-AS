@@ -16,7 +16,7 @@ export async function handler(event) {
     const accepted = () => json(202, { ok: true, message: message(locale, 'REQUEST_ACCEPTED') });
     // Missing tickets, throttling and delivery failures have the same public response.
     try {
-      if (!await sharedRateLimit(event, 'access-request', { email, ipLimit: 8, emailLimit: 3 })) return accepted();
+      if (!await sharedRateLimit(event, 'access-request', { email, ipLimit: 8, emailLimit: 3, serviceLimit: 120 })) return accepted();
       const params = new URLSearchParams({ select: 'ticket_number', ticket_number: `eq.${ticketNumber}`, email: `eq.${email}`, limit: '1' });
       const rows = await supabase(`tickets?${params}`);
       if (rows?.[0]) {

@@ -33,7 +33,7 @@ test('Live Markets resolves on Invest with a narrowly scoped TradingView frame p
   assert.equal(response.headers.get('content-language'),locale);
   const csp=response.headers.get('content-security-policy');
   assert.match(csp,/script-src 'self';/);
-  assert.match(csp,/frame-ancestors 'none'; frame-src https:\/\/www\.tradingview-widget\.com https:\/\/s\.tradingview\.com$/);
+  assert.match(csp,/frame-ancestors 'none'; frame-src https:\/\/www\.tradingview-widget\.com$/);
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(new URL(`../dist${route.path}`,import.meta.url)));
   const head=languageRedirect(new Request(`https://invest.nortivo.no${path}`,{method:'HEAD'}));
   assert.equal(head.body,null);

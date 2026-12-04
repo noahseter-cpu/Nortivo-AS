@@ -39,7 +39,9 @@ test('the archive page response provides only the widget and public tile policy 
   assert.equal(home.status, 200);
   assert.equal(await home.text(), '<h1>Nortivo</h1>');
   assert.equal(home.headers.get('Content-Security-Policy'), MARKET_EDITION_CSP);
-  assert.match(MARKET_EDITION_CSP, /script-src 'self' https:\/\/s3\.tradingview\.com\/external-embedding\//);
+  const directives = MARKET_EDITION_CSP.split('; ');
+  assert.ok(directives.includes("script-src 'self'"));
+  assert.ok(directives.includes('frame-src https://www.tradingview-widget.com'));
   assert.match(MARKET_EDITION_CSP, /frame-ancestors 'none'/);
   const head = await marketEditionResponse(new Request(company, {method:'HEAD'}), '/market-edition/', fetcher);
   assert.equal(head.body, null);

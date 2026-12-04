@@ -24,3 +24,14 @@ export async function verifyPassword(password, encoded) {
   const derived = await scrypt(password, valid ? Buffer.from(parts[4], 'base64url') : DUMMY_SALT, 64, PARAMETERS);
   return valid && crypto.timingSafeEqual(derived, Buffer.from(parts[5], 'base64url'));
 }
+
+export async function confirmIssuedPasswordSession(store, actor, sessionHash) {
+  if (actor.kind !== 'user') return;
+  // Check after insertion so a concurrent reset either invalidates this proof
+  // here or revokes the new session in the password-change transaction.
+  const current = await store.findUserById(actor.id);
+  if (current?.id === actor.id && current.kind === 'user' && !current.disabled
+    && typeof actor.password_hash === 'string' && current.password_hash === actor.password_hash) return;
+  await store.deleteSession(sessionHash);
+  fail('LOGIN_FAILED', 'Email or password was not accepted.', 401);
+}

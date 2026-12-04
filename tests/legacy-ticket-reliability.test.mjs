@@ -21,12 +21,20 @@ const json = value => ({ok:true,status:200,text:async()=>value===null?'':JSON.st
 
 function fixture(t, {loseInsertResponse=false,missingMigration=false,limit=Infinity}={}) {
   const state={rows:new Map(),mails:[],rateCalls:0,inserts:0};
+  // Each mocked database is independent, including warmed decisions for its limits.
+  const previousRateKey=process.env.SECURITY_CORE_RATE_KEY;
+  process.env.SECURITY_CORE_RATE_KEY=`synthetic-legacy-ticket-rate-${crypto.randomUUID()}`;
+  t.after(()=>{
+    if(previousRateKey===undefined)delete process.env.SECURITY_CORE_RATE_KEY;
+    else process.env.SECURITY_CORE_RATE_KEY=previousRateKey;
+  });
   t.mock.method(console,'error',()=>{}); t.mock.method(console,'info',()=>{});
   t.mock.method(globalThis,'fetch',async(raw,options={})=>{
     const url=new URL(raw);
     if(url.pathname.endsWith('/rpc/terminal_consume_limit')) {
       state.rateCalls++;
-      return json({allowed:state.rateCalls<=limit,retryAfterMs:1000});
+      const allowed=state.rateCalls<=limit;
+      return json({allowed,retryAfterMs:allowed?0:1000});
     }
     if(raw==='https://api.resend.com/emails') {state.mails.push(JSON.parse(options.body));return json({id:'synthetic-mail'});}
     assert.equal(url.origin,'https://database.invalid','Unexpected external request blocked');
@@ -58,7 +66,7 @@ test('discarded success response replays one ticket, one mail and the same creat
   assert.equal(discarded.statusCode,201);assert.equal(replay.statusCode,201);
   assert.deepEqual(JSON.parse(replay.body),JSON.parse(discarded.body));
   assert.equal(state.inserts,1);assert.equal(state.mails.length,1);
-  assert.equal(state.rateCalls,4,'Every attempt retains IP and email rate enforcement');
+  assert.equal(state.rateCalls,6,'Every attempt retains IP, email and support-service rate enforcement');
   assert.equal(replay.headers['Set-Cookie'],undefined);
   assert.deepEqual(Object.keys(JSON.parse(replay.body).ticket).sort(),['status','ticket_number']);
 });
@@ -93,7 +101,7 @@ test('command reuse cannot change content, retrieve another owner, or prevent a 
 });
 
 test('validation, same-origin checks and shared throttling run before storage, including replays',async t=>{
-  const state=fixture(t,{limit:2}),body=payload();
+  const state=fixture(t,{limit:3}),body=payload();
   for(const submissionId of [undefined,'bad','00000000-0000-0000-0000-000000000000'])assert.equal((await tickets(event({...body,submissionId}))).statusCode,400);
   assert.equal((await tickets(event({...body,company:'synthetic-honeypot'}))).statusCode,400);
   assert.equal((await tickets({...event(body),headers:{origin:'https://attacker.invalid'}})).statusCode,403);

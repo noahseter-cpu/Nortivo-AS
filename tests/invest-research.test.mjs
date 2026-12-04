@@ -98,6 +98,29 @@ test('failed feeds do not suppress working sources or produce synthetic public r
   assert.equal(fedCalls, 1);
 });
 
+test('overlapping overview reads share one public response and an outage is cached briefly', async () => {
+  let now = clock();
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const handler = createInvestResearch({
+    env: {},
+    clock: () => now,
+    fetcher: async () => {
+      await waiting;
+      return new Response(null, { status: 403 });
+    },
+  });
+  const first = call(handler);
+  now += 1000;
+  const next = call(handler);
+  release();
+  const [a, b] = await Promise.all([first, next]);
+  assert.equal(a.body, b.body);
+  assert.ok(Object.values(JSON.parse(a.body).overview).every(section => section.status === 'unavailable'));
+  assert.equal(a.headers['Cache-Control'], 'public, max-age=15');
+  assert.equal(a.headers['Netlify-CDN-Cache-Control'], 'public, durable, s-maxage=15');
+});
+
 const ecbHeader = 'FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE,OBS_STATUS';
 const ecbRate = (currency, date, rate, status = 'A') => `D,${currency},EUR,SP00,A,${date},${rate},${status}`;
 

@@ -32,7 +32,7 @@ async function createTicket(event, body, locale) {
   }
   const submission = ticketSubmission(body.submissionId, {name, email, subject, message});
   if (!submission) return errorResponse(400, 'INVALID_FIELDS', locale);
-  if (!await sharedRateLimit(event, 'ticket-create', { email, ipLimit: 6, emailLimit: 3, windowMs: 60 * 60 * 1000 })) {
+  if (!await sharedRateLimit(event, 'ticket-create', { email, ipLimit: 6, emailLimit: 3, serviceLimit: 120, windowMs: 60 * 60 * 1000 })) {
     return errorResponse(429, 'TOO_MANY_REQUESTS', locale, { 'Retry-After': '3600' });
   }
   // The unique database key makes the insert atomic across workers and concurrent

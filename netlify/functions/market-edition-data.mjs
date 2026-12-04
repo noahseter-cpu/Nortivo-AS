@@ -382,7 +382,10 @@ export function createMarketEditionData({ env = process.env, fetcher = fetch, cl
 }
 
 const handleProduction = createMarketEditionData();
-export const config = { path: '/api/market-edition-data/:route' };
+export const config = {
+  path: '/api/market-edition-data/:route',
+  rateLimit: { windowLimit: 90, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+};
 
 export default async function marketEditionData(request) {
   const { statusCode, headers, body } = await handleProduction({

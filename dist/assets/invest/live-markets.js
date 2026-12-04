@@ -94,6 +94,8 @@ function start(root) {
     const iframe = document.createElement('iframe');
     iframe.title = title;
     iframe.lang = 'en';
+    // Keep the cross-origin widget in its frame. The page has separate source links.
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
     iframe.src = source;
     iframe.referrerPolicy = 'strict-origin-when-cross-origin';
     iframe.allowFullscreen = true;

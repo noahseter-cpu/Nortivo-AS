@@ -5,6 +5,7 @@ import { applicationRoute, LIVE_MARKETS_FRAMES } from '../routing/application-ro
 import { securityPage } from '../../scripts/public-pages/security.mjs';
 import { liveMarketsPage } from '../../scripts/public-pages/live-markets.mjs';
 import { marketEditionResponse } from '../routing/market-edition.mjs';
+import { crawlerResponse } from '../routing/crawler-policy.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 const legacyPaths = ['/', '/products/', '/support/', '/admin/', '/privacy/', '/about/', '/services/', '/contact/', '/restaurant/', '/studio/', '/arc/', '/studio/services/', '/reviews/', '/report-2026/', '/security/', '/terminal/', '/pricing/', '/portfolio/'];
 const supported = value => value === 'nb' || value === 'en';
@@ -75,6 +76,8 @@ function savedLanguage(request) {
 
 export default function languageRedirect(request, context = {}, env = globalThis.Netlify?.env) {
   const url = new URL(request.url);
+  const crawler = crawlerResponse(url, { method: request.method, userAgent: request.headers.get('user-agent') });
+  if (crawler) return crawler;
   const activation={korvntReady:env?.get?.('KORVNT_SITE_READY')==='true',korvntAliasReady:env?.get?.('KORVNT_ALIAS_READY')==='true'};
   const investment = url.origin === investmentOrigin;
   // Never serve the private administration surface from the application host.

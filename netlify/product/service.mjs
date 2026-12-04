@@ -3,6 +3,7 @@ import { snapshot,createInitialState } from '../terminal/engine.mjs';
 import crypto from 'node:crypto';
 import { TerminalError,fail,header,sessionSecret,token,sha256,csrfToken,equalToken,cookieToken,cookie,requireSameOrigin,requestOrigin,parseBody,clientIdentifier,response,isLocalRuntime,GUEST_TTL,SESSION_TTL,GUEST_SESSION_TTL,workspaceSession,workspaceRateLimiter,authorizeWorkspaceRecord,authorizeWorkspaceAdmin,secureWorkspaceResponse } from '../terminal/security.mjs';
 import { ensureAccount,handlePublicAuth,handleAccount,emailReady } from './auth.mjs';
+import { confirmIssuedPasswordSession } from '../terminal/auth.mjs';
 import { deriveEntitlements,requireEntitlement } from './entitlements.mjs';
 import { isOwnerContext } from './owner.mjs';
 import { handleMfa,requireStepUp,mfaConfigured } from './mfa.mjs';
@@ -59,7 +60,15 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
    const {listPortfolios}=await import('./portfolio-service.mjs'),readiness=readinessFor(c),[data,portfolioData,mfa]=await Promise.all([integrationModule.getIntegrationSnapshot(c,{readiness,broker:brokerFor(c)}),listPortfolios(c,{fetchPrices:false}),store.get('mfa',actor.id)]),entitlements=deriveEntitlements(a.value,time),portfolios=Array.isArray(portfolioData)?portfolioData:portfolioData.portfolios||[];
    return {user:{id:actor.id,kind:'user',email:actor.email,name:actor.name||'',emailVerified:Boolean(a.value.emailVerified)},selectedPlan:a.value.selectedPlan||null,billing:{mode:stripeMode(env),status:'none',...a.value.billing,ready:billingReady(c,a.value.selectedPlan?.tier||'portfolio').ready},entitlements,readiness:data.readiness,ai:data?.ai||{remainingRequests:0,requestLimit:0,remainingTokens:0,tokenLimit:0,resetAt:null},portfolios,broker:data?.broker||{connections:[],liveReleaseEnabled:false},onboarding:{step:!a.value.emailVerified?'verify':entitlements.tier==='none'?'checkout':portfolios.length?'ready':'first-holding',returnPath:a.value.returnPath||'/en/portfolio/'},capabilities:{...capabilities,admin:isOwnerContext(c)||Boolean((env.PRODUCT_ADMIN_USER_IDS||'').split(',').map(v=>v.trim()).includes(actor.id)),mfaEnabled:Boolean(mfa?.value.enabled)},csrfToken:csrfToken(sessionToken,secret)};
   }
-  async function issue(actor){const ttl=actor.kind==='guest'?GUEST_SESSION_TTL:SESSION_TTL,newToken=token();await legacyStore.productCreateSession({token_hash:sha256(newToken),user_id:actor.id,created_at:time,expires_at:time+ttl});if(raw)await legacyStore.deleteSession(sessionHash);accountReads.delete(actor.id);const [product,record]=await Promise.all([productSnapshot({...actor,session_expires_at:time+ttl},newToken),legacyStore.getState(actor.id)]);return response(200,{user:product.user,csrfToken:product.csrfToken,state:snapshot(record.state,{now:time}),revision:record.revision,product,capabilities},{'Set-Cookie':cookie(newToken,ttl,isLocalRuntime(env))});}
+  async function issue(actor){
+   const ttl=actor.kind==='guest'?GUEST_SESSION_TTL:SESSION_TTL,newToken=token(),newHash=sha256(newToken);
+   await legacyStore.productCreateSession({token_hash:newHash,user_id:actor.id,created_at:time,expires_at:time+ttl});
+   await confirmIssuedPasswordSession(legacyStore,actor,newHash);
+   if(raw)await legacyStore.deleteSession(sessionHash);
+   accountReads.delete(actor.id);
+   const [product,record]=await Promise.all([productSnapshot({...actor,session_expires_at:time+ttl},newToken),legacyStore.getState(actor.id)]);
+   return response(200,{user:product.user,csrfToken:product.csrfToken,state:snapshot(record.state,{now:time}),revision:record.revision,product,capabilities},{'Set-Cookie':cookie(newToken,ttl,isLocalRuntime(env))});
+  }
   if(PUBLIC_AUTH.has(action)){await rate('product-auth',ip,24,900000);const result=await handlePublicAuth(ctx,action,body,issue);return result?.statusCode?result:response(200,result);}
   if(action==='product-broker-callback'){const {handleBrokerCallback}=await import('./broker.mjs');return integrationResponse(await handleBrokerCallback(ctx,params));}
   if(action==='guest'){await rate('product-guest',ip,12,86400000);if(user)return response(200,{product:await productSnapshot(user),csrfToken:csrfToken(raw,secret),capabilities});const guest={id:crypto.randomUUID(),kind:'guest',created_at:time,expires_at:time+GUEST_TTL};await legacyStore.createUser(guest,createInitialState({now:time}));return issue(guest);}
@@ -71,6 +80,10 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   if(['market','news','calendar','integrations','export'].includes(action)){if(method!=='GET')fail('METHOD_NOT_ALLOWED','Use GET.',405);if(['market','news','calendar'].includes(action)&&params.mode==='provider')fail('PRODUCT_ACTION_REQUIRED','Use the account market-data controls.',403);return legacyHandler(event);}
   if(user.kind!=='user')fail('ACCOUNT_REQUIRED','Create or sign in to an account.',403);
   ctx.requireFeature=feature=>requireEntitlement(ctx.account,feature,time);ctx.requireStepUp=scope=>requireStepUp(ctx,scope);
+  if(action==='product-change-password'){
+   await rate('product-auth',ip,24,900000);
+   await rate('product-password-change',user.id,8,900000);
+  }
   if(ACCOUNT.has(action))return response(200,await handleAccount(ctx,action,body));
   if(action.startsWith('product-mfa-')){await rate('product-mfa',user.id,10,300000);return response(200,await handleMfa(ctx,action,body));}
   if(BILLING.has(action)){await rate('product-billing',user.id,30,300000);await readinessFor(ctx);return response(200,await handleBilling(ctx,action,body));}

@@ -75,6 +75,21 @@ test('signed-in terminal entry returns the same compact authorized snapshot as t
  assert.deepEqual(data.product,JSON.parse(product.body));
 });
 
+test('the password-change route applies its account budget before credential verification', async t => {
+ const f=await fixture(t),seen=[];
+ const consume=f.legacy.consumeRateLimit.bind(f.legacy);
+ f.legacy.consumeRateLimit=async(key,limit,windowMs,now)=>{
+  seen.push({limit,windowMs});
+  if(limit===8)return {allowed:false,retryAfterMs:120_000};
+  return consume(key,limit,windowMs,now);
+ };
+ const result=await f.request('product-change-password',{body:{currentPassword:'fixture-current-password',password:'fixture-replacement-password'}});
+ assert.equal(result.statusCode,429);
+ assert.equal(JSON.parse(result.body).error.code,'RATE_LIMITED');
+ assert.equal(result.headers['Retry-After'],'120');
+ assert.deepEqual(seen.slice(-2),[{limit:24,windowMs:900000},{limit:8,windowMs:900000}]);
+});
+
 test('guest session issuance overlaps independent readiness and replay reads after session creation',async t=>{
  const f=await fixture(t),get=f.legacy.product.get.bind(f.legacy.product),getState=f.legacy.getState.bind(f.legacy),createSession=f.legacy.productCreateSession.bind(f.legacy);
  let stateRead=false,sessionWritten=false,readinessRead=false;

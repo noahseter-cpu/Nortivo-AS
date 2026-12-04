@@ -11,6 +11,8 @@ export const TICKET_COOKIE = 'nortivo_ticket';
 const buckets = new Map();
 const MAX_BUCKETS = 5000;
 const PURPOSES = new Set(['email-proof', 'ticket-session']);
+const warmSupportDenials = new Map();
+const MAX_SUPPORT_DENIALS = 512;
 
 export function header(event, name) {
   const entry = Object.entries(event.headers || {}).find(([key]) => key.toLowerCase() === name.toLowerCase());
@@ -82,33 +84,53 @@ export function rateLimit(event, namespace, { email, ipLimit = 20, emailLimit = 
 
 // Active support endpoints use this shared atomic path. The older synchronous
 // helpers above remain only for isolated legacy unit checks, never production enforcement.
-export function createSharedSupportLimiter({ store, env = process.env, now = Date.now, auditSink } = {}) {
+export function createSharedSupportLimiter({ store, env = process.env, now = Date.now, auditSink, knownDenials = new Map() } = {}) {
   const root = env.SECURITY_CORE_RATE_KEY || env.ADMIN_SESSION_SECRET;
   if (typeof root !== 'string' || Buffer.byteLength(root) < 32) throw new Error('Support security is not configured.');
   const derive = purpose => crypto.createHmac('sha256', root).update(`nortivo:security-core:support:${purpose}:v1`).digest();
   const remote = store || createSupabaseStore(env);
   if (remote.kind !== 'supabase' && remote.durable !== true) throw new Error('A shared support rate store is required.');
-  const consume = createRateLimiter({ store: { durable: true, consumeRateLimit: remote.consumeRateLimit.bind(remote) }, key: derive('rate'), now });
+  const rateKey = derive('rate');
+  const consume = createRateLimiter({ store: { durable: true, consumeRateLimit: remote.consumeRateLimit.bind(remote) }, key: rateKey, now });
   const sink = auditSink === undefined ? createOperationsAuditSink({ env, store, now, business: 'nortivo' }) : auditSink;
   const audit = createAuditLogger({ key: derive('audit'), now, sink });
-  return async (event, namespace, { email, ipLimit = 20, emailLimit = 3, windowMs = LINK_TTL } = {}) => {
+  return async (event, namespace, { email, ipLimit = 20, emailLimit = 3, serviceLimit, windowMs = LINK_TTL } = {}) => {
     const client = clientIp(event), requestId = crypto.randomUUID();
     const record = (eventName, decision, status, reason) => audit({ event: eventName, decision, status, reason, routeId: namespace, requestId, clientId: client });
+    const limits = [{ scope: `${namespace}:connection`, identifier: client, limit: ipLimit, windowMs }];
+    if (email) limits.push({ scope: `${namespace}:email`, identifier: email.toLowerCase(), limit: emailLimit, windowMs });
+    if (serviceLimit) limits.push({ scope: `${namespace}:service`, identifier: 'support', limit: serviceLimit, windowMs });
+
+    // Only a decision from the shared store can enter this bounded, process-local
+    // cache. It never admits a request or grants a separate per-instance budget.
+    const cacheKeys = limits.map(limit => crypto.createHmac('sha256', rateKey).update(JSON.stringify(limit)).digest('hex'));
+    const checkedAt = now();
+    for (const cacheKey of cacheKeys) {
+      const until = knownDenials.get(cacheKey);
+      if (until > checkedAt) return false;
+      knownDenials.delete(cacheKey);
+    }
+    let index = 0;
     try {
-      await consume({ scope: `${namespace}:connection`, identifier: client, limit: ipLimit, windowMs });
-      if (email) await consume({ scope: `${namespace}:email`, identifier: email.toLowerCase(), limit: emailLimit, windowMs });
+      // A client must pass its own limits before drawing from the site's email budget.
+      for (; index < limits.length; index++) await consume(limits[index]);
       await record('request_allowed', 'allow', 200, 'AUTHORIZED');
       return true;
     } catch (error) {
-      await record(error.code === 'RATE_LIMITED' ? 'request_denied' : 'dependency_unavailable', 'deny', error.code === 'RATE_LIMITED' ? 429 : 503, error.code === 'RATE_LIMITED' ? 'RATE_LIMITED' : 'RATE_LIMIT_UNAVAILABLE');
-      if (error.code === 'RATE_LIMITED') return false;
+      const denied = error.code === 'RATE_LIMITED';
+      await record(denied ? 'request_denied' : 'dependency_unavailable', 'deny', denied ? 429 : 503, denied ? 'RATE_LIMITED' : 'RATE_LIMIT_UNAVAILABLE');
+      if (denied) {
+        if (knownDenials.size >= MAX_SUPPORT_DENIALS) knownDenials.delete(knownDenials.keys().next().value);
+        knownDenials.set(cacheKeys[index], checkedAt + error.retryAfter * 1000);
+        return false;
+      }
       throw error;
     }
   };
 }
 
 export async function sharedRateLimit(event, namespace, options) {
-  return createSharedSupportLimiter()(event, namespace, options);
+  return createSharedSupportLimiter({ knownDenials: warmSupportDenials })(event, namespace, options);
 }
 
 export function normalizeTicket(value) {
@@ -190,8 +212,11 @@ export function readToken(token, purpose, now = Date.now()) {
 
 export function ticketSession(event) {
   try {
-    const item = header(event, 'cookie').split(';').map(value => value.trim()).find(value => value.startsWith(`${TICKET_COOKIE}=`));
-    return item ? readToken(decodeURIComponent(item.slice(TICKET_COOKIE.length + 1)), 'ticket-session') : null;
+    const cookie = header(event, 'cookie');
+    if (cookie.length > 8192) return null;
+    const matches = cookie.split(';').map(value => value.trim()).filter(value => value.startsWith(`${TICKET_COOKIE}=`));
+    if (matches.length !== 1) return null;
+    return readToken(decodeURIComponent(matches[0].slice(TICKET_COOKIE.length + 1)), 'ticket-session');
   } catch { return null; }
 }
 

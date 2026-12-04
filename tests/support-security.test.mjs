@@ -92,7 +92,8 @@ test('customer tokens cannot authenticate as admin, and admin cookie cannot read
 });
 
 test('unauthenticated and wrong-ticket lookups never reach storage', async () => {
-  for (const headers of [{}, { cookie: `${TICKET_COOKIE}=bad` }, { cookie: cookieHeader(ticketCookie({ ...identity, ticketNumber: 'NT-2026-ZZZ999' })) }, { cookie: cookieHeader(ticketCookie({ ...identity, email: 'different@example.invalid' })) }]) {
+  const validCookie = cookieHeader(ticketCookie(identity));
+  for (const headers of [{}, { cookie: `${TICKET_COOKIE}=bad` }, { cookie: cookieHeader(ticketCookie({ ...identity, ticketNumber: 'NT-2026-ZZZ999' })) }, { cookie: cookieHeader(ticketCookie({ ...identity, email: 'different@example.invalid' })) }, { cookie: `${validCookie}; ${validCookie}` }]) {
     const result = await tickets(event({}, { httpMethod: 'GET', headers, queryStringParameters: identity }));
     assert.equal(result.statusCode, 401);
     assert.equal(data(result).code, 'ACCESS_REQUIRED');

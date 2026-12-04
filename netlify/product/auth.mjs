@@ -5,6 +5,8 @@ import { createInitialState } from '../terminal/engine.mjs';
 import { validatedJourney } from './plans.mjs';
 import { consumeMfa } from './mfa.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RESET_LINK_TTL = 30 * 60_000;
+const RESET_RESEND_INTERVAL = 2 * 60_000;
 export const emailReady=env=>Boolean(env.RESEND_API_KEY&&(env.AUTH_FROM_EMAIL||env.SUPPORT_FROM_EMAIL));
 export async function ensureAccount(ctx) {let r=await ctx.store.get('accounts',ctx.user.id);if(!r){const value={emailVerified:false,createdAt:ctx.user.created_at,selectedPlan:null,locale:'en',returnPath:'/en/portfolio/',billing:{status:'none',paidUntil:null}};await ctx.store.transact([{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:null,value}]);r=await ctx.store.get('accounts',ctx.user.id);}if(r?.ownerId!==ctx.user.id)fail('RECORD_OWNER','Account ownership could not be verified.',403);if(r.value.disabled || ctx.user.disabled || (ctx.user.expires_at != null && (!Number.isSafeInteger(Number(ctx.user.expires_at)) || Number(ctx.user.expires_at) <= ctx.now)))fail('AUTH_REQUIRED','This account is unavailable.',401);return r;}
 export async function deliver(ctx,to,raw,purpose,locale) {
@@ -18,9 +20,13 @@ export async function deliver(ctx,to,raw,purpose,locale) {
  const health=await ctx.store.get('provider_health','email');await ctx.store.transact([{ns:'provider_health',key:'email',ownerId:'00000000-0000-4000-8000-000000000001',expectedVersion:health?.version??null,value:{reachable:true,checkedAt:ctx.now}}]);
 }
 export async function sendToken(ctx,purpose,user,account) {
- const raw=token(),hash=sha256(raw),current=await ensureAccount({...ctx,user}),expiresAt=ctx.now+(purpose==='verify'?86400000:1800000);
+ const current=await ensureAccount({...ctx,user}),previousToken=current.value.authTokens?.[purpose];
+ // Use the shared account record, so a quick retry from another device does
+ // not send another email or invalidate the link already in the recipient's inbox.
+ if(purpose==='reset'&&previousToken?.hash&&previousToken.expiresAt>ctx.now+RESET_LINK_TTL-RESET_RESEND_INTERVAL)return;
+ const raw=token(),hash=sha256(raw),expiresAt=ctx.now+(purpose==='verify'?86400000:RESET_LINK_TTL);
  const changes=[{ns:'accounts',key:user.id,ownerId:user.id,expectedVersion:current.version,value:{...current.value,authTokens:{...current.value.authTokens,[purpose]:{hash,expiresAt}}}},{ns:'tokens',key:`${purpose}:${hash}`,ownerId:user.id,expectedVersion:null,value:{purpose,createdAt:ctx.now,expiresAt},expiresAt}];
- const previousHash=current.value.authTokens?.[purpose]?.hash;
+ const previousHash=previousToken?.hash;
  if(previousHash){const previous=await ctx.store.get('tokens',`${purpose}:${previousHash}`);if(previous)changes.push({ns:'tokens',key:previous.key,ownerId:user.id,expectedVersion:previous.version,value:{purpose,consumedAt:ctx.now}});}
  if((await ctx.store.transact(changes)).status!=='applied')fail('IDENTITY_CONFLICT','Account security changed. Request a new link.',409);
  await deliver(ctx,user.email,raw,purpose,account.locale||'en');
@@ -49,7 +55,7 @@ export async function handlePublicAuth(ctx,action,body,issue) {
  if(action==='product-forgot'){
   const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>160)fail('INVALID_EMAIL','Enter a valid email address.',400);
   await ctx.rate('recovery-account-connection',`${email}:${ctx.ip}`,3,3600000);const found=await ctx.legacyStore.findUserByEmail(email);
-  if(found){try{const a=await ensureAccount({...ctx,user:found});await sendToken({...ctx,user:found},'reset',found,{...a.value,locale:['en','nb'].includes(body.locale)?body.locale:a.value.locale});}catch{await recordDeliveryFailure({...ctx,user:found},'reset');}}return generic;
+  if(found){try{const a=await ensureAccount({...ctx,user:found});await sendToken({...ctx,user:found},'reset',found,{...a.value,locale:['en','nb'].includes(body.locale)?body.locale:a.value.locale});}catch(error){if(error?.code!=='IDENTITY_CONFLICT')await recordDeliveryFailure({...ctx,user:found},'reset');}}return generic;
  }
  if(action==='product-verify'||action==='product-reset'){
   if(typeof body.token!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(body.token))fail('TOKEN_INVALID','This link is invalid, expired or already used.',400);
@@ -67,7 +73,8 @@ export async function handlePublicAuth(ctx,action,body,issue) {
 export async function handleAccount(ctx,action,body={}) {
  if(action==='product-resend'){await ctx.rate('resend',ctx.user.id,3,3600000);if(!ctx.account.emailVerified)await sendToken(ctx,'verify',ctx.user,ctx.account);return generic;}
  if(action==='product-change-password'){
-  if(!await verifyPassword(body.currentPassword||'',ctx.user.password_hash))fail('PASSWORD_INVALID','Current password was not accepted.',403);
+  const currentPassword=body.currentPassword;
+  if(typeof currentPassword!=='string'||!currentPassword||Buffer.byteLength(currentPassword)>256||!await verifyPassword(currentPassword,ctx.user.password_hash))fail('PASSWORD_INVALID','Current password was not accepted.',403);
   const m=await ctx.store.get('mfa',ctx.user.id);if(m?.value.enabled)await ctx.requireStepUp('security');credentials({email:ctx.user.email,password:body.password});
   const a=await ctx.store.get('accounts',ctx.user.id);await ctx.legacyStore.productIdentity({operation:'password',userId:ctx.user.id,expectedPasswordHash:ctx.user.password_hash,passwordHash:await hashPassword(body.password),changes:[{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:a.version,value:{...a.value,passwordChangedAt:ctx.now}}]});return {ok:true,signInRequired:true};
  }
