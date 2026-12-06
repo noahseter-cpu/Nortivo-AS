@@ -7,6 +7,7 @@ const origin = 'https://nortivo.no';
 const endpoint = '/api/market-edition-data/';
 const env = {
   SECURITY_CORE_RATE_KEY: 'local-market-edition-test-key-only',
+  NORTIVO_PUBLIC_QUOTE_PROVIDER: 'finnhub',
   NORTIVO_PUBLIC_FINNHUB_API_KEY: 'mock-public-finnhub',
   NORTIVO_PUBLIC_FMP_API_KEY: 'mock-public-fmp',
 };
@@ -56,8 +57,79 @@ test('allows only the document origin, and local preview skips credentialed requ
   assert.equal(json(disabled).error.code, 'config');
   assert.equal(disabled.headers['Cache-Control'], 'private, no-store');
   assert.throws(() => createMarketEditionData({ previewOrigin: 'http://example.com:4786' }), /restricted/);
-  const ownerOnly = createMarketEditionData({ env: { FINNHUB_API_KEY: 'requires-public-specific-key' }, fetcher });
+  const ownerOnly = createMarketEditionData({
+    env: { NORTIVO_PUBLIC_QUOTE_PROVIDER: 'finnhub', FINNHUB_API_KEY: 'requires-public-specific-key' }, fetcher,
+  });
   assert.equal(json(await ownerOnly(event('quote?t=AAPL'))).error.code, 'config');
+});
+
+function tencentRecord(symbol, { time = '2026-12-01 16:00:01', price = '345.87', change = '-0.98' } = {}) {
+  const values = Array(35).fill('');
+  Object.assign(values, { 2: symbol + '.OQ', 3: price, 4: '346.85', 30: time, 31: change, 32: '-0.28' });
+  return 'v_us' + symbol + '="' + values.join('~') + '";';
+}
+
+test('public company quotes default to the handover Tencent feed without an API key', async () => {
+  const calls = [];
+  const handle = createMarketEditionData({
+    env: { SECURITY_CORE_RATE_KEY: env.SECURITY_CORE_RATE_KEY }, clock: () => time,
+    budgetStore: { reserveMarketEditionBudget: async route => { calls.push(route); return allowed; } },
+    fetcher: async (address, options) => {
+      calls.push(address);
+      assert.equal(options.headers.Referer, 'https://finance.qq.com/');
+      assert.equal(options.redirect, 'error');
+      return new Response(tencentRecord('BRK.B'));
+    },
+  });
+  const result = await handle(event('quote?t=brk-b'));
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(json(result), {
+    t: 'BRK-B', price: 345.87, change: -0.98, changePct: -0.28, prevClose: 346.85,
+    time: Date.parse('2026-12-01T21:00:01Z') / 1000, asOf: new Date(time).toISOString(),
+    source: 'Tencent', currency: 'USD',
+  });
+  assert.equal((await handle(event('quote?t=BRK-B'))).headers['X-Cache'], 'HIT');
+  assert.deepEqual(calls, ['quote', 'https://qt.gtimg.cn/q=usBRK.B']);
+});
+
+test('Tencent quotes respect the durable budget and preserve the source observation time across daylight saving', async () => {
+  const now = Date.parse('2026-06-12T20:01:00Z');
+  let blocked = true, upstreamReads = 0;
+  const handle = createMarketEditionData({
+    env: { SECURITY_CORE_RATE_KEY: env.SECURITY_CORE_RATE_KEY }, clock: () => now,
+    budgetStore: { reserveMarketEditionBudget: async () => blocked ? { allowed: false, retryAfterMs: 3000 } : allowed },
+    fetcher: async () => {
+      upstreamReads++;
+      return new Response(tencentRecord('AAPL', { time: '2026-06-12 16:00:23' }));
+    },
+  });
+  const limited = await handle(event('quote?t=AAPL'));
+  assert.equal(limited.statusCode, 429);
+  assert.equal(limited.headers['Retry-After'], '3');
+  assert.equal(upstreamReads, 0);
+  blocked = false;
+  const result = await handle(event('quote?t=AAPL'));
+  assert.equal(result.statusCode, 200);
+  assert.equal(json(result).time, Date.parse('2026-06-12T20:00:23Z') / 1000);
+  assert.equal(upstreamReads, 1);
+});
+
+test('a dedicated public Finnhub key can recover a Tencent outage with a separately budgeted request', async () => {
+  const calls = [];
+  const handle = createMarketEditionData({
+    env: { ...env, NORTIVO_PUBLIC_QUOTE_PROVIDER: 'tencent' }, clock: () => time,
+    budgetStore: { reserveMarketEditionBudget: async route => { calls.push(route); return allowed; } },
+    fetcher: async address => {
+      const host = new URL(address).hostname;
+      calls.push(host);
+      if (host === 'qt.gtimg.cn') return new Response(null, { status: 502 });
+      return Response.json({ c: 100, pc: 99, d: 1, dp: 1.01, t: time / 1000 - 1 });
+    },
+  });
+  const result = await handle(event('quote?t=AAPL'));
+  assert.equal(result.statusCode, 200);
+  assert.equal(json(result).price, 100);
+  assert.deepEqual(calls, ['quote', 'qt.gtimg.cn', 'quote', 'finnhub.io']);
 });
 
 test('retains Finnhub quote, search, news and analyst contracts with normalized timestamps', async () => {

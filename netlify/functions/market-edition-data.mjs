@@ -3,6 +3,7 @@ import { isIP } from 'node:net';
 import { ApiError } from '../../services/market-data/core.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 import { createResearchCache } from '../research/cache.mjs';
+import { readTencentQuote } from '../research/tencent-quote.mjs';
 import { createSupabaseStore } from '../terminal/store.mjs';
 
 const endpoint = '/api/market-edition-data';
@@ -339,6 +340,7 @@ export function createMarketEditionData({ env = process.env, fetcher = fetch, cl
   const routes = createRoutes(read, clock);
   const reserveBudget = createBudgetReservation(env, budgetStore);
   const inFlight = new Map();
+  const tencentQuote = !previewOrigin && env.NORTIVO_PUBLIC_QUOTE_PROVIDER !== 'finnhub';
 
   return async function handle(event) {
     const headers = {
@@ -397,9 +399,20 @@ export function createMarketEditionData({ env = process.env, fetcher = fetch, cl
       if (!inFlight.has(cacheKey)) {
         if (inFlight.size >= 32) throw new ApiError('busy', 'The data source is busy.', 429, { retryAfterSeconds: 30 });
         const producer = (async () => {
-          check(routeProviders[route]);
-          await reserveBudget(route, event.clientIp);
-          const data = await routes[route](value);
+          let data;
+          if (route === 'quote' && tencentQuote) {
+            await reserveBudget(route, event.clientIp);
+            try {
+              data = await readTencentQuote(value, { fetcher, clock });
+            } catch (error) {
+              if (!env.NORTIVO_PUBLIC_FINNHUB_API_KEY?.trim()) throw error;
+            }
+          }
+          if (!data) {
+            check(routeProviders[route]);
+            await reserveBudget(route, event.clientIp);
+            data = await routes[route](value);
+          }
           store.put(cacheKey, route, data, (ttl + Math.min(ttl, 3600)) * 1000, clock());
           return data;
         })().finally(() => inFlight.delete(cacheKey));

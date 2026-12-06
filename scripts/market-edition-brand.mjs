@@ -4,6 +4,7 @@ import { optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-mot
 import { isolateMarketWidgetController, isolateMarketWidgetHtml } from './market-edition-widget-isolation.mjs';
 import { adaptEditionV2Consent, adaptEditionV2Html, adaptEditionV2Leagues, adaptEditionV2Quiz } from './market-edition-v2.mjs';
 import { adaptRankedTerminal } from './market-edition-ranked-terminal.mjs';
+import { adaptMarketEditionCompanyQuote } from './market-edition-company-quote.mjs';
 
 const name = 'Nortivo';
 const origin = 'https://nortivo.no';
@@ -208,6 +209,7 @@ export function brandMarketHtml(html, relativePath) {
 
 export function brandMarketAsset(text, relativePath) {
   let output = brandText(text);
+  if (relativePath === 'assets/profile.js') output = adaptMarketEditionCompanyQuote(output);
   if (relativePath === 'assets/consent.js' && output.includes('googletagmanager.com')) output = adaptEditionV2Consent(output);
   if (relativePath === 'assets/division-test.js' && output.includes('/auth/v1/')) output = adaptEditionV2Quiz(output);
   if (relativePath === 'assets/leagues.js') output = adaptEditionV2Leagues(output);
