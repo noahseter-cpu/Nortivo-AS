@@ -53,16 +53,24 @@ export function normalizeTencentQuote(text, ticker, now) {
   };
 }
 
-export async function readTencentQuote(ticker, { fetcher, clock }) {
-  const symbol = tencentUsSymbol(ticker);
+async function readQuoteResponse(symbols, fetcher, clock) {
   let response;
   try {
-    response = await fetcher(new URL('/q=us' + encodeURIComponent(symbol), origin).href, {
+    const query = symbols.map(symbol => 'us' + encodeURIComponent(symbol)).join(',');
+    const maxBytes = maxQuoteBytes * symbols.length;
+    response = await fetcher(new URL('/q=' + query, origin).href, {
       headers: { Accept: 'text/plain, */*', Referer: 'https://finance.qq.com/', 'User-Agent': 'Mozilla/5.0' },
       redirect: 'error',
       signal: AbortSignal.timeout(3500),
     });
-    if (!response.ok || !response.body || Number(response.headers.get('content-length')) > maxQuoteBytes) {
+    if (response.status === 429) {
+      await response.body?.cancel();
+      const retry = response.headers.get('retry-after') ?? '';
+      const seconds = /^\d+$/.test(retry) ? Number(retry) : (Date.parse(retry) - clock()) / 1000;
+      const retryAfterSeconds = Number.isFinite(seconds) ? Math.max(1, Math.ceil(seconds)) : 30;
+      throw new ApiError('busy', 'The Tencent price feed is rate limited.', 429, { retryAfterSeconds });
+    }
+    if (!response.ok || !response.body || Number(response.headers.get('content-length')) > maxBytes) {
       await response.body?.cancel();
       throw new Error('Quote request failed');
     }
@@ -70,12 +78,34 @@ export async function readTencentQuote(ticker, { fetcher, clock }) {
     let length = 0;
     for await (const chunk of response.body) {
       length += chunk.byteLength;
-      if (length > maxQuoteBytes) throw new Error('Quote response is too large');
+      if (length > maxBytes) throw new Error('Quote response is too large');
       parts.push(chunk);
     }
-    return normalizeTencentQuote(gbk.decode(Buffer.concat(parts)), ticker, clock());
+    return gbk.decode(Buffer.concat(parts));
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError('upstream', 'The Tencent price feed is temporarily unavailable.', 502);
   }
+}
+
+export async function readTencentQuote(ticker, { fetcher, clock }) {
+  const text = await readQuoteResponse([tencentUsSymbol(ticker)], fetcher, clock);
+  return normalizeTencentQuote(text, ticker, clock());
+}
+
+export async function readTencentQuoteBatch(tickers, { fetcher, clock }) {
+  if (tickers.length < 1 || tickers.length > 50) throw new RangeError('Expected 1–50 US tickers');
+  const symbols = [...new Set(tickers.map(tencentUsSymbol))];
+  const text = await readQuoteResponse(symbols, fetcher, clock);
+  const now = clock();
+  const quotes = new Map();
+  for (const ticker of tickers) {
+    try {
+      quotes.set(ticker, normalizeTencentQuote(text, ticker, now));
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      // One missing record should not interrupt subscriptions for other symbols.
+    }
+  }
+  return quotes;
 }
