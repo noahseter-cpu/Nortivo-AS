@@ -6,12 +6,15 @@ const time = Date.parse('2026-12-02T10:15:00Z');
 const origin = 'https://nortivo.no';
 const endpoint = '/api/market-edition-data/';
 const env = {
+  SECURITY_CORE_RATE_KEY: 'local-market-edition-test-key-only',
   NORTIVO_PUBLIC_FINNHUB_API_KEY: 'mock-public-finnhub',
   NORTIVO_PUBLIC_FMP_API_KEY: 'mock-public-fmp',
 };
+const allowed = { allowed: true, retryAfterMs: 0 };
+const permitBudget = { reserveMarketEditionBudget: async () => allowed };
 
-function event(path, { site = origin, method = 'GET', headers = {} } = {}) {
-  return { rawUrl: site + endpoint + path, httpMethod: method, headers };
+function event(path, { site = origin, method = 'GET', headers = {}, clientIp = '192.0.2.1' } = {}) {
+  return { rawUrl: site + endpoint + path, httpMethod: method, headers, clientIp };
 }
 
 const json = response => JSON.parse(response.body);
@@ -71,7 +74,7 @@ test('retains Finnhub quote, search, news and analyst contracts with normalized 
   };
   const calls = [];
   const handle = createMarketEditionData({
-    env, clock: () => time, fetcher: async (value, options) => {
+    env, budgetStore: permitBudget, clock: () => time, fetcher: async (value, options) => {
       const url = new URL(value);
       assert.equal(url.origin, 'https://finnhub.io');
       assert.equal(url.searchParams.get('token'), env.NORTIVO_PUBLIC_FINNHUB_API_KEY);
@@ -113,7 +116,7 @@ test('joins FMP statements by fiscal dates and keeps bounded, labeled peer rows'
   };
   const calls = [];
   const handle = createMarketEditionData({
-    env, clock: () => time, fetcher: async value => {
+    env, budgetStore: permitBudget, clock: () => time, fetcher: async value => {
       const url = new URL(value);
       assert.equal(url.origin, 'https://financialmodelingprep.com');
       assert.equal(url.searchParams.get('apikey'), env.NORTIVO_PUBLIC_FMP_API_KEY);
@@ -141,7 +144,7 @@ test('reuses successful responses and only serves marked stale data during a bou
   let now = time;
   let calls = 0;
   const handle = createMarketEditionData({
-    env, clock: () => now, fetcher: async () => {
+    env, budgetStore: permitBudget, clock: () => now, fetcher: async () => {
       calls++;
       return calls === 1 ? Response.json({ c: 251, t: 1760000000 }) : Response.json({ error: 'provider details' }, {
         status: 429, headers: { 'Retry-After': '120' },
@@ -165,4 +168,118 @@ test('reuses successful responses and only serves marked stale data during a bou
   assert.equal(calls, 2);
   assert.equal(json(expired).error.code, 'busy');
   assert.doesNotMatch(expired.body, /provider details|mock-public/);
+});
+
+test('cold cache producers reserve a shared budget once and cached reads do not charge it', async () => {
+  const reservations = [];
+  let providerCalls = 0;
+  const budgetStore = {
+    async reserveMarketEditionBudget(route, caller) {
+      assert.match(caller, /^[a-f0-9]{64}$/);
+      reservations.push({ route, caller });
+      return reservations.length === 1 ? allowed : { allowed: false, retryAfterMs: 12_500 };
+    },
+  };
+  const makeInstance = () => createMarketEditionData({
+    env, budgetStore, clock: () => time,
+    fetcher: async () => { providerCalls++; return Response.json({ c: 250 }); },
+  });
+  const firstInstance = makeInstance();
+  const secondInstance = makeInstance();
+  const [first, concurrent] = await Promise.all([
+    firstInstance(event('quote?t=AAPL')), firstInstance(event('quote?t=aapl')),
+  ]);
+  assert.equal(first.statusCode, 200);
+  assert.equal(concurrent.statusCode, 200);
+  assert.equal((await firstInstance(event('quote?t=AAPL'))).headers['X-Cache'], 'HIT');
+  assert.equal(reservations.length, 1);
+
+  const blocked = await secondInstance(event('quote?t=AAPL', {
+    headers: { 'x-forwarded-for': '198.51.100.40', 'x-nf-client-connection-ip': '198.51.100.41' },
+  }));
+  assert.equal(blocked.statusCode, 429);
+  assert.equal(blocked.headers['Retry-After'], '13');
+  assert.equal(blocked.headers['Cache-Control'], 'private, no-store');
+  assert.deepEqual(reservations[0], reservations[1]);
+  await secondInstance(event('quote?t=AAPL', { clientIp: '192.0.2.2' }));
+  assert.notEqual(reservations[0].caller, reservations[2].caller);
+  assert.equal(providerCalls, 1);
+});
+
+test('reserves the complete expensive route before starting any of its provider requests', async () => {
+  const guarded = [];
+  const handle = createMarketEditionData({
+    env, clock: () => time,
+    budgetStore: { async reserveMarketEditionBudget(route) {
+      guarded.push(route);
+      return { allowed: false, retryAfterMs: 25_000 };
+    } },
+    fetcher: async () => assert.fail('provider work must not begin when the route reservation is denied'),
+  });
+  for (const route of ['fundamentals', 'peers']) {
+    const response = await handle(event(route + '?t=AAPL'));
+    assert.equal(response.statusCode, 429);
+    assert.equal(response.headers['Retry-After'], '25');
+  }
+  assert.deepEqual(guarded, ['fundamentals', 'peers']);
+
+  const peerSymbols = ['MSFT', 'NVDA', 'AMZN', 'META', 'GOOG'];
+  let reserved = null;
+  let providerCalls = 0;
+  const permittedHandle = createMarketEditionData({
+    env, clock: () => time,
+    budgetStore: { async reserveMarketEditionBudget(route) {
+      reserved = route;
+      return allowed;
+    } },
+    fetcher: async value => {
+      assert.ok(reserved, 'reservation must precede the provider fetch');
+      providerCalls++;
+      const { pathname } = new URL(value);
+      if (pathname.endsWith('/profile')) return Response.json([{ companyName: 'Fixture company' }]);
+      if (pathname.endsWith('/stock-peers')) return Response.json(peerSymbols.map(symbol => ({ symbol })));
+      return Response.json([]);
+    },
+  });
+  assert.equal((await permittedHandle(event('fundamentals?t=AAPL'))).statusCode, 200);
+  assert.equal(reserved, 'fundamentals');
+  assert.equal(providerCalls, 8);
+  reserved = null;
+  providerCalls = 0;
+  assert.equal((await permittedHandle(event('peers?t=AAPL'))).statusCode, 200);
+  assert.equal(reserved, 'peers');
+  assert.equal(providerCalls, 25);
+});
+
+test('budget outages fail closed on uncached data and keep bounded cached responses available', async () => {
+  let now = time;
+  let calls = 0;
+  let budgetAvailable = true;
+  const handle = createMarketEditionData({
+    env, clock: () => now,
+    budgetStore: { async reserveMarketEditionBudget() {
+      if (!budgetAvailable) throw new Error('private storage failure');
+      return allowed;
+    } },
+    fetcher: async () => { calls++; return Response.json({ c: 250 }); },
+  });
+  const missingIp = await handle(event('quote?t=AAPL', { clientIp: null, headers: { 'x-forwarded-for': '192.0.2.1' } }));
+  assert.equal(missingIp.statusCode, 503);
+  assert.equal(calls, 0);
+
+  const initial = await handle(event('quote?t=AAPL'));
+  assert.equal(initial.statusCode, 200);
+  budgetAvailable = false;
+  assert.equal((await handle(event('quote?t=AAPL'))).headers['X-Cache'], 'HIT');
+  now += 61_000;
+  const stale = await handle(event('quote?t=AAPL'));
+  assert.equal(stale.headers['X-Cache'], 'STALE');
+  assert.equal(json(stale).stale, true);
+  const miss = await handle(event('quote?t=MSFT'));
+  assert.equal(miss.statusCode, 503);
+  assert.equal(json(miss).error.code, 'budget_unavailable');
+  assert.equal(miss.headers['Retry-After'], '15');
+  assert.equal(miss.headers['Cache-Control'], 'private, no-store');
+  assert.doesNotMatch(miss.body, /private storage failure|mock-public/);
+  assert.equal(calls, 1);
 });

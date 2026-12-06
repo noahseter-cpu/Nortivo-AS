@@ -29,6 +29,8 @@ export function investPage(lang, page, catalog) {
   const research = base+'research/';
   const liveMarkets = base+'live-markets/';
   const liveMarketsLabel = t('Live Markets','Live-markeder');
+  const leagues = '/leagues/';
+  const leaguesLabel = t('Trading Leagues','Handelsligaer');
   const researchEntry = page === 'home' || page === 'research';
   const dedicated = ['bot','engine','request'].includes(page);
   const account = portfolio+'?tab=account&amp;workspace=terminal';
@@ -128,6 +130,7 @@ export function investPage(lang, page, catalog) {
         <nav class="iv-market-links" aria-label="${t('Explore Invest','Utforsk Invest')}">
           ${link(liveMarketsLabel,liveMarkets,'market-link')}
           ${link(t('Research','Analyse'),research,'market-link')}
+          ${link(leaguesLabel,leagues,'market-link')}
           ${link('Portfolio',portfolio,'market-link')}
         </nav>
         <button class="iv-market-motion" type="button" data-market-motion-toggle data-pause-label="${t('Pause motion','Sett bevegelse på pause')}" data-play-label="${t('Play motion','Start bevegelse')}" hidden>${t('Pause motion','Sett bevegelse på pause')}</button>

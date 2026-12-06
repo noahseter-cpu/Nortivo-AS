@@ -1,14 +1,24 @@
 const collectionPaths = new Set([
   'application-tracker', 'break-into-wall-street', 'calendar', 'careers',
-  'central-banks', 'chart-of-the-day', 'companies', 'contact', 'crypto',
-  'dashboards', 'fed-rates', 'firms', 'fx', 'hedge-fund-data', 'interview-prep',
-  'interview-simulator', 'lab', 'legal', 'live-markets', 'market-history',
+  'central-banks', 'chart-of-the-day', 'companies', 'contact', 'crypto', 'cv-builder',
+  'dashboards', 'division-test', 'fed-rates', 'firms', 'fx', 'hedge-fund-data', 'interview-prep',
+  'interview-simulator', 'lab', 'leagues', 'legal', 'live-markets', 'market-history',
   'markets', 'methodology', 'privacy', 'recession-watch', 'recruiting-calendar',
   'reports', 'research', 'research-map', 'simulators', 'sources', 'tools-map', 'world',
 ]);
 const publicFiles = new Set(['/404.html', '/feed.xml', '/robots.txt', '/sitemap.xml']);
 const editionHomes = new Set(['/', '/index.html', '/en', '/en/', '/en/index.html', '/nb', '/nb/', '/nb/index.html']);
 const tileSources = 'https://gibs.earthdata.nasa.gov https://ibasemaps-api.arcgis.com https://static-map-tiles-api.arcgis.com';
+const deviceName = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)(?:\.|$)/i;
+const devicePrefix = '__nortivo_device__';
+
+// Keep original public URLs while making the checkout portable on Windows.
+export function marketEditionStoragePath(pathname) {
+  return pathname.split('/').map(segment =>
+    deviceName.test(segment) || segment.toLowerCase().startsWith(devicePrefix)
+      ? devicePrefix + segment : segment
+  ).join('/');
+}
 
 export const MARKET_EDITION_CSP = [
   "default-src 'self'",
@@ -33,7 +43,7 @@ export function marketEditionPath(pathname) {
   if (!collectionPaths.has(segments[1]) || segments.some(segment => segment.startsWith('.'))) return null;
   const path = pathname.endsWith('/index.html') ? pathname.slice(0, -'index.html'.length) : pathname;
   const directoryPath = path.endsWith('/') || /\.[a-z0-9]+$/i.test(path) ? path : `${path}/`;
-  return `/market-edition${directoryPath}`;
+  return `/market-edition${marketEditionStoragePath(directoryPath)}`;
 }
 
 export function isMarketEditionDocument(pathname) {

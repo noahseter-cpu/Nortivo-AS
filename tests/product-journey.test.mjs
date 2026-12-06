@@ -38,7 +38,7 @@ const source=(await readFile(new URL('../dist/assets/product-client.js',import.m
   .replace(/^import .*;\r?\n/gm,'').replace('export async function startProduct','async function startProduct');
 function clientHarness(search='') {
   const saved=new Map();
-  const context=vm.createContext({...core,esc:core.escapeHtml,MarketChart:class{},URL,URLSearchParams,Intl,Set,Map,Date,console,crypto:webcrypto,
+  const context=vm.createContext({...core,esc:core.escapeHtml,MarketChart:class{},URL,URLSearchParams,Intl,Set,Map,Date,Event,EventTarget,console,crypto:webcrypto,
     location:{pathname:'/en/portfolio/',search,origin:'https://invest.nortivo.no',assign:()=>{}},
     sessionStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},
     document:{querySelector:()=>null,documentElement:{}},
@@ -96,6 +96,37 @@ test('an old successful response cannot repopulate the workspace after session e
   await assert.rejects(h.run(`api('expired-request')`),error=>error.code==='AUTH_REQUIRED');
   finishOld();
   await assert.rejects(old,error=>error.code==='AUTH_REQUIRED');
+});
+
+test('the billing dialog confirms identity and sends the proof only with the original billing request', async () => {
+  const h=clientHarness('?tab=billing'), calls=[];
+  h.context.fetch=async(url,options)=>{
+    const action=new URL(url).searchParams.get('action');
+    calls.push({action,headers:options.headers,body:JSON.parse(options.body)});
+    if(action==='product-billing-confirm')return {ok:true,json:async()=>({confirmation:'local-proof'})};
+    if(!options.headers['X-Nortivo-Billing-Confirmation'])return {ok:false,status:403,json:async()=>({error:{code:'BILLING_CONFIRMATION_REQUIRED'}})};
+    return {ok:true,json:async()=>({url:'https://billing.stripe.com/fixture'})};
+  };
+  const prompt=new Promise(resolve=>{h.context.capturePrompt=resolve;});
+  h.run(`locale='nb';snapshot={user:{id:'billing-fixture',kind:'user'},capabilities:{mfaEnabled:true},csrfToken:'local-csrf'};
+    dialog=new EventTarget();
+    showDialog=(title,html)=>{dialog.open=true;globalThis.billingDialog={title,html};};
+    closeDialog=()=>{dialog.open=false;dialog.dispatchEvent(new Event('close'));};
+    bindForm=(selector,handle)=>capturePrompt(handle);`);
+  const pending=h.run(`postBilling('product-portal')`);
+  const submit=await prompt;
+  assert.equal(h.context.billingDialog.title,'Bekreft tilgang til betaling');
+  assert.match(h.context.billingDialog.html,/name="code"[^>]*required/);
+  await submit({password:'fixture-password',code:'123456'},{isConnected:true,reset(){}});
+  assert.equal((await pending).url,'https://billing.stripe.com/fixture');
+  assert.deepEqual(calls.map(c=>c.action),['product-portal','product-billing-confirm','product-portal']);
+  assert.deepEqual(calls[0].body,calls[2].body);
+  assert.equal(calls[2].headers['X-Nortivo-Billing-Confirmation'],'local-proof');
+  assert.equal('password' in calls[2].body,false);
+  assert.equal('code' in calls[2].body,false);
+  assert.equal(calls[1].headers['X-CSRF-Token'],'local-csrf');
+  assert.equal(h.saved.size,0);
+  assert.equal(h.run('clearPrivateWorkspace();billingConfirmation'),null);
 });
 
 test('pricing labels its own switcher and puts the actual annual charge first', () => {

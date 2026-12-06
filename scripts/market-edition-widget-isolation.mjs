@@ -1,4 +1,4 @@
-const legacyHostDeclaration = 'var k=document.documentElement,et="https://s3.tradingview.com/external-embedding/embed-widget-",at="https://widgets.tradingview-widget.com/w/"+(o.locale||"en")+"/tv-";';
+const legacyHostDeclaration = /var k=document\.documentElement,et="https:\/\/s3\.tradingview\.com\/external-embedding\/embed-widget-",at="https:\/\/widgets\.tradingview-widget\.com\/w\/"\+\([\w$]+\.locale\|\|"en"\)\+"\/tv-";/;
 
 // These two functions are inserted into the recovered widget controller.
 function D(slot) {
@@ -8,6 +8,7 @@ function D(slot) {
 }
 
 function m(slot) {
+  if (!marketWidgetsAllowed()) return;
   const configuration = nt[slot.getAttribute('data-tv')];
   const mount = slot.querySelector('.tv__frame');
   if (!configuration || !mount) return;
@@ -56,12 +57,16 @@ function m(slot) {
 
 export function isolateMarketWidgetController(source) {
   const start = source.indexOf('function D(t){');
-  const end = source.indexOf('function G(){', start);
-  if (!source.includes(legacyHostDeclaration) || start < 0 || end < start
+  const consent = source.match(/function O\(\)\{return!!\(window\.AndraConsent&&window\.AndraConsent\.has\("tv"\)\)\}/)?.[0];
+  const end = source.indexOf(consent ? 'function Z(){' : 'function G(){', start);
+  if (!legacyHostDeclaration.test(source) || start < 0 || end < start
     || !source.slice(start, end).includes('function lt(')) {
     throw new Error('The archived TradingView loader has changed. Check its embed isolation before importing.');
   }
-  return (source.slice(0, start) + '\n' + D.toString() + '\n' + m.toString() + '\n' + source.slice(end))
+  const gate = consent
+    ? consent + '\nfunction marketWidgetsAllowed(){return O();}'
+    : 'function marketWidgetsAllowed(){return true;}';
+  return (source.slice(0, start) + '\n' + gate + '\n' + D.toString() + '\n' + m.toString() + '\n' + source.slice(end))
     .replace(legacyHostDeclaration, 'var k=document.documentElement;');
 }
 

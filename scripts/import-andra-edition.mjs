@@ -3,6 +3,8 @@ import { copyFile, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brandMarketAsset, brandMarketHtml } from './market-edition-brand.mjs';
+import { recoverComparisonHistory } from './market-edition-v2.mjs';
+import { marketEditionStoragePath } from '../netlify/routing/market-edition.mjs';
 
 export const MARKET_EDITION_PREFIX = '/market-edition';
 const origin = 'https://nortivo.no';
@@ -14,7 +16,7 @@ const textExtensions = new Set(['.html', '.css', '.js', '.xml', '.txt']);
 const htmlTokens = /<!--[\s\S]*?-->|<(script|style)\b((?:"[^"]*"|'[^']*'|[^>"'])*)>([\s\S]*?)<\/\1\s*>|<\/?[a-z][\w:-]*\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
 const htmlAttributes = /(\s)([\w:-]+)(\s*=\s*)(["'])([\s\S]*?)\4/g;
 const credentialQuery = /(?:\?|&|&amp;)(?:token|api[_-]?key|access[_-]?token|secret|password|signature|client_secret|authorization)=[\w.%:-]{8,}/i;
-const credentialLiteral = /\b(?:sk-(?:proj-|svcacct-)?[a-z0-9_-]{30,}|AKIA[A-Z0-9]{16}|pk\.[A-Za-z0-9_-]{28,}|gh[pousr]_[A-Za-z0-9]{24,}|eyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})\b/;
+const credentialLiteral = /\b(?:sk-(?:proj-|svcacct-)?[a-z0-9_-]{30,}|AKIA[A-Z0-9]{16}|pk\.[A-Za-z0-9_-]{28,}|gh[pousr]_[A-Za-z0-9]{24,}|sb_(?:secret|publishable)_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})\b/;
 
 function ensurePublic(text, relativePath) {
   if (credentialQuery.test(text) || credentialLiteral.test(text)) {
@@ -52,7 +54,9 @@ function rewriteLocal(value, documentUrl, files) {
   }
   if (localPath.startsWith('assets/')) {
     if (!files.has(localPath)) return value;
-    const asset = MARKET_EDITION_PREFIX + url.pathname + url.search + url.hash;
+    const storage = marketEditionStoragePath(localPath);
+    const pathname = storage === localPath ? url.pathname : '/' + storage.split('/').map(encodeURIComponent).join('/');
+    const asset = MARKET_EDITION_PREFIX + pathname + url.search + url.hash;
     return /^https?:\/\//i.test(value) ? origin + asset : asset;
   }
   const directory = localPath.replace(/\/$/, '');
@@ -142,31 +146,49 @@ export async function importAndraEdition(sourceDir, targetDir) {
   if (!files.has('index.html') || !files.has('assets/home.js') || !files.has('live-markets/index.html')) {
     throw new Error('Select the recovered Andra site directory, including its homepage and assets.');
   }
+  const v2 = files.has('leagues/index.html') && files.has('assets/league-api.js');
+  const comparison = v2 && files.has('crypto/compare/index.html')
+    ? await recoverComparisonHistory(new Map(entries)) : null;
 
   const inlineScripts = new Map();
   const publicRoutes = [];
   let documents = 0;
   for (const [relative, source] of entries) {
-    const destination = path.join(target, relative);
+    if (v2 && relative === 'assets/account.js') continue;
+    const destination = path.join(target, marketEditionStoragePath(relative));
     const extension = path.extname(relative).toLowerCase();
     await mkdir(path.dirname(destination), { recursive: true });
+    if (extension === '.svg') {
+      const svg = (await readFile(source, 'utf8')).replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trimEnd() + '\n';
+      ensurePublic(svg, relative);
+      await writeFile(destination, svg);
+      continue;
+    }
     if (!textExtensions.has(extension)) {
-      if (extension === '.svg') ensurePublic(await readFile(source, 'utf8'), relative);
       await copyFile(source, destination);
       continue;
     }
-    let content = await readFile(source, 'utf8');
+    let content = v2 && relative === 'assets/league-api.js'
+      ? await readFile(new URL('./market-edition-league-client.js', import.meta.url), 'utf8')
+      : relative === 'crypto/compare/index.html' && comparison
+        ? comparison.html
+        : await readFile(source, 'utf8');
     if (extension === '.html') {
       documents++;
       const redirectPage = /<meta\b[^>]*http-equiv=["']refresh["']|<script>\s*location\.replace\(/i.test(content);
-      if (relative !== '404.html' && !redirectPage) {
+      if (!['404.html', 'account/index.html'].includes(relative) && !redirectPage) {
         publicRoutes.push('/' + relative.replace(/(^|\/)index\.html$/, '$1'));
       }
-      content = importMarketHtml(content, relative, files, inlineScripts);
+      content = importMarketHtml(content, relative, files, inlineScripts).replace(/^[\t ]+(?=\r?$)/gm, '');
     } else {
       content = importAsset(content, relative);
     }
     ensurePublic(content, relative);
+    await writeFile(destination, content);
+  }
+  for (const [relative, content] of comparison?.histories ?? []) {
+    const destination = path.join(target, marketEditionStoragePath(relative));
+    await mkdir(path.dirname(destination), { recursive: true });
     await writeFile(destination, content);
   }
 
@@ -180,6 +202,7 @@ export async function importAndraEdition(sourceDir, targetDir) {
     sourceFiles: files.size,
     documents,
     externalizedInlineScripts: inlineScripts.size,
+    ...(comparison ? { cryptoComparisonSeries: comparison.histories.size } : {}),
     sections: [...new Set([...files].filter(file => file.includes('/')).map(file => file.split('/')[0]))].sort(),
   };
   const sitemap = publicRoutes.map(route => `<url><loc>${new URL(route, origin).href.replaceAll('&', '&amp;')}</loc></url>`).join('\n');
@@ -191,7 +214,7 @@ export async function importAndraEdition(sourceDir, targetDir) {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const source = process.argv[2];
   if (!source) throw new Error('Usage: node scripts/import-andra-edition.mjs PATH_TO_RECOVERED_SITE');
-  const target = fileURLToPath(new URL('../dist/market-edition/', import.meta.url));
+  const target = process.argv[3] || fileURLToPath(new URL('../dist/market-edition/', import.meta.url));
   const result = await importAndraEdition(source, target);
   console.log(`Imported ${result.sourceFiles} files, including ${result.documents} pages and ${result.externalizedInlineScripts} extracted scripts.`);
 }

@@ -1,6 +1,9 @@
+import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import { ApiError } from '../../services/market-data/core.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 import { createResearchCache } from '../research/cache.mjs';
+import { createSupabaseStore } from '../terminal/store.mjs';
 
 const endpoint = '/api/market-edition-data';
 const origins = new Set(['https://nortivo.no', 'https://www.nortivo.no']);
@@ -16,8 +19,12 @@ const routeTtl = {
   search: 86_400,
 };
 const providers = {
-  finnhub: { root: 'https://finnhub.io/api/v1/', keyName: 'NORTIVO_PUBLIC_FINNHUB_API_KEY', limits: { minute: 40, day: 1000 } },
-  fmp: { root: 'https://financialmodelingprep.com/stable/', keyName: 'NORTIVO_PUBLIC_FMP_API_KEY', limits: { minute: 55, day: 220 } },
+  finnhub: { root: 'https://finnhub.io/api/v1/', keyName: 'NORTIVO_PUBLIC_FINNHUB_API_KEY' },
+  fmp: { root: 'https://financialmodelingprep.com/stable/', keyName: 'NORTIVO_PUBLIC_FMP_API_KEY' },
+};
+const routeProviders = {
+  quote: 'finnhub', fundamentals: 'fmp', peers: 'fmp',
+  news: 'finnhub', analysts: 'finnhub', search: 'finnhub',
 };
 
 function numberOf(...values) {
@@ -131,18 +138,43 @@ function retryDelay(value, now) {
   return Number.isFinite(delay) && delay > 0 ? Math.min(delay, 300) : 60;
 }
 
-function createProviders({ env, fetcher, clock, store, preview }) {
+function createBudgetReservation(env, budgetStore) {
+  let sharedStore = budgetStore;
+  return async (route, clientIp) => {
+    let result;
+    try {
+      const secret = env.SECURITY_CORE_RATE_KEY || env.ADMIN_SESSION_SECRET;
+      if (typeof secret !== 'string' || Buffer.byteLength(secret) < 32 ||
+          typeof clientIp !== 'string' || !isIP(clientIp)) throw new Error();
+      const caller = createHmac('sha256', secret).update('nortivo:market-edition:caller:v1:').update(clientIp).digest('hex');
+      sharedStore ??= createSupabaseStore(env);
+      result = await sharedStore.reserveMarketEditionBudget(route, caller);
+      if (typeof result?.allowed !== 'boolean' || !Number.isSafeInteger(result.retryAfterMs) ||
+          result.retryAfterMs < 0 || result.retryAfterMs > day || result.allowed !== (result.retryAfterMs === 0)) throw new Error();
+    } catch {
+      throw new ApiError('budget_unavailable', 'The public data source is temporarily unavailable.', 503, { retryAfterSeconds: 15 });
+    }
+    if (!result.allowed) {
+      throw new ApiError('busy', 'The public data source is rate limited.', 429, { retryAfterSeconds: Math.ceil(result.retryAfterMs / 1000) });
+    }
+  };
+}
+
+function createProviders({ env, fetcher, clock, preview }) {
   const gate = new Map();
 
-  return async (provider, path, parameters) => {
-    const { root, keyName, limits } = providers[provider];
-    const key = env[keyName]?.trim();
+  function check(provider) {
+    const key = env[providers[provider].keyName]?.trim();
     if (preview || !key) throw new ApiError('config', 'The public data source is not configured.', 503);
     if (gate.get(provider) > clock()) throw new ApiError('busy', 'The data source is rate limited.', 429, {
       retryAfterSeconds: Math.ceil((gate.get(provider) - clock()) / 1000),
     });
-    store.claim(provider, limits);
+    return key;
+  }
 
+  async function read(provider, path, parameters) {
+    const key = check(provider);
+    const { root } = providers[provider];
     const url = new URL(path, root);
     for (const [name, value] of Object.entries(parameters)) url.searchParams.set(name, value);
     url.searchParams.set(provider === 'finnhub' ? 'token' : 'apikey', key);
@@ -175,7 +207,8 @@ function createProviders({ env, fetcher, clock, store, preview }) {
       throw new ApiError('upstream', 'The data source returned an error.', 502);
     }
     return payload;
-  };
+  }
+  return { check, read };
 }
 
 function createRoutes(provider, clock) {
@@ -295,14 +328,16 @@ function createRoutes(provider, clock) {
   };
 }
 
-export function createMarketEditionData({ env = process.env, fetcher = fetch, clock = Date.now, previewOrigin } = {}) {
+export function createMarketEditionData({ env = process.env, fetcher = fetch, clock = Date.now, previewOrigin, budgetStore } = {}) {
   const port = Number(/^http:\/\/nortivo\.localhost:(\d{4,5})$/.exec(previewOrigin ?? '')?.[1]);
   if (previewOrigin && (!(port >= 1024 && port <= 65535) ||
     env.NETLIFY === 'true' || env.CONTEXT === 'production')) {
     throw new Error('Market edition preview is restricted to the local Nortivo host.');
   }
   const store = createResearchCache(clock);
-  const routes = createRoutes(createProviders({ env, fetcher, clock, store, preview: Boolean(previewOrigin) }), clock);
+  const { check, read } = createProviders({ env, fetcher, clock, preview: Boolean(previewOrigin) });
+  const routes = createRoutes(read, clock);
+  const reserveBudget = createBudgetReservation(env, budgetStore);
   const inFlight = new Map();
 
   return async function handle(event) {
@@ -361,10 +396,13 @@ export function createMarketEditionData({ env = process.env, fetcher = fetch, cl
     try {
       if (!inFlight.has(cacheKey)) {
         if (inFlight.size >= 32) throw new ApiError('busy', 'The data source is busy.', 429, { retryAfterSeconds: 30 });
-        const producer = routes[route](value).then(data => {
+        const producer = (async () => {
+          check(routeProviders[route]);
+          await reserveBudget(route, event.clientIp);
+          const data = await routes[route](value);
           store.put(cacheKey, route, data, (ttl + Math.min(ttl, 3600)) * 1000, clock());
           return data;
-        }).finally(() => inFlight.delete(cacheKey));
+        })().finally(() => inFlight.delete(cacheKey));
         inFlight.set(cacheKey, producer);
       }
       return success(await inFlight.get(cacheKey), 'MISS', ttl);
@@ -387,11 +425,12 @@ export const config = {
   rateLimit: { windowLimit: 90, windowSize: 60, aggregateBy: ['ip', 'domain'] },
 };
 
-export default async function marketEditionData(request) {
+export default async function marketEditionData(request, context) {
   const { statusCode, headers, body } = await handleProduction({
     rawUrl: request.url,
     httpMethod: request.method,
     headers: Object.fromEntries(request.headers),
+    clientIp: context?.ip,
   });
   return new Response(statusCode === 204 ? null : body, { status: statusCode, headers });
 }

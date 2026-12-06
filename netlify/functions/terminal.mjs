@@ -23,15 +23,22 @@ function exportTrades(state) {
   }).join('\r\n') + '\r\n';
 }
 
-export function createTerminalHandler({ store: providedStore, env = process.env, now = () => Date.now(), fetcher = fetch, testEmail, stripe, auditSink } = {}) {
+export function createTerminalHandler({ store: providedStore, env = process.env, now = () => Date.now(), fetcher = fetch, testEmail, stripe, auditSink, leagueRepository } = {}) {
   env = loadOwnerMarketEnvironment(env);
   let store = providedStore;
   const adapters = createProviderAdapters(env,fetcher);
   const productHandler=env.PRODUCT_ENABLED==='true'?createProductHandler({store:providedStore,env,now,fetcher,testEmail,stripe,legacyHandler:createTerminalHandler({store:providedStore,env:{...env,PRODUCT_ENABLED:'false'},now,fetcher,auditSink})}):null;
-  let workflowHandler;
+  let workflowHandler, leagueHandler;
   async function runTerminal(event = {}) {
     try {
       const action = event.queryStringParameters?.action || new URL(event.rawUrl).searchParams.get('action') || 'session';
+      if (action === 'market-league') {
+        if (!leagueHandler) {
+          const { createMarketEditionLeague } = await import('../market-edition-league.mjs');
+          leagueHandler = createMarketEditionLeague({ store: providedStore, repository: leagueRepository, env, now, fetcher });
+        }
+        return await leagueHandler(event);
+      }
       if (CUSTOMER_WORKFLOWS.has(action)) {
         if (!workflowHandler) {
           const { createWorkflowHandler } = await import('../conversations/handler.mjs');

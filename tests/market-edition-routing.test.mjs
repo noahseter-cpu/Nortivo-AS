@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { applicationRoute } from '../netlify/routing/application-routes.mjs';
-import { MARKET_EDITION_CSP, marketEditionResponse } from '../netlify/routing/market-edition.mjs';
+import { MARKET_EDITION_CSP, marketEditionResponse, marketEditionStoragePath } from '../netlify/routing/market-edition.mjs';
+import language from '../netlify/edge-functions/language.js';
 
 const company = 'https://nortivo.no';
 const routing = { marketEdition: true };
@@ -25,6 +27,23 @@ test('market edition serves the recovered collection with the original public ad
     assert.equal(applicationRoute(company + privatePath, routing).page, undefined);
   }
   assert.equal(applicationRoute(company + '/companies/aapl/', {...routing, method:'POST'}).page, undefined);
+});
+
+test('the Concentra page and logo keep the public ticker paths with portable storage', async () => {
+  const storage = '/market-edition/companies/__nortivo_device__con/';
+  assert.equal(applicationRoute(company + '/companies/con/', routing).path, storage);
+  assert.equal(applicationRoute(company + '/companies/con/index.html', routing).path, storage);
+  assert.equal(applicationRoute(company + '/companies/con/logo.png', routing).path, storage + 'logo.png');
+  assert.equal(marketEditionStoragePath('files/COM1.txt'), 'files/__nortivo_device__COM1.txt');
+  assert.notEqual(marketEditionStoragePath('con'), marketEditionStoragePath('__nortivo_device__con'));
+  const read = (name, encoding) => readFile(new URL('../dist' + name, import.meta.url), encoding);
+  const html = await read(storage + 'index.html', 'utf8');
+  assert.match(html, /<title>Concentra Group Holdings Parent \(CON\): Nortivo<\/title>/);
+  assert.match(html, /src="\/companies\/con\/logo\.png"/);
+  assert.match(html, /https:\/\/nortivo\.no\/companies\/con\//);
+  assert.ok((await read(storage + 'logo.png')).length > 0);
+  const sitemap = await read('/market-edition/sitemap.xml', 'utf8');
+  assert.match(sitemap, /<loc>https:\/\/nortivo\.no\/companies\/con\/<\/loc>/);
 });
 
 test('the archive page response provides only the widget and public tile policy on market documents', async () => {
@@ -59,4 +78,27 @@ test('contact and localized research aliases reach the actual form and archive',
   assert.equal(research.location,company + '/research/');
   assert.equal(applicationRoute(research.location,routing).path,'/market-edition/research/');
   assert.equal(applicationRoute('https://invest.nortivo.no/en/research/',routing).path,'/invest/en/research/index.html');
+});
+
+test('V2 tools keep their archive addresses and ranked routes use the Invest account host', async () => {
+  const invest = 'https://invest.nortivo.no';
+  for (const route of ['/cv-builder/', '/division-test/', '/crypto/compare/', '/simulators/trade-the-history/']) {
+    assert.equal(applicationRoute(company + route, routing).path, '/market-edition' + route);
+  }
+  assert.equal(applicationRoute(invest + '/leagues/', routing).path, '/market-edition/leagues/');
+  assert.equal(applicationRoute(invest + '/simulators/trading-simulator/?league=1', routing).path, '/market-edition/simulators/trading-simulator/');
+  for (const [from, to] of [
+    ['/nb/account/?from=leagues&join=ABC12345&token=discarded', '/nb/portfolio/?from=leagues&join=ABC12345&auth=login'],
+    ['/leagues/?p=Test_player&join=ABC12345&token=discarded', '/leagues/?p=Test_player&join=ABC12345'],
+    ['/simulators/trading-simulator/?league=1', '/simulators/trading-simulator/?league=1'],
+  ]) {
+    const redirect = await language(new Request(company + from));
+    assert.equal(redirect.status, 307);
+    assert.equal(redirect.headers.get('location'), invest + to);
+  }
+  assert.equal(applicationRoute(invest + '/companies/aapl/', routing).location, company + '/companies/aapl/');
+  assert.equal(applicationRoute('https://korvnt.no/leagues/', {...routing,korvntReady:true}).kind, 'deny');
+  const share = await language(new Request(company + '/l/Test_player'));
+  assert.equal(share.status, 200);
+  assert.match(await share.text(), /https:\/\/invest\.nortivo\.no\/leagues\/\?p=Test_player/);
 });

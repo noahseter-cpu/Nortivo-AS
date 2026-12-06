@@ -6,12 +6,14 @@ import * as OTPAuth from 'otpauth';
 import { createLocalStore } from '../netlify/terminal/store-local.mjs';
 import { createInitialState } from '../netlify/terminal/engine.mjs';
 import { hashPassword } from '../netlify/terminal/auth.mjs';
+import { COOKIE,csrfToken,SESSION_TTL,sha256,token } from '../netlify/terminal/security.mjs';
 import { handlePublicAuth,ensureAccount,handleAccount } from '../netlify/product/auth.mjs';
 import { handleMfa,requireStepUp } from '../netlify/product/mfa.mjs';
 import { deriveEntitlements,requireEntitlement } from '../netlify/product/entitlements.mjs';
 import { getPlanCatalog } from '../netlify/product/plans.mjs';
 import { handleBilling,reconcileSubscription,processStripeEvent,billingReady,STRIPE_API_VERSION } from '../netlify/product/billing.mjs';
 import { createStripeWebhookHandler } from '../netlify/functions/stripe-webhook.mjs';
+import { BILLING_CONFIRMATION_MS } from '../netlify/product/billing-confirmation.mjs';
 const NOW=Date.parse('2026-11-18T12:00:00Z');
 const USER='a1111111-1111-4111-8111-111111111111';
 const OTHER='b2222222-2222-4222-8222-222222222222';
@@ -20,6 +22,92 @@ async function fixture(t){const legacyStore=await createLocalStore(':memory:');t
 async function setAccount(ctx,patch){const r=await ctx.store.get('accounts',USER);await ctx.store.transact([{ns:'accounts',key:USER,ownerId:USER,expectedVersion:r.version,value:{...r.value,...patch}}]);ctx.account=(await ctx.store.get('accounts',USER)).value;}
 async function billingMap(ctx){await ctx.store.transact([{ns:'billing_customers',key:'test:customer:cus_fixture',ownerId:USER,expectedVersion:null,value:{userId:USER,mode:'test'}},{ns:'billing_customers',key:`test:${USER}`,ownerId:USER,expectedVersion:null,value:{customerId:'cus_fixture',mode:'test'}}]);}
 const sub=(extra={})=>{const s={id:'sub_fixture',customer:'cus_fixture',livemode:false,metadata:{nortivo_user:USER},status:'active',pending_update:null,cancel_at_period_end:false,latest_invoice:{id:'in_paid',status:'paid',amount_remaining:0},items:{data:[{id:'si_fixture',quantity:1,price:{id:'price_pm',livemode:false,currency:'usd',unit_amount:1000,type:'recurring',recurring:{interval:'month',interval_count:1}},current_period_start:NOW/1000-1000,current_period_end:NOW/1000+86400}]},...extra};if(!extra.latest_invoice){const i=s.items.data[0];s.latest_invoice.lines={has_more:false,data:[{currency:'usd',amount:i.price.unit_amount,parent:{subscription_item_details:{subscription:s.id,subscription_item:i.id}},pricing:{price_details:{price:i.price.id}},period:{start:i.current_period_start,end:i.current_period_end}}]};}return s;};
+
+async function billingRequests(t) {
+ const {ctx}=await fixture(t),{createTerminalHandler}=await import('../netlify/functions/terminal.mjs');
+ await setAccount(ctx,{emailVerified:true});
+ await billingMap(ctx);
+ let created=0;
+ const env={...ENV,TERMINAL_ORIGIN:ctx.origin,TERMINAL_SESSION_SECRET:'fixture-only-billing-session-secret'};
+ const stripe={billingPortal:{sessions:{create:async()=>{created++;return {url:'https://billing.stripe.com/fixture'};}}},subscriptions:{list:async()=>({data:[],has_more:false})}};
+ const handler=createTerminalHandler({store:ctx.legacyStore,env,now:()=>ctx.now,stripe});
+ async function openSession() {
+  const raw=token(),sessionHash=sha256(raw),created_at=ctx.now-86_400_000;
+  await ctx.legacyStore.createSession({token_hash:sessionHash,user_id:USER,created_at,expires_at:created_at+SESSION_TTL});
+  return {sessionHash,async post(action,body={},confirmation,override={}){
+   const response=await handler({httpMethod:'POST',rawUrl:`${ctx.origin}/.netlify/functions/terminal?action=${action}`,queryStringParameters:{action},headers:{origin:ctx.origin,'content-type':'application/json',cookie:`${COOKIE}=${raw}`,'x-csrf-token':csrfToken(raw,env.TERMINAL_SESSION_SECRET),...(confirmation?{'x-nortivo-billing-confirmation':confirmation}:{}),...override},body:JSON.stringify(body)});
+   return {status:response.statusCode,body:JSON.parse(response.body),headers:response.headers};
+  }};
+ }
+ return {ctx,openSession,portalCalls:()=>created};
+}
+
+test('billing routes require a fresh confirmation before reaching Stripe or returning an existing receipt',async t=>{
+ const {ctx,openSession,portalCalls}=await billingRequests(t),first=await openSession(),second=await openSession();
+ const request={requestId:'billing-confirmation-test'};
+ for(const action of ['product-checkout','product-portal','product-change-preview','product-change','product-cancel','product-resume']){
+  const result=await first.post(action,request);
+  assert.equal(result.status,403,action);
+  assert.equal(result.body.error.code,'BILLING_CONFIRMATION_REQUIRED',action);
+ }
+ assert.equal(portalCalls(),0);
+ assert.equal(await ctx.store.get('receipts',`${USER}:billing:${request.requestId}`),null);
+ assert.equal((await first.post('product-refresh',{requestId:'billing-refresh-test'})).status,200);
+
+ const password={password:'a-valid-long-password'};
+ assert.equal((await first.post('product-billing-confirm',password,undefined,{'x-csrf-token':''})).body.error.code,'CSRF_FAILED');
+ assert.equal((await first.post('product-billing-confirm',{password:'incorrect-fixture-password'})).body.error.code,'PASSWORD_INVALID');
+ const {status,body,headers}=await first.post('product-billing-confirm',password);
+ assert.equal(status,200);
+ assert.match(headers['Cache-Control'],/no-store/i);
+ assert.equal(body.expiresAt,NOW+BILLING_CONFIRMATION_MS);
+ const proof=await ctx.store.get('tokens',`billing-confirmation:${USER}`);
+ assert.equal(proof.value.hash,sha256(body.confirmation));
+ assert.equal(proof.value.sessionHash,first.sessionHash);
+ assert.equal(JSON.stringify(proof).includes(body.confirmation),false);
+
+ assert.equal((await second.post('product-portal',request,body.confirmation)).body.error.code,'BILLING_CONFIRMATION_REQUIRED');
+ assert.equal((await first.post('product-portal',request,body.confirmation)).status,200);
+ assert.equal((await first.post('product-portal',request)).body.error.code,'BILLING_CONFIRMATION_REQUIRED');
+ assert.equal((await first.post('product-portal',request,body.confirmation)).body.duplicate,true);
+ assert.equal(portalCalls(),1);
+ ctx.now=body.expiresAt;
+ assert.equal((await first.post('product-portal',request,body.confirmation)).body.error.code,'BILLING_CONFIRMATION_REQUIRED');
+});
+
+test('an enrolled account confirms billing with its password and an unused second factor',async t=>{
+ const {ctx,openSession,portalCalls}=await billingRequests(t),browser=await openSession();
+ const password={password:'a-valid-long-password'},recoveryCode='billing-test-recovery';
+ const initial=await browser.post('product-billing-confirm',password);
+ assert.equal(initial.status,200);
+ await ctx.store.transact([{ns:'mfa',key:USER,ownerId:USER,expectedVersion:null,value:{enabled:true,createdAt:NOW,recoveryHashes:[sha256(recoveryCode)]}}]);
+ const command={requestId:'billing-mfa-session-test'};
+ assert.equal((await browser.post('product-portal',command,initial.body.confirmation)).body.error.code,'BILLING_CONFIRMATION_REQUIRED');
+ assert.equal((await browser.post('product-billing-confirm',password)).body.error.code,'BILLING_FACTOR_REQUIRED');
+ const confirmed=await browser.post('product-billing-confirm',{...password,recoveryCode});
+ assert.equal(confirmed.status,200);
+ assert.equal((await browser.post('product-billing-confirm',{...password,recoveryCode})).body.error.code,'MFA_INVALID');
+ assert.equal(await ctx.store.get('mfa_sessions',browser.sessionHash),null);
+ assert.equal((await browser.post('product-portal',command,confirmed.body.confirmation)).status,200);
+ await ctx.legacyStore.deleteSession(browser.sessionHash);
+ assert.equal((await browser.post('product-portal',command,confirmed.body.confirmation)).body.error.code,'AUTH_REQUIRED');
+ assert.equal(portalCalls(),1);
+});
+
+test('a session revoked during billing authorization never opens the customer portal',async t=>{
+ const {ctx,openSession,portalCalls}=await billingRequests(t),browser=await openSession();
+ const confirmed=await browser.post('product-billing-confirm',{password:'a-valid-long-password'});
+ assert.equal(confirmed.status,200);
+ const lookup=ctx.legacyStore.getSession.bind(ctx.legacyStore);
+ let reads=0;
+ ctx.legacyStore.getSession=async(hash,time)=>{
+  if(++reads===2)await ctx.legacyStore.deleteSession(hash);
+  return lookup(hash,time);
+ };
+ const blocked=await browser.post('product-portal',{requestId:'billing-session-revoked-mid-request'},confirmed.body.confirmation);
+ assert.equal(blocked.body.error.code,'AUTH_REQUIRED');
+ assert.equal(portalCalls(),0);
+});
 
 test('same SQLite generic CAS is atomic, owner immutable, no ABA and bounded',async t=>{const {ctx}=await fixture(t);const put=(key,value,expectedVersion=null,ownerId=USER)=>({ns:'ai_usage',key,ownerId,expectedVersion,value});assert.equal((await ctx.store.transact([put('usage',{count:0})])).status,'applied');const r=await ctx.store.get('ai_usage','usage');assert.equal((await ctx.store.transact([put('usage',{count:1},r.version),put('quota',{count:1})])).status,'applied');assert.equal((await ctx.store.transact([put('usage',{count:9},r.version),put('uncommitted',{count:1})])).status,'conflict');assert.equal(await ctx.store.get('ai_usage','uncommitted'),null);await assert.rejects(()=>ctx.store.transact([put('usage',{count:9},2,OTHER)]),e=>e.code==='RECORD_OWNER');await ctx.store.transact([put('usage',null,2)]);assert.equal(await ctx.store.get('ai_usage','usage'),null);await assert.rejects(()=>ctx.store.transact([put('usage',{count:9},null,OTHER)]),e=>e.code==='RECORD_OWNER');await ctx.store.transact([put('usage',{count:2})]);assert.equal((await ctx.store.get('ai_usage','usage')).version,4);assert.equal((await ctx.store.transact([put('usage',{count:9},1)])).status,'conflict');await assert.rejects(()=>ctx.store.transact([put('huge',{text:'x'.repeat(250001)})]),e=>e.code==='RECORD_LIMIT');});
 

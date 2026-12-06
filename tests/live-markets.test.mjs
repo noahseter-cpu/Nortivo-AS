@@ -50,7 +50,10 @@ test('the archive puts provider content in a sandboxed frame and sends only the 
       contains: value => classes.has(value),
     },
   };
-  const window = { ANDRA_MARKETS: { locale: 'en', tape: [['NASDAQ:AAPL', 'Apple']], chart: { symbol: 'NASDAQ:AAPL' } }, addEventListener() {} };
+  let consent = false;
+  let consentChanged;
+  const window = { AndraConsent: { has: key => key === 'tv' && consent },
+    ANDRA_MARKETS: { locale: 'en', tape: [['NASDAQ:AAPL', 'Apple']], chart: { symbol: 'NASDAQ:AAPL' } }, addEventListener() {} };
   vm.runInNewContext(archiveSource, {
     window, URL, CustomEvent,
     location: new URL('https://nortivo.example/market/?view=summary#overview'),
@@ -59,12 +62,19 @@ test('the archive puts provider content in a sandboxed frame and sends only the 
       querySelectorAll: selector => selector === '[data-tv]' ? [slot] : [],
       createElement(tag) { assert.equal(tag, 'iframe'); return frame; },
       dispatchEvent() {},
+      addEventListener(name, listener) { if (name === 'nortivo-edition-consent') consentChanged = listener; },
+      removeEventListener() {},
     },
     getComputedStyle: () => ({ colorScheme: 'dark', getPropertyValue: () => '' }),
     MutationObserver: class { observe() {} },
     setTimeout: () => 1,
     clearTimeout() {},
   });
+  assert.equal(mount.child, null);
+  window.AndraMarkets.mount(slot);
+  assert.equal(mount.child, null);
+  consent = true;
+  consentChanged();
   assert.equal(mount.child, frame);
   assert.equal(attributes.get('sandbox'), 'allow-scripts allow-same-origin');
   assert.equal(frame.referrerPolicy, 'strict-origin-when-cross-origin');

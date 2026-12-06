@@ -9,12 +9,14 @@ import { isOwnerContext } from './owner.mjs';
 import { handleMfa,requireStepUp,mfaConfigured } from './mfa.mjs';
 import { getPlanCatalog } from './plans.mjs';
 import { handleBilling,billingReady,stripeMode } from './billing.mjs';
+import { confirmBillingIdentity,requireBillingConfirmation } from './billing-confirmation.mjs';
 import { getBrokerStatus } from './broker.mjs';
 const PUBLIC_AUTH=new Set(['signup','login','product-forgot','product-reset','product-verify']);
 const GETS=new Set(['session','product','product-entry','product-plans','product-watchlist','product-reminders','product-sessions','product-portfolio','product-catalog','product-quotes','product-news','product-calendar','product-ai-usage','product-broker-status','product-broker-orders','product-broker-callback','product-strategy','product-health','integrations','market','news','calendar','export','product-portfolio-export']);
-const POSTS=new Set(['signup','login','logout','guest','product-forgot','product-reset','product-verify','product-resend','product-change-password','product-revoke','product-select-plan','product-deletion-request','product-mfa-enroll','product-mfa-confirm','product-mfa-stepup','product-mfa-disable','product-checkout','product-portal','product-change-preview','product-change','product-cancel','product-resume','product-refresh','product-portfolio','product-watchlist','product-reminders','product-ai','product-broker-connect','product-broker-sync','product-broker-disconnect','product-broker-consent','product-broker-order','product-broker-cancel','product-broker-stop','product-strategy','product-backtest','product-scan','product-health-probe','command','broker']);
+const PROTECTED_BILLING=new Set(['product-checkout','product-portal','product-change-preview','product-change','product-cancel','product-resume']);
+const POSTS=new Set(['signup','login','logout','guest','product-forgot','product-reset','product-verify','product-resend','product-change-password','product-revoke','product-select-plan','product-deletion-request','product-mfa-enroll','product-mfa-confirm','product-mfa-stepup','product-mfa-disable','product-billing-confirm','product-refresh',...PROTECTED_BILLING,'product-portfolio','product-watchlist','product-reminders','product-ai','product-broker-connect','product-broker-sync','product-broker-disconnect','product-broker-consent','product-broker-order','product-broker-cancel','product-broker-stop','product-strategy','product-backtest','product-scan','product-health-probe','command','broker']);
 const ACCOUNT=new Set(['product-resend','product-change-password','product-sessions','product-revoke','product-select-plan','product-deletion-request']);
-const BILLING=new Set(['product-checkout','product-portal','product-change-preview','product-change','product-cancel','product-resume','product-refresh']);
+const BILLING=new Set([...PROTECTED_BILLING,'product-refresh']);
 const ALIASES={'product-pricing':'product-plans','product-auth-resend':'product-resend','product-auth-recover':'product-forgot','product-auth-reset':'product-reset','product-auth-verify':'product-verify','product-auth-password':'product-change-password','product-auth-sessions':'product-sessions','product-auth-session-revoke':'product-revoke'};
 function entryCapabilities(ctx) {
  const {user,env,testEmail}=ctx,emailEnabled=emailReady(env);
@@ -86,7 +88,17 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   }
   if(ACCOUNT.has(action))return response(200,await handleAccount(ctx,action,body));
   if(action.startsWith('product-mfa-')){await rate('product-mfa',user.id,10,300000);return response(200,await handleMfa(ctx,action,body));}
-  if(BILLING.has(action)){await rate('product-billing',user.id,30,300000);await readinessFor(ctx);return response(200,await handleBilling(ctx,action,body));}
+  if(action==='product-billing-confirm'){
+   await rate('product-auth',ip,24,900000);
+   await rate('product-billing-confirm',user.id,8,900000);
+   return response(200,await confirmBillingIdentity(ctx,body));
+  }
+  if(BILLING.has(action)){
+   await rate('product-billing',user.id,30,300000);
+   if(action==='product-checkout'||action==='product-change')await readinessFor(ctx);
+   if(PROTECTED_BILLING.has(action))await requireBillingConfirmation(ctx);
+   return response(200,await handleBilling(ctx,action,body));
+  }
   let result;
   if(action.startsWith('product-portfolio')){const {handlePortfolio}=await import('./portfolio-service.mjs');result=await handlePortfolio(ctx,action,body,params);}
   else result=await integrationModule.handleIntegrations(ctx,action,body,params);

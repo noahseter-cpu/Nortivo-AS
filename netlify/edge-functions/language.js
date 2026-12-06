@@ -5,6 +5,7 @@ import { applicationRoute, LIVE_MARKETS_FRAMES } from '../routing/application-ro
 import { securityPage } from '../../scripts/public-pages/security.mjs';
 import { liveMarketsPage } from '../../scripts/public-pages/live-markets.mjs';
 import { marketEditionResponse } from '../routing/market-edition.mjs';
+import { leagueShareResponse } from '../routing/league-share.mjs';
 import { crawlerResponse } from '../routing/crawler-policy.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 const legacyPaths = ['/', '/products/', '/support/', '/admin/', '/privacy/', '/about/', '/services/', '/contact/', '/restaurant/', '/studio/', '/arc/', '/studio/services/', '/reviews/', '/report-2026/', '/security/', '/terminal/', '/pricing/', '/portfolio/'];
@@ -96,7 +97,8 @@ export default function languageRedirect(request, context = {}, env = globalThis
   const language = supported(explicit) ? explicit : pathLanguage || (supported(queryLanguage) ? queryLanguage : supported(saved) ? saved : context.geo?.country?.code === 'NO' ? 'nb' : 'en');
   const application=applicationRoute(url,{language,method:request.method,marketEdition:true,...activation});
   if(application?.kind==='deny')return new Response(null,{status:application.status,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
-  if(application?.kind==='redirect'){const target=new URL(application.location);if(target.origin!=='https://korvnt.no'||target.pathname!=='/operations/')target.search=safeQueries(target.searchParams).toString();return new Response(null,{status:application.status,headers:{Location:target.href,'Cache-Control':'private, no-store'}});}
+  if(application?.kind==='redirect'){const target=new URL(application.location);if(!application.marketProduct&&(target.origin!=='https://korvnt.no'||target.pathname!=='/operations/'))target.search=safeQueries(target.searchParams).toString();return new Response(null,{status:application.status,headers:{Location:target.href,'Cache-Control':'private, no-store'}});}
+  if(application?.kind==='league-share')return leagueShareResponse(application.handle,request.method);
   if(application?.kind==='rewrite'){
     if(application.page==='market-edition'&&application.html)return marketEditionResponse(request,application.path);
     if(application.page==='live-markets'){

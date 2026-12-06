@@ -44,10 +44,21 @@ function renderFixture({source=current,locale='en',tier='pro',interval='year',te
     continueIntent:async()=>{},verificationScreen(){},closeDialog(){},clearPrivateWorkspace(){}};
   const helpers=definitions.map(name=>definition(source,name));
   if(source.includes('function publicAccountEntry('))helpers.push(definition(source,'publicAccountEntry'));
+  if(source.includes('function fromRankedLeague('))helpers.push(definition(source,'fromRankedLeague'));
   vm.runInNewContext(helpers.join('\n')+'\nglobalThis.fixtureApi={authScreen,accountPage,productSwitcher,selectedIntentNotice,changeLanguage};',env);
   return {env,root,dialog,bindings,posts,chosen,removedClasses,dialogClasses,api:env.fixtureApi};
 }
 const switcherTitle=html=>html.match(/<summary>(.*?) <svg/s)?.[1];
+
+test('league account entry explains the free ranked account in both locales',()=>{
+  for(const locale of ['en','nb']){
+    const fixture=renderFixture({locale,explicit:false});
+    fixture.env.location.searchParams.set('from','leagues');
+    fixture.api.authScreen('signup');
+    assert.match(fixture.root.innerHTML,locale==='nb'?/gratis konto for å delta i handelsligaene/:/free account to join the trading leagues/);
+    assert.doesNotMatch(fixture.root.innerHTML,/p-intent p-meta|USD/);
+  }
+});
 
 test('public signup carries the selected product and billing interval next to its heading in both locales',async()=>{
   for(const locale of ['en','nb'])for(const [tier,interval,amount] of [['pro','year',288],['portfolio','month',10]]){

@@ -2,6 +2,8 @@ import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
 import { optimizeSharedSpace, optimizeSharedSpaceStyle, optimizeHomepageStyle } from './market-edition-scroll-style.mjs';
 import { optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-motion.mjs';
 import { isolateMarketWidgetController, isolateMarketWidgetHtml } from './market-edition-widget-isolation.mjs';
+import { adaptEditionV2Consent, adaptEditionV2Html, adaptEditionV2Leagues, adaptEditionV2Quiz } from './market-edition-v2.mjs';
+import { adaptRankedTerminal } from './market-edition-ranked-terminal.mjs';
 
 const name = 'Nortivo';
 const origin = 'https://nortivo.no';
@@ -19,7 +21,7 @@ const nasaTiles = JSON.stringify({
 
 // The imported pages and the Nortivo support and account applications share
 // an origin. Preserve the original state behavior under separate keys.
-const archiveKey = /(["'`])andra-(?=(?:arrive|attention|contract|fed|fund|insider|isim|markets|md|move|opened|panic|quiz|sim|tool-map|tq|tracker|trading-simulator)(?:[-$'"`]|\b))/g;
+const archiveKey = /(["'`])andra-(?=(?:arrive|attention|consent|contract|fed|fund|insider|isim|markets|md|move|opened|panic|quiz|sim|tool-map|tq|tracker|trading-simulator)(?:[-$'"`]|\b))/g;
 
 function brandText(text) {
   return text
@@ -136,7 +138,7 @@ function replacePolicyBody(html, kind) {
 
 export function brandMarketHtml(html, relativePath) {
   const iconRelations = new Set();
-  let output = brandText(html)
+  let output = brandText(adaptEditionV2Html(html, relativePath))
     .replace(/<img\b(?=[^>]*\bsrc="[^"]*\/andra-mark-(?:dark|light)\.png(?:\?[^"]*)?")[^>]*>/gi, tag => tag
       .replace(/\bsrc="[^"]+"/i, `src="${logo}"`)
       .replace(/\bwidth="\d+"/i, 'width="40"')
@@ -172,6 +174,10 @@ export function brandMarketHtml(html, relativePath) {
       .replace(/(<nav class="nav"[^>]*>[\s\S]*?)<a href="contact\/">Contact<\/a>/i, `$1${terminalLink()}`)
       .replace(/(<nav\b[^>]*\bid="sheet"[^>]*>[\s\S]*?)(<\/nav>)/i, `$1${terminalLink()}$2`)
       .replace(/(<footer class="foot">[\s\S]*?)(<\/footer>)/i, `$1<span>${terminalLink()}</span>$2`);
+    if (html.includes('/consent.js')) {
+      output = output.replace(/(<section\b[^>]*\bid="tools"[^>]*>[\s\S]*?<ul class="links">[\s\S]*?)(<\/ul>)/i,
+        '$1<li><a href="/leagues/">Ranked Trading Leagues</a></li><li><a href="/simulators/trade-the-history/">Trade the History</a></li>$2');
+    }
   } else if (relativePath.startsWith('hedge-fund-data/') && !/<header class="site-header">/i.test(output)) {
     const mark = `<img class="market-edition-mark" src="${logo}" alt="" width="22" height="22">`;
     const compactTerminal = `<a class="market-edition-compact-terminal" href="${terminal}" data-market-terminal aria-label="Trading Terminal">Terminal</a>`;
@@ -179,8 +185,14 @@ export function brandMarketHtml(html, relativePath) {
       .replace(/<span class="opt">Nortivo<\/span>/i, `<a class="opt market-edition-compact-brand" href="/" aria-label="Nortivo, home">${mark}Nortivo</a>${compactTerminal}`)
       .replace(/(<a class="fn"[^>]*>)(Nortivo)(<\/a>)/i, `$1${mark}$2$3${compactTerminal}`);
   } else {
+    let terminalAdded = false;
     output = output
-      .replace(/<a class="btn btn--sm btn--ghost contact-btn"[^>]*>[\s\S]*?<\/a>/gi, terminalLink('btn btn--sm btn--ghost contact-btn'))
+      .replace(/<a class="btn btn--sm btn--ghost contact-btn"[^>]*>[\s\S]*?<\/a>/gi, link => {
+        const account = /\bhref="[^"]*\/account\/(?:\?[^"]*)?"/i.test(link);
+        const terminal = terminalAdded ? '' : terminalLink('btn btn--sm btn--ghost contact-btn');
+        terminalAdded = true;
+        return terminal + (account ? link : '');
+      })
       .replace(/(<nav\b[^>]*\bid="site-nav"[^>]*>[\s\S]*?)(<\/nav>)/i,
         `$1<div class="nav__group market-edition-terminal-mobile">${terminalLink('nav__btn')}</div>$2`);
   }
@@ -196,6 +208,10 @@ export function brandMarketHtml(html, relativePath) {
 
 export function brandMarketAsset(text, relativePath) {
   let output = brandText(text);
+  if (relativePath === 'assets/consent.js' && output.includes('googletagmanager.com')) output = adaptEditionV2Consent(output);
+  if (relativePath === 'assets/division-test.js' && output.includes('/auth/v1/')) output = adaptEditionV2Quiz(output);
+  if (relativePath === 'assets/leagues.js') output = adaptEditionV2Leagues(output);
+  if (relativePath === 'assets/terminal.js' && output.includes('window.AndraLeague')) output = adaptRankedTerminal(output);
   if (relativePath === 'assets/home.js') output = brandHomepageRenderer(output);
   if (relativePath === 'assets/space.js') output = optimizeSharedSpace(output);
   if (relativePath === 'assets/home.css') output = optimizeHomepageStyle(output);

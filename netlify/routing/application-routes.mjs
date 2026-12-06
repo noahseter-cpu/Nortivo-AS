@@ -12,6 +12,17 @@ const staffEndpoint='/.netlify/functions/korvnt-inbox';
 const operationsEndpoint='/.netlify/functions/korvnt-terminal';
 const operationsPath=/^\/operations(?:\/|$)/;
 const ownershipProof='/.well-known/korvnt-verification.txt';
+const leaguePage=/^\/(?:en\/|nb\/)?(leagues|simulators\/trading-simulator)(?:\/index\.html|\/)?$/;
+const accountPage=/^\/(?:en\/|nb\/)?account(?:\/index\.html|\/)?$/;
+const simulatorQueries=new Set(['league','mode','g','t','episode','length','seed','asset','lang','s','period','days']);
+function marketProductTarget(url,hostname,pathname,parameters) {
+ const destination=new URL(pathname,url);
+ destination.hostname=hostname;
+ for(const [name,value] of url.searchParams){
+  if(!destination.searchParams.has(name)&&parameters.has(name)&&/^[A-Za-z0-9_.-]{1,64}$/.test(value))destination.searchParams.set(name,value);
+ }
+ return destination;
+}
 export function applicationHost(hostname,{preview=false}={}){
  const map=preview?REVIEW_HOSTS:APPLICATION_HOSTS;
  if(hostname===map.company||(!preview&&hostname==='www.nortivo.no')||(preview&&['localhost','127.0.0.1','[::1]'].includes(hostname)))return 'company';
@@ -69,6 +80,33 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
   return {kind:'rewrite',path:'/korvnt/'+locale+'/index.html',surface,locale};
  }
  if(decoded===endpoint || (decoded===staffEndpoint && surface!=='company') || /^\/korvnt(?:\/|$)/i.test(decoded))return deny();
+ if(read&&marketEdition&&(surface==='company'||surface==='invest')){
+  const hosts=preview?REVIEW_HOSTS:APPLICATION_HOSTS;
+  const sharedPlayer=/^\/l\/([A-Za-z0-9_.]{3,20})\/?$/.exec(decoded);
+  if(sharedPlayer)return {kind:'league-share',handle:sharedPlayer[1],surface};
+  if(accountPage.test(decoded)){
+   const fromLeague=url.searchParams.get('from')==='leagues';
+   const target=marketProductTarget(url,hosts.invest,'/'+locale+'/portfolio/',new Set());
+   const auth=url.searchParams.get('auth');
+   if(fromLeague){
+    target.searchParams.set('from','leagues');
+    const invite=url.searchParams.get('join');
+    if(/^[A-Za-z0-9]{8}$/.test(invite||''))target.searchParams.set('join',invite);
+   }
+   else if(!auth)target.searchParams.set('tab','account');
+   if(['login','signup','forgot'].includes(auth))target.searchParams.set('auth',auth);
+   else if(fromLeague)target.searchParams.set('auth','login');
+   return {kind:'redirect',status:307,location:target.href,surface,marketProduct:true};
+  }
+  const ranked=leaguePage.exec(decoded)?.[1];
+  if(ranked){
+   if(surface==='company'){
+    const target=marketProductTarget(url,hosts.invest,'/'+ranked+'/',ranked==='leagues'?new Set(['p','join','tab']):simulatorQueries);
+    return {kind:'redirect',status:307,location:target.href,surface,marketProduct:true};
+   }
+   return {kind:'rewrite',path:'/market-edition/'+ranked+'/',surface,locale:'en',page:'market-edition',html:true};
+  }
+ }
  if(read && marketEdition && surface==='company'){
   if(/^\/contact(?:\/index\.html|\/)?$/.test(decoded)){
    const target=new URL(url.href);
@@ -96,5 +134,9 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  if(documents.has(decoded))return {kind:'rewrite',path:'/invest/'+locale+'/index.html',surface,locale};
  const service=/^\/(en|nb)\/(support|request|research|systems\/(?:bot|engine))(?:\/index\.html|\/)?$/.exec(decoded);
  if(service)return {kind:'rewrite',path:'/invest/'+service[1]+'/'+service[2]+'/index.html',surface,locale:service[1]};
+ if(marketEdition&&marketEditionPath(decoded)){
+  const target=marketProductTarget(url,(preview?REVIEW_HOSTS:APPLICATION_HOSTS).company,decoded,new Set([...simulatorQueries,'x','sort','tab']));
+  return {kind:'redirect',status:307,location:target.href,surface,marketProduct:true};
+ }
  return {kind:'pass',surface};
 }

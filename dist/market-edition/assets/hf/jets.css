@@ -121,7 +121,15 @@ button{cursor:pointer}
 
 @media (max-width:1100px){.top .opt{display:none}}
 @media (max-width:760px){
-  .top{left:0;right:0;top:0;height:46px;border-left:0;border-right:0;border-top:0;overflow-x:auto}
+  .top{left:0;right:0;top:0;height:46px;border-left:0;border-right:0;border-top:0}
+  .top>*{padding:0 12px}
+  /* one row on a phone: the map switches float over the map, so the bar keeps its height and Connections its place */
+  .top .grow{padding:0;border:0}
+  .top .stat.live{border-right:0}
+  .top .seg{position:fixed;top:56px;right:10px;height:30px;gap:0;padding:0;border:1px solid var(--line);background:rgba(10,12,14,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .top .seg button{height:28px;padding:0 10px;font-size:12px;border-bottom:0}
+  .top .seg button[aria-pressed=true]{background:rgba(242,243,243,.14)}
+  .top .stat.live span{display:none}  /* the live dot says these are positions */
   .top .stat:not(.live),.search{display:none}
   .left{left:0;right:0;top:auto;bottom:0;width:auto;height:50vh;border-left:0;border-right:0;border-bottom:0}
   .card{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62vh;border-left:0;border-right:0;border-bottom:0;z-index:6}

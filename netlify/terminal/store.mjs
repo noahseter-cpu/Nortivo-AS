@@ -60,5 +60,14 @@ export function createSupabaseStore(env = process.env, fetcher = fetch) {
       if (typeof result?.allowed !== 'boolean' || !Number.isFinite(result.retryAfterMs) || result.retryAfterMs<0) throw new TerminalError('STORAGE_UNAVAILABLE','Trading workspace storage requires its current migration before requests can continue.',503);
       return result;
     },
+    async reserveMarketEditionBudget(route, caller) {
+      return request('rpc/market_edition_reserve_budget', { method: 'POST', body: { p_route: route, p_caller: caller } });
+    },
+    async leagueRpc(actor, action, input) {
+      return request('rpc/nortivo_league_rpc', { method: 'POST', body: { p_actor: actor, p_action: action, p_input: input } });
+    },
+    async leagueGame(actor, action, input) {
+      return request('rpc/nortivo_league_game', { method: 'POST', body: { p_actor: actor, p_action: action, p_input: input } });
+    },
   };
 }

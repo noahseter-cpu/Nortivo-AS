@@ -31,7 +31,7 @@ const STYLE = {version: 8, sources: {
     {id: "sat", type: "raster", source: "sat", layout: {visibility: "none"}, paint: {"raster-brightness-max": .6, "raster-saturation": -.3}}, {id: "dark", type: "raster", source: "sat", layout: {visibility: "none"}, paint: {"raster-saturation": -1, "raster-brightness-max": .3, "raster-contrast": .25}},
     {id: "ref", type: "raster", source: "ref", paint: {"raster-opacity": .5}}]};
 if (!TL.ref) { delete STYLE.sources.ref; const rl = STYLE.layers.find(l => l.id === "ref"); rl.source = "sat"; rl.paint = {"raster-opacity": 0}; }  // no places layer without a key: the layer stays, empty, so the switches still find it
-const map = new maplibregl.Map({container: "map", style: STYLE, center: phone() ? [20, 10] : [15, 12], zoom: phone() ? 1.3 : 2.2, minZoom: 1.2, maxZoom: 12, attributionControl: false, dragRotate: false, pitchWithRotate: false});
+const map = new maplibregl.Map({container: "map", style: STYLE, center: phone() ? [20, 20] : [15, 12], zoom: phone() ? 1.3 : 2.2, minZoom: 1.2, maxZoom: 12, attributionControl: false, dragRotate: false, pitchWithRotate: false});
 map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right"); map.addControl(new maplibregl.ScaleControl({unit: "metric"}), "bottom-right"); map.addControl(new maplibregl.AttributionControl({compact: true}), "bottom-right");
 const pop = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 10, className: "pop"});
@@ -65,11 +65,11 @@ function render() {
     el.onclick = e => { e.stopPropagation(); select(r, true); }; marks.push(new maplibregl.Marker({element: el}).setLngLat([(r.bbox[0] + r.bbox[2]) / 2, r.bbox[3]]).addTo(map)); }
   const S = (i, l, v) => { document.getElementById("s" + i + "l").textContent = l; document.getElementById("s" + i).innerHTML = v; };
   if (heat) { const top = [...T.regions].sort((a, b) => b.frp - a.frp)[0];
-    S(1, "Detections, 24 h", n0(T.total)); S(2, "Hottest region watched", `${top.name}, ${n0(top.frp)} MW`); S(3, "Fetched", hhmm + " UTC");
+    S(1, phone() ? "24 h" : "Detections, 24 h", n0(T.total)); S(2, "Hottest region watched", `${top.name}, ${n0(top.frp)} MW`); S(3, "Fetched", hhmm + " UTC");
     document.getElementById("note").textContent = "Heat seen from orbit in the last 24 hours: fires, gas flares at oil fields, burning industry. Sixteen regions that matter to markets are counted.";
     document.getElementById("foot").textContent = `NASA FIRMS, VIIRS 375 m, near real time (NOAA-20, NOAA-21, Suomi NPP). The map draws the ${n0(T.points.length)} most intense detections; every detection is counted. The daily history began on ${T.fetched.slice(0, 10)}.`; document.getElementById("foot").insertAdjacentHTML("beforeend", ' <span class="legal">Not investment advice &middot; <a href="../../legal/">Legal notice</a> &middot; <a href="../../privacy/">Privacy</a></span>');
   } else { const have = NL.regions.filter(r => r.last != null);
-    S(1, "Places measured", `${have.length} of ${NL.regions.length}`); S(2, "Latest month", have.length ? mName(MONTHS[MONTHS.length - 1]) : "[pending]"); S(3, "Months held", MONTHS.length + " of 37");
+    S(1, phone() ? "Places" : "Places measured", `${have.length} of ${NL.regions.length}`); S(2, "Latest month", have.length ? mName(MONTHS[MONTHS.length - 1]) : "[pending]"); S(3, "Months held", MONTHS.length + " of 37");
     document.getElementById("note").textContent = "The month's night-time light over thirteen places: factory belts, capitals at war or under sanctions, an oil field lit by its flares. Light is activity you cannot fake.";
     document.getElementById("foot").textContent = "NASA Black Marble VNP46A3, monthly, snow-free composite: the sum of radiance over each box. The page will compare each month with the same month a year earlier once the three-year history is in; for now, the month before. The picture underneath is NASA's 2016 composite."; document.getElementById("foot").insertAdjacentHTML("beforeend", ' <span class="legal">Not investment advice &middot; <a href="../../legal/">Legal notice</a> &middot; <a href="../../privacy/">Privacy</a></span>'); }
   const el = document.getElementById("list"), rows = heat ? [...regs].sort((a, b) => b.frp - a.frp) : [...regs].sort((a, b) => (b.last ?? -1) - (a.last ?? -1));
@@ -95,7 +95,7 @@ function select(r, fly) { sel = r; const heat = mode === "heat", b = r.bbox, mid
     <p class="src">${esc(r.why)}. Light follows the seasons and the moon-free nights each month has, so the honest comparison is with the same month a year earlier; that needs the history, which is being read a few tiles a run.</p>`; }
   card.innerHTML = `<button class="x" aria-label="Close">\u00d7</button>` + html; card.classList.remove("show"); void card.offsetWidth; card.classList.add("show");
   card.querySelector(".x").onclick = () => { sel = null; card.classList.remove("show"); render(); };
-  if (fly) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], {padding: phone() ? {top: 70, bottom: innerHeight * .5, left: 30, right: 30} : {top: 110, bottom: 60, left: 380, right: 390}, maxZoom: mode === "heat" ? 8 : 8, duration: reduce ? 0 : 2000, essential: true});
+  if (fly) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], {padding: phone() ? {top: 100, bottom: innerHeight * .5, left: 30, right: 30} : {top: 110, bottom: 60, left: 380, right: 390}, maxZoom: mode === "heat" ? 8 : 8, duration: reduce ? 0 : 2000, essential: true});
   render(); }
 window.__api = {select, T, NL, setMode: m => document.querySelector(`[data-mode=${m}]`).click()};
 })();

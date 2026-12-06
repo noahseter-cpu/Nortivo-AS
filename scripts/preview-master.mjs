@@ -16,6 +16,8 @@ import {createAdminSecurity,adminJson,adminError} from '../netlify/security-core
 import {securityHeaders} from '../services/security-core/src/headers.mjs';
 import {applicationRoute,applicationHost,REVIEW_HOSTS,LIVE_MARKETS_FRAMES} from '../netlify/routing/application-routes.mjs';
 import {MARKET_EDITION_CSP} from '../netlify/routing/market-edition.mjs';
+import {leagueShareResponse} from '../netlify/routing/league-share.mjs';
+import {previewLeagueRepository} from './market-edition-league-preview.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -33,6 +35,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
  if(['true'].includes(process.env.NETLIFY)||process.env.CONTEXT==='production'||process.env.NODE_ENV==='production')throw Error('Local review is prohibited in a production runtime.');
  if(!Number.isSafeInteger(port)||port<1024||port>65535)throw Error('Use a local review port between 1024 and 65535.');
  const local=await createMasterFixtures({dataDir}),handlers=new Map();
+ const leagueRepository=marketEdition?previewLeagueRepository(local.store):undefined;
  const allowedHosts=new Set([...Object.values(REVIEW_HOSTS),'localhost','127.0.0.1']);
  const baseHeaders={...securityHeaders({https:false,api:false}),'Cache-Control':'private, no-store','X-Nortivo-Review':'isolated-local-fixtures','X-Robots-Tag':'noindex, nofollow'};
  const blockedFetch=async()=>{throw Error('External providers are disabled in the local review.');};
@@ -44,7 +47,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
   const korvntOrigin=[REVIEW_HOSTS.korvnt,REVIEW_HOSTS.security].includes(currentHost)?origin:`http://${REVIEW_HOSTS.korvnt}:${port}`;
   const env={...local.env,URL:origin,TERMINAL_ORIGIN:origin,KORVNT_ORIGIN:korvntOrigin};
   const admin=createAdminSecurity({store:local.store,env,auditSink:local.auditSink});
-  const value={admin,terminal:createTerminalHandler({store:local.store,env,fetcher:blockedFetch,testEmail:local.captureEmail,auditSink:local.auditSink}),inbox:createWorkflowInbox({store:local.store,env,auditSink:local.auditSink}),korvnt:createKorvntService({store:local.store,env,fetcher:blockedFetch,auditSink:local.auditSink}),korvntInbox:createKorvntInbox({store:local.store,env,auditSink:local.auditSink})};
+  const value={admin,terminal:createTerminalHandler({store:local.store,env,fetcher:blockedFetch,testEmail:local.captureEmail,auditSink:local.auditSink,leagueRepository}),inbox:createWorkflowInbox({store:local.store,env,auditSink:local.auditSink}),korvnt:createKorvntService({store:local.store,env,fetcher:blockedFetch,auditSink:local.auditSink}),korvntInbox:createKorvntInbox({store:local.store,env,auditSink:local.auditSink})};
   handlers.set(origin,value);return value;
  }
  async function overview(event,ctx){
@@ -76,6 +79,11 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
    const route=applicationRoute(url,{preview:true,language:/^\/nb(?:\/|$)/.test(url.pathname)?'nb':'en',method:request.method,marketEdition});
    if(route?.kind==='deny'){response.writeHead(route.status,baseHeaders);response.end();return;}
    if(route?.kind==='redirect'){response.writeHead(route.status,{...baseHeaders,Location:route.location});response.end();return;}
+   if(route?.kind==='league-share'){
+    const page=leagueShareResponse(route.handle,request.method,'http://'+REVIEW_HOSTS.invest+':'+port);
+    response.writeHead(page.status,{...baseHeaders,...Object.fromEntries(page.headers),'Cache-Control':'private, no-store'});
+    response.end(Buffer.from(await page.arrayBuffer()));return;
+   }
    // Company account links always cross to the independent local investment origin.
    if(surface==='company'&&/^\/(en|nb)\/(terminal|portfolio|pricing)(?:\/|$)/.test(url.pathname)&&['GET','HEAD'].includes(request.method)){
     const destination=new URL(url);destination.hostname=REVIEW_HOSTS.invest;response.writeHead(307,{...baseHeaders,Location:destination.href});response.end();return;
@@ -123,8 +131,9 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
   }catch(error){const safe=adminError(error);response.writeHead(safe.statusCode,{...baseHeaders,...safe.headers});response.end(safe.body);}
  });
  server.requestTimeout=15000;server.headersTimeout=10000;server.maxRequestsPerSocket=100;
- server.once('close',()=>local.dispose());
- return {server,port,origins:Object.fromEntries(Object.entries(REVIEW_HOSTS).map(([name,host])=>[name,`http://${host}:${port}`])),credentialsFile:local.credentialsFile,dispose:()=>server.listening?server.close():local.dispose()};
+ function dispose(){void leagueRepository?.close().catch(()=>{});return local.dispose();}
+ server.once('close',dispose);
+ return {server,port,origins:Object.fromEntries(Object.entries(REVIEW_HOSTS).map(([name,host])=>[name,`http://${host}:${port}`])),credentialsFile:local.credentialsFile,dispose:()=>server.listening?server.close():dispose()};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  const index=process.argv.indexOf('--port'),port=index<0?4490:Number(process.argv[index+1]);
