@@ -9,7 +9,7 @@ export function createHomeFrameLoop(render, keepAnimating) {
       frame = null;
       if (document.hidden) return;
       render(time);
-      if (keepAnimating()) invalidate();
+      if (keepAnimating(time)) invalidate();
     });
   }
 
@@ -47,6 +47,107 @@ export function homeFigureViewport(width, height, centerX, centerY, size, dpr, s
   const frameHeight = Math.max(1, bottom - top);
   const scale = homeSurfaceScale(frameWidth, frameHeight, Math.min(2, dpr || 1), software ? 1_120_000 : 3_200_000);
   return { left, top, width: frameWidth, height: frameHeight, scale };
+}
+
+export function keepHomeFigureViewport(previous, next, width, height, dpr, software) {
+  if (!previous) return next;
+  const left = Math.min(previous.left, next.left);
+  const top = Math.min(previous.top, next.top);
+  const right = Math.max(previous.left + previous.width, next.left + next.width);
+  const bottom = Math.max(previous.top + previous.height, next.top + next.height);
+  if (left === previous.left && top === previous.top &&
+      right === previous.left + previous.width && bottom === previous.top + previous.height) return previous;
+  const frameWidth = Math.min(width - left, right - left);
+  const frameHeight = Math.min(height - top, bottom - top);
+  const scale = Math.min(dpr || 1, 2, Math.sqrt((software ? 1_120_000 : 3_200_000) / (frameWidth * frameHeight)));
+  return { left, top, width: frameWidth, height: frameHeight, scale };
+}
+
+// Separate strands preserve the additive weight of nearby lines while
+// per-opacity groups reduce strokes across the whole globe.
+function createHomeOrbitStrokes(surface) {
+  let groups;
+  let color;
+  let width;
+  let weight;
+  const levels = 32;
+  return {
+    begin(rgb, lineWidth, opacity) {
+      groups = new Map();
+      color = rgb;
+      width = lineWidth;
+      weight = opacity;
+    },
+    add(points, wave, offset, dx, dy, alpha, strand) {
+      const level = Math.round(alpha * levels);
+      if (level === 0) return;
+      const key = strand * (levels + 1) + level;
+      let path = groups.get(key);
+      if (!path) {
+        path = new Path2D();
+        groups.set(key, path);
+      }
+      path.moveTo(points[0][0], points[0][1]);
+      for (let index = 1; index < points.length; index++) {
+        const bow = wave[index] * offset;
+        path.lineTo(points[index][0] + dx * bow, points[index][1] + dy * bow);
+      }
+    },
+    draw() {
+      surface.lineWidth = width;
+      for (const [key, path] of groups) {
+        const alpha = (key % (levels + 1)) * weight / levels;
+        surface.strokeStyle = 'rgba(' + color + ',' + alpha + ')';
+        surface.stroke(path);
+      }
+    },
+  };
+}
+
+function createHomeRayPainter(surface) {
+  const rays = new Map();
+  return function paintRay(x, y, angle, length, width, opacity, palette) {
+    const tint = palette[1];
+    let sprite = rays.get(tint);
+    if (!sprite) {
+      sprite = document.createElement('canvas');
+      sprite.width = 96;
+      sprite.height = 4;
+      const context = sprite.getContext('2d');
+      const edge = context.createLinearGradient(0, 0, sprite.width, 0);
+      edge.addColorStop(0, 'rgba(255,255,255,.85)');
+      edge.addColorStop(.3, 'rgba(' + tint + ',.3)');
+      edge.addColorStop(1, 'rgba(' + palette[2] + ',0)');
+      context.fillStyle = edge;
+      context.fillRect(0, 0, sprite.width, sprite.height);
+      rays.set(tint, sprite);
+    }
+    surface.save();
+    surface.translate(x, y);
+    surface.rotate(angle);
+    surface.globalAlpha *= opacity;
+    surface.drawImage(sprite, 0, -width / 2, length, width);
+    surface.restore();
+  };
+}
+
+function createHomeWindowPainter(surface) {
+  const paths = new Array(25);
+  return {
+    begin() { paths.fill(null); },
+    add(x, y, width, height, light) {
+      const level = Math.round(light * 24);
+      const path = paths[level] ?? (paths[level] = new Path2D());
+      path.rect(x, y, width, height);
+    },
+    draw(color, opacity) {
+      for (let level = 0; level < paths.length; level++) {
+        if (!paths[level]) continue;
+        surface.fillStyle = 'rgba(' + color + ',' + (opacity * level / 24) + ')';
+        surface.fill(paths[level]);
+      }
+    },
+  };
 }
 
 export function homePlanetRows(size, roll, tilt) {
@@ -105,6 +206,7 @@ export function createHomeSceneCadence(conserve = false) {
       return gap;
     },
     limited(time) { return conserve || time < slowUntil; },
+    resumeFrameClock() { lastFrame = null; },
     reset() {
       lastFrame = null;
       lastPaint = -Infinity;
@@ -158,7 +260,7 @@ export function prepareHomePlanetNearSection(section, prepare, isPrepared) {
   const observer = new IntersectionObserver(([entry]) => {
     near = entry.isIntersecting;
     request();
-  }, { rootMargin: '65% 0px' });
+  }, { rootMargin: '30% 0px' });
   observer.observe(section);
   document.addEventListener('visibilitychange', request);
 }
@@ -556,7 +658,229 @@ function nortivoPaintScene(time){
     ],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
-  return distributeHomeRendering(reuseHomeArtworkGeometry(source));
+  return trimHomeScrollWork(budgetHomeRuntime(distributeHomeRendering(reuseHomeArtworkGeometry(source))));
+}
+
+function trimHomeScrollWork(source) {
+  const replacements = [
+    [
+      'var nortivoPaintGlow=createHomeGlowPainter(u);',
+      `${createHomeRayPainter.toString()}
+${createHomeWindowPainter.toString()}
+var nortivoPaintGlow=createHomeGlowPainter(u),nortivoPaintRay=createHomeRayPainter(u),nortivoWindows=createHomeWindowPainter(u);`,
+    ],
+    [
+      'p=e+Math.cos(m)*v,d=t+Math.sin(m)*v,b=u.createLinearGradient(e,t,p,d);b.addColorStop(0,"rgba(255,255,255,"+(.85*l*$).toFixed(3)+")"),b.addColorStop(.3,"rgba("+z[1]+","+(.3*l*$).toFixed(3)+")"),b.addColorStop(1,"rgba("+z[2]+",0)"),u.strokeStyle=b,u.lineWidth=(a?1:.7)*H,u.beginPath(),u.moveTo(e,t),u.lineTo(p,d),u.stroke()',
+      'p=(a?1:.7)*H;nortivoPaintRay(e,t,m,v,p,l*$,z)',
+    ],
+    [
+      'function ye(e,t,o,a){var n=',
+      'function ye(e,t,o,a){nortivoWindows.begin();var n=',
+    ],
+    [
+      'x<0||(u.fillStyle="rgba("+z[0]+","+($*(.35+.45*(.5+.5*Math.sin(e*.5+x)))).toFixed(3)+")",u.fillRect(i+M*p+p*.3,v+b*d+d*.28,p*.4,d*.36))',
+      'if(x>=0)nortivoWindows.add(i+M*p+p*.3,v+b*d+d*.28,p*.4,d*.36,.35+.45*(.5+.5*Math.sin(e*.5+x)))',
+    ],
+    [
+      '}}),At(t-1.06*a,n,t+1.06*a,n,0,J0.st',
+      '}}),nortivoWindows.draw(z[0],$),At(t-1.06*a,n,t+1.06*a,n,0,J0.st',
+    ],
+    [
+      'if(nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<(nortivoLightFigure?.08:.045))return;',
+      'if(nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<(nortivoLightFigure?.105:.077))return;',
+    ],
+    [
+      's.width!==f&&(s.width=s.height=f,l.viewport(0,0,f,f)),l.uniform1f',
+      `var planetResize=s.width!==f;
+if(planetResize){s.width=s.height=f;l.viewport(0,0,f,f)}
+if(planetResize||G.painted===undefined||e-G.painted>=(nortivoScrolling?.15:.05)){
+G.painted=e;
+l.uniform1f`,
+    ],
+    [
+      'l.disable(l.SCISSOR_TEST);var c=F0/sceneWidth;',
+      'l.disable(l.SCISSOR_TEST);\n}\nvar c=F0/sceneWidth;',
+    ],
+    [
+      'p0=homeSurfaceScale(F0,h0,Math.min(nortivoSoftware?1:1.6,window.devicePixelRatio||1),nortivoSoftware?630000:2050000),nortivoResizeScene(Math.round(F0*p0),Math.round(h0*p0)),$0()}',
+      `nortivoSetSceneDensity(),$0()}
+function nortivoSetSceneDensity(){
+  var budget=nortivoSoftware?630000:2050000;
+  if(nortivoBackgroundConstrained) budget=nortivoSoftware?350000:780000;
+  p0=homeSurfaceScale(F0,h0,Math.min(nortivoSoftware?1:1.6,window.devicePixelRatio||1),budget);
+  nortivoResizeScene(Math.round(F0*p0),Math.round(h0*p0));
+}`,
+    ],
+    [
+      'nortivoIdleFrame=null,nortivoFigureViewport=null;',
+      'nortivoIdleFrame=null,nortivoFigureViewport=null,nortivoBackgroundConstrained=false;',
+    ],
+    [
+      '  re(time,gap,target);',
+      `  var constrained=nortivoBackgroundConstrained;
+  if(scrolling&&nortivoSceneCadence.limited(time)) constrained=true;
+  if(settled&&time-nortivoLastScroll>=750) constrained=false;
+  if(constrained!==nortivoBackgroundConstrained){
+    // Resize only when entering pressure or returning to a settled scene.
+    // The independent figure surface keeps its existing pixel budget.
+    nortivoBackgroundConstrained=constrained;
+    nortivoSetSceneDensity();
+  }
+  re(time,gap,target);`,
+    ],
+  ];
+  for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
+  return source;
+}
+
+function budgetHomeRuntime(source) {
+  const replacements = [
+    [
+      'x0.sign&&(window.requestIdleCallback||function(e){window.setTimeout(e,1500)})(function(){A0.src=x0.sign,A0.decode&&A0.decode().catch(function(){})},{timeout:4e3});',
+      `function loadHomeCryptoFigure(){
+  if(A0.src||!x0.sign)return;
+  A0.src=x0.sign;
+  A0.decode?.().catch(function(){});
+}`,
+    ],
+    [
+      'var b=t[5];if(b>.01&&A0.complete',
+      'var b=t[5];if(b>.01)loadHomeCryptoFigure();if(b>.01&&A0.complete',
+    ],
+    [
+      'var nortivoOrbit=createHomeOrbitGeometry(D0.k,D0.e);',
+      `var nortivoOrbit=createHomeOrbitGeometry(D0.k,D0.e);
+${createHomeOrbitStrokes.toString()}
+var nortivoOrbitStrokes=createHomeOrbitStrokes(u);`,
+    ],
+    [
+      'var v=nortivoOrbit.projectedNodes;',
+      'var v=nortivoOrbit.projectedNodes;nortivoOrbitStrokes.begin(z[0],.55*H,$);',
+    ],
+    [
+      'for(u.strokeStyle="rgba("+z[0]+","+Math.min(1,$*C*(nortivoLightFigure?1.22:1)*(.4+.6*(.5+.5*Math.cos(a0)))).toFixed(3)+")",u.beginPath(),g=0;g<=10;g++){var b0=nortivoOrbit.wave[g]*K;g?u.lineTo(x[g][0]+Q*b0,x[g][1]+i0*b0):u.moveTo(x[0][0],x[0][1])}u.stroke()',
+      'nortivoOrbitStrokes.add(x,nortivoOrbit.wave,K,Q,i0,C*(nortivoLightFigure?1.22:1)*(.4+.6*(.5+.5*Math.cos(a0))),index)',
+    ],
+    [
+      'D0.k.forEach(function(p,d){var b=Math.max(0,Math.min(1,(v[d][2]+.55)/.9));',
+      'nortivoOrbitStrokes.draw();D0.k.forEach(function(p,d){var b=Math.max(0,Math.min(1,(v[d][2]+.55)/.9));',
+    ],
+    [
+      'var viewport=homeFigureViewport(F0,h0,centerX,centerY,size,window.devicePixelRatio,nortivoSoftware);',
+      `var nextViewport=homeFigureViewport(F0,h0,centerX,centerY,size,window.devicePixelRatio,nortivoSoftware);
+var viewport=keepHomeFigureViewport(nortivoFigureViewport,nextViewport,F0,h0,window.devicePixelRatio,nortivoSoftware);
+nortivoFigureViewport=viewport;`,
+    ],
+    [
+      '  n0.style.left=viewport.left+"px";\n  n0.style.top=viewport.top+"px";',
+      '  n0.style.translate=viewport.left+"px "+viewport.top+"px";',
+    ],
+    [
+      '  if(nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<.085)return;',
+      '  if(nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<(nortivoLightFigure?.08:.045))return;',
+    ],
+    [
+      'function Pt(){F0=I.clientWidth,h0=I.clientHeight,',
+      'function Pt(){nortivoFigureViewport=null;F0=I.clientWidth,h0=I.clientHeight,',
+    ],
+    [
+      'nortivoHomeFrames.start(),\nprepareHomePlanetNearSection',
+      `nortivoSceneReady=true,nortivoHomeFrames.invalidate(),
+prepareHomePlanetNearSection(document.getElementById("crypto"),loadHomeCryptoFigure,function(){return Boolean(A0.src)}),
+prepareHomePlanetNearSection`,
+    ],
+    [
+      'nortivoScrollTop=null,nortivoHomeFrames.invalidate(),nortivoCopyFrames.invalidate()',
+      'nortivoScrollTop=null,nortivoHomeFrames.invalidate()',
+    ],
+    [
+      'nortivoSceneCadence.reset(),nortivoHomeFrames.visibilityChanged(),nortivoCopyFrames.visibilityChanged()',
+      'nortivoSceneCadence.reset(),clearTimeout(nortivoIdleFrame),nortivoHomeFrames.visibilityChanged()',
+    ],
+    [
+      'if(u0)return;Z0[0]=e.clientX/innerWidth*2-1,Z0[1]=-(e.clientY/innerHeight*2-1)',
+      'if(u0||e.pointerType==="touch")return;Z0[0]=e.clientX/innerWidth*2-1,Z0[1]=-(e.clientY/innerHeight*2-1),nortivoLastInput=performance.now(),nortivoHomeFrames.invalidate()',
+    ],
+    [
+      'var nortivoCopyFrames=createHomeFrameLoop(nortivoUpdateCopy,function(){return false});\nnortivoCopyFrames.start();',
+      'var nortivoSceneReady=false,nortivoLastInput=-Infinity,nortivoIdleFrame=null,nortivoFigureViewport=null;',
+    ],
+    [
+      'var nortivoHomeFrames=createHomeFrameLoop(nortivoPaintScene,function(){return !u0||window.__clock!=null});',
+      `${keepHomeFigureViewport.toString()}
+function nortivoNeedsContinuousFrames(time){
+  return nortivoSceneReady&&(window.__clock!=null||(!u0&&(
+    time-Et<j*1000||time-nortivoLastInput<1600||e0!==null||nortivoPendingFigure!==null
+  )));
+}
+function nortivoRenderFrame(time){
+  clearTimeout(nortivoIdleFrame);
+  nortivoUpdateCopy();
+  if(!nortivoSceneReady)return;
+  nortivoPaintScene(time);
+  if(!u0&&t0<6.999&&!nortivoNeedsContinuousFrames(time)){
+    // Keep a quiet ambient drift without a full-speed idle draw loop.
+    nortivoIdleFrame=setTimeout(function(){
+      nortivoSceneCadence.resumeFrameClock();
+      nortivoHomeFrames.invalidate();
+    },120);
+  }
+}
+var nortivoHomeFrames=createHomeFrameLoop(nortivoRenderFrame,nortivoNeedsContinuousFrames);
+nortivoHomeFrames.start();`,
+    ],
+    [
+      'nortivoLastScroll=performance.now();\n  nortivoCopyFrames.invalidate();',
+      'nortivoLastInput=nortivoLastScroll=performance.now();',
+    ],
+    [
+      'nortivoScrollTop=null; Jt=[];\n  nortivoCopyFrames.invalidate();',
+      'nortivoScrollTop=null; Jt=[];',
+    ],
+    [
+      'fixed:!0})}}});var Ft=',
+      'fixed:!0},nortivoHomeFrames.invalidate())}}});var Ft=',
+    ],
+    [
+      'function re(e,displayGap){',
+      'function re(e,displayGap,target){',
+    ],
+    [
+      'var t=(e-Et)/1e3,o=Oe(),',
+      'var t=(e-Et)/1e3,o=target||Oe(),',
+    ],
+    [
+      '  var figureWaiting=nortivoPendingFigure!==null;\n  re(time,gap);',
+      `  var target=Oe(),figureWaiting=nortivoPendingFigure!==null;
+  var settled=!e0&&Math.abs(target[0]-t0)<.001&&Math.abs(target[1]-E0)<.002&&
+    Math.abs(Z0[0]-D[0])<.002&&Math.abs(Z0[1]-D[1])<.002;
+  // The long record section holds the same mark as the copy scrolls past.
+  // Keep its drift, but give the browser those frames when composition is steady.
+  if(!u0&&time-Et>=j*1000&&settled&&time-Ht<110){
+    nortivoFlushFigure();
+    return;
+  }
+  re(time,gap,target);`,
+    ],
+    [
+      'ct){var L=Math.max(8,Math.round(w*h0*p0));if(Math.abs(L-st)>1){st=L;var a0=document.createElement("canvas");a0.height=L,a0.width=Math.max(8,Math.round(L*q0));var K=a0.getContext("2d");K.imageSmoothingQuality="high",K.drawImage(ct,0,0,a0.width,a0.height),O0||(O0=r.createTexture()),r.bindTexture(r.TEXTURE_2D,O0),r.texImage2D(r.TEXTURE_2D,0,r.RGBA,r.RGBA,r.UNSIGNED_BYTE,a0)',
+      'ct&&!O0){O0=r.createTexture();r.bindTexture(r.TEXTURE_2D,O0),r.texImage2D(r.TEXTURE_2D,0,r.RGBA,r.RGBA,r.UNSIGNED_BYTE,ct)',
+    ],
+    [
+      'r.texParameteri(r.TEXTURE_2D,r.TEXTURE_WRAP_T,r.CLAMP_TO_EDGE)}}if(_>.003&&O0){',
+      'r.texParameteri(r.TEXTURE_2D,r.TEXTURE_WRAP_T,r.CLAMP_TO_EDGE)}if(_>.003&&O0){',
+    ],
+    [
+      'y0=st/(h0*p0)',
+      'y0=Math.max(8,Math.round(w*h0*p0))/(h0*p0)',
+    ],
+    [
+      'O0=null,st=0,ct=null',
+      'O0=null,ct=null',
+    ],
+  ];
+  for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
+  return source;
 }
 
 function distributeHomeRendering(source) {

@@ -48,10 +48,9 @@ export function liveMarketsPage(lang) {
   const source = t('TradingView data', 'Data fra TradingView');
   const openSource = t('Open on TradingView', 'Åpne i TradingView');
   const loading = t('Connecting to TradingView…', 'Kobler til TradingView …');
-  const noWidget = t('If this widget is unavailable, open the source directly.', 'Hvis visningen er utilgjengelig, åpne kilden direkte.');
   const widget = (kind, label, config = {}, more = {}) => `<div class="lm-widget lm-widget--${more.size || kind}" data-lm-widget="${kind}" data-title="${html(label)}" data-options="${html(JSON.stringify(config))}"${more.follow ? ' data-follow' : ''}${more.eager ? ' data-eager' : ''}>
     <div class="lm-widget-frame" data-widget-frame><p data-widget-placeholder>${loading}</p></div>
-    <div class="lm-widget-source">${tvLink(more.primaryLabel || openSource, more.href, ' nofollow')}<span class="lm-widget-notice">${noWidget}</span></div>
+    <div class="lm-widget-source">${tvLink(more.primaryLabel || openSource, more.href, ' nofollow')}</div>
   </div>`;
   const section = (id, title, desc, contents) => `<section class="lm-section" id="${id}" aria-labelledby="${id}-title"><header class="lm-section-head"><h2 id="${id}-title">${title}</h2>${desc ? `<p>${desc}</p>` : ''}</header>${contents}</section>`;
   const nav = [
@@ -61,10 +60,10 @@ export function liveMarketsPage(lang) {
   const indicatorOptions = [
     ['ma50', 'MA 50'], ['ma200', 'MA 200'], ['bollinger', 'Bollinger'], ['rsi', 'RSI'], ['macd', 'MACD'],
   ];
-  const symbolInput = `<form class="lm-search" data-lm-search hidden role="search"><label for="lm-symbol">${t('Enter a ticker','Søk etter ticker')}</label><div><input id="lm-symbol" type="search" name="symbol" placeholder="NASDAQ:NVDA" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" required><button type="submit">${t('Show', 'Vis')}</button></div></form>`;
+  const symbolInput = `<form class="lm-search" data-lm-search data-lm-pending inert role="search"><label for="lm-symbol">${t('Enter a ticker','Søk etter ticker')}</label><div><input id="lm-symbol" type="search" name="symbol" placeholder="NASDAQ:NVDA" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" required><button type="submit">${t('Show', 'Vis')}</button></div></form>`;
   const chartCells = [headline[0], headline[1], headline[4], headline[5]].map(({symbol,name}, index) =>
-    `<div class="lm-chart-cell" data-chart-cell data-symbol="${symbol}"${index ? ' hidden' : ''}><div class="lm-chart-label"><span data-chart-label>${html(name)}</span><small data-chart-ticker>${symbol}</small>${index ? `<button type="button" data-promote-chart>${t('Focus chart','Fokuser graf')}</button>` : ''}</div>${widget('advanced-chart', `${title} · ${name}`, { symbol }, { href: chartLink(symbol), follow: index === 0, eager: index === 0, size: 'chart' })}</div>`).join('');
-  const panelOptions = (field, entries, label) => `<label class="lm-widget-control">${label}<select name="${field}" data-widget-option hidden>${entries.map(([value, name, kind]) => `<option value="${value}"${kind ? ` data-widget-kind="${kind}"` : ''}>${name}</option>`).join('')}</select></label>`;
+    `<div class="lm-chart-cell" data-chart-cell data-symbol="${symbol}"${index ? ' hidden' : ''}><div class="lm-chart-label"><span data-chart-label>${html(name)}</span><small data-chart-ticker>${symbol}</small>${index ? `<button type="button" data-promote-chart>${t('Focus chart','Fokuser graf')}</button>` : ''}</div>${widget('advanced-chart', `${title} · ${name}`, { symbol }, { href: chartLink(symbol), follow: index === 0, size: 'chart' })}</div>`).join('');
+  const panelOptions = (field, entries, label) => `<label class="lm-widget-control" data-lm-pending inert>${label}<select name="${field}" data-widget-option>${entries.map(([value, name, kind]) => `<option value="${value}"${kind ? ` data-widget-kind="${kind}"` : ''}>${name}</option>`).join('')}</select></label>`;
   const panelWithOptions = (field, entries, label, mount) => `<div class="lm-widget-switch" data-widget-switch>${panelOptions(field, entries, label)}${mount}</div>`;
 
   return `<!doctype html>
@@ -76,9 +75,9 @@ export function liveMarketsPage(lang) {
   <link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/live-markets/">
   <link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/live-markets/">
   <link rel="stylesheet" href="/assets/market-edition-type.css">
-  <link rel="stylesheet" href="/assets/invest/live-markets.css">
+  <link rel="stylesheet" href="/assets/invest/live-markets.css?v=2">
   <link rel="stylesheet" href="/assets/invest-sections.css">
-  <script type="module" src="/assets/invest/live-markets.js"></script>
+  <script type="module" src="/assets/invest/live-markets.js?v=2"></script>
 </head><body class="lm-site">
   <a class="lm-skip" href="#main">${t('Skip to content','Hopp til innhold')}</a>
   <header class="lm-header">
@@ -102,13 +101,13 @@ export function liveMarketsPage(lang) {
       </section>
       ${section('chart', t('Chart', 'Kursgraf'), t('Choose a market, open a ticker, or compare instruments on the same scale.', 'Velg marked og ticker eller sammenlign instrumenter med samme skala.'), `
         <div class="lm-chart-controls">
-          <div class="lm-market-control" data-chart-category hidden><label for="lm-market">${t('Market','Marked')}</label><select id="lm-market">${marketGroups.map(({id,title})=>`<option value="${id}">${title}</option>`).join('')}</select></div>
-          <div class="lm-market-control" data-chart-instruments hidden><label for="lm-instrument">${t('Instrument','Instrument')}</label><select id="lm-instrument">${marketGroups[0].symbols.map(({symbol,name})=>`<option value="${symbol}">${html(name)}</option>`).join('')}</select></div>
+          <div class="lm-market-control" data-chart-category data-lm-pending inert><label for="lm-market">${t('Market','Marked')}</label><select id="lm-market">${marketGroups.map(({id,title})=>`<option value="${id}">${title}</option>`).join('')}</select></div>
+          <div class="lm-market-control" data-chart-instruments data-lm-pending inert><label for="lm-instrument">${t('Instrument','Instrument')}</label><select id="lm-instrument">${marketGroups[0].symbols.map(({symbol,name})=>`<option value="${symbol}">${html(name)}</option>`).join('')}</select></div>
           ${symbolInput}
-          <div class="lm-market-control lm-layout-control" data-chart-layout hidden><label for="lm-layout">${t('Layout','Oppsett')}</label><select id="lm-layout">${[[1,t('1 chart','1 graf')],[2,t('2 charts','2 grafer')],[4,t('4 charts','4 grafer')]].map(([n,label])=>`<option value="${n}">${label}</option>`).join('')}</select></div>
+          <div class="lm-market-control lm-layout-control" data-chart-layout data-lm-pending inert><label for="lm-layout">${t('Layout','Oppsett')}</label><select id="lm-layout">${[[1,t('1 chart','1 graf')],[2,t('2 charts','2 grafer')],[4,t('4 charts','4 grafer')]].map(([n,label])=>`<option value="${n}">${label}</option>`).join('')}</select></div>
         </div>
         <p class="lm-control-status" data-lm-status role="status"></p>
-        <details class="lm-chart-tools" data-chart-tools hidden><summary>${t('Compare & indicators','Sammenligning og indikatorer')}</summary>
+        <details class="lm-chart-tools" data-chart-tools data-lm-pending inert><summary>${t('Compare & indicators','Sammenligning og indikatorer')}</summary>
           <div class="lm-tool-grid"><form class="lm-search" data-compare-form><label for="lm-compare">${t('Compare with a ticker', 'Sammenlign med ticker')}</label><div><input id="lm-compare" name="comparison" maxlength="32" spellcheck="false" autocomplete="off" placeholder="NASDAQ:MSFT" required><button type="submit">${t('Add','Legg til')}</button><button type="button" data-compare-clear hidden>${t('Clear', 'Fjern')}</button></div></form>
           <fieldset class="lm-indicators"><legend>${t('Indicators','Indikatorer')}</legend>${indicatorOptions.map(([id,label])=>`<label><input type="checkbox" value="${id}" data-indicator> ${label}</label>`).join('')}</fieldset></div>
         </details>
@@ -117,7 +116,7 @@ export function liveMarketsPage(lang) {
         <noscript><p class="lm-noscript">${t('Enable JavaScript to use the chart controls.', 'Aktiver JavaScript for å bruke kursgrafen.')} ${tvLink(openSource, chartLink(headline[0].symbol))}</p></noscript>`)}
       <div class="lm-context">
         ${section('instrument', t('In the chart','Instrument i grafen'), '', widget('symbol-info', t('Selected instrument details','Detaljer for valgt instrument'), { symbol: headline[0].symbol }, { follow: true, href: chartLink(headline[0].symbol), size: 'info' }))}
-        ${section('reference-rates', t('ECB reference rates', 'ECB-referansekurser'), t('Daily EUR observations, separate from trading quotes.','Daglige EUR-observasjoner, adskilt fra handelskurser.'), `<div class="lm-rates" data-ecb-rates><p role="status">${t('Loading daily reference rates…', 'Laster daglige referansekurser …')}</p></div><p class="lm-reference-source">${tvLink('European Central Bank', 'https://data.ecb.europa.eu/data/datasets/EXR')} <a href="${base}research/#markets">${t('View currency history','Se valutahistorikk')}</a></p>`)}
+        ${section('reference-rates', t('ECB reference rates', 'ECB-referansekurser'), t('Daily EUR observations, separate from trading quotes.','Daglige EUR-observasjoner, adskilt fra handelskurser.'), `<div class="lm-rates" data-ecb-rates tabindex="0" role="region" aria-labelledby="reference-rates-title"><p role="status">${t('Loading daily reference rates…', 'Laster daglige referansekurser …')}</p></div><p class="lm-reference-source">${tvLink('European Central Bank', 'https://data.ecb.europa.eu/data/datasets/EXR')} <a href="${base}research/#markets">${t('View currency history','Se valutahistorikk')}</a></p>`)}
       </div>
       ${section('quotes',t('Quotes','Markedskurser'),t('Last price, change and session range across major markets.','Siste kurs, endring og dagsintervall på tvers av markedene.'), widget('market-quotes', t('Market quote table','Kurstabell'), {
         showSymbolLogo:false, symbolsGroups:marketGroups.map(group=>({name:group.title,symbols:group.symbols.map(({symbol,name})=>({name:symbol,displayName:name}))})),

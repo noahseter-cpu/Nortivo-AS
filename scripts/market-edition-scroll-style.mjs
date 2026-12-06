@@ -1,6 +1,7 @@
 const starOverscan = 144;
 
 const homepageFallbackStyle = `
+#figs { right: auto; bottom: auto; }
 .no-gl .sec--hero::before,
 .no-gl #record::before {
   content: "";
@@ -144,10 +145,13 @@ export function optimizeHomepageStyle(source) {
   const replacements = [
     ['will-change:opacity,transform', ''],
     ['width:8px;height:1px;background:var(--ink-3);transition:width .4s,background .4s}.rail a.on:after{width:22px;background:var(--ink)}', 'width:22px;height:1px;background:var(--ink-3);transform:scaleX(.364);transform-origin:right;transition:transform .4s,background .4s}.rail a.on:after{transform:scaleX(1);background:var(--ink)}'],
-    ['transform:translateY(24px);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}', 'transform:translateY(24px)}to{opacity:1;transform:none}'],
-    ['{animation:open-title 1.5s cubic-bezier(.2,.8,.2,1) 1.35s both}', '{opacity:1;animation:open-title 1.5s cubic-bezier(.2,.8,.2,1) 1.35s backwards}'],
-    ['{animation:home-in 1.2s ease 2.3s both}', '{opacity:1;animation:home-in 1.2s ease 2.3s backwards}'],
-    ['{animation:home-in 2.6s ease .5s both}', '{opacity:1;animation:home-in 2.6s ease .5s backwards}'],
+    ['html.opening .bar,html.opening .rail,html.opening .sec--hero h1{opacity:0}', ''],
+    ['@keyframes open-title{0%{opacity:0;transform:translateY(24px);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}}', '@keyframes open-title{0%{opacity:.82;transform:translateY(10px)}to{opacity:1;transform:none}}'],
+    ['html.opening.is-live .sec--hero h1{animation:open-title 1.5s cubic-bezier(.2,.8,.2,1) 1.35s both}', 'html.opening .sec--hero h1{animation:open-title .8s cubic-bezier(.2,.8,.2,1) both}'],
+    ['html.opening.is-live .bar,html.opening.is-live .rail{animation:home-in 1.2s ease 2.3s both}', ''],
+    ['html.opening .space{opacity:0}', ''],
+    ['html.opening.is-live .space{animation:home-in 2.6s ease .5s both}', '@keyframes home-atmosphere-in{0%{opacity:.5}to{opacity:1}}html.opening .space{animation:home-atmosphere-in 2.6s ease both}'],
+    ['html.opening--quick.is-live .space{animation-duration:1.2s;animation-delay:.2s}html.opening--quick.is-live .sec--hero h1{animation-duration:.9s;animation-delay:.45s}html.opening--quick.is-live .bar,html.opening--quick.is-live .rail{animation-duration:.7s;animation-delay:.8s}', 'html.opening--quick .space{animation-duration:1.2s}html.opening--quick .sec--hero h1{animation-duration:.45s}'],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement, 'home.css');
   return source + homepageFallbackStyle;

@@ -11,6 +11,32 @@ const livePrice = {
   currency: 'USD', source: 'Tencent', time: 1796418001,
 };
 
+test('company profiles fetch news and analyst data only when their tab opens', () => {
+  const start = bundle.indexOf('function loadMarketEditionCompanyNews()');
+  const end = bundle.indexOf('if(He(),loadMarketEditionCompanyNews(),', start);
+  assert.ok(start > 0 && end > start);
+  const pane = { hidden: true };
+  const events = new Map();
+  const requests = [];
+  const load = runInNewContext(bundle.slice(start, end) + '\nloadMarketEditionCompanyNews', {
+    _: 'company',
+    u: id => id === 'co-pane-news' ? pane : null,
+    De: () => requests.push('news'),
+    Pe: () => requests.push('analysts'),
+    window: {
+      addEventListener: (name, callback) => events.set(name, callback),
+      removeEventListener: name => events.delete(name),
+    },
+  });
+  load();
+  events.get('co-tab')();
+  assert.deepEqual(requests, []);
+  pane.hidden = false;
+  events.get('co-tab')();
+  assert.deepEqual(requests, ['news', 'analysts']);
+  assert.equal(events.has('co-tab'), false);
+});
+
 function element(text = '') {
   return {
     children: [],

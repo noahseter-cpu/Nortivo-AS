@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import { createHomeFrameLoop, createHomeOrbitGeometry, createHomeParticleBudget, createHomeSceneCadence, homeFigureViewport, homePlanetRows, homeSurfaceScale, prepareHomePlanetNearSection } from '../scripts/market-edition-home-motion.mjs';
+import { createHomeFrameLoop, createHomeOrbitGeometry, createHomeParticleBudget, createHomeSceneCadence, homeFigureViewport, homePlanetRows, homeSurfaceScale, keepHomeFigureViewport, prepareHomePlanetNearSection } from '../scripts/market-edition-home-motion.mjs';
 
 function frameHarness({ animate = false, hidden = false } = {}) {
   const document = { hidden };
@@ -98,6 +98,18 @@ test('Saturn shading covers the full projected ring and sphere at all pointer ti
   }
 });
 
+test('a figure holds its drawing buffer as it moves inside the allocated bounds', () => {
+  const width = 1440;
+  const height = 900;
+  const initial = homeFigureViewport(width, height, 1000, 430, 330, 2, false);
+  assert.equal(keepHomeFigureViewport(null, initial, width, height, 2, false), initial);
+  const earlier = homeFigureViewport(width, height, 855, 430, 330, 2, false);
+  const expanded = keepHomeFigureViewport(initial, earlier, width, height, 2, false);
+  assert.equal(expanded.left, earlier.left);
+  assert.equal(keepHomeFigureViewport(expanded, initial, width, height, 2, false), expanded);
+  assert.ok(expanded.width * expanded.height * expanded.scale ** 2 <= 3_200_001);
+});
+
 test('particle density drops for consecutive slow frames and recovers inside bounded limits', () => {
   const budget=createHomeParticleBudget(160000,36000);
   let count;
@@ -126,6 +138,8 @@ test('homepage decorative rendering yields frames during scrolling and slows fur
   assert.equal(low.frame(0,false,true),0);
   assert.equal(low.frame(33.4,false,true),null);
   assert.ok(low.frame(50.1,false,true)>0);
+  cadence.resumeFrameClock();
+  assert.equal(cadence.frame(450,false,false), 0, 'idle time does not count as a missed display frame');
 });
 
 test('cached globe arcs retain the original curve coordinates and distinct projection buffers', () => {
@@ -183,8 +197,9 @@ test('planet warmup yields until the chapter is near and idle time is available'
 test('published homepage ships the managed frame loop and only paints a visible figure layer', () => {
   const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
   const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
-  assert.ok(home.includes('home.js?v=nortivo-motion-8'));
-  for (const asset of ['home.css','space.js']) assert.ok(home.includes(asset+'?v=nortivo-motion-5'));
+  assert.ok(home.includes('home.js?v=nortivo-motion-9'));
+  assert.ok(home.includes('home.css?v=nortivo-motion-6'));
+  assert.ok(home.includes('space.js?v=nortivo-motion-5'));
   assert.ok(renderer.includes(createHomeFrameLoop.toString().replaceAll('\r\n','\n')));
   assert.doesNotMatch(renderer, /requestAnimationFrame\(re\)/);
   assert.match(renderer, /nortivoHomeFrames\.start\(\)/);
@@ -192,7 +207,9 @@ test('published homepage ships the managed frame loop and only paints a visible 
   assert.doesNotMatch(renderer, /aFb/);
   assert.match(renderer, /weight>=\.01[\s\S]*nortivoFigureVisible=false;[\s\S]*nortivoFigureVisible=true;/);
   assert.match(renderer, /scale\("\+n\*c\/f\+"\)"/);
-  assert.match(renderer, /nortivoCopyFrames\.invalidate\(\)/);
+  assert.match(renderer, /function nortivoRenderFrame\(time\)\{\s*clearTimeout\(nortivoIdleFrame\);\s*nortivoUpdateCopy\(\);/);
+  assert.match(renderer, /nortivoOrbitStrokes\.draw\(\)/);
+  assert.doesNotMatch(renderer, /nortivoCopyFrames/);
   assert.doesNotMatch(renderer, /style\.setProperty\("--on"/);
 });
 
@@ -202,8 +219,28 @@ test('homepage keeps the chapter composition visible and retries WebGL with a sm
   assert.match(renderer, /if\(nortivoSoftware\) r=I.getContext\("webgl",\{antialias:false,alpha:false,premultipliedAlpha:false\}\)/);
   assert.match(renderer, /nortivoSoftware\?630000:2050000/);
   assert.match(renderer, /homeFigureViewport\(F0,h0,centerX,centerY,size,window.devicePixelRatio,nortivoSoftware\)/);
-  assert.match(renderer, /nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<\.085/);
+  assert.match(renderer, /nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<\(nortivoLightFigure\?\.105:\.077\)/);
   assert.doesNotMatch(renderer + styles, /scene-figure-paused/);
   assert.match(styles, /\.no-gl \.sec--hero::before/);
-  assert.match(styles, /\.no-gl #record::before[\s\S]*nortivo-approved\.png/);
+  assert.match(styles, /\.no-gl #record::before[\s\S]*url\(\/assets\/brand\/nortivo-approved\.png\)/);
+});
+
+test('a slow scroll budgets the background separately from the full-size artwork', () => {
+  const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8');
+  assert.match(renderer, /if\(nortivoBackgroundConstrained\) budget=nortivoSoftware\?350000:780000/);
+  assert.match(renderer, /if\(constrained!==nortivoBackgroundConstrained\)\{[\s\S]*?nortivoSetSceneDensity\(\)/);
+  assert.match(renderer, /nortivoWindows\.draw\(z\[0\],\$\)/);
+  assert.match(renderer, /nortivoPaintRay\(e,t,m,v,p,l\*\$,z\)/);
+});
+
+test('headline enters immediately and the artwork references shipped production assets', () => {
+  const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
+  const styles = readFileSync(new URL('../dist/market-edition/assets/home.css', import.meta.url), 'utf8');
+  assert.match(styles, /html\.opening \.sec--hero h1\{animation:open-title/);
+  assert.doesNotMatch(styles, /html\.opening \.bar[^}]+opacity:0/);
+  const data = JSON.parse(/id="home-data">([^<]+)/.exec(home)[1]);
+  for (const name of ['mark', 'sign', 'saturn', 'ring']) {
+    assert.match(data[name], /^\/assets\//);
+    assert.ok(statSync(new URL('../dist' + data[name], import.meta.url)).size > 1_000);
+  }
 });

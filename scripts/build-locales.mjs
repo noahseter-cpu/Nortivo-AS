@@ -6,6 +6,7 @@ import { buildTerminalLocales } from './build-terminal-locales.mjs';
 import { buildProductLocales } from './build-product-locales.mjs';
 import { buildPublicPages } from './build-public-pages.mjs';
 import { alignCompanyPage } from './public-pages/company-shell.mjs';
+import { prepareSupportPageAssets } from './support-page-assets.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const pages = ['home', 'products', 'support', 'admin', 'privacy', 'about', 'services', 'contact', 'restaurant', 'studio', 'arc', 'studio/services', 'reviews'];
@@ -178,6 +179,7 @@ export async function buildLocales({ distDir = path.join(projectRoot, 'dist'), o
   const dictionaries = Object.fromEntries(locales.map(locale => [locale, { ...siteCopy[locale], ...portalCopy[locale] }]));
   // Validate and render every source first, so incomplete inputs do not produce half a build.
   const outputs = [];
+  let supportAssets;
   for (const page of pages) {
     const relative = page === 'home' ? 'index.html' : `${page}/index.html`;
     const source = await readFile(path.join(distDir, relative), 'utf8');
@@ -185,10 +187,14 @@ export async function buildLocales({ distDir = path.join(projectRoot, 'dist'), o
       let html = renderLocale(source, dictionaries[locale], locale, page, origin);
       if (report) html = renderReportValues(html, report.summary, report.rows, locale);
       html = alignCompanyPage(html, locale, page);
+      if (page === 'support' && html.includes('class="support-email-workspace"')) {
+        supportAssets ??= await prepareSupportPageAssets(distDir, html);
+        html = supportAssets.render(html);
+      }
       outputs.push({ path: path.join(distDir, locale, relative), html });
     }
   }
-  for (const output of outputs) {
+  for (const output of [...outputs, ...(supportAssets?.files ?? [])]) {
     await mkdir(path.dirname(output.path), { recursive: true });
     await writeFile(output.path, output.html, 'utf8');
   }

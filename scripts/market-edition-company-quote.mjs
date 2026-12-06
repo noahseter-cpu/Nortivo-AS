@@ -224,8 +224,39 @@ function Ce(movementChanged = true) {
   }
 }
 
+function loadMarketEditionCompanyNews() {
+  const pane = _ === 'company' ? u('co-pane-news') : null;
+  if (!pane) {
+    De();
+    Pe();
+    return;
+  }
+  function loadActiveTab() {
+    if (pane.hidden) return;
+    window.removeEventListener('co-tab', loadActiveTab);
+    De();
+    Pe();
+  }
+  window.addEventListener('co-tab', loadActiveTab);
+  loadActiveTab();
+}
+
+function deferCompanyNews(source) {
+  const boot = 'if(He(),De(),Pe(),';
+  if (source.includes('function loadMarketEditionCompanyNews()')) return source;
+  if (!source.includes(boot)) throw new Error('The company profile startup has changed.');
+  return source.replace(boot, `${loadMarketEditionCompanyNews.toString()}\nif(He(),loadMarketEditionCompanyNews(),`);
+}
+
+export function stabilizeMarketEditionQuoteStyles(source) {
+  const stableQuote = '.co-quote > #pf-qmeta';
+  if (source.includes(stableQuote)) return source;
+  return source.trimEnd() + `\n${stableQuote}{display:block;flex:0 0 100%;min-block-size:1lh}`
+    + `\n@media(max-width:560px){${stableQuote}{min-block-size:2lh}}\n`;
+}
+
 export function adaptMarketEditionCompanyQuote(source) {
-  if (source.includes('function createMarketEditionQuoteFeed()')) return source;
+  if (source.includes('function createMarketEditionQuoteFeed()')) return deferCompanyNews(source);
   const migrated = source.includes('function marketEditionQuoteMeta(');
   const start = source.indexOf(migrated ? 'function marketEditionQuoteMeta(' : 'function K(e){return N("/quote?t="+b)');
   const end = source.indexOf('function Ve(){clearInterval(de),', start);
@@ -245,10 +276,10 @@ const marketEditionQuoteClock = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', second: '2-digit',
 });
 let marketEditionQuoteFeed;`, marketEditionQuoteTime, createMarketEditionQuoteFeed, He, Ce];
-  return (source.slice(0, start).trimEnd() + '\n' + controller.join('\n') + '\n' + source.slice(end))
+  return deferCompanyNews((source.slice(0, start).trimEnd() + '\n' + controller.join('\n') + '\n' + source.slice(end))
     .replace('var fe=u("pf-quote"),de;', 'var fe=u("pf-quote");')
     .replace('function Ve(){clearInterval(de),', 'function Ve(){marketEditionQuoteFeed?.pause(),')
     .replace(boot, 'if(He(),De(),Pe(),')
     .replace(currencyFormatter, 'function Je(e,t){return(t==="USD"?"$":F)+e.toLocaleString')
-    .replace(attribution, '(B?"Quote: "+marketEditionQuoteMeta(B).source+". ":"")+"Figures: Financial Modeling Prep"');
+    .replace(attribution, '(B?"Quote: "+marketEditionQuoteMeta(B).source+". ":"")+"Figures: Financial Modeling Prep"'));
 }

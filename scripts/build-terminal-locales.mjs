@@ -17,6 +17,7 @@ export async function buildTerminalLocales(distDir) {
     if (locale === 'nb') html = html
       .replaceAll('Skip to workspace', 'Hopp til arbeidsområdet')
       .replaceAll('Opening your workspace…', 'Åpner arbeidsområdet ditt…')
+      .replaceAll('Track your watchlist, study charts and follow market news in one workspace.', 'Følg overvåkingslisten din, analyser kursgrafer og les markedsnyheter på ett sted.')
       .replaceAll('The trading workspace needs JavaScript. Your account records stay on the server.', 'Handelsarbeidsområdet trenger JavaScript. Kontoregistreringene dine forblir på serveren.')
       .replaceAll('Return to Nortivo', 'Tilbake til Nortivo')
       ;

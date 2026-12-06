@@ -14,6 +14,7 @@
 }
 .lm-site *, .lm-site *::before, .lm-site *::after { box-sizing: border-box; }
 .lm-site [hidden] { display: none !important; }
+.lm-site [data-lm-pending] { visibility: hidden; }
 .lm-site a { color: var(--lm-accent); text-underline-offset: 4px; }
 .lm-site a:hover { color: var(--lm-heading); }
 .lm-site :focus-visible { outline: 2px solid var(--lm-accent); outline-offset: 3px; }
@@ -123,7 +124,6 @@
 .lm-widget-frame iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; }
 .lm-widget-frame [data-widget-placeholder] { max-width: 30ch; margin: 12px; text-align: center; color: var(--lm-muted); font-size: .85rem; }
 .lm-widget[data-widget-state="loading"] iframe { opacity: 0; }
-.lm-widget[data-widget-state="unavailable"] .lm-widget-frame { height: min(var(--widget-height,390px),180px); }
 .lm-widget-source, .lm-reference-source {
   display: flex;
   flex-wrap: wrap;
@@ -135,8 +135,6 @@
   font-size: .74rem;
 }
 .lm-widget-source a { display: inline-flex; align-items: center; min-height: 29px; }
-.lm-widget-notice { display: none; }
-.lm-widget[data-widget-state="unavailable"] .lm-widget-notice { display: initial; }
 .lm-widget--tape { --widget-height: 44px; }
 .lm-widget--tape .lm-widget-frame, .lm-widget--mini .lm-widget-frame { border: 0; background: transparent; }
 .lm-widget--mini { --widget-height: 132px; }
@@ -150,7 +148,7 @@
 .lm-widget--screener { --widget-height: 560px; }
 .lm-widget--fx { --widget-height: 365px; }
 .lm-context, .lm-split { display: grid; gap: 0 28px; grid-template-columns: repeat(2,minmax(0,1fr)); }
-.lm-rates { min-height: 120px; padding-block: 9px; border-block: 1px solid var(--lm-line); }
+.lm-rates { height: 250px; overflow: auto; padding-block: 9px; border-block: 1px solid var(--lm-line); }
 .lm-rates p { color: var(--lm-muted); font-size: .85rem; }
 .lm-rates dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-block-start: 8px; }
 .lm-rates dd { color: var(--lm-heading); font: 700 clamp(.95rem,2vw,1.3rem)/1.5 ui-monospace,monospace; }

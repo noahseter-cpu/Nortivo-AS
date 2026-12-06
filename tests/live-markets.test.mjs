@@ -17,6 +17,8 @@ test('Live Markets uses one bilingual Invest route and attributes the embedded m
     assert.match(page, /data-lm-widget="market-quotes"/);
     assert.match(page, /data-lm-widget="ticker-tape"/);
     assert.match(page, /data-compare-form/);
+    assert.match(page, /data-chart-layout data-lm-pending inert/);
+    assert.doesNotMatch(page, /data-chart-layout hidden/);
     assert.match(page, /https:\/\/www\.tradingview\.com\/privacy-policy\//);
     assert.doesNotMatch(page, /<script[^>]*https:|andramarkets\.com|workers\.dev/);
   }
@@ -95,10 +97,90 @@ test('the archive puts provider content in a sandboxed frame and sends only the 
 
 test('the archive uses the official external Economic Map and retains the widget attribution', async () => {
   const page = await readFile(new URL('../dist/market-edition/live-markets/index.html', import.meta.url), 'utf8');
-  assert.match(page, /\/assets\/markets\.js\?v=nortivo-frame-1/);
+  assert.match(page, /\/assets\/markets\.js\?v=nortivo-frame-2/);
+  assert.match(page, /data-tv-picks="lm-chart-slot"><\/div>/);
   assert.match(page, /https:\/\/www\.tradingview\.com\/widget-docs\/widgets\/economics\/economic-map\//);
   assert.match(page, /Track all markets on TradingView/);
   assert.doesNotMatch(archiveSource, /s3\.tradingview\.com\/external-embedding|widgets\.tradingview-widget\.com\/w\//);
+});
+
+test('archive widgets load one intersecting frame at a time and park only untouched summaries', () => {
+  const start = archiveSource.indexOf('function observeMarketWidgets(slots)');
+  const end = archiveSource.indexOf('function P()', start);
+  assert.ok(start >= 0 && end > start);
+  const cleanup = [];
+  const timers = new Map();
+  const listeners = new Map();
+  let callback;
+  let serial = 0;
+  let now = 0;
+  const slot = kind => ({
+    kind,
+    closest: () => null,
+    getAttribute: () => kind,
+    classList: new Set(),
+  });
+  const tape = slot('tape');
+  const mini = slot('mini');
+  const chart = slot('chart');
+  const lifted = [];
+  const doc = { hidden: false, addEventListener(name, listener) { listeners.set(name, listener); } };
+  const context = {
+    slots: [tape, mini, chart],
+    Date: { now: () => now },
+    document: doc,
+    window: { IntersectionObserver: true, addEventListener() {} },
+    IntersectionObserver: class {
+      constructor(fn) { callback = fn; }
+      observe() {}
+    },
+    setTimeout(fn, delay) {
+      const key = ++serial;
+      timers.set(key, { fn, delay });
+      return key;
+    },
+    clearTimeout(id) { timers.delete(id); },
+    m(target) { target.classList.add('is-mounted'); lifted.push(target.kind); },
+    D(target) { target.classList.delete('is-mounted'); cleanup.push(target.kind); },
+  };
+  for (const target of context.slots) target.classList.contains = target.classList.has.bind(target.classList);
+  vm.runInNewContext(archiveSource.slice(start, end) + '\nobserveMarketWidgets(slots);', context);
+  function expire(delay) {
+    for (const [id, timer] of timers) {
+      if (timer.delay !== delay) continue;
+      timers.delete(id);
+      now += delay;
+      timer.fn();
+      return;
+    }
+    assert.fail('expected a pending timer after ' + delay + ' ms');
+  }
+  callback([{ target: mini, isIntersecting: true }, { target: chart, isIntersecting: true }]);
+  listeners.get('scroll')();
+  expire(180);
+  assert.deepEqual(lifted, []);
+  expire(180);
+  assert.deepEqual(lifted, ['mini']);
+  expire(180);
+  assert.deepEqual(lifted, ['mini', 'chart']);
+  callback([{ target: mini, isIntersecting: false }, { target: chart, isIntersecting: false }]);
+  expire(600);
+  expire(180);
+  assert.deepEqual(cleanup, ['mini']);
+  assert.equal(timers.size, 0);
+});
+
+test('market maps ship their final stage geometry in the first document', async () => {
+  const css = await readFile(new URL('../dist/market-edition/assets/tools-map.css', import.meta.url), 'utf8');
+  assert.match(css, /height: 940px/);
+  assert.match(css, /aspect-ratio: 1040 \/ 1100/);
+  for (const route of ['markets', 'research-map', 'careers']) {
+    const page = await readFile(new URL('../dist/market-edition/' + route + '/index.html', import.meta.url), 'utf8');
+    const head = page.split('</head>')[0];
+    assert.match(head, /tools-map\.js\?v=nortivo-map-1" defer blocking="render"/);
+    assert.match(head, /tools-map\.css\?v=nortivo-map-1"/);
+    assert.match(page, /<nav class="tools-map[^"]*" data-map-stage/);
+  }
 });
 
 function createElement(tag) {

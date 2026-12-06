@@ -400,3 +400,72 @@ test('a draft opened after a quote was queued keeps its DOM and focus untouched'
   await flush();
   assert.equal(h.run('terminalRenderQueued'), false);
 });
+
+test('an unchanged polled candle series updates the quote without redrawing the chart or touching the hidden table', () => {
+  const h = harness(() => { throw Error('unexpected fetch'); });
+  h.run(`
+    globalThis.updates=0;
+    globalThis.priceNode={textContent:'100'};
+    globalThis.detailsNode={open:false,querySelector(){throw Error('hidden table was built')}};
+    globalThis.makeBars=(low='90')=>[
+      {time:'2026-11-17T15:15:00Z',open:'101',high:'110',low:'90',close:'102',volume:'10'},
+      {time:'2026-11-17T15:20:00Z',open:'102',high:'110',low,close:'103',volume:'10'},
+      {time:'2026-11-17T15:25:00Z',open:'103',high:'110',low:'90',close:'104',volume:'10'},
+    ];
+    globalThis.makeMarket=(price,bars)=>({quote:{price,symbol:'AAPL',currency:'USD',freshness:'current'},bars});
+    root={querySelector:selector=>({'#product-chart-value':priceNode,'.chart-data':detailsNode}[selector]||null)};
+    chart={update:()=>updates++};
+    marketData=makeMarket('100',makeBars());globalThis.originalBars=chartMarket().bars;
+    applyPolledMarket(makeMarket('101',makeBars()));
+  `);
+  assert.equal(h.run('priceNode.textContent'), '101');
+  assert.equal(h.context.updates, 0);
+  assert.equal(h.run('chartMarket().bars===originalBars'), true);
+  h.run("applyPolledMarket(makeMarket('101',makeBars('89')));");
+  assert.equal(h.context.updates, 1);
+  assert.equal(h.run('chartMarket().bars[1].low'), 89 * 100000000);
+});
+
+test('opening the recent candle table renders the newest history once', () => {
+  const h = harness(() => { throw Error('unexpected fetch'); });
+  h.run(`
+    globalThis.tableWrites=0;
+    globalThis.tableNode={set innerHTML(markup){tableWrites++;this.content=markup;}};
+    globalThis.detailsNode={open:false,querySelector:()=>tableNode};
+    const bar={time:'2026-11-17T15:15:00Z',open:'101',high:'110',low:'90',close:'102',volume:'10'};
+    marketData={quote:{price:'100',symbol:'AAPL',currency:'USD'},bars:[bar]};
+    syncChartDataTable(detailsNode);
+    detailsNode.open=true;
+    syncChartDataTable(detailsNode);
+    syncChartDataTable(detailsNode);
+  `);
+  assert.equal(h.context.tableWrites, 1);
+  assert.match(h.context.tableNode.content, /Last available completed candles/);
+  assert.match(h.context.tableNode.content, /102/);
+});
+
+test('boot account reads apply a single overview update after their results settle', async () => {
+  const watchlist = deferred(), strategies = deferred();
+  const h = harness(url => {
+    const action = url.searchParams.get('action');
+    if (action === 'product-watchlist') return watchlist.promise;
+    if (action === 'product-strategy') return strategies.promise;
+    if (action === 'product-broker-orders') return Promise.resolve(response({ intents: [] }));
+    throw Error('unexpected '+action);
+  });
+  h.run(`
+    globalThis.updates=0;
+    snapshot={broker:{connections:[]}};
+    loadContext=async()=>{};
+    refreshTerminalAccountPanels=()=>{updates++;return true;};
+    renderTerminal=()=>{throw Error('full terminal repaint')};
+  `);
+  const initial = h.run('loadTerminalData({initial:true})');
+  strategies.resolve(response({ strategies: [{ id: 'saved' }] }));
+  await flush();
+  assert.equal(h.context.updates, 0);
+  watchlist.resolve(response({ instruments: [] }));
+  await initial;
+  assert.equal(h.context.updates, 1);
+  assert.equal(h.run('strategies[0].id'), 'saved');
+});

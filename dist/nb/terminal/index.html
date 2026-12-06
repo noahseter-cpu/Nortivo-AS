@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/terminal/entry-edition.css">
   <link rel="stylesheet" href="/terminal/workspace-edition.css">
   <link rel="modulepreload" href="/assets/product-client.js">
+  <link rel="preload" as="fetch" href="/.netlify/functions/terminal?action=product-entry" crossorigin="anonymous">
   <script type="module" src="/terminal/entry.js"></script>
 <link rel="canonical" href="https://invest.nortivo.no/nb/terminal/">
 <link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/terminal/">
@@ -23,6 +24,11 @@
 </head>
 <body class="terminal-edition">
 <a class="skip" href="#workspace">Hopp til arbeidsområdet</a>
-<div id="app"><div class="boot" role="status"><a class="brand" href="https://nortivo.no/en/"><img class="nortivo-symbol" src="/assets/brand/nortivo-approved.png" width="36" height="36" alt="">NORTIVO</a><p>Åpner arbeidsområdet ditt…</p><div class="skeleton-line"></div><div class="skeleton-line short"></div></div></div>
+<div id="app"><main id="workspace" class="boot" tabindex="-1">
+  <a class="brand" href="https://nortivo.no/nb/"><img class="nortivo-symbol" src="/assets/brand/nortivo-approved.png" width="36" height="36" alt="">NORTIVO</a>
+  <h1>Terminal Pro</h1>
+  <p>Følg overvåkingslisten din, analyser kursgrafer og les markedsnyheter på ett sted.</p>
+  <p role="status">Åpner arbeidsområdet ditt…</p>
+</main></div>
 <dialog id="modal" aria-labelledby="modal-title"></dialog><div id="toast" role="status" aria-live="polite"></div><noscript><p>Handelsarbeidsområdet trenger JavaScript. Kontoregistreringene dine forblir på serveren. <a href="https://nortivo.no/nb/">Tilbake til Nortivo</a>.</p></noscript>
 </body></html>

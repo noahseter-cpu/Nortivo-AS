@@ -36,12 +36,14 @@ function start(root) {
   const parkTimers = new WeakMap();
   const pendingSettings = new WeakMap();
   const pendingMounts = new Set();
+  const pendingParks = new Set();
   const interactedWidgets = new WeakSet();
   const reusableWidgets = new Set([
-    'ticker-tape', 'mini-symbol-overview', 'symbol-info', 'market-quotes',
-    'market-overview', 'hotlists', 'timeline', 'stock-heatmap', 'forex-cross-rates',
+    'mini-symbol-overview', 'symbol-info', 'market-quotes', 'symbol-overview',
+    'market-overview', 'hotlists', 'timeline', 'stock-heatmap', 'forex-cross-rates', 'screener',
   ]);
-  let mountFrame = 0;
+  let mountTimer;
+  let quietUntil = 0;
   const studies = {
     ma50: { id: 'MASimple@tv-basicstudies', inputs: { length: 50 } },
     ma200: { id: 'MASimple@tv-basicstudies', inputs: { length: 200 } },
@@ -311,17 +313,36 @@ function start(root) {
       updateWidget(slot, kind, options);
     });
   }
-  for (const control of root.querySelectorAll('[data-chart-category], [data-chart-instruments], [data-lm-search], [data-chart-layout], [data-chart-tools], [data-widget-option]')) control.hidden = false;
+  for (const control of root.querySelectorAll('[data-lm-pending]')) {
+    control.removeAttribute('data-lm-pending');
+    control.removeAttribute('inert');
+  }
 
   function scheduleMount() {
-    if (mountFrame || document.hidden || !pendingMounts.size) return;
-    mountFrame = requestAnimationFrame(() => {
-      mountFrame = 0;
-      const slot = pendingMounts.values().next().value;
-      pendingMounts.delete(slot);
-      if (slot && !slot.closest('[hidden]')) mountWidget(slot);
+    if (mountTimer || document.hidden || (!pendingMounts.size && !pendingParks.size)) return;
+    // Leave a frame budget between iframe starts and wait for scrolling to stop.
+    mountTimer = setTimeout(() => {
+      mountTimer = undefined;
+      if (document.hidden) return;
+      if (Date.now() < quietUntil) {
+        scheduleMount();
+        return;
+      }
+      if (pendingParks.size) {
+        const slot = pendingParks.values().next().value;
+        pendingParks.delete(slot);
+        rememberFocusedWidget();
+        if (!interactedWidgets.has(slot) && frameState.has(slot)) unmount(slot, true);
+      } else {
+        const slots = [...pendingMounts];
+        const slot = slots.find(widget => widget.dataset.lmWidget === 'advanced-chart') ?? slots[0];
+        if (slot) {
+          pendingMounts.delete(slot);
+          if (!slot.closest('[hidden]')) mountWidget(slot);
+        }
+      }
       scheduleMount();
-    });
+    }, Math.max(110, quietUntil - Date.now()));
   }
 
   function rememberFocusedWidget() {
@@ -335,6 +356,7 @@ function start(root) {
   // sessions and the main charts while parking untouched summaries.
   root.addEventListener('focusin', rememberFocusedWidget);
   window.addEventListener('blur', () => setTimeout(rememberFocusedWidget, 0));
+  document.addEventListener('scroll', () => { quietUntil = Date.now() + 200; }, { capture: true, passive: true });
   document.addEventListener('visibilitychange', scheduleMount);
   const canPark = widget => reusableWidgets.has(widget.dataset.lmWidget);
   const lazily = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
@@ -343,6 +365,7 @@ function start(root) {
       clearTimeout(parkTimers.get(target));
       parkTimers.delete(target);
       if (isIntersecting) {
+        pendingParks.delete(target);
         if (!frameState.has(target)) pendingMounts.add(target);
         scheduleMount();
       } else {
@@ -350,8 +373,8 @@ function start(root) {
         if (canPark(target) && frameState.has(target) && !interactedWidgets.has(target)) {
           const timer = setTimeout(() => {
             parkTimers.delete(target);
-            rememberFocusedWidget();
-            if (!interactedWidgets.has(target) && frameState.has(target)) unmount(target,true);
+            pendingParks.add(target);
+            scheduleMount();
           },1500);
           parkTimers.set(target,timer);
         }

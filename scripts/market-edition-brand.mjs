@@ -1,10 +1,11 @@
 import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
 import { optimizeSharedSpace, optimizeSharedSpaceStyle, optimizeHomepageStyle } from './market-edition-scroll-style.mjs';
 import { optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-motion.mjs';
-import { isolateMarketWidgetController, isolateMarketWidgetHtml } from './market-edition-widget-isolation.mjs';
+import { isolateMarketWidgetController, isolateMarketWidgetHtml, stabilizeMarketWidgetStyle } from './market-edition-widget-isolation.mjs';
 import { adaptEditionV2Consent, adaptEditionV2Html, adaptEditionV2Leagues, adaptEditionV2Quiz } from './market-edition-v2.mjs';
 import { adaptRankedTerminal } from './market-edition-ranked-terminal.mjs';
-import { adaptMarketEditionCompanyQuote } from './market-edition-company-quote.mjs';
+import { adaptMarketEditionCompanyQuote, stabilizeMarketEditionQuoteStyles } from './market-edition-company-quote.mjs';
+import { stabilizeToolsMapHtml, stabilizeToolsMapRenderer } from './market-edition-tools-map.mjs';
 
 const name = 'Nortivo';
 const origin = 'https://nortivo.no';
@@ -170,8 +171,10 @@ export function brandMarketHtml(html, relativePath) {
       .replaceAll('Nortivo: markets research platform', 'Nortivo | Engineering the future of trading')
       .replace(/href="[^"]*horse-particles\.webp(?:\?[^"]*)?" as="image" type="image\/webp"/i, `href="${logo}" as="image" type="image/png"`)
       .replace(/"horse"\s*:\s*"[^"]*horse-particles\.webp(?:\?[^"]*)?"/i, `"mark":"${logo}"`)
+      .replace(/("(?:sign|saturn|ring)"\s*:\s*")assets\/(crypto-sign\.webp|saturn\.jpg|saturn-ring\.png)(?:\?[^"]*)?"/g,
+        '$1/assets/nortivo-scenes/$2"')
       .replace(/((?:src|href)="[^"]*\/(home\.js|home\.css|space\.js))(?:\?[^"]*)?"/gi,
-        (_, assetLink, asset) => `${assetLink}?v=nortivo-motion-${asset === 'home.js' ? 8 : 5}"`)
+        (_, assetLink, asset) => `${assetLink}?v=nortivo-motion-${asset === 'home.js' ? 9 : asset === 'home.css' ? 6 : 5}"`)
       .replace(/(<nav class="nav"[^>]*>[\s\S]*?)<a href="contact\/">Contact<\/a>/i, `$1${terminalLink()}`)
       .replace(/(<nav\b[^>]*\bid="sheet"[^>]*>[\s\S]*?)(<\/nav>)/i, `$1${terminalLink()}$2`)
       .replace(/(<footer class="foot">[\s\S]*?)(<\/footer>)/i, `$1<span>${terminalLink()}</span>$2`);
@@ -204,12 +207,13 @@ export function brandMarketHtml(html, relativePath) {
   } else if (relativePath === 'legal/index.html' || relativePath === 'privacy/index.html') {
     output = replacePolicyBody(output, relativePath.split('/')[0]);
   }
-  return isolateMarketWidgetHtml(output, relativePath);
+  return stabilizeToolsMapHtml(isolateMarketWidgetHtml(output, relativePath));
 }
 
 export function brandMarketAsset(text, relativePath) {
   let output = brandText(text);
   if (relativePath === 'assets/profile.js') output = adaptMarketEditionCompanyQuote(output);
+  if (relativePath === 'assets/site.css') output = stabilizeMarketEditionQuoteStyles(output);
   if (relativePath === 'assets/consent.js' && output.includes('googletagmanager.com')) output = adaptEditionV2Consent(output);
   if (relativePath === 'assets/division-test.js' && output.includes('/auth/v1/')) output = adaptEditionV2Quiz(output);
   if (relativePath === 'assets/leagues.js') output = adaptEditionV2Leagues(output);
@@ -219,7 +223,9 @@ export function brandMarketAsset(text, relativePath) {
   if (relativePath === 'assets/home.css') output = optimizeHomepageStyle(output);
   if (relativePath === 'assets/library-map.js') output = optimizeLibraryMap(output);
   if (relativePath === 'assets/tools-atoms.js') output = optimizeToolsAtoms(output);
+  if (relativePath === 'assets/tools-map.js') output = stabilizeToolsMapRenderer(output);
   if (relativePath === 'assets/markets.js') output = isolateMarketWidgetController(output);
+  if (relativePath === 'assets/markets.css') output = stabilizeMarketWidgetStyle(output);
   if (relativePath === 'assets/theme.css') {
     output = optimizeSharedSpaceStyle(output);
     output += '\n.market-edition-terminal-mobile{display:none}@media(max-width:960px){.market-edition-terminal-mobile{display:block}}\nbody.has-scene:has(nav.tools-map){overflow-x:clip}\n@media(max-width:1440px){.wrap>.tools-map.is-live{margin-inline:calc(-1 * var(--gutter))}}\n';

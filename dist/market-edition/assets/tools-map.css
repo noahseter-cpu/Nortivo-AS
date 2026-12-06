@@ -1,0 +1,23 @@
+/* The interactive stage and accessible list occupy the same space. */
+.tools-map[data-map-stage] {
+  position: relative;
+  height: 940px;
+  margin: 0 calc(50% - 50vw);
+  overflow: hidden;
+}
+.tools-map[data-map-stage]:not(.is-live) > ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  align-content: start;
+  column-gap: 18px;
+  height: 100%;
+  overflow: auto;
+  padding-inline: var(--gutter);
+}
+@media (max-width: 1440px) {
+  .wrap > .tools-map[data-map-stage] { margin-inline: calc(-1 * var(--gutter)); }
+}
+@media (max-width: 899px) {
+  .tools-map[data-map-stage] { height: auto; aspect-ratio: 1040 / 1100; }
+  .tools-map[data-map-stage]:not(.is-live) > ol { position: absolute; inset: 0; }
+}

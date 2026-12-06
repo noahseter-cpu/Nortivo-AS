@@ -107,6 +107,7 @@ export function importMarketHtml(text, relativePath, files, inlineScripts) {
     if (!element) return token.startsWith('<!--') ? token : rewriteTag(token, documentUrl, files);
     if (element.toLowerCase() === 'style') return `<style${attributes}>${rewriteStyle(content, documentUrl, files)}</style>`;
     const opening = rewriteTag(`<script${attributes}>`, documentUrl, files);
+    if (relativePath === 'index.html' && /\bsrc\s*=\s*["']https:\/\/static\.cloudflareinsights\.com\//i.test(attributes)) return '';
     if (/\bsrc\s*=/i.test(attributes)) return `${opening}${content}</script>`;
     const type = /\btype\s*=\s*["']([^"']+)["']/i.exec(attributes)?.[1]?.toLowerCase();
     if (type === 'speculationrules') return '';
@@ -120,7 +121,7 @@ export function importMarketHtml(text, relativePath, files, inlineScripts) {
   });
 }
 
-function importAsset(text, relativePath) {
+export function importMarketAsset(text, relativePath) {
   if (relativePath.includes('/vendor/')) return text;
   const branded = brandMarketAsset(text, relativePath).replaceAll(archiveApi, nortivoApi);
   if (relativePath.endsWith('.js')) {
@@ -129,7 +130,9 @@ function importAsset(text, relativePath) {
   }
   // Stylesheets resolve relative paths inside their new namespace already.
   return relativePath.endsWith('.css') ? branded.replace(/url\(\s*(["']?)\/assets\//gi,
-    (_match, quote) => `url(${quote}${MARKET_EDITION_PREFIX}/assets/`) : branded;
+    (prefix, quote, offset) => relativePath === 'assets/home.css' &&
+      branded.startsWith('brand/nortivo-approved.png', offset + prefix.length)
+      ? prefix : `url(${quote}${MARKET_EDITION_PREFIX}/assets/`) : branded;
 }
 
 export async function importAndraEdition(sourceDir, targetDir) {
@@ -181,7 +184,7 @@ export async function importAndraEdition(sourceDir, targetDir) {
       }
       content = importMarketHtml(content, relative, files, inlineScripts).replace(/^[\t ]+(?=\r?$)/gm, '');
     } else {
-      content = importAsset(content, relative);
+      content = importMarketAsset(content, relative);
     }
     ensurePublic(content, relative);
     await writeFile(destination, content);
@@ -194,6 +197,10 @@ export async function importAndraEdition(sourceDir, targetDir) {
 
   const inlinePath = path.join(target, 'assets', 'inline');
   await mkdir(inlinePath, { recursive: true });
+  if (files.has('assets/tools-map.js')) {
+    const mapStyle = await readFile(new URL('../dist/market-edition/assets/tools-map.css', import.meta.url));
+    await writeFile(path.join(target, 'assets', 'tools-map.css'), mapStyle);
+  }
   for (const [hash, script] of inlineScripts) {
     ensurePublic(script, `assets/inline/${hash}.js`);
     await writeFile(path.join(inlinePath, hash + '.js'), script);
