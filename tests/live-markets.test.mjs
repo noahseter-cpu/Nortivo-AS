@@ -170,16 +170,21 @@ test('archive widgets load one intersecting frame at a time and park only untouc
   assert.equal(timers.size, 0);
 });
 
-test('market maps ship their final stage geometry in the first document', async () => {
-  const css = await readFile(new URL('../dist/market-edition/assets/tools-map.css', import.meta.url), 'utf8');
-  assert.match(css, /height: 940px/);
-  assert.match(css, /aspect-ratio: 1040 \/ 1100/);
-  for (const route of ['markets', 'research-map', 'careers']) {
+test('planet hubs ship accessible links and stable stage styles in the first document', async () => {
+  const assets = new URL('../dist/market-edition/assets/', import.meta.url);
+  const theme = await readFile(new URL('andra-refresh-theme.css', assets), 'utf8');
+  assert.match(theme, /\.front-planet\{position:absolute;top:0;left:0;width:100%/);
+  for (const [route, texture] of [
+    ['markets', 'jupiter'], ['research-map', 'moon'], ['tools-map', 'mars'], ['careers', 'neptune'],
+  ]) {
     const page = await readFile(new URL('../dist/market-edition/' + route + '/index.html', import.meta.url), 'utf8');
     const head = page.split('</head>')[0];
-    assert.match(head, /tools-map\.js\?v=nortivo-map-1" defer blocking="render"/);
-    assert.match(head, /tools-map\.css\?v=nortivo-map-1"/);
-    assert.match(page, /<nav class="tools-map[^"]*" data-map-stage/);
+    assert.match(head, /andra-refresh-theme\.css/);
+    assert.match(page, /class="front-planet" data-planet=/);
+    assert.ok(page.includes('/market-edition/assets/' + texture + '.jpg'));
+    assert.ok((await readFile(new URL(texture + '.jpg', assets))).length > 10_000);
+    assert.match(page, /<main[^>]+id="main"/);
+    assert.match(page, /<a[^>]+href="\/forum\//);
   }
 });
 

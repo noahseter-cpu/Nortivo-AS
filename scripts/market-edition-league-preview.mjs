@@ -10,7 +10,7 @@ export function previewLeagueRepository(authStore) {
     const db = new PGlite();
     try {
       await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;');
-      for (const filename of ['terminal.sql', 'market-edition-leagues.sql']) {
+      for (const filename of ['terminal.sql', 'market-edition-leagues.sql', 'community-forum.sql']) {
         await db.exec(await readFile(new URL('../supabase/' + filename, import.meta.url), 'utf8'));
       }
       return db;
@@ -34,6 +34,7 @@ export function previewLeagueRepository(authStore) {
   }
 
   return {
+    forumRpc: (actor, action, input) => run('SELECT public.nortivo_forum_rpc($1, $2, $3) AS payload', actor, action, input),
     leagueRpc: (actor, action, input) => run('SELECT public.nortivo_league_rpc($1, $2, $3) AS payload', actor, action, input),
     leagueGame: (actor, action, input) => run('SELECT public.nortivo_league_game($1, $2, $3) AS payload', actor, action, input),
     async close() {

@@ -23,15 +23,22 @@ function exportTrades(state) {
   }).join('\r\n') + '\r\n';
 }
 
-export function createTerminalHandler({ store: providedStore, env = process.env, now = () => Date.now(), fetcher = fetch, testEmail, stripe, auditSink, leagueRepository } = {}) {
+export function createTerminalHandler({ store: providedStore, env = process.env, now = () => Date.now(), fetcher = fetch, testEmail, stripe, auditSink, leagueRepository, forumRepository } = {}) {
   env = loadOwnerMarketEnvironment(env);
   let store = providedStore;
   const adapters = createProviderAdapters(env,fetcher);
   const productHandler=env.PRODUCT_ENABLED==='true'?createProductHandler({store:providedStore,env,now,fetcher,testEmail,stripe,legacyHandler:createTerminalHandler({store:providedStore,env:{...env,PRODUCT_ENABLED:'false'},now,fetcher,auditSink})}):null;
-  let workflowHandler, leagueHandler;
+  let workflowHandler, leagueHandler, forumHandler;
   async function runTerminal(event = {}) {
     try {
       const action = event.queryStringParameters?.action || new URL(event.rawUrl).searchParams.get('action') || 'session';
+      if (action === 'community-forum') {
+        if (!forumHandler) {
+          const { createCommunityForum } = await import('../community-forum.mjs');
+          forumHandler = createCommunityForum({ store: providedStore, repository: forumRepository, env, now, fetcher });
+        }
+        return await forumHandler(event);
+      }
       if (action === 'market-league') {
         if (!leagueHandler) {
           const { createMarketEditionLeague } = await import('../market-edition-league.mjs');

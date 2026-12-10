@@ -25,7 +25,7 @@
 <meta property="og:image:alt" content="Nortivo market research">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/market-edition/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/market-edition/assets/site.css?v=74fabda68b"><link rel="stylesheet" href="/market-edition/assets/theme.css?v=f449eae6d3">
+<link rel="stylesheet" href="/market-edition/assets/andra-refresh-site.css?v=77e45b06f2"><link rel="stylesheet" href="/market-edition/assets/andra-refresh-theme.css?v=7aacf6e510">
 <link rel="alternate" type="application/rss+xml" title="Nortivo" href="https://nortivo.no/feed.xml">
 
 </head>
@@ -46,6 +46,7 @@
       <div class="nav__group"><a class="nav__btn" href="/tools-map/">Tools</a></div>
       <div class="nav__group"><a class="nav__btn" href="/crypto/">Crypto</a></div>
       <div class="nav__group"><a class="nav__btn" href="/careers/">Careers</a></div>
+      <div class="nav__group"><a class="nav__btn" href="/forum/">Forum</a></div>
     <div class="nav__group market-edition-terminal-mobile"><a class="nav__btn" href="https://invest.nortivo.no/en/terminal/" data-market-terminal>Trading Terminal</a></div></nav>
     <button class="search-btn" type="button" aria-haspopup="dialog" aria-label="Search Nortivo" hidden>
       <svg class="icon" aria-hidden="true"><use href="#i-magnifying-glass"/></svg><span>Search</span>
@@ -59,14 +60,13 @@
   </div>
 </header>
 
-<main id="main" class="page">
-  <div class="wrap">
-    <header class="page__head">
-      <h1 class="page__title">Tools</h1>
-      <p class="lede">21 tools and simulators that run in your browser, and the leagues.</p>
-    </header>
-    <nav class="atoms" aria-label="Tools"><ol><li><a class="atoms__name" href="/lab/">Lab</a><p class="atoms__sub">11 tools: options, bonds, risk &amp; portfolio, valuation &amp; growth</p><ol><li data-key="options"><span class="atoms__theme">Options</span><ol><li><a href="/lab/options-payoff/">Options payoff diagram</a></li><li><a href="/lab/black-scholes/">Black-Scholes pricer</a></li></ol></li><li data-key="bonds"><span class="atoms__theme">Bonds</span><ol><li><a href="/lab/bond-calculator/">Bond price and duration</a></li><li><a href="/lab/yield-to-maturity/">Yield to maturity</a></li></ol></li><li data-key="risk"><span class="atoms__theme">Risk &amp; portfolio</span><ol><li><a href="/lab/portfolio-analyser/">Portfolio analyser</a></li><li><a href="/lab/risk-correlation/">Risk and correlation</a></li><li><a href="/lab/efficient-frontier/">Two-asset efficient frontier</a></li><li><a href="/lab/position-sizing/">Position size and value at risk</a></li></ol></li><li data-key="valuation"><span class="atoms__theme">Valuation &amp; growth</span><ol><li><a href="/lab/dcf/">Discounted cash flow</a></li><li><a href="/lab/compound-growth/">Compound growth</a></li><li><a href="/lab/real-return/">Real return after inflation</a></li></ol></li></ol></li><li><a class="atoms__name" href="/simulators/">Simulators</a><p class="atoms__sub">10 simulators: market replays, strategy games, leagues</p><ol><li data-key="replays"><span class="atoms__theme">Market replays</span><ol><li><a href="/simulators/trading-simulator/">Trading Simulator</a></li><li><a href="/simulators/trade-the-history/">Trade the History</a></li><li><a href="/simulators/panic-test/">Panic Test</a></li><li><a href="/simulators/name-the-crash/">Name the crash</a></li></ol></li><li data-key="games"><span class="atoms__theme">Strategy games</span><ol><li><a href="/simulators/your-fund/">Your fund</a></li><li><a href="/simulators/guess-the-fed/">Guess the Fed</a></li><li><a href="/simulators/portfolio-builder/">Portfolio Builder</a></li><li><a href="/simulators/recession-call/">Recession call</a></li><li><a href="/simulators/higher-or-lower/">Higher or lower</a></li><li><a href="/simulators/lump-sum-or-drip/">Lump sum or drip</a></li></ol></li><li data-key="leagues"><span class="atoms__theme">Leagues</span><ol><li><a href="/simulators/trading-simulator/?league=1">Today's session</a></li><li><a href="/leagues/">Divisions</a></li><li><a href="/leagues/?tab=all">Everyone</a></li><li><a href="/leagues/?tab=priv">Private leagues</a></li><li><a href="/leagues/?tab=hon">Honours</a></li></ol></li></ol></li></ol></nav>
-  </div>
+<main id="main" class="page chp">
+  <canvas class="front-planet" data-planet='{"light": [0.8, -0.1, -0.52], "tilt": 0.3, "rim": [0.95, 0.62, 0.42, 0.35], "air": [0.9, 0.6, 0.45], "wide": [0.06, -0.2, 0.74], "tall": [0.02, -0.3, 0.88], "turn": 1.2, "spin": 0.004, "tex": "/market-edition/assets/mars.jpg?v=a7213d780f"}' aria-hidden="true"></canvas>
+  <div class="wrap"><section class="ts">
+    <h1 class="page__title">Tools</h1>
+    <div class="ts__stage"><canvas class="ts__fr" aria-hidden="true"></canvas></div>
+    <nav class="ts__nav" aria-label="Tools"><div class="ts__col ts__col--l"><a class="ts__name" href="/lab/">Lab</a><p class="ts__sub">11 tools</p><ul id="options" aria-label="Options"><li><a href="/lab/options-payoff/">Options payoff diagram</a></li><li><a href="/lab/black-scholes/">Black-Scholes pricer</a></li></ul><ul id="bonds" aria-label="Bonds"><li><a href="/lab/bond-calculator/">Bond price and duration</a></li><li><a href="/lab/yield-to-maturity/">Yield to maturity</a></li></ul><ul id="risk-and-portfolio" aria-label="Risk &amp; portfolio"><li><a href="/lab/portfolio-analyser/">Portfolio analyser</a></li><li><a href="/lab/risk-correlation/">Risk and correlation</a></li><li><a href="/lab/efficient-frontier/">Two-asset efficient frontier</a></li><li><a href="/lab/position-sizing/">Position size and value at risk</a></li></ul><ul id="valuation-and-growth" aria-label="Valuation &amp; growth"><li><a href="/lab/dcf/">Discounted cash flow</a></li><li><a href="/lab/compound-growth/">Compound growth</a></li><li><a href="/lab/real-return/">Real return after inflation</a></li></ul></div><div class="ts__col ts__col--r"><a class="ts__name" href="/simulators/">Simulators</a><p class="ts__sub">10 simulators and the leagues</p><ul id="market-replays" aria-label="Market replays"><li><a href="/simulators/trading-simulator/">Trading Simulator</a></li><li><a href="/simulators/trade-the-history/">Trade the History</a></li><li><a href="/simulators/panic-test/">Panic Test</a></li><li><a href="/simulators/name-the-crash/">Name the crash</a></li></ul><ul id="strategy-games" aria-label="Strategy games"><li><a href="/simulators/your-fund/">Your fund</a></li><li><a href="/simulators/guess-the-fed/">Guess the Fed</a></li><li><a href="/simulators/portfolio-builder/">Portfolio Builder</a></li><li><a href="/simulators/recession-call/">Recession call</a></li><li><a href="/simulators/higher-or-lower/">Higher or lower</a></li><li><a href="/simulators/lump-sum-or-drip/">Lump sum or drip</a></li></ul><ul id="leagues" aria-label="Leagues"><li><a href="/simulators/trading-simulator/?league=1">Today's session</a></li><li><a href="/leagues/">Divisions</a></li><li><a href="/leagues/?tab=priv">Private leagues</a></li></ul></div></nav>
+  </section></div>
 </main>
 
 <footer class="site-footer">
@@ -77,6 +77,7 @@
         <span class="brand__name">Nortivo</span>
       </a>
       <p>Research on US and global markets.</p>
+      <a class="btn btn--sm btn--ghost foot__contact" href="/forum/">Forum</a>
       <a class="btn btn--sm btn--ghost foot__contact" href="/contact/">Contact us</a>
       <a class="btn btn--sm btn--ghost foot__contact" href="/account/"><span class="acct-out">Sign in</span><span class="acct-in">Account</span></a>
     </div>
@@ -85,7 +86,7 @@
       <div class="foot__group"><p class="foot__gt">Research</p><a href="/research-map/">All research</a></div>
       <div class="foot__group"><p class="foot__gt">Hedge Fund Data</p><a href="/hedge-fund-data/">All eight screens</a></div>
       <div class="foot__group"><p class="foot__gt">Tools</p><a href="/tools-map/">All tools</a></div>
-      <div class="foot__group"><p class="foot__gt">Crypto</p><a href="/crypto/exchanges/">Where it trades</a><a href="/crypto/prices/">Prices</a><a href="/crypto/bitcoin/">Bitcoin</a><a href="/crypto/derivatives/">Derivatives</a><a href="/crypto/network/">Network</a><a href="/crypto/stablecoins/">Stablecoins &amp; DeFi</a></div>
+      <div class="foot__group"><p class="foot__gt">Crypto</p><a href="/crypto/">All crypto</a></div>
       <div class="foot__group"><p class="foot__gt">Careers</p><a href="/careers/">All of Careers</a></div>
       <div class="foot__group"><p class="foot__gt">Nortivo</p><a href="/methodology/">Methodology</a><a href="/sources/">Data sources</a><a href="/legal/">Legal notice</a><a href="/privacy/">Privacy and cookies</a><a href="/privacy/#storage" data-ck-open>Cookie settings</a></div>
     </nav>
@@ -97,6 +98,6 @@
   </div>
 </footer>
 
-<script src="/market-edition/assets/consent.js?v=38091ecb02" defer></script><script src="/market-edition/assets/site.js?v=b0e5e33310" defer></script><script src="/market-edition/assets/space.js?v=955bf487d0" defer></script><script src="/market-edition/assets/tools-atoms.js?v=nortivo-map-motion-4" defer></script>
+<script src="/market-edition/assets/consent.js?v=1defc60980" defer></script><script src="/market-edition/assets/site.js?v=91fcfe908e" defer></script><script src="/market-edition/assets/space.js?v=955bf487d0" defer></script><script src="/market-edition/assets/front-planet.js?v=105880f0ed" defer></script><script src="/market-edition/assets/front-point.js?v=1bea1ac45b" defer></script><script src="/market-edition/assets/tools-front.js?v=2ff9d08411" defer></script>
 </body>
 </html>

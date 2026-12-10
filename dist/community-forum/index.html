@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080910">
+  <meta name="description" content="Discuss market moves, Nortivo research and trading ideas in the Nortivo community.">
+  <meta name="nortivo-company-origin" content="https://nortivo.no">
+  <meta name="nortivo-invest-origin" content="https://invest.nortivo.no">
+  <link rel="canonical" href="https://nortivo.no/forum/">
+  <title>Forum | Nortivo</title>
+  <link rel="stylesheet" href="/community-forum/assets/forum.css">
+  <script src="/community-forum/assets/forum.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to discussions</a>
+  <header class="bar">
+    <div class="wrap bar-content">
+      <a class="brand" href="https://nortivo.no/" aria-label="Nortivo home"><img src="/assets/brand/nortivo-approved.png" alt="" width="30" height="30"><span>Nortivo</span></a>
+      <nav aria-label="Main navigation">
+        <a href="https://nortivo.no/markets/">Markets</a>
+        <a href="https://nortivo.no/research/">Research</a>
+        <a href="https://nortivo.no/tools-map/">Tools</a>
+        <a class="active" href="https://nortivo.no/forum/" aria-current="page">Forum</a>
+      </nav>
+      <a class="workspace" href="https://invest.nortivo.no/en/terminal/">Terminal <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <div class="intro">
+      <h1>Forum</h1>
+      <p>Discuss markets, compare research and share what you’re watching.</p>
+    </div>
+    <div class="layout">
+      <section class="discussions" aria-labelledby="feed-title">
+        <div class="pane-heading">
+          <a class="back" href="/forum/" hidden>← All discussions</a>
+          <h2 id="feed-title">Discussions</h2>
+          <a class="primary" id="compose-link" href="https://invest.nortivo.no/forum/?compose=1">New discussion</a>
+        </div>
+        <p id="report-source" class="report-source" hidden></p>
+        <p id="account-status" hidden></p>
+        <section class="composer" id="composer" aria-labelledby="compose-title" hidden>
+          <h3 id="compose-title">New discussion</h3>
+          <form id="compose-form">
+            <label id="title-field" for="post-title">Title
+              <input id="post-title" name="title" minlength="3" maxlength="120" required>
+            </label>
+            <label for="post-body">Message
+              <textarea id="post-body" name="body" required maxlength="3000" rows="5"></textarea>
+            </label>
+            <label id="source-field" class="checkbox" hidden><input type="checkbox" id="add-source" checked> Attach the report reference</label>
+            <div class="composer-controls">
+              <button class="primary" type="submit">Post</button>
+              <button class="secondary" type="button" id="cancel-compose">Cancel</button>
+            </div>
+          </form>
+        </section>
+        <div class="feed-status" id="status" role="status" aria-live="polite">Loading discussions…</div>
+        <div id="thread"></div>
+        <ol id="entries" class="entries" aria-label="Discussions"></ol>
+        <button class="secondary more" type="button" id="more" hidden>Load older discussions</button>
+        <button class="secondary more" type="button" id="retry" hidden>Try again</button>
+        <noscript><p>The forum requires JavaScript to load discussions.</p></noscript>
+      </section>
+
+      <aside class="sidebar" aria-label="Forum information">
+        <section>
+          <h2>Community guidelines</h2>
+          <ol>
+            <li>Keep it about markets and research.</li>
+            <li>Give sources when you can.</li>
+            <li>Respect others and keep personal details private.</li>
+          </ol>
+        </section>
+        <section>
+          <h2>Join the discussion</h2>
+          <p>Use your Nortivo account to post. Your email is private and your posts display a public member name.</p>
+          <a class="side-link" id="account-link" href="https://invest.nortivo.no/forum/">Open the Invest forum <span aria-hidden="true">↗</span></a>
+          <button type="button" class="secondary" id="moderate" hidden>Review reported posts</button>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <footer class="wrap footer"><a href="https://nortivo.no/en/privacy/">Privacy</a><a href="https://nortivo.no/en/support/">Support</a></footer>
+</body>
+</html>

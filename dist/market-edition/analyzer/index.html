@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#101310">
+  <meta name="description" content="Find a public SEC filing, scan its text and read source-linked excerpts on Nortivo.">
+  <title>Filing Analyzer · Nortivo</title>
+  <link rel="canonical" href="https://nortivo.no/analyzer/">
+  <link rel="icon" href="/assets/brand/nortivo-approved.png" type="image/png">
+  <link rel="stylesheet" href="/market-edition/assets/filing-analyzer.css">
+  <script defer src="/market-edition/assets/analyzer-drone.js"></script>
+  <script defer src="/market-edition/assets/analyzer-saucer.js"></script>
+  <script defer src="/market-edition/assets/filing-analyzer.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to analyzer</a>
+  <header class="site-head">
+    <a class="site-mark" href="/" aria-label="Nortivo home"><img src="/assets/brand/nortivo-approved.png" alt="" width="30" height="30">Nortivo</a>
+    <nav aria-label="Nortivo">
+      <a href="/markets/">Markets</a>
+      <a href="/research/">Research</a>
+      <a href="/tools-map/">Tools</a>
+      <a href="https://invest.nortivo.no/en/terminal/">Terminal ↗</a>
+    </nav>
+  </header>
+  <main id="main">
+    <header class="intro">
+      <p class="eyebrow">Nortivo Research</p>
+      <h1>Filing Analyzer</h1>
+      <p>Choose a company and scan an SEC filing. Read the relevant excerpts alongside the original document.</p>
+    </header>
+    <section class="workspace" aria-label="Filing workspace">
+      <div class="controls">
+        <form id="issuer-search">
+          <label for="issuer-query">Find a company</label>
+          <div class="search-row">
+            <input id="issuer-query" type="search" name="q" placeholder="Company, ticker or CIK" maxlength="60" autocomplete="off" spellcheck="false" required>
+            <button type="submit">Search</button>
+          </div>
+        </form>
+        <div class="examples" aria-label="Suggested companies">
+          <button type="button" data-company="AAPL">Apple</button>
+          <button type="button" data-company="NVDA">NVIDIA</button>
+          <button type="button" data-company="MSFT">Microsoft</button>
+        </div>
+        <ul id="issuer-results" aria-label="Matching companies" hidden></ul>
+        <div class="filing-control" id="filing-control" hidden>
+          <p class="issuer-name" id="issuer-name"></p>
+          <label for="filing-form">Form</label>
+          <select id="filing-form">
+            <option value="">All supported forms</option>
+            <option value="10-K">10-K · Annual report</option>
+            <option value="10-Q">10-Q · Quarterly report</option>
+            <option value="8-K">8-K · Current report</option>
+            <option value="20-F">20-F · Foreign issuer annual report</option>
+            <option value="6-K">6-K · Foreign issuer report</option>
+          </select>
+          <label for="filing-choice">Filing</label>
+          <select id="filing-choice" disabled></select>
+        </div>
+        <fieldset>
+          <legend>Scanner</legend>
+          <div class="scanner-choices">
+            <label><input name="scanner" type="radio" value="drone" checked> Drone</label>
+            <label><input name="scanner" type="radio" value="saucer"> Saucer</label>
+          </div>
+        </fieldset>
+        <button id="scan-filing" class="primary" type="button" disabled>Scan filing <span aria-hidden="true">↗</span></button>
+        <p class="status" id="scan-status" role="status">Choose a company to view its filings.</p>
+      </div>
+      <div class="scene" id="scan-scene" aria-label="Filing scanner visual">
+        <canvas id="scan-canvas" aria-hidden="true"></canvas>
+        <div class="scan-top" aria-hidden="true"><span id="scan-mark">Standby</span><span>SEC EDGAR</span></div>
+        <div class="scan-bottom">
+          <span id="scan-reader" aria-hidden="true">Drone scanner</span>
+          <div class="scan-actions">
+            <button class="scene-button" id="scan-motion" type="button" aria-pressed="true">Motion</button>
+            <button class="scene-button" id="scan-replay" type="button" disabled>Replay</button>
+            <button class="scene-button scene-button--brief" id="read-brief" type="button" hidden>Read brief ↓</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="brief" id="filing-brief" aria-labelledby="brief-title" hidden>
+      <header class="brief-head">
+        <div>
+          <p class="eyebrow" id="brief-kind"></p>
+          <h2 id="brief-title" tabindex="-1">Filing brief</h2>
+          <p id="brief-meta"></p>
+        </div>
+        <div class="brief-actions">
+          <a id="brief-source" target="_blank" rel="noopener noreferrer">Open filing ↗</a>
+          <button id="print-brief" type="button">Print brief</button>
+        </div>
+      </header>
+      <div id="brief-output" class="brief-output"></div>
+    </section>
+    <footer class="source-note">
+      <p>Source <a href="https://www.sec.gov/edgar/search/" target="_blank" rel="noopener noreferrer">SEC EDGAR</a>. Coverage depends on the issuer and filing. This tool selects source text for research.</p>
+    </footer>
+  </main>
+</body>
+</html>

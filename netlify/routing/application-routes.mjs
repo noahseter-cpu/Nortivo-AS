@@ -98,6 +98,9 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
    else if(fromLeague)target.searchParams.set('auth','login');
    return {kind:'redirect',status:307,location:target.href,surface,marketProduct:true};
   }
+  if(/^\/(?:en\/|nb\/)?forum(?:\/index\.html|\/)?$/.test(decoded)){
+   return {kind:'rewrite',path:'/community-forum/index.html',surface,locale:'en',page:'market-edition',html:true};
+  }
   const ranked=leaguePage.exec(decoded)?.[1];
   if(ranked){
    if(surface==='company'){

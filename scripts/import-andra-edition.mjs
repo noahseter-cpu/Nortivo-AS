@@ -18,7 +18,7 @@ const htmlAttributes = /(\s)([\w:-]+)(\s*=\s*)(["'])([\s\S]*?)\4/g;
 const credentialQuery = /(?:\?|&|&amp;)(?:token|api[_-]?key|access[_-]?token|secret|password|signature|client_secret|authorization)=[\w.%:-]{8,}/i;
 const credentialLiteral = /\b(?:sk-(?:proj-|svcacct-)?[a-z0-9_-]{30,}|AKIA[A-Z0-9]{16}|pk\.[A-Za-z0-9_-]{28,}|gh[pousr]_[A-Za-z0-9]{24,}|sb_(?:secret|publishable)_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})\b/;
 
-function ensurePublic(text, relativePath) {
+export function ensurePublic(text, relativePath) {
   if (credentialQuery.test(text) || credentialLiteral.test(text)) {
     throw new Error(`A credential-shaped value remains in ${relativePath}. Remove it before importing this file.`);
   }
@@ -29,7 +29,7 @@ function isWithin(parent, possibleChild) {
   return relative === '' || !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
 }
 
-async function* publicFiles(root, current = root) {
+export async function* publicFiles(root, current = root) {
   const entries = await readdir(current, { withFileTypes: true });
   for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name, 'en'))) {
     if (entry.name.startsWith('.')) continue;
@@ -92,6 +92,8 @@ function rewriteTag(tag, documentUrl, files) {
         (candidate, delimiter, spacing, url) => delimiter + spacing + rewriteLocal(url, documentUrl, files));
     } else if (key === 'style') {
       updated = rewriteStyle(value, documentUrl, files);
+    } else if (key === 'data-planet') {
+      updated = rewriteJsonAssets(value, documentUrl, files);
     } else if (['src', 'href', 'xlink:href', 'poster', 'action'].includes(key)
       || (key === 'content' || key.startsWith('data-')) && /(?:^|\/)assets\//i.test(value)) {
       updated = rewriteLocal(value, documentUrl, files);

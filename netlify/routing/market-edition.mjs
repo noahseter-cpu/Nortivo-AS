@@ -1,5 +1,5 @@
 const collectionPaths = new Set([
-  'application-tracker', 'break-into-wall-street', 'calendar', 'careers',
+  'analyzer', 'application-tracker', 'break-into-wall-street', 'calendar', 'careers',
   'central-banks', 'chart-of-the-day', 'companies', 'contact', 'crypto', 'cv-builder',
   'dashboards', 'division-test', 'fed-rates', 'firms', 'fx', 'hedge-fund-data', 'interview-prep',
   'interview-simulator', 'lab', 'leagues', 'legal', 'live-markets', 'market-history',
@@ -35,9 +35,18 @@ export const MARKET_EDITION_CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+export function marketEditionPolicy(pathname) {
+  if (pathname === '/market-edition/crypto/liquidations/') {
+    return MARKET_EDITION_CSP.replace(`connect-src 'self' ${tileSources}`,
+      `connect-src 'self' ${tileSources} wss://fstream.binance.com/market/stream`);
+  }
+  return MARKET_EDITION_CSP;
+}
+
 export function marketEditionPath(pathname) {
   if (editionHomes.has(pathname)) return '/market-edition/';
   if (publicFiles.has(pathname)) return `/market-edition${pathname}`;
+  if (/^\/account\/interviews(?:\/index\.html|\/)?$/.test(pathname)) return '/market-edition/account/interviews/';
   if (!/^\/(?:[a-z0-9_.-]+\/)*[a-z0-9_.-]*$/i.test(pathname)) return null;
   const segments = pathname.split('/');
   if (!collectionPaths.has(segments[1]) || segments.some(segment => segment.startsWith('.'))) return null;
@@ -60,7 +69,7 @@ export async function marketEditionResponse(request, pathname, fetcher = fetch) 
   const headers = new Headers(archive.headers);
   // Let the edge runtime frame and encode the returned stream.
   for (const name of ['content-encoding', 'content-length', 'transfer-encoding']) headers.delete(name);
-  headers.set('Content-Security-Policy', MARKET_EDITION_CSP);
+  headers.set('Content-Security-Policy', marketEditionPolicy(pathname));
   headers.set('Content-Language', 'en');
   headers.set('X-Frame-Options', 'DENY');
   headers.set('X-Content-Type-Options', 'nosniff');

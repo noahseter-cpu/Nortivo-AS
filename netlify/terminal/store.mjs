@@ -63,6 +63,9 @@ export function createSupabaseStore(env = process.env, fetcher = fetch) {
     async reserveMarketEditionBudget(route, caller) {
       return request('rpc/market_edition_reserve_budget', { method: 'POST', body: { p_route: route, p_caller: caller } });
     },
+    async forumRpc(actor, action, input) {
+      return request('rpc/nortivo_forum_rpc', { method: 'POST', body: { p_actor: actor, p_action: action, p_input: input } });
+    },
     async leagueRpc(actor, action, input) {
       return request('rpc/nortivo_league_rpc', { method: 'POST', body: { p_actor: actor, p_action: action, p_input: input } });
     },

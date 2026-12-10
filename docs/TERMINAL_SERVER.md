@@ -35,6 +35,12 @@ The additive migration was applied to the existing project during the authorized
 
 The function fails with `STORAGE_NOT_CONFIGURED` or `STORAGE_UNAVAILABLE` if hosted storage is missing; it never initializes a temporary filesystem account or invents saved success.
 
+## Community forum
+
+Apply [the community forum migration](../supabase/community-forum.sql) after the terminal schema and before publishing the matching site changes. It adds separate post and report tables with forced row-level security and grants access only to the existing service role. The release starts with an empty forum. The local combined preview uses its isolated PostgreSQL fixture.
+
+Both Nortivo hosts show the public feed at `/forum/`. Create posts and replies on the Invest host using the existing verified Nortivo identity. The forum API uses the terminal endpoint so the sign-in cookie can remain scoped to that host and path. Reports are private to operators and moderation requires a fresh MFA confirmation. The public view contains the member pseudonym, post text and optional Nortivo report reference. The pseudonym is derived using the existing terminal secret.
+
 ## Investment hostname migration
 
 The application host is `https://invest.nortivo.no`; the company website stays on `https://nortivo.no`. Reuse the existing Netlify project, Functions and Supabase project. Add the investment hostname as a domain alias without changing the primary company domain, then add the DNS record shown by Netlify and verify its HTTPS certificate. Adding a hostname alone does not prove that DNS, TLS or provider callbacks are ready.

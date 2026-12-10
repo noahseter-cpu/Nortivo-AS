@@ -5,7 +5,7 @@ export const PROVIDER_HOSTS = Object.freeze({
   kraken: ['api.kraken.com'], ecb: ['data-api.ecb.europa.eu'],
   sec: ['www.sec.gov', 'data.sec.gov'], fred: ['api.stlouisfed.org'],
   alpaca: ['data.alpaca.markets'],
-  fed: ['www.federalreserve.gov'], bls: ['www.bls.gov'],
+  fed: ['www.federalreserve.gov'], bls: ['www.bls.gov'], mempool: ['mempool.space'],
 });
 export const DEFAULT_LIMITS = Object.freeze({
   kraken: { second: 1, minute: 50, day: 10000 },
@@ -15,6 +15,7 @@ export const DEFAULT_LIMITS = Object.freeze({
   alpaca: { second: 3, minute: 180, day: 10000 },
   fed: { second: 1, minute: 5, day: 100 },
   bls: { second: 1, minute: 5, day: 100 },
+  mempool: { second: 3, minute: 30, day: 35000 },
 });
 const MAX_PENDING_PER_PROVIDER = 16;
 
