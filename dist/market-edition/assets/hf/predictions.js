@@ -24,7 +24,7 @@ document.getElementById("s-n").textContent = E.reduce((s, e) => s + e.o.length, 
 document.getElementById("s-vol").textContent = "$" + usd(E.reduce((s, e) => s + e.v24, 0));
 const adv = E.filter(e => (e.lead.d ?? 0) > .05).length, dec = E.filter(e => (e.lead.d ?? 0) < -.05).length;
 document.getElementById("s-ad").innerHTML = `<span class="up">${adv}</span> / <span class="dn">${dec}</span>`;
-document.getElementById("status").innerHTML = `<span class="legal">Not investment advice &middot; <a href="../../legal/">Legal notice</a> &middot; <a href="../../privacy/">Privacy</a></span><span>Polymarket and Kalshi, public market data</span><span>Last: the price of a Yes share, read as a probability in percent</span><span>Day: points</span><span>Daily history since ${f0.toISOString().slice(0, 10)}</span><span>Not a forecast by Nortivo</span>`;
+document.getElementById("status").innerHTML = `<span class="legal">Not investment advice &middot; <a href="https://nortivo.no/legal/">Legal notice</a> &middot; <a href="https://nortivo.no/privacy/">Privacy</a></span><span>Polymarket and Kalshi, public market data</span><span>Last: the price of a Yes share, read as a probability in percent</span><span>Day: points</span><span>Daily history since ${f0.toISOString().slice(0, 10)}</span><span>Not a forecast by Nortivo</span>`;
 
 const movers = E.flatMap(e => e.o.filter(o => o.d != null && o.v24 >= 2000 && o.p > .02 && o.p < .98).map(o => ({e, o}))).sort((a, b) => Math.abs(b.o.d) - Math.abs(a.o.d)).slice(0, 40);
 const tape = [...E].sort((a, b) => b.v24 - a.v24).slice(0, 40).map(e => `<span>${esc(e.t.length > 34 ? e.t.slice(0, 33) + "\u2026" : e.t)} <b>${px(e.lead.p)}</b> ${chg(e.lead.d)}</span>`).join("");

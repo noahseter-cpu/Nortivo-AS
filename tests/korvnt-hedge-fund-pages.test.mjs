@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import vm from 'node:vm';
+import { buildKorvntHedgeFundData } from '../scripts/build-korvnt-hedge-fund-data.mjs';
+
+const dist = fileURLToPath(new URL('../dist', import.meta.url));
+const modules = ['attention', 'insiders', 'jets', 'orbit', 'positioning', 'power', 'predictions', 'ships'];
+const suite = 'hedge-fund-data';
+
+test('the local build produces the KORVNT suite with the current dataset bytes', async t => {
+  const work = await mkdtemp(path.join(os.tmpdir(), 'korvnt-data-build-'));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const source = path.join(dist, 'market-edition');
+  const fixture = path.join(work, 'market-edition');
+  await mkdir(path.join(fixture, 'assets'), { recursive: true });
+  await Promise.all([
+    cp(path.join(source, suite), path.join(fixture, suite), { recursive: true }),
+    cp(path.join(source, 'assets', 'connections.js'), path.join(fixture, 'assets', 'connections.js')),
+  ]);
+  await buildKorvntHedgeFundData(work);
+
+  const output = path.join(work, suite);
+  assert.deepEqual((await readdir(output)).sort(), ['connections.js', 'cx.js', 'index.html', 'shell.css', ...modules].sort());
+  assert.deepEqual(await readFile(path.join(output, 'shell.css')), await readFile(path.join(dist, suite, 'shell.css')));
+  for (const tool of ['', ...modules]) {
+    const page = await readFile(path.join(output, tool, 'index.html'), 'utf8');
+    const pathname = tool ? `/${suite}/${tool}/` : `/${suite}/`;
+    assert.equal(page, await readFile(path.join(dist, suite, tool, 'index.html'), 'utf8'));
+    assert.ok(page.includes(`rel="canonical" href="https://korvnt.no${pathname}"`));
+    assert.ok(page.includes(`property="og:url" content="https://korvnt.no${pathname}"`));
+    assert.match(page, /<title>[^<]+ · KORVNT<\/title>/);
+    assert.match(page, /href="\/en\/" aria-label="KORVNT home"/);
+    assert.match(page, /href="\/hedge-fund-data\/shell\.css\?v=[0-9a-f]{10}"/);
+    assert.doesNotMatch(page, /nortivo-approved|search-btn|assets\/consent\.js|data-market-terminal/);
+    if (tool) {
+      assert.ok(page.includes(`src="/${suite}/${tool}/data.js?`));
+      assert.match(page, /href="\/hedge-fund-data\/" aria-label="Back to Hedge Fund Data"/);
+      assert.match(page, /src="\/hedge-fund-data\/connections\.js/);
+      assert.deepEqual(await readFile(path.join(output, tool, 'data.js')), await readFile(path.join(source, suite, tool, 'data.js')));
+    } else {
+      assert.match(page, /class="go" href="#row">Browse datasets<svg class="arr" viewBox="0 0 64 10" aria-hidden="true"><path d="M0 5h62M57 1l5 4-5 4"/);
+      assert.match(page, /id="row" aria-label="Datasets" tabindex="-1"/);
+      assert.match(page, /class="nav__btn" href="\/en\/#services">Cybersecurity<\/a>/);
+      assert.match(page, /href="https:\/\/nortivo\.no\/live-markets\/">Nortivo Live Markets<\/a>/);
+      for (const tool of modules) assert.ok(page.includes(`class="ls__t" href="/${suite}/${tool}/"`));
+    }
+  }
+
+  const drawer = await readFile(path.join(output, 'connections.js'), 'utf8');
+  assert.equal(drawer, await readFile(path.join(dist, suite, 'connections.js'), 'utf8'));
+  assert.doesNotThrow(() => new vm.Script(drawer));
+  assert.match(drawer, /https:\/\/www\.tradingview\.com\/chart\/\?symbol=/);
+  assert.doesNotMatch(drawer, /createElement\("iframe"\)|widgetembed|AndraConsent/);
+  assert.match(drawer, /\$\{companyOrigin\}\/companies\/go\//);
+  assert.match(drawer, /\$\{companyOrigin\}\/research\//);
+  assert.match(drawer, /hedge-fund-data\/cx\.js/);
+  assert.deepEqual(await readFile(path.join(output, 'cx.js')), await readFile(path.join(source, suite, 'cx.js')));
+});
+
+test('tool footer links still reach the market-data legal and privacy notes', async () => {
+  for (const tool of modules) {
+    const controller = await readFile(path.join(dist, 'market-edition', 'assets', 'hf', tool + '.js'), 'utf8');
+    assert.match(controller, /href="https:\/\/nortivo\.no\/legal\//);
+    assert.match(controller, /href="https:\/\/nortivo\.no\/privacy\//);
+  }
+});

@@ -69,6 +69,85 @@ function tencentRecord(symbol, { time = '2026-12-01 16:00:01', price = '345.87',
   return 'v_us' + symbol + '="' + values.join('~') + '";';
 }
 
+test('shares one budgeted tape batch, preserving each provider timestamp and caching only the fresh result', async () => {
+  const symbols = ['SPY', 'QQQ', 'NVDA', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'META', 'TSLA'];
+  let now = time, available = true;
+  const calls = [];
+  const handle = createMarketEditionData({
+    env: { SECURITY_CORE_RATE_KEY: env.SECURITY_CORE_RATE_KEY }, clock: () => now,
+    budgetStore: { reserveMarketEditionBudget: async route => { calls.push(route); return allowed; } },
+    fetcher: async address => {
+      calls.push(address);
+      return available ? new Response(symbols.filter(symbol => symbol !== 'META').map(symbol => tencentRecord(symbol)).join(''))
+        : new Response(null, { status: 502 });
+    },
+  });
+  const tape = event('tape');
+  const [miss, concurrent] = await Promise.all([handle(tape), handle(tape)]);
+  assert.equal(miss.statusCode, 200);
+  assert.deepEqual(miss, concurrent);
+  assert.deepEqual(calls, ['quote', 'https://qt.gtimg.cn/q=' + symbols.map(symbol => 'us' + symbol).join(',')]);
+  assert.equal(miss.headers['Cache-Control'], 'public, max-age=120, s-maxage=120');
+  assert.equal(miss.headers['Netlify-CDN-Cache-Control'], 'public, durable, s-maxage=120');
+  const { quotes } = json(miss);
+  assert.deepEqual(quotes.map(quote => quote.t), symbols.filter(symbol => symbol !== 'META'));
+  assert.deepEqual(quotes[0], {
+    t: 'SPY', price: 345.87, changePct: -0.28, time: Date.parse('2026-12-01T21:00:01Z') / 1000,
+    asOf: new Date(time).toISOString(), source: 'Tencent', currency: 'USD',
+  });
+  now += 40_000;
+  const hit = await handle(tape);
+  assert.equal(hit.headers['X-Cache'], 'HIT');
+  assert.equal(hit.headers['Netlify-CDN-Cache-Control'], 'public, durable, s-maxage=80');
+  assert.equal(calls.length, 2);
+  available = false;
+  now += 80_000;
+  const stale = await handle(tape);
+  assert.deepEqual(json(stale), { quotes, stale: true });
+  assert.equal(stale.headers['Cache-Control'], 'private, no-store');
+  assert.equal(stale.headers['Netlify-CDN-Cache-Control'], undefined);
+  now += 120_000;
+  const expired = await handle(tape);
+  assert.equal(expired.statusCode, 502);
+  assert.equal(expired.headers['Cache-Control'], 'private, no-store');
+  assert.equal(expired.headers['Netlify-CDN-Cache-Control'], undefined);
+});
+
+test('limits the tape to same-origin company GETs without query parameters and labels local fixture responses', async () => {
+  const fetcher = () => assert.fail('unsupported tape requests must not call the providers');
+  const budgetStore = { reserveMarketEditionBudget: () => assert.fail('unsupported tape requests must not spend budget') };
+  const quotes = [{
+    t: 'SPY', price: 600, changePct: 0.4, time: time / 1000 - 60, asOf: new Date(time).toISOString(),
+    source: 'Local preview', currency: 'USD',
+  }];
+  const handle = createMarketEditionData({ env, fetcher, budgetStore, previewTape: quotes });
+  assert.equal((await handle(event('tape?t=SPY'))).statusCode, 400);
+  assert.equal((await handle(event('tape/'))).statusCode, 404);
+  for (const site of ['https://invest.nortivo.no', 'https://korvnt.no']) {
+    assert.equal((await handle(event('tape', { site }))).statusCode, 404);
+  }
+  assert.equal((await handle(event('tape', { headers: { origin: 'https://invest.nortivo.no' } }))).statusCode, 403);
+  assert.equal((await handle(event('tape', { headers: { 'sec-fetch-site': 'same-site' } }))).statusCode, 403);
+  for (const method of ['POST', 'OPTIONS']) {
+    const denied = await handle(event('tape', { method, headers: { origin } }));
+    assert.equal(denied.statusCode, 405);
+    assert.equal(denied.headers.Allow, 'GET');
+  }
+  const configured = await handle(event('tape'));
+  assert.equal(configured.statusCode, 503);
+  assert.equal(configured.headers['Cache-Control'], 'private, no-store');
+  assert.equal(configured.headers['Netlify-CDN-Cache-Control'], undefined);
+
+  const previewOrigin = 'http://nortivo.localhost:4786';
+  const preview = createMarketEditionData({ env, fetcher, budgetStore, previewOrigin, previewTape: quotes });
+  const response = await preview(event('tape', { site: previewOrigin }));
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(json(response), { quotes, fixture: true });
+  assert.equal(response.headers['Cache-Control'], 'private, no-store');
+  assert.equal(response.headers['Netlify-CDN-Cache-Control'], undefined);
+  assert.equal((await preview(event('tape'))).statusCode, 404);
+});
+
 test('public company quotes default to the handover Tencent feed without an API key', async () => {
   const calls = [];
   const handle = createMarketEditionData({

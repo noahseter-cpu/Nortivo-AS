@@ -30,7 +30,7 @@ document.getElementById("s-lr").textContent = NOW.filter(j => !j.ground && j.lr)
 document.getElementById("s-all").textContent = D.airborne.toLocaleString("en-US");
 const day = Object.keys(D.daily).sort().pop(), dd = D.daily[day];
 document.getElementById("foot").textContent = `The OpenSky Network, sampled ${when.toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"})} ${hhmm} UTC. Jets are told by their type, from OpenSky's aircraft database; the faint points are every other aircraft in the air. A jet not heard in the latest sample stays, fainter, where it was last heard, for six hours; the counts are of the latest sample. No owner, operator or person is recorded.`;
-document.getElementById("foot").insertAdjacentHTML("beforeend", ' <span class="legal">Not investment advice &middot; <a href="../../legal/">Legal notice</a> &middot; <a href="../../privacy/">Privacy</a></span>');
+document.getElementById("foot").insertAdjacentHTML("beforeend", ' <span class="legal">Not investment advice &middot; <a href="https://nortivo.no/legal/">Legal notice</a> &middot; <a href="https://nortivo.no/privacy/">Privacy</a></span>');
 
 function plane(size) { const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d"), s = size; g.fillStyle = "#fff"; g.beginPath();
   g.moveTo(s * .5, s * .04); g.lineTo(s * .57, s * .36); g.lineTo(s * .96, s * .58); g.lineTo(s * .96, s * .66); g.lineTo(s * .57, s * .58); g.lineTo(s * .55, s * .82); g.lineTo(s * .7, s * .92); g.lineTo(s * .7, s * .97); g.lineTo(s * .5, s * .92);

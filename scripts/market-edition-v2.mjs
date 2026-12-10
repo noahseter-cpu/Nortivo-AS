@@ -45,6 +45,8 @@ export function adaptEditionV2Consent(source) {
     .replace(/if\(e\.stats&&!t\.stats&&document\.cookie\.split[\s\S]*?\}\)\}\),n\)/, 'if(n)')
     .replace(/,w\(\),/g, ',')
     .replace(/\(d\?"We use cookies to measure visits\. ":"[^"]*"\)/, '"Nortivo uses cookies for account sign-in. "')
+    .replace('TradingView sets its own for the live quotes.', 'TradingView uses cookies if you enable its widgets.')
+    .replace('["tv","Live quotes",', '["tv","TradingView widgets",')
     .replace(/"andra-consent"/g, '"nortivo-edition-consent"');
 }
 

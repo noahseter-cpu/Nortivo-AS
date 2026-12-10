@@ -47,7 +47,7 @@ document.getElementById("s-uw").textContent = V.filter(v => (v[3] ?? 0) >= 0.5).
 const fall = PW.cp.filter(c => c.y >= 5).sort((a, b) => a.chg - b.chg)[0];
 document.getElementById("s-fall").innerHTML = `${short(fall.name)} <span class="${mv(fall.chg)}">${sign(fall.chg)}</span>`;
 document.getElementById("foot").textContent = `Positions: aisstream.io, sampled ${fmtD(sampled)} ${sampled.toISOString().slice(11, 16)} UTC, each vessel where it was last heard. Transits: IMF PortWatch, to ${fmtD(dateAt(lastIdx))}.`;
-document.getElementById("foot").insertAdjacentHTML("beforeend", ' <span class="legal">Not investment advice &middot; <a href="../../legal/">Legal notice</a> &middot; <a href="../../privacy/">Privacy</a></span>');
+document.getElementById("foot").insertAdjacentHTML("beforeend", ' <span class="legal">Not investment advice &middot; <a href="https://nortivo.no/legal/">Legal notice</a> &middot; <a href="https://nortivo.no/privacy/">Privacy</a></span>');
 
 // ---- map ----
 function icon(size, moving) {

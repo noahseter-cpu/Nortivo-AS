@@ -197,8 +197,8 @@ test('planet warmup yields until the chapter is near and idle time is available'
 test('published homepage ships the managed frame loop and only paints a visible figure layer', () => {
   const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
   const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
-  assert.ok(home.includes('home.js?v=nortivo-motion-9'));
-  assert.ok(home.includes('home.css?v=nortivo-motion-6'));
+  assert.ok(home.includes('home.js?v=nortivo-motion-11'));
+  assert.ok(home.includes('home.css?v=nortivo-motion-11'));
   assert.ok(home.includes('space.js?v=nortivo-motion-5'));
   assert.ok(renderer.includes(createHomeFrameLoop.toString().replaceAll('\r\n','\n')));
   assert.doesNotMatch(renderer, /requestAnimationFrame\(re\)/);
@@ -231,6 +231,36 @@ test('a slow scroll budgets the background separately from the full-size artwork
   assert.match(renderer, /if\(constrained!==nortivoBackgroundConstrained\)\{[\s\S]*?nortivoSetSceneDensity\(\)/);
   assert.match(renderer, /nortivoWindows\.draw\(z\[0\],\$\)/);
   assert.match(renderer, /nortivoPaintRay\(e,t,m,v,p,l\*\$,z\)/);
+});
+
+test('homepage leads with the terminal and reserves the bottom quote tape', () => {
+  const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
+  const hero = /<section class="sec sec--hero"[^>]*>([\s\S]*?)<\/section>/.exec(home)[1];
+  const live = /<section[^>]+id="markets"[^>]*>([\s\S]*?)<\/section>/.exec(home)[1];
+  const filing = /<section[^>]+id="filing-analyzer"[^>]+>([\s\S]*?)<\/section>/.exec(home)[1];
+  assert.match(hero, /<p class="home-intro">Stock and crypto bots, market research, and automated company analysis\.<\/p>/);
+  assert.match(hero, /class="go" href="https:\/\/invest\.nortivo\.no\/en\/terminal\/" data-market-terminal>Open Trading Terminal<svg class="arr"/);
+  assert.equal([...hero.matchAll(/class="go" href=/g)].length, 1);
+  assert.doesNotMatch(hero, /Open Live Markets|Scan a filing/);
+  assert.doesNotMatch(live, /Open Live Markets/);
+  assert.match(home, /name="description" content="Automated trading bots for stocks and crypto, market research, and company analytics powered by public filing crawlers and analyzers\."/);
+  assert.match(hero, /M0 5h62M57 1l5 4-5 4/);
+  assert.match(hero, /class="home-tape__go" href="\/live-markets\/">Live Markets/);
+  assert.match(hero, /data-home-quotes/);
+  assert.doesNotMatch(hero, /Enable live quotes/);
+  assert.match(home, /<script src="\/assets\/nortivo-home-quotes\.js\?v=1" defer><\/script>/);
+  assert.match(hero, /data-tv="tape" data-tv-defer/);
+  assert.equal([...home.matchAll(/data-tv="tape"/g)].length, 1);
+  assert.match(live, /href="\/markets\/">Explore the markets map/);
+  assert.match(filing, /id="hedge-fund-data"/);
+  assert.match(filing, /href="\/analyzer\/">Scan a filing/);
+  for (const navigation of ['nav', 'sheet']) {
+    const links = new RegExp(`<nav class="${navigation}"[^>]*>[^]*?<\\/nav>`).exec(home)[0];
+    assert.match(links, /href="https:\/\/korvnt\.no\/hedge-fund-data\/">Hedge Fund Data/);
+    assert.match(links, /href="\/forum\/">Forum/);
+  }
+  assert.deepEqual([...home.matchAll(/<section[^>]*data-shape="(\d+)"/g)].map(([,shape]) => Number(shape)),
+    [0, 0, 1, 2, 3, 4, 5, 6, 7]);
 });
 
 test('headline enters immediately and the artwork references shipped production assets', () => {

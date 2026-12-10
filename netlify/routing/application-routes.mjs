@@ -1,5 +1,6 @@
 // The public and operator hosts use the same source tree with separate allowlists.
 import { marketEditionPath, isMarketEditionDocument } from './market-edition.mjs';
+import { hedgeFundAsset, hedgeFundResource, HEDGE_FUND_NEWS } from './hedge-fund-data.mjs';
 export const APPLICATION_HOSTS=Object.freeze({company:'nortivo.no',invest:'invest.nortivo.no',korvnt:'korvnt.no',korvntWww:'www.korvnt.no',security:'security.nortivo.no',securityAlias:'korvnt.nortivo.no'});
 export const REVIEW_HOSTS=Object.freeze({company:'nortivo.localhost',invest:'invest.localhost',security:'security.localhost',korvnt:'korvnt.localhost'});
 export const LIVE_MARKETS_FRAMES = 'frame-src https://www.tradingview-widget.com';
@@ -34,11 +35,23 @@ export function isKorvntHostname(hostname){
 export function applicationRoute(input,{preview=false,korvntReady=false,korvntAliasReady=false,language='en',method='GET',marketEdition=false}={}){
  const url=input instanceof URL?input:new URL(input),surface=applicationHost(url.hostname,{preview});
  const deny=(status=404)=>({kind:'deny',status,surface});
- if(!surface)return isKorvntHostname(url.hostname)?deny():null;
+ if(!surface)return isKorvntHostname(url.hostname)||hedgeFundResource(url.pathname)?deny():null;
  const locale=/^\/(en|nb)(?:\/|$)/.exec(url.pathname)?.[1]||(supported(language)?language:'en');
  let decoded;try{decoded=decodeURIComponent(url.pathname);}catch{return deny(400);}
  if(/[\\\u0000-\u001f]/.test(decoded))return deny(400);
  const read=method==='GET'||method==='HEAD';
+ const data=hedgeFundResource(decoded);
+ const onKorvnt=isKorvntHostname(url.hostname);
+ const dataReady=preview||korvntReady;
+ if(data&&(onKorvnt||marketEdition&&dataReady&&['company','invest'].includes(surface))){
+  if(!read||!preview&&(url.protocol!=='https:'||url.port))return deny();
+  if(onKorvnt&&(!dataReady||(!preview&&surface!=='korvnt'&&!korvntAliasReady)))return deny(503);
+  if(surface==='korvnt'&&decoded===data.path)return {kind:'pass',surface,page:'hedge-fund-data',html:data.html};
+  const destination=new URL(data.path,url);
+  destination.hostname=preview?REVIEW_HOSTS.korvnt:APPLICATION_HOSTS.korvnt;
+  if(data.html)destination.hash='top';
+  return {kind:'redirect',status:308,location:destination.href,surface};
+ }
  // The console belongs to KORVNT. It reuses the owner's account repository,
  // but its host-only session, MFA proof audience and API remain separate.
  if(operationsPath.test(decoded)||decoded===operationsEndpoint){
@@ -62,11 +75,12 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  }
  if(isKorvntHostname(url.hostname)){
   const alias=!preview&&surface!=='korvnt';
-  const home=documents.has(decoded)||introduction.test(decoded),asset=publicAsset.test(decoded);
+  const home=documents.has(decoded)||introduction.test(decoded),asset=publicAsset.test(decoded)||hedgeFundAsset(decoded);
   if(!preview&&(url.protocol!=='https:'||url.port))return deny();
   if(decoded===endpoint && !alias && ['GET','POST'].includes(method)){
    return preview||korvntReady?{kind:'pass',surface}:deny(503);
   }
+  if(decoded===HEDGE_FUND_NEWS&&!alias&&method==='GET')return dataReady?{kind:'pass',surface}:deny(503);
   if(!read||(!home&&!asset))return deny();
   if(!preview && (!korvntReady || (alias && !korvntAliasReady)))return deny(503);
   if(alias){

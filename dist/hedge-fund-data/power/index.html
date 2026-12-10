@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power and passengers · KORVNT</title>
+<meta name="description" content="US electricity demand by grid and airport passengers, against the same days a year earlier.">
+<meta name="theme-color" content="#000000">
+<script src="/market-edition/assets/inline/d17826ca45bb841e9ecf48ab6babf9bcbe778c44fa4d48f2fda3ee6bfb3e5e00.js"></script>
+<link rel="icon" href="/assets/security-core/core-symbol.svg" type="image/svg+xml">
+
+<link rel="apple-touch-icon" href="/assets/security-core/core-symbol.svg" type="image/svg+xml">
+<link rel="canonical" href="https://korvnt.no/hedge-fund-data/power/">
+<meta property="og:url" content="https://korvnt.no/hedge-fund-data/power/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KORVNT">
+<meta property="og:title" content="Power and passengers · KORVNT">
+<meta property="og:description" content="US electricity demand by grid and airport passengers, against the same days a year earlier.">
+<meta property="og:image" content="https://korvnt.no/assets/security-core/aperture-1586.jpg">
+<meta property="og:image:alt" content="KORVNT Hedge Fund Data">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/market-edition/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/market-edition/assets/hf/power.css?v=5fd46d559b"><link rel="stylesheet" href="/market-edition/assets/connections.css?v=3c6c3c8e8c">
+<script src="/hedge-fund-data/power/data.js?v=d163e6edfa" defer></script>
+
+<link rel="stylesheet" href="/hedge-fund-data/shell.css?v=3a3300e8d3">
+</head>
+<body data-base="/" class="hf-tool hf-tool--desk">
+
+<a class="skip" href="#main">Skip to content</a>
+
+
+
+<div id="main" role="main" class="app">
+  <div class="bar"><a class="fn" href="/en/" aria-label="KORVNT home"><img class="market-edition-mark" src="/assets/security-core/core-symbol.svg" alt="" width="22" height="22">KORVNT</a><a class="market-edition-compact-terminal" href="/hedge-fund-data/" aria-label="Back to Hedge Fund Data">Data tools</a><div class="ttl" role="heading" aria-level="1">Power and passengers</div><div class="meta" id="meta"></div><div class="grow"></div><div class="clock"><i></i><span id="clk"></span></div></div>
+  <div class="ld" id="ld"></div>
+  <div class="body">
+    <div class="col">
+      <section class="pn pp tp" style="flex:none"><div class="h"><b>Demand and travel against their own history</b><span>change on the same days a year earlier</span></div><div class="tw"><table class="tb"><thead><tr><th>Series</th><th>Last 90 days</th><th>A day</th><th>7 days</th><th>28 days</th><th>Year to date</th><th>On 3-year average</th><th>52-week range</th></tr></thead><tbody id="ls"></tbody></table></div></section>
+      <div class="row2">
+        <section class="pn pp"><div class="h"><b>Fifty-two weeks, change on a year earlier</b><span id="wkn"></span></div><div class="cvw"><canvas id="wk" aria-label="Each series by week for a year: green where the week ran above the same week a year earlier, red where below"></canvas><div class="tip" id="t6"></div></div></section>
+        <section class="pn pp"><div class="h"><b>This year against this week</b><span>year across, week up</span></div><div class="cvw"><canvas id="sc" aria-label="Each series placed by its change this year and its change over the last seven days"></canvas><div class="tip" id="t7"></div></div></section>
+      </div>
+    </div>
+    <div class="col">
+      <section class="pn pp" style="flex:1.25"><div class="h"><b id="sh"></b><span class="tabs" id="sm"></span></div><div class="cvw"><canvas id="sea" tabindex="0" aria-label="The selected series through the calendar year, this year against earlier years, and its change on a year earlier"></canvas><div class="tip" id="t3"></div></div></section>
+      <section class="pn pp" style="flex:1.2"><div class="h"><b>Lower 48, each hour</b><span id="ecn"></span></div><div class="cvw" style="flex:0 0 52px"><canvas id="ecg" aria-label="Electricity demand of the lower 48 states, each hour for 14 days"></canvas><div class="tip" id="t1"></div></div><div class="cvw"><canvas id="heat" aria-label="Demand by hour of the day for each of the last 14 days"></canvas><div class="tip" id="t4"></div></div></section>
+      <section class="pn pp" style="flex:.6"><div class="h"><b>Air passengers, each day</b><span>150 days, with the 7-day average</span></div><div class="cvw"><canvas id="pax" aria-label="People screened at US airports, each day"></canvas><div class="tip" id="t2"></div></div></section>
+    </div>
+  </div>
+  <div class="foot" id="foot"></div>
+  <div class="menu" id="menu" role="menu" aria-label="Tools"></div>
+</div>
+
+
+
+
+<script src="/market-edition/assets/hf/power.js?v=8945bd22e3" defer></script><script src="/hedge-fund-data/connections.js?v=korvnt-1" defer></script>
+</body>
+</html>

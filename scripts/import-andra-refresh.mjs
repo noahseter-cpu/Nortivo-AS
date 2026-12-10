@@ -2,6 +2,7 @@ import { copyFile, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ensurePublic, importMarketAsset, importMarketHtml, publicFiles } from './import-andra-edition.mjs';
+import { organizeMarketHome } from './market-edition-home-content.mjs';
 import { localInterviewAsset, localInterviewPage } from './market-edition-interview.mjs';
 import { marketEditionStoragePath } from '../netlify/routing/market-edition.mjs';
 
@@ -158,7 +159,6 @@ export async function importAndraRefresh(sourceDir, targetDir) {
 
   const home = await readFile(output('index.html'), 'utf8');
   const homeLinks = [
-    ['research', '/analyzer/', 'Filing Analyzer'],
     ['tools', '/forum/', 'Community forum'],
   ];
   let linkedHome = home;
@@ -168,7 +168,7 @@ export async function importAndraRefresh(sourceDir, targetDir) {
     linkedHome = linkedHome.replace(chapter, (whole, open, links, close) =>
       links.includes(`href="${href}"`) ? whole : open + links + `<li><a href="${href}">${label}</a></li>` + close);
   }
-  await write('index.html', linkedHome);
+  await write('index.html', organizeMarketHome(linkedHome));
   const feed = 'feed.xml';
   if (entries.has(feed)) await write(feed, importMarketAsset(await readFile(entries.get(feed), 'utf8'), feed));
   for (const [hash, script] of inline) await write('assets/inline/' + hash + '.js', script);

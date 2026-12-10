@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import { ApiError } from '../../services/market-data/core.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 import { createResearchCache } from '../research/cache.mjs';
-import { readTencentQuote } from '../research/tencent-quote.mjs';
+import { readTencentQuote, readTencentQuoteBatch } from '../research/tencent-quote.mjs';
 import { createSupabaseStore } from '../terminal/store.mjs';
 
 const endpoint = '/api/market-edition-data';
@@ -11,8 +11,10 @@ const origins = new Set(['https://nortivo.no', 'https://www.nortivo.no']);
 const ticker = /^[A-Z][A-Z0-9.-]{0,9}$/;
 const searchQuery = /^[\p{L}\p{M}\p{N} .,.'&-]{1,60}$/u;
 const day = 86_400_000;
+export const MARKET_TAPE_SYMBOLS = Object.freeze(['SPY', 'QQQ', 'NVDA', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'META', 'TSLA']);
 const routeTtl = {
   quote: 60,
+  tape: 120,
   fundamentals: 86_400,
   peers: 86_400,
   news: 900,
@@ -329,8 +331,19 @@ function createRoutes(provider, clock) {
   };
 }
 
-export function createMarketEditionData({ env = process.env, fetcher = fetch, clock = Date.now, previewOrigin, budgetStore } = {}) {
-  const port = Number(/^http:\/\/nortivo\.localhost:(\d{4,5})$/.exec(previewOrigin ?? '')?.[1]);
+async function readMarketTape(fetcher, clock) {
+  const batch = await readTencentQuoteBatch(MARKET_TAPE_SYMBOLS, { fetcher, clock });
+  if (!batch.size) throw new ApiError('upstream', 'The price feed did not return any ticker quotes.', 502);
+  const quotes = [...batch.values()].map(({ t, price, changePct, time, asOf, source, currency }) => ({
+    t, price, changePct, time, asOf, source, currency,
+  }));
+  return { quotes };
+}
+
+export function createMarketEditionData({
+  env = process.env, fetcher = fetch, clock = Date.now, previewOrigin, previewTape, budgetStore,
+} = {}) {
+  const port = Number(/^http:\/\/(?:nortivo|korvnt)\.localhost:(\d{4,5})$/.exec(previewOrigin ?? '')?.[1]);
   if (previewOrigin && (!(port >= 1024 && port <= 65535) ||
     env.NETLIFY === 'true' || env.CONTEXT === 'production')) {
     throw new Error('Market edition preview is restricted to the local Nortivo host.');
@@ -354,8 +367,12 @@ export function createMarketEditionData({ env = process.env, fetcher = fetch, cl
     try { url = new URL(event.rawUrl); }
     catch { return fail(400, 'bad_request', 'Invalid market data request.'); }
     const route = url.pathname.startsWith(endpoint + '/') ? url.pathname.slice(endpoint.length + 1).replace(/\/$/, '') : '';
-    const allowedHost = previewOrigin ? url.origin === previewOrigin : origins.has(url.origin);
-    if (!allowedHost || url.username || url.password || !Object.hasOwn(routes, route)) {
+    const isTape = route === 'tape';
+    const korvnt = url.origin === 'https://korvnt.no' || Boolean(previewOrigin && url.hostname === 'korvnt.localhost');
+    const allowedHost = previewOrigin ? url.origin === previewOrigin : origins.has(url.origin) || korvnt;
+    if (!allowedHost || url.username || url.password || (!isTape && !Object.hasOwn(routes, route))
+        || (isTape && url.pathname !== endpoint + '/tape')
+        || (korvnt && (url.pathname !== endpoint + '/news' || event.httpMethod !== 'GET'))) {
       return fail(404, 'not_found', 'No such market data route.');
     }
     const origin = event.headers?.origin ?? event.headers?.Origin;
@@ -365,23 +382,32 @@ export function createMarketEditionData({ env = process.env, fetcher = fetch, cl
     }
     if (origin) {
       headers['Access-Control-Allow-Origin'] = origin;
-      headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+      headers['Access-Control-Allow-Methods'] = isTape ? 'GET' : 'GET, OPTIONS';
       headers['Access-Control-Allow-Headers'] = 'Accept';
     }
-    if (event.httpMethod === 'OPTIONS' && origin) return reply(204);
+    if (event.httpMethod === 'OPTIONS' && origin && !isTape) return reply(204);
     if (event.httpMethod !== 'GET') {
-      headers.Allow = 'GET, OPTIONS';
+      headers.Allow = isTape ? 'GET' : 'GET, OPTIONS';
       return fail(405, 'bad_request', 'Only GET is allowed.');
     }
-    const name = route === 'search' ? 'q' : 't';
-    const parameters = [...url.searchParams];
-    if (url.search.length > 256 || parameters.length !== 1 || parameters[0][0] !== name) {
-      return fail(400, 'bad_request', name === 'q' ? 'Add ?q= to search.' : 'Add a valid ?t= ticker.');
-    }
-    const input = parameters[0][1].trim();
-    const value = name === 'q' ? input.toLowerCase() : input.toUpperCase();
-    if (!(name === 'q' ? searchQuery : ticker).test(value)) {
-      return fail(400, 'bad_request', name === 'q' ? 'Add a valid search query.' : 'Add a valid ?t= ticker.');
+    let value = '';
+    if (isTape) {
+      if (url.search) return fail(400, 'bad_request', 'The price tape does not accept query parameters.');
+      if (previewOrigin) {
+        if (!previewTape) return fail(503, 'config', 'The local price tape fixture is unavailable.');
+        return reply(200, { quotes: previewTape, fixture: true });
+      }
+    } else {
+      const name = route === 'search' ? 'q' : 't';
+      const parameters = [...url.searchParams];
+      if (url.search.length > 256 || parameters.length !== 1 || parameters[0][0] !== name) {
+        return fail(400, 'bad_request', name === 'q' ? 'Add ?q= to search.' : 'Add a valid ?t= ticker.');
+      }
+      const input = parameters[0][1].trim();
+      value = name === 'q' ? input.toLowerCase() : input.toUpperCase();
+      if (!(name === 'q' ? searchQuery : ticker).test(value)) {
+        return fail(400, 'bad_request', name === 'q' ? 'Add a valid search query.' : 'Add a valid ?t= ticker.');
+      }
     }
 
     const ttl = routeTtl[route];
@@ -390,6 +416,7 @@ export function createMarketEditionData({ env = process.env, fetcher = fetch, cl
     const success = (body, cache, seconds) => {
       headers['X-Cache'] = cache;
       if (seconds > 0) headers['Cache-Control'] = 'public, max-age=' + Math.min(300, seconds) + ', s-maxage=' + seconds;
+      if (isTape && seconds > 0) headers['Netlify-CDN-Cache-Control'] = `public, durable, s-maxage=${seconds}`;
       return reply(200, body);
     };
     if (saved && saved.ageMs < ttl * 1000) {
@@ -400,7 +427,11 @@ export function createMarketEditionData({ env = process.env, fetcher = fetch, cl
         if (inFlight.size >= 32) throw new ApiError('busy', 'The data source is busy.', 429, { retryAfterSeconds: 30 });
         const producer = (async () => {
           let data;
-          if (route === 'quote' && tencentQuote) {
+          if (isTape) {
+            if (!tencentQuote) throw new ApiError('config', 'The price tape is unavailable with the configured provider.', 503);
+            await reserveBudget('quote', event.clientIp);
+            data = await readMarketTape(fetcher, clock);
+          } else if (route === 'quote' && tencentQuote) {
             await reserveBudget(route, event.clientIp);
             try {
               data = await readTencentQuote(value, { fetcher, clock });

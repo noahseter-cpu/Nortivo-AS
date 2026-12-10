@@ -212,6 +212,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   try {
     const includeApplications = !process.argv.includes('--public-only');
     const localized = await buildLocales({ includeApplications });
+    const { buildKorvntHedgeFundData } = await import('./build-korvnt-hedge-fund-data.mjs');
+    await buildKorvntHedgeFundData(path.join(projectRoot, 'dist'));
     if (includeApplications) {
       const { buildKorvntTerminal } = await import('./build-korvnt-terminal.mjs');
       await buildKorvntTerminal();

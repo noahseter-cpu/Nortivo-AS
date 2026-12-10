@@ -300,6 +300,10 @@ function replaceRequired(source, needle, replacement) {
 export function optimizeHomepageRenderer(source) {
   const replacements = [
     [
+      'document.addEventListener("keydown",function(j){j.key==="Escape"&&k(!1)})',
+      'document.addEventListener("keydown",function(j){if(j.key==="Escape"&&r.classList.contains("open")){k(!1);I.focus()}})',
+    ],
+    [
       'u0=matchMedia("(prefers-reduced-motion: reduce)").matches;',
       'nortivoMotion=matchMedia("(prefers-reduced-motion: reduce)"),u0=nortivoMotion.matches;',
     ],
@@ -1032,7 +1036,7 @@ function _e(){var e=document.createElement("canvas")`,
     [
       'document.documentElement.classList.add("is-live"),nortivoHomeFrames.start()',
       `document.documentElement.classList.add("is-live"),nortivoHomeFrames.start(),
-prepareHomePlanetNearSection(document.getElementById("hedge-fund-data"),_e,function(){return G!==null})`,
+prepareHomePlanetNearSection(document.getElementById("filing-analyzer")||document.getElementById("hedge-fund-data"),_e,function(){return G!==null})`,
     ],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);

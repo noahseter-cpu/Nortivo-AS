@@ -1,4 +1,5 @@
 import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
+import { organizeMarketHome, styleMarketHomeJourneys } from './market-edition-home-content.mjs';
 import { optimizeSharedSpace, optimizeSharedSpaceStyle, optimizeHomepageStyle } from './market-edition-scroll-style.mjs';
 import { optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-motion.mjs';
 import { isolateMarketWidgetController, isolateMarketWidgetHtml, stabilizeMarketWidgetStyle } from './market-edition-widget-isolation.mjs';
@@ -207,6 +208,7 @@ export function brandMarketHtml(html, relativePath) {
   } else if (relativePath === 'legal/index.html' || relativePath === 'privacy/index.html') {
     output = replacePolicyBody(output, relativePath.split('/')[0]);
   }
+  if (relativePath === 'index.html') output = organizeMarketHome(output);
   return stabilizeToolsMapHtml(isolateMarketWidgetHtml(output, relativePath));
 }
 
@@ -220,7 +222,7 @@ export function brandMarketAsset(text, relativePath) {
   if (relativePath === 'assets/terminal.js' && output.includes('window.AndraLeague')) output = adaptRankedTerminal(output);
   if (relativePath === 'assets/home.js') output = brandHomepageRenderer(output);
   if (relativePath === 'assets/space.js') output = optimizeSharedSpace(output);
-  if (relativePath === 'assets/home.css') output = optimizeHomepageStyle(output);
+  if (relativePath === 'assets/home.css') output = styleMarketHomeJourneys(optimizeHomepageStyle(output));
   if (relativePath === 'assets/library-map.js') output = optimizeLibraryMap(output);
   if (relativePath === 'assets/tools-atoms.js') output = optimizeToolsAtoms(output);
   if (relativePath === 'assets/tools-map.js') output = stabilizeToolsMapRenderer(output);

@@ -29,3 +29,129 @@
 @media (prefers-reduced-motion: no-preference) {
   html.no-gl.opening.is-live .sec--hero::before { animation: home-in 1.8s ease-out .2s backwards; }
 }
+
+.home-intro,
+.home-chapter-copy {
+  margin: clamp(12px, 2vw, 19px) 0 0;
+  color: var(--ink);
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  line-height: 1.45;
+}
+.home-intro { text-wrap: balance; }
+.home-chapter-copy { max-inline-size: 36ch; }
+.gos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(24px, 4vw, 48px);
+  margin: 22px 0 0;
+}
+.sec--hero .gos { justify-content: center; }
+.sec .gos .go {
+  min-block-size: 44px;
+  margin: 0;
+}
+.gos .arr { flex: none; }
+.gos .go:focus-visible .arr { transform: translate(10px); }
+.home-section-alias { position: absolute; top: 0; left: 0; width: 1px; height: 1px; }
+:root { --home-tape-height: 58px; }
+.sec--hero .home-tape { --tape: 1; height: var(--home-tape-height); }
+body:has([data-home-quotes]) > .ck {
+  gap: 0 24px;
+  padding-block: 8px;
+  background: #0c0d0e;
+  border-top: 1px solid rgba(242, 243, 243, .14);
+}
+html.home-tape-in-view body > .ck { bottom: var(--home-tape-height); }
+body:has([data-home-quotes]) > .ck p { font-size: .8125rem; }
+body:has([data-home-quotes]) > .ck div { gap: 0 20px; }
+body:has([data-home-quotes]) > .ck button { font-size: .8125rem; }
+@media (max-width: 640px) {
+  :root { --home-tape-height: 52px; }
+  body:has([data-home-quotes]) > .ck .ck__go svg { display: none; }
+}
+@media (min-width: 641px) {
+  body:has([data-home-quotes]) > .ck p { flex: 1 1 22ch; }
+}
+.home-tape:focus-within { opacity: 1; }
+.home-tape:not(:has(.tv.is-ready)) .home-tape__hit { display: none; }
+.home-tape:has(.tv.is-ready) .home-tape__quotes { display: none; }
+.home-tape .tv:not(.is-ready) { position: absolute; inset-inline-end: 0; width: 50%; visibility: hidden; }
+.home-tape__quotes {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  background: rgba(0, 0, 0, .8);
+}
+.home-tape__status {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: .6875rem;
+  white-space: nowrap;
+}
+.home-tape__status:empty { position: absolute; }
+.home-tape__view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+.home-tape__view:focus-visible { outline: 1px solid var(--ink); outline-offset: -2px; }
+.home-tape__track, .home-tape__list { display: flex; width: max-content; }
+.home-tape__list { list-style: none; margin: 0; padding: 0; }
+.home-tape__copy { display: none; }
+.home-tape__list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding-inline: 14px;
+  border-inline-start: 1px solid rgba(242, 243, 243, .16);
+  color: var(--ink-2);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.home-tape__symbol { color: var(--ink); font-weight: 550; }
+.home-tape__change--up { color: #88ddb1; }
+.home-tape__change--down { color: #f69b9b; }
+.home-tape__time {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@keyframes home-quote-tape {
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-tape__view.is-moving:not(:focus-within) { overflow: hidden; }
+  .home-tape__view.is-moving:not(:focus-within) .home-tape__copy { display: flex; }
+  .home-tape__view.is-moving:not(:focus-within) .home-tape__track { animation: home-quote-tape 54s linear infinite; }
+  .home-tape__view:hover .home-tape__track { animation-play-state: paused; }
+}
+.home-intro { max-inline-size: 62ch; margin-inline: auto; }
+.nav { gap: clamp(12px, 1.8vw, 32px); }
+.nav a { white-space: nowrap; }
+.sheet { overflow-y: auto; justify-content: safe center; padding-block: 88px 24px; }
+@media (prefers-reduced-motion: reduce) {
+  .go .arr { transition: none; }
+  .sec .go:is(:hover, :focus-visible) .arr { transform: none; }
+}
+@media (max-height: 600px) {
+  .sec--hero { padding-bottom: max(64px, 20svh); }
+  .sheet { gap: 12px; }
+  .sheet a:not(:nth-last-child(-n + 2)) { font-size: clamp(1.5rem, 6svh, 2.5rem); }
+}
+@media (max-width: 860px) and (max-height: 600px) {
+  .sec--hero { padding-top: 76px; }
+}
+@media (min-width: 641px) and (max-height: 500px) {
+  html.home-tape-in-view body:has(> .ck) .sec--hero { align-items: flex-start; }
+  .sec--hero .gos { margin-top: 6px; }
+}

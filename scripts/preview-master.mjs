@@ -8,7 +8,7 @@ import {createMasterFixtures} from './master-preview-fixtures.mjs';
 import {masterComparisonResponse} from './master-review-comparison.mjs';
 import {createTerminalHandler} from '../netlify/functions/terminal.mjs';
 import {createInvestResearch} from '../netlify/functions/invest-research.mjs';
-import {createMarketEditionData} from '../netlify/functions/market-edition-data.mjs';
+import {createMarketEditionData,MARKET_TAPE_SYMBOLS} from '../netlify/functions/market-edition-data.mjs';
 import {createFilingAnalyzer} from '../netlify/functions/filing-analyzer.mjs';
 import {createPreviewCryptoPulseData} from './crypto-pulse-preview.mjs';
 import {createWorkflowInbox} from '../netlify/functions/workflow-inbox.mjs';
@@ -18,11 +18,20 @@ import {createAdminSecurity,adminJson,adminError} from '../netlify/security-core
 import {securityHeaders} from '../services/security-core/src/headers.mjs';
 import {applicationRoute,applicationHost,REVIEW_HOSTS,LIVE_MARKETS_FRAMES} from '../netlify/routing/application-routes.mjs';
 import {marketEditionPolicy} from '../netlify/routing/market-edition.mjs';
+import {HEDGE_FUND_CSP,HEDGE_FUND_NEWS} from '../netlify/routing/hedge-fund-data.mjs';
 import {leagueShareResponse} from '../netlify/routing/league-share.mjs';
 import {previewLeagueRepository} from './market-edition-league-preview.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function marketTapeFixture(){
+ const samples=[[609.42,.38],[521.85,.52],[178.22,1.24],[228.61,-.18],[481.35,.31],[265.32,.12],[201.8,-.47],[641.17,.89],[429.09,-1.12]];
+ const at=Date.now(),time=Math.floor(at/1000)-60,asOf=new Date(at).toISOString();
+ return MARKET_TAPE_SYMBOLS.map((t,index)=>{
+  const [price,changePct]=samples[index];
+  return {t,price,changePct,time,asOf,source:'Local preview',currency:'USD'};
+ });
+}
 function localizeDocument(html,port){
  const origins={company:`http://${REVIEW_HOSTS.company}:${port}`,invest:`http://${REVIEW_HOSTS.invest}:${port}`,security:`http://${REVIEW_HOSTS.korvnt}:${port}`};
  // Only navigation/resource attributes are rewritten. Report facts, metadata and script text remain intact.
@@ -42,7 +51,10 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
  const baseHeaders={...securityHeaders({https:false,api:false}),'Cache-Control':'private, no-store','X-Nortivo-Review':'isolated-local-fixtures','X-Robots-Tag':'noindex, nofollow'};
  const blockedFetch=async()=>{throw Error('External providers are disabled in the local review.');};
  const research=createInvestResearch({env:{},fetcher:blockedFetch,fixture:true,previewPort:port});
- const marketData=marketEdition?createMarketEditionData({env:{},fetcher:blockedFetch,previewOrigin:`http://${REVIEW_HOSTS.company}:${port}`}):null;
+ const marketData=marketEdition?createMarketEditionData({
+  env:{},fetcher:blockedFetch,previewOrigin:`http://${REVIEW_HOSTS.company}:${port}`,previewTape:marketTapeFixture(),
+ }):null;
+ const hedgeFundNews=marketEdition?createMarketEditionData({env:{},fetcher:blockedFetch,previewOrigin:`http://${REVIEW_HOSTS.korvnt}:${port}`}):null;
  const filingAnalyzer=marketEdition?createFilingAnalyzer({env:{},fetcher:blockedFetch,previewOrigin:`http://${REVIEW_HOSTS.company}:${port}`}):null;
  const cryptoPulse=marketEdition?createPreviewCryptoPulseData(`http://${REVIEW_HOSTS.company}:${port}`):null;
  function context(origin){
@@ -97,8 +109,10 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
     response.writeHead(result.status,{...baseHeaders,...Object.fromEntries(result.headers)});
     response.end(Buffer.from(await result.arrayBuffer()));return;
    }
-   if(marketData&&surface==='company'&&url.pathname.startsWith('/api/market-edition-data/')){
-    const result=await marketData({httpMethod:request.method,path:url.pathname,rawUrl:url.href,headers:request.headers,queryStringParameters:Object.fromEntries(url.searchParams)});
+   const dataHandler=surface==='company'&&url.pathname.startsWith('/api/market-edition-data/')?marketData:
+    surface==='korvnt'&&url.pathname===HEDGE_FUND_NEWS?hedgeFundNews:null;
+   if(dataHandler){
+    const result=await dataHandler({httpMethod:request.method,path:url.pathname,rawUrl:url.href,headers:request.headers,queryStringParameters:Object.fromEntries(url.searchParams)});
     response.writeHead(result.statusCode,{...baseHeaders,...result.headers});response.end(result.body);return;
    }
    if(url.pathname.startsWith('/.netlify/functions/')){
@@ -133,6 +147,10 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
    if(route?.page==='live-markets'&&staticResult.status===200)staticHeaders['Content-Security-Policy']+=`; ${LIVE_MARKETS_FRAMES}`;
    if(route?.page==='market-edition'&&route.html){
     staticHeaders['Content-Security-Policy']=marketEditionPolicy(route.path);
+    staticHeaders['Content-Language']='en';
+   }
+   if(route?.page==='hedge-fund-data'&&route.html){
+    staticHeaders['Content-Security-Policy']=HEDGE_FUND_CSP;
     staticHeaders['Content-Language']='en';
    }
    // Origin substitution changes HTML byte length; retaining the source length truncates the footer.
