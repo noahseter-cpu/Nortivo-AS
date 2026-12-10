@@ -1,0 +1,97 @@
+/* Invest homepage continuity: editorial titles, quiet surfaces and lavender focus. */
+:where(.iv-field:not(.iv-home), .lm-site, .terminal-edition, .p-field-pricing, .p-field-account) {
+  --invest-accent: #c3b9ff;
+  --invest-ease: cubic-bezier(.23, 1, .32, 1);
+}
+.iv-page-kicker {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 22px;
+  color: #c3b9ff; font: 500 .7rem/1.5 var(--market-body-font, Inter, sans-serif);
+  letter-spacing: .14em; text-transform: uppercase;
+}
+.iv-page-kicker::before { content: ''; width: 24px; height: 1px; background: currentColor; flex: none; }
+/* The sky belongs to the introduction; data and forms retain a calm ground. */
+.iv-field:not(.iv-home), .lm-site {
+  --invest-section-sky: radial-gradient(ellipse at 76% 94%, #76629c29, transparent 55%),
+    linear-gradient(180deg, #08090b52, #08090bdf 94%),
+    url('/market-edition/assets/space-cloud.webp') center 40% / cover no-repeat;
+}
+.iv-field .iv-research-page-intro,
+.iv-field.iv-workspace-page .iv-spec-head .iv-wrap,
+.lm-site .lm-hero-inner { text-align: left; }
+.iv-field .iv-research-page-intro :is(h1, p),
+.iv-field.iv-workspace-page .iv-spec-head :is(h1, p),
+.lm-site .lm-hero-inner > div :is(h1, p) { margin-inline: 0; }
+.iv-field .iv-research-page-intro h1,
+.iv-field.iv-workspace-page .iv-spec-head h1,
+.lm-site .lm-hero h1 { max-width: 19ch; letter-spacing: -.045em; }
+.iv-field .iv-research-page-intro > .iv-link { justify-content: flex-start; }
+.iv-field .iv-research-jump { margin-top: 20px; }
+.iv-field.iv-support-page .iv-support-opening > .iv-five > :is(h1, .iv-lead, .iv-page-kicker) {
+  grid-column: 1 / -1; margin-inline: 0; text-align: left;
+}
+.iv-field.iv-support-page .iv-support-opening > .iv-five > .iv-page-kicker { margin-bottom: 18px; }
+.iv-field.iv-support-page .iv-support-opening .iv-lead { max-width: 58ch; }
+.lm-site .lm-hero-inner { justify-items: start; grid-template-columns: minmax(0, 1fr) minmax(180px, .4fr); align-items: end; gap: 32px; }
+.lm-site .lm-data-source { text-align: right; line-height: 1.7; }
+.lm-site .lm-data-source br { display: block; }
+.p-field-pricing .p-price-heading, .p-field-account .p-page-heading {
+  position: relative; padding: clamp(28px, 4vw, 56px) 0 32px;
+  border-bottom: 1px solid var(--app-border);
+  background: radial-gradient(ellipse at 78% 80%, #76629c22, transparent 62%);
+}
+.p-field-pricing .p-price-heading h1 { max-width: 22ch; text-wrap: balance; }
+.terminal-edition .pt-terminal-shell {
+  --app-font: var(--market-body-font, Inter, sans-serif);
+  --app-focus: #c3b9ff; --app-panel-radius: 4px;
+}
+.terminal-edition .pt-page .pt-screen-head {
+  position: relative; isolation: isolate; align-items: end; gap: 20px;
+  padding: 38px clamp(18px, 2.6vw, 38px) 28px; margin-block: 12px 24px;
+  border-block: 1px solid #35323e;
+  background: radial-gradient(ellipse at 85% 100%, #76629c25, transparent 62%), #0d0e12;
+}
+.terminal-edition .pt-page .pt-screen-head > div:first-child::before {
+  content: 'NORTIVO / TERMINAL'; display: block; margin-bottom: 14px;
+  font: 500 .65rem/1.5 var(--app-font); letter-spacing: .16em; color: var(--invest-accent);
+}
+.terminal-edition .pt-page .pt-screen-head h1 {
+  font-family: var(--market-display-font, 'Schibsted Grotesk', sans-serif);
+  font-size: clamp(1.9rem, 3.3vw, 3rem); line-height: 1.08; letter-spacing: -.04em;
+}
+.terminal-edition .pt-page .pt-screen-head p { max-width: 62ch; margin-top: 12px; line-height: 1.6; color: var(--app-muted); }
+.terminal-edition .pt-page :is(.p-panel, .panel) { background: #0c0d10; border-color: #292b32; }
+.terminal-edition .pt-page :is(.p-panel-head, .panel-heading) { background: transparent; border-color: #292b32; padding-block: 16px; }
+.terminal-edition .pt-page :is(.p-panel-head, .panel-heading) h2 { font-size: 1rem; letter-spacing: -.02em; }
+.terminal-edition .sidebar .navlink.active { color: #f2efff; background: #25222f; border-left-color: var(--invest-accent); }
+.terminal-edition .pt-page :is(.p-panel-body, .panel-body) { line-height: 1.6; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.iv-field:not(.iv-home), .lm-site) a .iv-icon { transition: transform 160ms var(--invest-ease); }
+  :is(.iv-field:not(.iv-home), .lm-site) a:hover .iv-icon { transform: translateX(3px); }
+  .terminal-edition .sidebar .navlink { transition: background-color 140ms ease, color 140ms ease; }
+}
+@media (max-width: 760px) {
+  .lm-site .lm-hero-inner { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .lm-site .lm-data-source { text-align: left; }
+  .iv-page-kicker { margin-bottom: 14px; font-size: .65rem; }
+  .terminal-edition .pt-page .pt-screen-head { padding: 24px 16px; align-items: start; flex-wrap: wrap; }
+  .terminal-edition .pt-page .pt-screen-head h1 { font-size: 2rem; }
+}
+.terminal-edition .pt-page .p-list > li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }
+/* Keep route labels subordinate to the editorial headline. */
+.iv-field #main p.iv-page-kicker,
+.lm-site #main p.iv-page-kicker {
+  font: 500 .7rem/1.5 var(--market-body-font, Inter, sans-serif);
+  color: #c3b9ff; letter-spacing: .14em; margin: 0 0 22px;
+}
+.p-field-account .p-page-heading h1 {
+  font-family: var(--market-display-font, 'Schibsted Grotesk', sans-serif);
+  font-size: clamp(2.2rem, 4vw, 3.8rem); line-height: 1.08; letter-spacing: -.04em;
+}
+@media (max-width: 600px) {
+  :is(.p-field-pricing, .p-field-account) .p-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; padding: 10px 16px; }
+  :is(.p-field-pricing, .p-field-account) .p-header > .p-brand { grid-column: 1; grid-row: 1; }
+  :is(.p-field-pricing, .p-field-account) .p-header > .p-header-actions { grid-column: 2; grid-row: 1; gap: 6px; }
+  :is(.p-field-pricing, .p-field-account) .p-header > .pt-system { grid-column: 1 / -1; grid-row: 2; }
+  :is(.p-field-pricing, .p-field-account) .p-header > .p-nav { display: none; }
+  :is(.p-field-pricing, .p-field-account) .p-header-actions button { padding-inline: 10px; }
+}

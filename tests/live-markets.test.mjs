@@ -231,3 +231,49 @@ test('Live Markets reads the existing research API and labels local FX fixtures'
   assert.match(failed.status.textContent, /unavailable/);
   assert.equal(failed.mount.children.length, 0);
 });
+
+test('a failed market widget retries the latest selection and ignores obsolete frame events', () => {
+  const frames = [];
+  const retry = { hidden: true, addEventListener(_, callback) { this.click = callback; } };
+  const placeholder = { hidden: false, textContent: '' };
+  const mount = { querySelector: selector => selector === 'iframe' ? frames.findLast(frame => !frame.removed) : placeholder,
+    append() {} };
+  const slot = { dataset: { lmWidget: 'advanced-chart', options: '{"symbol":"NASDAQ:AAPL"}', title: 'Chart' },
+    querySelector: selector => selector === '[data-widget-frame]' ? mount : selector === '[data-widget-retry]' ? retry : mount.querySelector(selector),
+    setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; } };
+  retry.closest = () => slot;
+  const context = { frameState: new WeakMap(), pendingSettings: new WeakMap(),
+    root: { querySelectorAll: () => [retry] },
+    t: english => english,
+    widgetSource: (kind, options) => kind + ':' + options.symbol,
+    setTimeout: () => 1, clearTimeout() {},
+    document: { createElement() { const frame = { events: {}, removed: false,
+      setAttribute() {}, addEventListener(name, callback) { this.events[name] = callback; },
+      remove() { this.removed = true; }, focus() { this.focused = true; } };
+      frames.push(frame); return frame; } },
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('  function unmount('), source.indexOf('  function namedTicker(')), context);
+  context.mountWidget(slot);
+  const initial = frames[0];
+  initial.events.error();
+  assert.equal(slot.dataset.widgetState, 'unavailable');
+  assert.equal(slot['aria-busy'], 'false');
+  assert.equal(retry.hidden, false);
+  initial.events.load();
+  assert.equal(slot.dataset.widgetState, 'unavailable', 'a late load cannot revive a removed failed frame');
+  // Settings can change while the provider is unavailable.
+  context.pendingSettings.set(slot, { kind: 'advanced-chart', options: { symbol: 'NASDAQ:MSFT' }, title: 'Microsoft' });
+  retry.click();
+  assert.equal(frames.length, 2);
+  assert.equal(frames[1].src, 'advanced-chart:NASDAQ:MSFT');
+  assert.equal(slot['aria-busy'], 'true');
+  assert.equal(retry.hidden, true);
+  assert.equal(frames[1].focused, true);
+  initial.events.load();
+  assert.equal(slot.dataset.widgetState, 'loading');
+  frames[1].events.load();
+  assert.equal(slot.dataset.widgetState, 'loaded');
+  assert.equal(slot['aria-busy'], 'false');
+  assert.equal(placeholder.hidden, true);
+});

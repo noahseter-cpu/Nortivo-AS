@@ -50,7 +50,7 @@ export function liveMarketsPage(lang) {
   const loading = t('Connecting to TradingView…', 'Kobler til TradingView …');
   const widget = (kind, label, config = {}, more = {}) => `<div class="lm-widget lm-widget--${more.size || kind}" data-lm-widget="${kind}" data-title="${html(label)}" data-options="${html(JSON.stringify(config))}"${more.follow ? ' data-follow' : ''}${more.eager ? ' data-eager' : ''}>
     <div class="lm-widget-frame" data-widget-frame><p data-widget-placeholder>${loading}</p></div>
-    <div class="lm-widget-source">${tvLink(more.primaryLabel || openSource, more.href, ' nofollow')}</div>
+    <div class="lm-widget-source">${tvLink(more.primaryLabel || openSource, more.href, ' nofollow')}<button type="button" data-widget-retry hidden aria-label="${html(t('Retry loading', 'Prøv å laste på nytt'))}: ${html(label)}">${t('Retry', 'Prøv igjen')}</button></div>
   </div>`;
   const section = (id, title, desc, contents) => `<section class="lm-section" id="${id}" aria-labelledby="${id}-title"><header class="lm-section-head"><h2 id="${id}-title">${title}</h2>${desc ? `<p>${desc}</p>` : ''}</header>${contents}</section>`;
   const nav = [
@@ -78,7 +78,7 @@ export function liveMarketsPage(lang) {
   <link rel="stylesheet" href="/assets/invest/live-markets.css?v=2">
   <link rel="stylesheet" href="/assets/invest-sections.css">
   <script type="module" src="/assets/invest/live-markets.js?v=2"></script>
-</head><body class="lm-site">
+<link rel="stylesheet" href="/assets/invest/interiors.css?v=1"><script defer src="/assets/invest/interior-motion.js?v=1"></script></head><body class="lm-site">
   <a class="lm-skip" href="#main">${t('Skip to content','Hopp til innhold')}</a>
   <header class="lm-header">
     <div class="lm-wrap lm-header-inner">${brand}
@@ -91,7 +91,7 @@ export function liveMarketsPage(lang) {
   <main id="main" data-live-markets data-config="${html(JSON.stringify({ marketGroups, directory, researchCompanies: researchCompanies.map(({ symbol }) => symbol) }))}">
     <div class="lm-tape">${widget('ticker-tape', t('Global market ticker', 'Globale kurser'), { symbols: headline.map(({ symbol, name }) => ({ proName: symbol, title: name })), showSymbolLogo: true, displayMode: 'regular' }, { eager: true, size: 'tape', href: 'https://www.tradingview.com/markets/', primaryLabel: source })}</div>
     <div class="lm-hero"><div class="lm-wrap lm-hero-inner">
-      <div><h1>${title}</h1><p>${t('From global indices to the Oslo krone, see what is moving and go straight to the chart.','Se hva som beveger seg fra globale indekser til den norske kronen, og gå rett til kursgrafen.')}</p></div>
+      <div><p class="iv-page-kicker">Nortivo Invest / ${t('Markets','Markeder')}</p><h1>${title}</h1><p>${t('From global indices to the Oslo krone, see what is moving and go straight to the chart.','Se hva som beveger seg fra globale indekser til den norske kronen, og gå rett til kursgrafen.')}</p></div>
       <p class="lm-data-source">${tvLink(source, provider, ' nofollow')}<br>${t('Timing depends on the venue and your data access.', 'Oppdateringstiden avhenger av handelsplassen og datatilgangen.')}</p>
     </div></div>
     <div class="lm-wrap lm-desk">

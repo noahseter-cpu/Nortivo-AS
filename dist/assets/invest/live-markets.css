@@ -187,3 +187,10 @@
   .lm-widget--fx { --widget-height: 400px; }
   .lm-footer-inner { align-items: start; flex-direction: column; gap: 2px; padding-block: 18px; }
 }
+
+/* Recovery stays beside the source link, outside the provider frame. */
+.lm-widget-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lm-widget-source [data-widget-retry] { min-height: 44px; padding: 8px 14px; border: 1px solid var(--lm-line); border-radius: 5px; color: var(--lm-ink, #f2f3f3); background: transparent; font: inherit; cursor: pointer; }
+.lm-widget-source [data-widget-retry]:hover { background: #252632; }
+.lm-widget-source [data-widget-retry]:focus-visible { outline: 2px solid #c3b9ff; outline-offset: 2px; }
+.lm-widget-source [data-widget-retry][hidden] { display: none; }

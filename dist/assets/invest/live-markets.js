@@ -77,6 +77,9 @@ function start(root) {
       ? t('Loads when this quote comes into view.', 'Lastes når kursen kommer til syne.')
       : t('Connecting to TradingView…', 'Kobler til TradingView …');
     slot.removeAttribute('data-widget-state');
+    slot.setAttribute('aria-busy', 'false');
+    const retry = slot.querySelector('[data-widget-retry]');
+    if (retry) retry.hidden = true;
   }
 
   function mountWidget(slot) {
@@ -106,23 +109,40 @@ function start(root) {
     };
     frameState.set(slot, entry);
     slot.dataset.widgetState = 'loading';
+    slot.setAttribute('aria-busy', 'true');
 
     function fail() {
-      if (frameState.get(slot) !== entry) return;
+      if (frameState.get(slot) !== entry || entry.failed) return;
+      entry.failed = true;
       clearTimeout(entry.timer);
       iframe.remove();
       slot.dataset.widgetState = 'unavailable';
+      slot.setAttribute('aria-busy', 'false');
+      const retry = slot.querySelector('[data-widget-retry]');
+      if (retry) retry.hidden = false;
       placeholder.hidden = false;
-      placeholder.textContent = t('TradingView did not load. Use the source link below.', 'TradingView ble ikke lastet inn. Bruk kildelenken nedenfor.');
+      placeholder.textContent = t('TradingView did not load. Try again or use the source link below.', 'TradingView ble ikke lastet inn. Prøv igjen eller bruk kildelenken nedenfor.');
     }
     iframe.addEventListener('load', () => {
-      if (frameState.get(slot) !== entry) return;
+      if (frameState.get(slot) !== entry || entry.failed) return;
       clearTimeout(entry.timer);
       placeholder.hidden = true;
       slot.dataset.widgetState = 'loaded';
+      slot.setAttribute('aria-busy', 'false');
     }, { once: true });
     iframe.addEventListener('error', fail, { once: true });
     target.append(iframe);
+  }
+
+  for (const retry of root.querySelectorAll('[data-widget-retry]')) {
+    retry.addEventListener('click', () => {
+      const slot = retry.closest('[data-lm-widget]');
+      // Clear the failed source identity so the same instrument can load again.
+      // Keep the latest selected symbol, indicators and comparison settings.
+      unmount(slot);
+      mountWidget(slot);
+      slot.querySelector('iframe')?.focus();
+    });
   }
 
   function updateWidget(slot, kind, options, title = slot.dataset.title) {
