@@ -3,27 +3,21 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createInvestResearch } from '../netlify/functions/invest-research.mjs';
-import { liveMarketsPage } from '../scripts/public-pages/live-markets.mjs';
+import { archivedLiveMarketsPage } from '../scripts/public-pages/live-markets.mjs';
 
 const source = await readFile(new URL('../dist/assets/invest/live-markets.js', import.meta.url), 'utf8');
 const archiveSource = await readFile(new URL('../dist/market-edition/assets/markets.js', import.meta.url), 'utf8');
 
-test('Live Markets uses one bilingual Invest route and attributes the embedded market data', () => {
-  for (const locale of ['en', 'nb']) {
-    const page = liveMarketsPage(locale);
-    assert.ok(page.includes(`lang="${locale}"`));
-    assert.ok(page.includes(`rel="canonical" href="https://invest.nortivo.no/${locale}/live-markets/"`));
-    assert.equal((page.match(/data-chart-cell/g) || []).length, 4);
-    assert.match(page, /data-lm-widget="market-quotes"/);
-    assert.match(page, /data-lm-widget="ticker-tape"/);
-    assert.match(page, /data-compare-form/);
-    assert.match(page, /data-chart-layout data-lm-pending inert/);
-    assert.doesNotMatch(page, /data-chart-layout hidden/);
-    assert.match(page, /https:\/\/www\.tradingview\.com\/privacy-policy\//);
-    assert.doesNotMatch(page, /<script[^>]*https:|andramarkets\.com|workers\.dev/);
-  }
-  assert.match(source, /const frameOrigin = 'https:\/\/www\.tradingview-widget\.com';/);
-  assert.match(source, /iframe\.setAttribute\('sandbox', 'allow-scripts allow-same-origin'\);\s*iframe\.src = source;/);
+test('The KORVNT Live Markets build retains the archive order and attribution', async () => {
+  const archive = await readFile(new URL('../dist/market-edition/live-markets/index.html', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../dist/live-markets/index.html', import.meta.url), 'utf8');
+  assert.equal(page, archivedLiveMarketsPage(archive));
+  assert.match(page, /rel="canonical" href="https:\/\/korvnt\.no\/live-markets\/"/);
+  assert.ok(page.indexOf('data-tv="tape"') < page.indexOf('class="page__title"'));
+  assert.ok(page.indexOf('class="lm-minis"') < page.indexOf('id="lm-chart"'));
+  assert.match(page, /data-tv-picks="lm-chart-slot"/);
+  assert.match(page, /Track all markets on TradingView/);
+  assert.doesNotMatch(page, /class="market-desk-nav"|<script[^>]*https:|andramarkets\.com/);
 });
 
 test('the archive puts provider content in a sandboxed frame and sends only the public page path', () => {
@@ -195,7 +189,7 @@ function createElement(tag) {
   };
 }
 
-test('Live Markets reads the existing research API and labels local FX fixtures', async () => {
+test('The Invest reference-rate renderer labels local FX fixtures', async () => {
   const endpoint = '/.netlify/functions/invest-research';
   const origin = 'http://invest.localhost:4790';
   const handler = createInvestResearch({
@@ -239,7 +233,7 @@ test('Live Markets reads the existing research API and labels local FX fixtures'
 
 test('a failed market widget retries the latest selection and ignores obsolete frame events', () => {
   const frames = [];
-  const retry = { hidden: true, addEventListener(_, callback) { this.click = callback; } };
+  const retry = { hidden: true, setAttribute(name, value) { this[name] = value; }, addEventListener(_, callback) { this.click = callback; } };
   const placeholder = { hidden: false, textContent: '' };
   const mount = { querySelector: selector => selector === 'iframe' ? frames.findLast(frame => !frame.removed) : placeholder,
     append() {} };
@@ -247,12 +241,16 @@ test('a failed market widget retries the latest selection and ignores obsolete f
     querySelector: selector => selector === '[data-widget-frame]' ? mount : selector === '[data-widget-retry]' ? retry : mount.querySelector(selector),
     setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; } };
   retry.closest = () => slot;
-  const context = { frameState: new WeakMap(), pendingSettings: new WeakMap(),
+  const listeners = new Set();
+  const frameOrigin = 'https://www.tradingview-widget.com';
+  const context = { frameOrigin,
+    window:{ addEventListener(_, listener){ listeners.add(listener); }, removeEventListener(_, listener){ listeners.delete(listener); } },
+    frameState: new WeakMap(), pendingSettings: new WeakMap(),
     root: { querySelectorAll: () => [retry] },
     t: english => english,
     widgetSource: (kind, options) => kind + ':' + options.symbol,
     setTimeout: () => 1, clearTimeout() {},
-    document: { createElement() { const frame = { events: {}, removed: false,
+    document: { createElement() { const frame = { contentWindow:{}, events: {}, removed: false,
       setAttribute() {}, addEventListener(name, callback) { this.events[name] = callback; },
       remove() { this.removed = true; }, focus() { this.focused = true; } };
       frames.push(frame); return frame; } },
@@ -265,7 +263,7 @@ test('a failed market widget retries the latest selection and ignores obsolete f
   assert.equal(slot.dataset.widgetState, 'unavailable');
   assert.equal(slot['aria-busy'], 'false');
   assert.equal(retry.hidden, false);
-  initial.events.load();
+  initial.events.load?.();
   assert.equal(slot.dataset.widgetState, 'unavailable', 'a late load cannot revive a removed failed frame');
   // Settings can change while the provider is unavailable.
   context.pendingSettings.set(slot, { kind: 'advanced-chart', options: { symbol: 'NASDAQ:MSFT' }, title: 'Microsoft' });
@@ -275,9 +273,17 @@ test('a failed market widget retries the latest selection and ignores obsolete f
   assert.equal(slot['aria-busy'], 'true');
   assert.equal(retry.hidden, true);
   assert.equal(frames[1].focused, true);
-  initial.events.load();
+  initial.events.load?.();
   assert.equal(slot.dataset.widgetState, 'loading');
-  frames[1].events.load();
+  const signal = {origin:frameOrigin, source:frames[1].contentWindow, data:{name:'tv-widget-load'}};
+  for (const listener of listeners) {
+    listener({...signal, origin:'https://other.invalid'});
+    listener({...signal, source:initial.contentWindow});
+    listener({...signal, data:{name:'irrelevant'}});
+  }
+  assert.equal(slot.dataset.widgetState, 'loading');
+  for (const listener of listeners) listener(signal);
+  assert.equal(listeners.size, 0);
   assert.equal(slot.dataset.widgetState, 'loaded');
   assert.equal(slot['aria-busy'], 'false');
   assert.equal(placeholder.hidden, true);

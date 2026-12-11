@@ -43,6 +43,7 @@ test('the local build produces the KORVNT suite with the current dataset bytes',
     assert.match(page, /href="\/hedge-fund-data\/shell\.css\?v=[0-9a-f]{10}"/);
     assert.doesNotMatch(page, /nortivo-approved|search-btn|assets\/consent\.js|data-market-terminal/);
     if (tool) {
+      assert.match(page, /<h1\b[^>]*>[^<]+<\/h1>/);
       assert.ok(page.includes(`src="/${suite}/${tool}/data.js?`));
       assert.match(page, /href="\/hedge-fund-data\/" aria-label="Back to Hedge Fund Data"/);
       assert.match(page, /src="\/hedge-fund-data\/connections\.js/);
@@ -52,7 +53,9 @@ test('the local build produces the KORVNT suite with the current dataset bytes',
       assert.match(page, /class="go" href="#row">Browse datasets<svg class="arr" viewBox="0 0 64 10" aria-hidden="true"><path d="M0 5h62M57 1l5 4-5 4"/);
       assert.match(page, /id="row" aria-label="Datasets" tabindex="-1"/);
       assert.match(page, /class="nav__btn" href="\/en\/#services">Cybersecurity<\/a>/);
-      assert.match(page, /href="https:\/\/nortivo\.no\/live-markets\/">Nortivo Live Markets<\/a>/);
+      assert.match(page, /class="ks-endorsement" href="https:\/\/nortivo\.no\/en\/">A Nortivo company/);
+      assert.match(page, /<header class="hf-intro">[\s\S]*?<\/header>\s*<div class="ls"><canvas id="cv"/);
+      assert.match(page, /href="\/live-markets\/">Live Markets<\/a>/);
       for (const tool of modules) assert.ok(page.includes(`class="ls__t" href="/${suite}/${tool}/"`));
     }
   }

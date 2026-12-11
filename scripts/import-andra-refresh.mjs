@@ -94,7 +94,7 @@ export async function importAndraRefresh(sourceDir, targetDir) {
   }
   async function importPage(relative, raw) {
     const section = relative.split('/')[0];
-    if (fronts.has(section) || relative === 'calendar/index.html') {
+    if (fronts.has(section) || relative === 'calendar/index.html' || relative === 'crypto/compare/index.html') {
       raw = raw.replace(/assets\/(site|theme)\.css/g, 'assets/andra-refresh-$1.css');
     }
     if (interviews.has(relative)) raw = localInterviewPage(raw, relative === 'account/interviews/index.html');
@@ -158,17 +158,7 @@ export async function importAndraRefresh(sourceDir, targetDir) {
   }
 
   const home = await readFile(output('index.html'), 'utf8');
-  const homeLinks = [
-    ['tools', '/forum/', 'Community forum'],
-  ];
-  let linkedHome = home;
-  for (const [section, href, label] of homeLinks) {
-    const chapter = new RegExp(`(<section[^>]+id="${section}"[^>]*>[\\s\\S]*?<ul class="links">)([\\s\\S]*?)(</ul>)`);
-    if (!chapter.test(linkedHome)) throw new Error(`Nortivo homepage chapter changed: ${section}`);
-    linkedHome = linkedHome.replace(chapter, (whole, open, links, close) =>
-      links.includes(`href="${href}"`) ? whole : open + links + `<li><a href="${href}">${label}</a></li>` + close);
-  }
-  await write('index.html', organizeMarketHome(linkedHome));
+  await write('index.html', organizeMarketHome(home));
   const feed = 'feed.xml';
   if (entries.has(feed)) await write(feed, importMarketAsset(await readFile(entries.get(feed), 'utf8'), feed));
   for (const [hash, script] of inline) await write('assets/inline/' + hash + '.js', script);

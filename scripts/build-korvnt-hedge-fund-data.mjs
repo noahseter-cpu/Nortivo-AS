@@ -9,7 +9,7 @@ const korvnt = 'https://korvnt.no';
 const nortivo = 'https://nortivo.no';
 const collection = '/hedge-fund-data/';
 const mark = '/assets/security-core/core-symbol.svg';
-const caption = 'Explore shipping, aviation, satellites and financial markets. Each dataset shows its source and date.';
+const caption = 'Shipping, aviation, satellite observations and market positions. Each dataset includes its source and date.';
 // Andra Markets V2 site/index.html uses this arrow in its section links.
 const sectionArrow = '<svg class="arr" viewBox="0 0 64 10" aria-hidden="true"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
 
@@ -33,7 +33,7 @@ const masthead = `<div class="hf-masthead ks-site" id="top">${korvntHeader('en',
 const landingFooter = `<footer class="hf-footer">
   <a href="/en/">KORVNT</a>
   <nav aria-label="Footer">
-    <a href="${nortivo}/live-markets/">Nortivo Live Markets</a>
+    <a href="/live-markets/">Live Markets</a>
     <a href="${nortivo}/legal/">Market data terms</a>
     <a href="${nortivo}/privacy/">Privacy</a>
   </nav>
@@ -73,6 +73,9 @@ function rebrandPage(input, tool, styleVersion) {
     html = replaceAnchor(html, brand, '');
     html = replaceAnchor(html, terminal,
       `<a class="market-edition-compact-terminal" href="${collection}" aria-label="Back to Hedge Fund Data">Data tools</a>`);
+    const heading = /<(b|div)( class="ttl")? role="heading" aria-level="1"( id="ttl")?>([^<]*)<\/\1>/;
+    html = replaceAnchor(html, heading, (_match, _tag, className, id = '', title) =>
+      `<h1${className ?? ' class="hf-map-title"'}${id}>${title || 'Insiders and contracts'}</h1>`);
     return replaceAnchor(html, /src="\/market-edition\/assets\/connections\.js(?:\?[^"]*)?"/,
       'src="/hedge-fund-data/connections.js?v=korvnt-1"');
   }
@@ -80,15 +83,21 @@ function rebrandPage(input, tool, styleVersion) {
   html = replaceAnchor(html, /<body data-base="\/" class="has-scene">/,
     '<body data-base="/" class="has-scene hf-hub">');
   html = replaceAnchor(html, /<header class="site-header">[\s\S]*?<\/header>/, masthead);
-  html = replaceAnchor(html, /(<canvas id="cv"[^>]*><\/canvas>)\s*(<header class="ls__head">)[\s\S]*?<\/header>/,
-    `$2<h1>Hedge Fund Data</h1><p>${caption}</p><a class="go" href="#row">Browse datasets${sectionArrow}</a></header>\n  $1`);
+  html = html
+    .replace(/(landing\.js)\?v=[^"]+/, '$1?v=korvnt-motion-1')
+    .replaceAll('What ships, jets, satellites, filings, bets and readers show, before it reaches the prices.', caption);
+  // Keep the map and its positioned labels together, below the reading area.
+  html = replaceAnchor(html, /<main id="main" class="ls">/, '<main id="main">');
+  html = replaceAnchor(html, /(<canvas id="cv"[^>]*><\/canvas>)\s*<header class="ls__head">[\s\S]*?<\/header>/,
+    `<header class="hf-intro"><h1>Hedge Fund Data</h1><p>${caption}</p><a class="go" href="#row">Browse datasets${sectionArrow}</a></header>
+    <div class="ls">$1`);
   html = replaceAnchor(html, /<nav class="ls__row" id="row" aria-label="Hedge Fund Data">/,
     '<nav class="ls__row" id="row" aria-label="Datasets" tabindex="-1">');
   html = html.replaceAll('<small>Jets</small>', '<small>Corporate jets</small>')
     .replaceAll('<small>Predictions</small>', '<small>Prediction markets</small>')
     .replaceAll('<small>Insiders</small>', '<small>Insiders and contracts</small>')
     .replaceAll('<small>Power</small>', '<small>Power and passengers</small>');
-  return replaceAnchor(html, /<\/main>/, `</main>\n${landingFooter}`);
+  return replaceAnchor(html, /<\/main>/, `</div></main>\n${landingFooter}`);
 }
 
 function adaptConnections(source) {
@@ -97,7 +106,8 @@ function adaptConnections(source) {
   let drawer = replaceAnchor(source, /const d=document\.body/,
     'const companyOrigin = location.hostname === "korvnt.localhost" || location.hostname === "security.localhost" ? "http://nortivo.localhost:" + location.port : "https://nortivo.no";\nconst d=document.body');
   drawer = drawer
-    .replace(/\$\{d\}(?=companies\/|research\/|reports\/|live-markets\/)/g, '${companyOrigin}/')
+    .replace(/\$\{d\}(?=companies\/|research\/|reports\/)/g, '${companyOrigin}/')
+    .replaceAll('${d}live-markets/', '/live-markets/')
     .replaceAll('What the rest of Nortivo shows', 'Related data from KORVNT and Nortivo')
     .replaceAll('what the rest of Nortivo shows', 'related data from KORVNT and Nortivo')
     .replaceAll('Every figure is measured, dated and from the section named beside it. Nortivo draws no conclusion from them and forecasts nothing.',

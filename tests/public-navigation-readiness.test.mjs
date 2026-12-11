@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import {bindWorkspacePreview} from '../dist/assets/invest/workspace-preview.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => readFileSync(path.join(root, 'dist', 'assets', file), 'utf8');
 const siteCode = read('site.js');
-const investCode = read('invest/public.js');
+const investCode = read('invest/public.js').replace(/^import [^;]+;/, '');
 
 class FixtureElement {
   constructor({ dataset = {}, attrs = {}, closest = null } = {}) {
@@ -103,6 +104,7 @@ function investContext({ fail = false } = {}) {
     addEventListener() {},
   };
   const context = {
+    bindWorkspacePreview,
     document,
     console,
     matchMedia: media.matchMedia,

@@ -1,1 +1,33 @@
 (function(){"use strict";var p=document.querySelector(".sim-page"),k=document.getElementById("pb-config");if(!p||!k)return;var y=JSON.parse(k.textContent),D=p.getAttribute("data-base")||"../../",s=120,m=1e4,Y=Math.pow(1.02,1/12)-1,z=["January","February","March","April","May","June","July","August","September","October","November","December"],L=640,N=300,H=10,K=window.matchMedia("(prefers-reduced-motion: reduce)").matches;function a(t){return p.querySelector('[data-pb="'+t+'"]')}function R(t){return"$"+Math.round(t).toLocaleString("en-US")}function Q(t,e,r){var n=Math.abs(t).toFixed(e);return+n==0?{text:0 .toFixed(e)+r,cls:""}:{text:(t>0?"+":"\u2212")+n+r,cls:t>0?"mv--up":"mv--down"}}function w(t,e,r){var n=Q(t,e,r);return'<span class="'+n.cls+'">'+n.text+"</span>"}function S(t){return String(t).replace(/[&<>"]/g,function(e){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[e]})}var l=[],C=[],q=[];function V(t){if(l.length)return t();function e(n){var o=+n.first.slice(0,4),i=+n.first.slice(5,7)-1;C=n.s.split(",").map(function(d){return+d/1e5}),q=n.b.split(",").map(function(d){return+d/1e5});for(var c=0;c<C.length;c++)l.push(o+"-"+("0"+(i+1)).slice(-2)),++i===12&&(i=0,o++);t()}if(window.ANDRA_SIMDATA&&window.ANDRA_SIMDATA.portfolio)return e(window.ANDRA_SIMDATA.portfolio);var r=document.createElement("script");r.src=D+"market-edition/assets/"+y.file,r.onload=function(){e(window.ANDRA_SIMDATA.portfolio)},document.head.appendChild(r)}var u=-1,T=!1,I=!0,_=0;function j(){var t=+a("s").value,e=+a("b").value;return{s:t,b:e,c:100-t-e}}function J(t){var e=a("s"),r=a("b");+e.value+ +r.value>100&&((t===e?r:e).value=100-+t.value);var n=j();a("s-v").textContent=n.s+"%",a("b-v").textContent=n.b+"%",a("c-v").textContent=n.c+"%",a("mixname").textContent="Your mix, "+n.s+"/"+n.b+"/"+n.c}function U(t,e){for(var r=[t.s/100*m,t.b/100*m,t.c/100*m],n=[m],o=0;o<s;o++){r[0]*=1+C[u+o],r[1]*=1+q[u+o],r[2]*=1+Y;var i=r[0]+r[1]+r[2];n.push(i),e&&(o+1)%12===0&&(r=[t.s/100*i,t.b/100*i,t.c/100*i])}return n}function X(t){var e=t[0],r=0;return t.forEach(function(n){e=Math.max(e,n),r=Math.min(r,n/e-1)}),r}function B(t,e,r){var n=t.concat(e),o=Math.min.apply(null,n),i=Math.max.apply(null,n),c=(i-o)*.06;o-=c,i+=c;for(var d=function(g){return g/s*L},h=function(g){return H+(i-g)/(i-o)*(N-2*H)},x=(i-o)/4,f=Math.pow(10,Math.floor(Math.log10(x))),b=x/f,E=(b<1.5?1:b<3?2:b<7?5:10)*f,F=[],$=[],v=Math.ceil(o/E)*E;v<i;v+=E)F.push('<line class="sim-grid" x1="0" x2="'+L+'" y1="'+h(v).toFixed(1)+'" y2="'+h(v).toFixed(1)+'"/>'),$.push('<span style="top:'+(h(v)/N*100).toFixed(1)+'%">'+R(v)+"</span>");function G(g){for(var P="",A=0;A<=r;A++)P+=(A?"L":"M")+d(A).toFixed(1)+","+h(g[A]).toFixed(1);return P}F.push('<path class="sim-idx" d="'+G(e)+'"/><path class="sim-you" d="'+G(t)+'"/>'),a("chart").innerHTML=F.join(""),a("ylabs").innerHTML=$.join("")}function Z(){var t=l[u],e=l[u+s-1],r=[];return y.episodes.forEach(function(n){var o=t>n.from?t:n.from,i=e<n.to?e:n.to;o<=i&&r.push({e:n,o:tt(o,i)})}),r}function tt(t,e){return(+e.slice(0,4)-+t.slice(0,4))*12+(+e.slice(5,7)-+t.slice(5,7))}function M(t){return z[+t.slice(5,7)-1]+" "+t.slice(0,4)}function O(t,e){var r=t[s],n=X(t),o=(r-e[s])/100;a("figs").innerHTML="<div><span>Final value</span><b>"+R(r)+"</b> "+w((r/m-1)*100,1,"%")+"</div><div><span>Worst fall</span><b>"+w(n*100,1,"%")+"</b></div><div><span>Against 60/40</span><b>"+w(o,1," pts")+"</b></div>",a("figs").hidden=!1;var i=Z(),c=i.slice().sort(function(f,b){return b.o-f.o})[0],d=i.map(function(f){return f.e.title}),h=d.join("; "),x=c?c.e.links.map(function(f){return'<a class="link" href="'+D+f[1]+'">'+S(f[0])+' <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>'}).join(""):"";a("reveal").innerHTML="<h2>These were "+M(l[u])+" to "+M(l[u+s-1])+".</h2><p>Along the way: "+S(h)+'.</p><div class="sim-links">'+x+'</div><p class="sim-src">'+S(y.src)+". Calculated in your browser. Not investment advice.</p>",a("reveal").hidden=!1,a("tag").textContent=M(l[u])+" to "+M(l[u+s-1])+" \xB7 US stocks, bonds and cash",T=!0,a("run").firstChild.textContent="Run again ",a("new").hidden=!1}function W(){V(function(){u<0&&(u=Math.floor(Math.random()*(l.length-s)));var t=U(j(),I),e=U({s:60,b:40,c:0},!0);if(a("empty").hidden=!0,cancelAnimationFrame(_),K){B(t,e,s),O(t,e);return}var r=performance.now(),n=T?900:2400;(function o(i){var c=Math.min(s,Math.round((i-r)/n*s));B(t,e,c),c<s?_=requestAnimationFrame(o):O(t,e)})(r)})}a("form").addEventListener("submit",function(t){t.preventDefault(),W()}),a("new").addEventListener("click",function(){u=-1,T=!1,a("figs").hidden=!0,a("reveal").hidden=!0,a("new").hidden=!0,a("run").firstChild.textContent="Run ten years ",a("tag").textContent="Ten hidden years \xB7 US stocks, bonds and cash",W()}),["s","b"].forEach(function(t){a(t).addEventListener("input",function(){J(a(t))})}),p.querySelectorAll("[data-reb]").forEach(function(t){t.addEventListener("click",function(){I=t.getAttribute("data-reb")==="1",p.querySelectorAll("[data-reb]").forEach(function(e){e.setAttribute("aria-pressed",e===t?"true":"false")})})}),a("tag").textContent="Ten hidden years \xB7 US stocks, bonds and cash",J(a("s"))})();
+
+;(function mountOpeningAllocation() {
+  const form = document.querySelector('.pb-form');
+  const placeholder = document.querySelector('.pb-empty');
+  if (!form || !placeholder || placeholder.classList.contains('pb-allocation')) return;
+  const preview = document.createElement('figure');
+  preview.className = 'pb-empty pb-allocation';
+  preview.dataset.pb = 'empty';
+  preview.innerHTML = '<figcaption><span>Opening allocation</span><strong>$10,000</strong></figcaption><div class="pb-allocation__bar" aria-hidden="true"><i></i><i></i><i></i></div><dl></dl>';
+  const bars = [...preview.querySelectorAll('i')];
+  const fields = ['Stocks', 'Bonds', 'Cash'].map(name => {
+    const row = document.createElement('div');
+    const label = document.createElement('dt');
+    const value = document.createElement('dd');
+    label.textContent = name;
+    row.append(label, value);
+    preview.querySelector('dl').append(row);
+    return value;
+  });
+  const dollar = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const update = () => {
+    const stocks = Number(form.querySelector('[data-pb="s"]').value);
+    const bonds = Number(form.querySelector('[data-pb="b"]').value);
+    [stocks, bonds, 100 - stocks - bonds].forEach((weight, i) => {
+      bars[i].style.width = weight + '%';
+      fields[i].textContent = dollar.format(weight * 100);
+    });
+  };
+  placeholder.replaceWith(preview);
+  form.addEventListener('input', update);
+  update();
+})();

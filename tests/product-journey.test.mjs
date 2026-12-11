@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import * as core from '../dist/assets/product-core.js';
+import * as preview from '../dist/assets/invest/workspace-preview.mjs';
 
 test('annual selection and a safe localized destination survive pricing and auth links', () => {
   const saved={tier:'pro',interval:'year',returnPath:'/en/terminal/?view=research'};
@@ -38,7 +39,7 @@ const source=(await readFile(new URL('../dist/assets/product-client.js',import.m
   .replace(/^import .*;\r?\n/gm,'').replace('export async function startProduct','async function startProduct');
 function clientHarness(search='') {
   const saved=new Map();
-  const context=vm.createContext({...core,esc:core.escapeHtml,MarketChart:class{},URL,URLSearchParams,Intl,Set,Map,Date,Event,EventTarget,console,crypto:webcrypto,
+  const context=vm.createContext({...core,...preview,esc:core.escapeHtml,MarketChart:class{},URL,URLSearchParams,Intl,Set,Map,Date,Event,EventTarget,console,crypto:webcrypto,
     location:{pathname:'/en/portfolio/',search,origin:'https://invest.nortivo.no',assign:()=>{}},
     sessionStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},
     document:{querySelector:()=>null,documentElement:{}},
@@ -50,24 +51,83 @@ function clientHarness(search='') {
   return {context,run:code=>vm.runInContext(code,context),saved};
 }
 
+test('guest terminals open on the entire localized workspace before a detail panel is selected', () => {
+  for (const lang of ['en', 'nb']) {
+    const h = clientHarness();
+    Object.assign(h.context, preview, {siteOrigin: () => 'https://nortivo.no', lang});
+    h.run(`
+      location.pathname = '/' + lang + '/terminal/';
+      locale = lang;
+      root.classList = {remove() {}, add() {}};
+      root.querySelectorAll = () => [];
+      renderTerminalEntry();
+    `);
+    const html = h.run('root.innerHTML');
+    const choices = html.match(/<fieldset class="pt-preview-choices">[\s\S]*?<\/fieldset>/)[0];
+    assert.deepEqual([...choices.matchAll(/value="([^"]+)" (checked)?/g)].map(m => [m[1], !!m[2]]),
+      [['overview',true], ['chart',false], ['watchlist',false], ['news',false]]);
+    const image = html.match(/<a class="pt-entry-figure"[\s\S]*?<\/a>/)[0];
+    const src = preview.workspacePreviewUrl(lang);
+    assert.ok(image.includes(`href="${src}" data-enlarge`));
+    assert.ok(image.includes(`src="${src}" width="2880" height="1593"`));
+    assert.ok(html.includes('data-product="mode-sample"'));
+  }
+});
+
 test('actual auth screens retain email and optional name through sign in, signup and recovery', () => {
   const h=clientHarness('?tier=pro&interval=year');
   h.run(`catalog={ready:false,capabilities:{signupEnabled:true}};shell=content=>{globalThis.markup=content;};bindForm=()=>{};
     root.querySelector=selector=>selector==='#product-auth-form'?{fields:{email:'journey@example.test',name:'Local journey fixture',password:'not-retained',code:'123456'}}:null;
     authScreen('login');`);
+  assert.match(h.context.markup,/<main class="p-shell p-auth-entry" id="workspace"/);
+  assert.match(h.context.markup,/<h1 id="product-auth-title">Sign in to Invest<\/h1>/);
+  assert.match(h.context.markup,/<label class="p-field"><span>Email<\/span>/);
   assert.match(h.context.markup,/name="email"[^>]*value="journey@example.test"/);
+  assert.match(h.context.markup,/name="password"[^>]*autocomplete="current-password"[^>]*aria-labelledby="product-auth-password-label"/);
+  assert.match(h.context.markup,/name="code"[^>]*autocomplete="one-time-code"[^>]*aria-describedby="product-auth-code-help"/);
+  assert.match(h.context.markup,/<button type="submit" class="p-primary">Sign in<\/button>/);
+  assert.match(h.context.markup,/role="alert" data-error/);
+  assert.match(h.context.markup,/Nortivo Terminal Pro<\/strong> · USD 720 billed annually/);
   h.run(`root.querySelector=()=>null;authScreen('signup');`);
   assert.match(h.context.markup,/name="name"[^>]*value="Local journey fixture"/);
   assert.match(h.context.markup,/name="email"[^>]*value="journey@example.test"/);
   assert.match(h.context.markup,/password-guidance/);
   assert.match(h.context.markup,/Subscriptions are not open yet/);
   assert.doesNotMatch(h.context.markup,/not-retained|value="123456"/);
-  h.run(`locale='nb';authScreen('signup');`);
+  h.run(`locale='nb';authScreen('login');`);
+  assert.match(h.context.markup,/<h1 id="product-auth-title">Logg inn på Invest<\/h1>/);
+  assert.match(h.context.markup,/<button type="submit" class="p-primary">Logg inn<\/button>/);
+  h.run(`authScreen('signup');`);
   assert.match(h.context.markup,/name="email"[^>]*value="journey@example.test"/);
   assert.match(h.context.markup,/name="name"[^>]*value="Local journey fixture"/);
   h.run(`authScreen('forgot');`);
   assert.match(h.context.markup,/name="email"[^>]*value="journey@example.test"/);
   assert.doesNotMatch(h.context.markup,/name="password"/);
+});
+
+test('an account link opened in the current tab replaces the previous callback and clears the fragment', () => {
+  const h=clientHarness('?tier=pro');
+  const sanitized=[];
+  h.context.history={replaceState:(_state,_title,url)=>{sanitized.push(url);h.context.location.hash='';}};
+  h.run('authScreen=mode=>{authMode=mode;};');
+  for(const kind of ['verify','reset']){
+    h.context.location.hash='#'+kind+'=local-fixture';
+    assert.equal(h.run('openAuthCallback()'),true);
+    assert.equal(h.run('authMode'),kind);
+    assert.equal(h.context.location.hash,'');
+    assert.equal(h.run('openAuthCallback()'),false);
+  }
+  h.context.location.hash='#workspace';
+  assert.equal(h.run('openAuthCallback()'),false);
+  assert.deepEqual(sanitized,['/en/portfolio/?tier=pro','/en/portfolio/?tier=pro']);
+});
+
+test('direct sign-in omits a default plan summary and keeps a saved plan visible', () => {
+  const h=clientHarness('?auth=login');
+  h.run(`shell=content=>{globalThis.markup=content;};bindForm=()=>{};authScreen('login');`);
+  assert.doesNotMatch(h.context.markup,/Selected plan/);
+  h.run(`intent=readIntent(location.search,locale,{tier:'pro',interval:'year'});authScreen('login');`);
+  assert.match(h.context.markup,/Nortivo Terminal Pro<\/strong> · USD 720 billed annually/);
 });
 
 test('session expiry clears stale private data and requests login once without replaying a write', async () => {
@@ -131,10 +191,10 @@ test('the billing dialog confirms identity and sends the proof only with the ori
 
 test('pricing labels its own switcher and puts the actual annual charge first', () => {
   const h=clientHarness('?tier=pro&interval=year');
-  h.run(`catalog={ready:false,capabilities:{signupEnabled:true},plans:[{tier:'portfolio',prices:{year:{amount:9600}}},{tier:'pro',prices:{year:{amount:28800}}}]};
+  h.run(`catalog={ready:false,capabilities:{signupEnabled:true},plans:[{tier:'portfolio',prices:{year:{amount:19200}}},{tier:'pro',prices:{year:{amount:72000}}}]};
     root.classList={add:()=>{}};shell=content=>{globalThis.markup=content;};renderPricing();`);
-  assert.match(h.context.markup,/\$96<small> \/ year/);
-  assert.match(h.context.markup,/\$288<small> \/ year/);
+  assert.match(h.context.markup,/\$192<small> \/ year/);
+  assert.match(h.context.markup,/\$720<small> \/ year/);
   assert.match(h.run(`productSwitcher('pricing')`),/<summary>Plans &amp; pricing|<summary>Plans & pricing/);
   assert.match(h.run(`productSwitcher('pricing')`),/interval=year/);
 });

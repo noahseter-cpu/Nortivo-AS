@@ -42,6 +42,9 @@ const makeTab=initial=>{
 };
 function mount({tab=makeTab(),kind='',lang='en',hash='',api=async()=>({threadId:'new',ref:'example',state:'received',createdAt:0})}={}){
   const home=new Node('div'),summary=new Node('div'),document=new EventTarget(),listeners=[];
+  const heading=new Node('h1');
+  heading.dataset={bot:'Bot brief',engine:'Engine brief',request:'System brief'};
+  home.querySelectorAll=selector=>selector==='[data-brief-text]'?[heading]:[];
   home.dataset.service=kind;document.documentElement={lang};
   const page=new URL('https://invest.example/'+lang+'/'+(kind?'systems/'+kind+'/':'request/')+hash);
   const links=['en','nb'].map(locale=>({href:'https://invest.example/'+locale+'/request/',hreflang:locale,matches:()=>true}));
@@ -54,7 +57,7 @@ function mount({tab=makeTab(),kind='',lang='en',hash='',api=async()=>({threadId:
     stateLabel:s=>s,when:()=>'',errorText:()=> 'Retry',api};
   vm.runInNewContext(intake,hooks);
   hooks.mountIntake(home,summary);
-  return {home,summary,document,page,links,hooks};
+  return {home,summary,document,page,links,hooks,heading};
 }
 
 test('separate service entry offers an explicit choice and preserves previous answers across locale and reload',()=>{
@@ -72,6 +75,7 @@ test('separate service entry offers an explicit choice and preserves previous an
   const reopened=mount({tab,kind:'bot'});assert.equal(field(reopened.home,'market').value,'Existing exchange');
   const engine=reopened.home.find(n=>n.name==='kind' && n.value==='engine');engine.dispatchEvent(new Event('change'));
   assert.equal(field(reopened.home,'goal').value,'New engine goal');
+  assert.equal(reopened.home.dataset.briefKind,'engine');assert.equal(reopened.heading.textContent,'Engine brief');
   assert.equal(reopened.page.pathname,'/en/systems/engine/');assert.match(reopened.links[1].href,/\/nb\/systems\/engine\/$/);
 });
 

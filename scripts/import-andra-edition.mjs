@@ -137,6 +137,50 @@ export function importMarketAsset(text, relativePath) {
       ? prefix : `url(${quote}${MARKET_EDITION_PREFIX}/assets/`) : branded;
 }
 
+// Some recovered site archives skipped the data files fetched only after a player starts a game.
+// Keep a missing dataset paired with the file version and source caption from the bundled page.
+export async function recoverSimulatorSnapshot(html, relative, sourceFiles, target) {
+  const configTag = /(<script\b[^>]*\bid="(?:quiz|pb|fed)-config"[^>]*>)([^<]*)(<\/script>)/;
+  const match = configTag.exec(html);
+  if (!match) return html;
+  const config = JSON.parse(match[2]);
+  const asset = 'assets/' + config.file.split('?')[0];
+  if (sourceFiles.has(asset)) return html;
+  if (!/^assets\/simdata-[a-z]+\.js$/.test(asset)) throw new Error('Invalid simulator snapshot name in ' + relative);
+  const bundle = new URL('../dist/market-edition/', import.meta.url);
+  const bundledPage = await readFile(new URL(relative, bundle), 'utf8');
+  const bundledMatch = configTag.exec(bundledPage);
+  if (!bundledMatch) throw new Error('Missing bundled simulator configuration in ' + relative);
+  const bundled = JSON.parse(bundledMatch[2]);
+  if ('assets/' + bundled.file.split('?')[0] !== asset) throw new Error('Simulator snapshot mismatch in ' + relative);
+  const dataset = await readFile(new URL(asset, bundle), 'utf8');
+  ensurePublic(dataset, asset);
+  await mkdir(path.join(target, 'assets'), { recursive: true });
+  await writeFile(path.join(target, asset), dataset);
+  config.file = bundled.file;
+  config.src = bundled.src;
+  return html.replace(configTag, () => match[1] + JSON.stringify(config).replaceAll('<', '\\u003c') + match[3]);
+}
+
+const labHistoryAssets = ['us', 'europe', 'asia', 'fx'].map(region => 'assets/lab-risk-' + region + '.js');
+const labHistoryPages = new Set(['lab/risk-correlation/index.html', 'lab/portfolio-analyser/index.html']);
+
+// The catalogue, benchmarks, FX, and price histories must come from the same snapshot.
+async function useBundledLabHistory(html, relative) {
+  const configTag = /(<script\b[^>]*\bid="(?:lt-data|pa-data)"[^>]*>)([^<]+)(<\/script>)/;
+  const bundle = await readFile(new URL('../dist/market-edition/' + relative, import.meta.url), 'utf8');
+  const previous = configTag.exec(html);
+  const saved = configTag.exec(bundle);
+  if (!previous || !saved) throw new Error('Missing Lab history configuration in ' + relative);
+  const { asof } = JSON.parse(previous[2]);
+  const updated = JSON.parse(saved[2]);
+  const format = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return html.replaceAll(format.format(new Date(asof)), format.format(new Date(updated.asof)))
+    .replace(', refreshed at each deploy.', '.')
+    .replace(/from (?:the )?[\d,]+ companies(?: the site covers)?\./, 'from ' + updated.companies.length.toLocaleString('en-US') + ' companies.')
+    .replace(configTag, () => previous[1] + saved[2] + previous[3]);
+}
+
 export async function importAndraEdition(sourceDir, targetDir) {
   const root = await realpath(sourceDir);
   const target = path.join(await realpath(path.dirname(path.resolve(targetDir))), path.basename(targetDir));
@@ -151,7 +195,12 @@ export async function importAndraEdition(sourceDir, targetDir) {
   if (!files.has('index.html') || !files.has('assets/home.js') || !files.has('live-markets/index.html')) {
     throw new Error('Select the recovered Andra site directory, including its homepage and assets.');
   }
+  // The regional night texture was loaded on demand and is absent in some captures.
+  const useBundledNightTexture = files.has('fed-rates/index.html') && !files.has('assets/us-night.jpg');
+  if (useBundledNightTexture) files.add('assets/us-night.jpg');
   const v2 = files.has('leagues/index.html') && files.has('assets/league-api.js');
+  const useLocalLabHistory = [...labHistoryPages].some(page => files.has(page)) &&
+    labHistoryAssets.some(asset => !files.has(asset));
   const comparison = v2 && files.has('crypto/compare/index.html')
     ? await recoverComparisonHistory(new Map(entries)) : null;
 
@@ -160,6 +209,11 @@ export async function importAndraEdition(sourceDir, targetDir) {
   let documents = 0;
   for (const [relative, source] of entries) {
     if (v2 && relative === 'assets/account.js') continue;
+    if (relative === 'analyzer/index.html') {
+      documents++;
+      continue; // Nortivo's evidence desk is copied below alongside its own client.
+    }
+    if (useLocalLabHistory && labHistoryAssets.includes(relative)) continue;
     const destination = path.join(target, marketEditionStoragePath(relative));
     const extension = path.extname(relative).toLowerCase();
     await mkdir(path.dirname(destination), { recursive: true });
@@ -180,6 +234,8 @@ export async function importAndraEdition(sourceDir, targetDir) {
         : await readFile(source, 'utf8');
     if (extension === '.html') {
       documents++;
+      if (useLocalLabHistory && labHistoryPages.has(relative)) content = await useBundledLabHistory(content, relative);
+      if (relative.startsWith('simulators/')) content = await recoverSimulatorSnapshot(content, relative, files, target);
       const redirectPage = /<meta\b[^>]*http-equiv=["']refresh["']|<script>\s*location\.replace\(/i.test(content);
       if (!['404.html', 'account/index.html'].includes(relative) && !redirectPage) {
         publicRoutes.push('/' + relative.replace(/(^|\/)index\.html$/, '$1'));
@@ -199,13 +255,21 @@ export async function importAndraEdition(sourceDir, targetDir) {
 
   const inlinePath = path.join(target, 'assets', 'inline');
   await mkdir(inlinePath, { recursive: true });
-  for (const image of ['home-tools-map.webp', 'home-markets.webp']) {
-    const source = new URL('../dist/market-edition/assets/' + image, import.meta.url);
-    await writeFile(path.join(target, 'assets', image), await readFile(source));
-  }
-  if (files.has('assets/tools-map.js')) {
-    const mapStyle = await readFile(new URL('../dist/market-edition/assets/tools-map.css', import.meta.url));
-    await writeFile(path.join(target, 'assets', 'tools-map.css'), mapStyle);
+  const analyzer = 'analyzer/index.html';
+  const analyzerDirectory = path.join(target, 'analyzer');
+  await mkdir(analyzerDirectory, { recursive: true });
+  const analyzerSource = fileURLToPath(new URL('../dist/market-edition/' + analyzer, import.meta.url));
+  if (analyzerSource !== path.join(target, analyzer)) await copyFile(analyzerSource, path.join(target, analyzer));
+  publicRoutes.push('/analyzer/');
+  const localAssets = ['home-tools-map.webp', 'home-markets.webp',
+    'filing-analyzer.css', 'filing-reading-room.css', 'filing-analyzer.js', 'filing-scan-motion.js',
+    'palantir-filing-reading.json', 'filing-archive-excerpts.json', 'analyzer-drone.js', 'analyzer-saucer.js'];
+  if (useBundledNightTexture) localAssets.push('us-night.jpg');
+  if (files.has('assets/tools-map.js')) localAssets.push('tools-map.css');
+  if (useLocalLabHistory) localAssets.push(...labHistoryAssets.map(asset => path.basename(asset)));
+  for (const name of localAssets) {
+    const asset = await readFile(new URL('../dist/market-edition/assets/' + name, import.meta.url));
+    await writeFile(path.join(target, 'assets', name), asset);
   }
   for (const [hash, script] of inlineScripts) {
     ensurePublic(script, `assets/inline/${hash}.js`);
@@ -218,7 +282,7 @@ export async function importAndraEdition(sourceDir, targetDir) {
     ...(comparison ? { cryptoComparisonSeries: comparison.histories.size } : {}),
     sections: [...new Set([...files].filter(file => file.includes('/')).map(file => file.split('/')[0]))].sort(),
   };
-  const sitemap = publicRoutes.map(route => `<url><loc>${new URL(route, origin).href.replaceAll('&', '&amp;')}</loc></url>`).join('\n');
+  const sitemap = publicRoutes.filter(route => route !== '/live-markets/').map(route => `<url><loc>${new URL(route, origin).href.replaceAll('&', '&amp;')}</loc></url>`).join('\n');
   await writeFile(path.join(target, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap}\n</urlset>\n`);
   await writeFile(path.join(target, 'market-edition.json'), JSON.stringify(inventory, null, 2) + '\n');
   return inventory;

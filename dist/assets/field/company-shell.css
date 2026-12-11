@@ -50,8 +50,8 @@
 
 .nt-site .nt-header.company-site-header .brand .company-symbol,
 .nt-site .company-site-footer .brand .company-symbol {
-  width: 28px;
-  height: 28px;
+  width: var(--market-wordmark-symbol);
+  height: var(--market-wordmark-symbol);
   object-fit: contain;
 }
 
@@ -131,6 +131,19 @@ body.nt-site.public-interior.company-atmosphere :is(.systems-service-intro,.syst
   color: #d7d9db;
 }
 
+body.nt-site.public-interior[data-page="about"] .company-hero::before {
+  background:
+    linear-gradient(90deg, #080809 18%, #080809b8 54%, #08080916),
+    linear-gradient(0deg, #080809 3%, #08080900 62%),
+    url('/market-edition/assets/space.webp') center 42% / cover no-repeat;
+}
+
+.nt-site.public-interior[data-page="404"] {
+  background:
+    linear-gradient(180deg, #08080926 6%, #080809 570px),
+    #080809 url('/market-edition/assets/space.webp') center top / auto 570px no-repeat;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   @keyframes market-interior-enter {
     from { opacity: .76; transform: translateY(8px); }
@@ -141,8 +154,17 @@ body.nt-site.public-interior.company-atmosphere :is(.systems-service-intro,.syst
   }
 }
 
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .nt-site .nt-header.company-site-header :is(.desktop-nav, .mobile-nav) a {
+    transition: color 180ms var(--ease-out);
+  }
+}
+
 @media (max-width: 760px) {
   .company-atmosphere > .space { --far-stars: 720px; --near-stars: 980px; }
+  body.nt-site.public-interior[data-page="about"] .company-hero::before {
+    background-position: center, center, 62% 34%;
+  }
 }
 
 .nt-site .nt-header.company-site-header :is(.desktop-nav, .mobile-nav) a {

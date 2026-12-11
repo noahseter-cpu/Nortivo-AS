@@ -1,16 +1,16 @@
 /* Invest uses the market edition's type, dark surfaces and section rules. */
 .iv-site.iv-field {
-  --canvas: #08090b;
-  --surface: #101113;
-  --ink: #f0efec;
-  --dim: #acafb9;
-  --dark: #08090b;
+  --canvas: #080909;
+  --surface: #101212;
+  --ink: #f2f3f3;
+  --dim: #b0b5b7;
+  --dark: #080909;
   --line: #55575e;
-  --quiet-line: #28292d;
+  --quiet-line: #2c2f30;
   --font-sans: var(--market-body-font, "Inter", sans-serif);
   --iv-display: var(--market-display-font, "Schibsted Grotesk", sans-serif);
-  --field-accent: #c3b9ff;
-  --field-accent-hover: #ded8ff;
+  --field-accent: #e2e5e6;
+  --field-accent-hover: #fff;
   --field-input: #121315;
   --gutter: clamp(16px, 4vw, 56px);
   accent-color: var(--field-accent);
@@ -38,7 +38,7 @@
 .iv-field .iv-nav a[aria-current] { text-decoration-thickness: 1px; text-decoration-color: var(--field-accent); }
 .iv-field .iv-brand { gap: 7px; }
 .iv-field .iv-brand img { width: 32px; }
-.iv-field .iv-brand b { font-size: .95rem; font-weight: 650; letter-spacing: .13em; }
+.iv-field .iv-brand b { font: 500 .81rem/1 var(--market-body-font, Inter, sans-serif); letter-spacing: .21em; }
 .iv-field .iv-brand span { border-color: var(--quiet-line); color: var(--dim); font-size: .76rem; margin-left: 5px; padding-inline-start: 10px; }
 .iv-field .iv-lang a { display: inline-flex; align-items: center; min-height: 44px; }
 .iv-field .iv-header-action, .iv-field .iv-account { padding-inline: 10px; }
@@ -65,7 +65,7 @@
 .iv-field .iv-link:hover { color: var(--field-accent-hover); }
 
 .iv-field .iv-research-opening {
-  background: linear-gradient(180deg, #08090b32, var(--canvas) 66%),
+  background: linear-gradient(180deg, #08090932, var(--canvas) 66%),
     url('/market-edition/assets/space.webp') center top / cover no-repeat;
   border-color: var(--quiet-line);
 }
@@ -192,19 +192,19 @@
 
 /* The pricing and portfolio roots load this skin independently of Terminal Pro. */
 :is(.p-field-pricing, .p-field-account) {
-  --app-bg: #08090b;
-  --app-surface: #101113;
-  --app-raised: #151618;
-  --app-hover: #1b1d21;
-  --app-border: #28292d;
-  --app-border-strong: #696b74;
-  --app-control-border: #53555e;
-  --app-selected: #23212c;
-  --app-text: #f0efec;
-  --app-muted: #acafb9;
-  --app-ivory: #f0efec;
-  --app-on-ivory: #08090b;
-  --app-focus: #c3b9ff;
+  --app-bg: #080909;
+  --app-surface: #101212;
+  --app-raised: #151718;
+  --app-hover: #1c1f20;
+  --app-border: #2c2f30;
+  --app-border-strong: #697175;
+  --app-control-border: #555b5e;
+  --app-selected: #232627;
+  --app-text: #f2f3f3;
+  --app-muted: #b0b5b7;
+  --app-ivory: #f2f3f3;
+  --app-on-ivory: #080909;
+  --app-focus: #e2e5e6;
   --app-font: var(--market-body-font, "Inter", sans-serif);
   --app-control-radius: 2px;
   --app-panel-radius: 0;
@@ -273,4 +273,56 @@
     white-space: nowrap;
   }
   .iv-field .iv-lang a { min-width: 25px; justify-content: center; }
+}
+
+/* Keep Invest identifiable when the main navigation collapses into the menu. */
+@media (min-width: 350px) and (max-width: 640px) {
+  .iv-field .iv-header .iv-brand > span { display: inline; margin-left: 2px; padding-inline-start: 7px; }
+}
+
+/* Nortivo's masthead links the company and the local Invest home separately. */
+.iv-field .iv-header { background: #050606; }
+.iv-field .iv-header .iv-header-inner {
+  width: min(calc(100% - 2 * clamp(20px, 5vw, 72px)), 1440px);
+  min-height: 84px;
+}
+
+.iv-brand-pair { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.iv-field .iv-brand { gap: 12px; min-height: 44px; }
+.iv-field .iv-brand img { width: var(--market-wordmark-symbol, 26px); height: var(--market-wordmark-symbol, 26px); margin: 0; }
+.iv-field .iv-brand b { font: 400 .8125rem/1 var(--market-body-font); letter-spacing: .30em; }
+.iv-field .iv-invest-home {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--dim);
+  font-size: .78rem;
+  text-decoration: none;
+}
+.iv-invest-home::before { display: block; width: 1px; height: 15px; background: var(--quiet-line); content: ''; }
+.iv-field .iv-nav { margin-inline-start: auto; gap: clamp(20px, 3vw, 44px); }
+.iv-field .iv-nav a { font-size: .8125rem; letter-spacing: .02em; }
+.iv-field .iv-quick-find { font-size: .82rem; }
+.iv-field .iv-invest-home:hover { color: var(--ink); }
+.iv-colophon { border-top: 1px solid var(--quiet-line); }
+.iv-colophon .iv-wrap, .iv-colophon nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
+.iv-colophon .iv-wrap { min-height: 68px; justify-content: space-between; padding-block: 8px; }
+.iv-colophon a, .iv-colophon small { color: var(--dim); font-size: .77rem; }
+.iv-colophon a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+
+@media (max-width: 800px) {
+  .iv-field .iv-header .iv-header-inner { min-height: 64px; }
+}
+@media (max-width: 480px) {
+  .iv-brand-pair { gap: 8px; }
+  .iv-field .iv-invest-home { gap: 8px; }
+  .iv-colophon .iv-wrap { align-items: flex-start; flex-direction: column; padding-block: 16px 5px; }
+  .iv-colophon nav { gap: 0 16px; }
+}
+@media (max-width: 365px) {
+  .iv-field .iv-header .iv-header-inner { width: calc(100% - 24px); gap: 3px; }
+  .iv-field .iv-brand { gap: 6px; }
+  .iv-field .iv-brand b { letter-spacing: .2em; }
+  .iv-field .iv-lang a[aria-current] { display: none; }
 }

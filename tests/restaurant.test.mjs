@@ -39,7 +39,7 @@ test('homepage separates its editorial introduction, decision demo and detailed 
     assert.match(localized,/<h1\b[^>]*data-i18n="field.title"/);
     assert.match(localized,new RegExp(`href="https://invest\\.nortivo\\.no/${lang}/research/#companies"`));
     assert.match(localized,new RegExp(`href="https://invest\\.nortivo\\.no/${lang}/research/#markets"`));
-    assert.match(localized,new RegExp(`class="field-primary" href="https://invest\\.nortivo\\.no/${lang}/live-markets/"`));
+    assert.match(localized,new RegExp(`class="field-primary" href="https://korvnt\\.no/${lang}/live-markets/"`));
     assert.match(localized,/<section\b[^>]*id="replay"[^>]*aria-labelledby="replay-title"/);
     for (const scenario of ['allowed', 'price', 'limit']) {
       assert.match(localized, new RegExp(`<button\\b[^>]*data-case="${scenario}"[^>]*aria-pressed="(?:true|false)"`));

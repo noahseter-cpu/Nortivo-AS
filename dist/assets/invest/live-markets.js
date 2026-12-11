@@ -52,7 +52,7 @@ function start(root) {
     macd: { id: 'MACD@tv-basicstudies' },
   };
   const frameOrigin = 'https://www.tradingview-widget.com';
-  const standardSettings = { colorTheme: 'dark', isTransparent: true, width: '100%', height: '100%' };
+  const standardSettings = { colorTheme: 'dark', isTransparent: false, width: '100%', height: '100%' };
   const chartLink = ticker => 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(ticker);
 
   function widgetSource(kind, options) {
@@ -67,7 +67,9 @@ function start(root) {
   }
 
   function unmount(slot, parked = false) {
-    clearTimeout(frameState.get(slot)?.timer);
+    const entry = frameState.get(slot);
+    clearTimeout(entry?.timer);
+    entry?.stopListening?.();
     frameState.delete(slot);
     const mount = slot.querySelector('[data-widget-frame]');
     mount.querySelector('iframe')?.remove();
@@ -81,6 +83,12 @@ function start(root) {
     const retry = slot.querySelector('[data-widget-retry]');
     if (retry) retry.hidden = true;
   }
+
+  // These embed types send lifecycle messages even when their data is delayed.
+  // Other TradingView views only expose the browser's frame-load event.
+  const signallingWidgets = new Set(['ticker-tape','mini-symbol-overview','advanced-chart',
+    'symbol-info','forex-cross-rates','forex-heat-map']);
+  const providerSignals = new Set(['tv-widget-load','tv-widget-ready','tv-widget-resize-iframe']);
 
   function mountWidget(slot) {
     const state = pendingSettings.get(slot);
@@ -114,22 +122,49 @@ function start(root) {
     function fail() {
       if (frameState.get(slot) !== entry || entry.failed) return;
       entry.failed = true;
+      entry.stopListening?.();
       clearTimeout(entry.timer);
       iframe.remove();
       slot.dataset.widgetState = 'unavailable';
       slot.setAttribute('aria-busy', 'false');
       const retry = slot.querySelector('[data-widget-retry]');
-      if (retry) retry.hidden = false;
+      if (retry) {
+        retry.hidden = false;
+        retry.textContent = t('Retry', 'Prøv igjen');
+        retry.setAttribute('aria-label', t('Retry loading', 'Prøv å laste på nytt') + ': ' + title);
+      }
       placeholder.hidden = false;
-      placeholder.textContent = t('TradingView did not load. Try again or use the source link below.', 'TradingView ble ikke lastet inn. Prøv igjen eller bruk kildelenken nedenfor.');
+      placeholder.textContent = kind === 'ticker-tape' ? t('Market ticker unavailable', 'Markedstickeren er utilgjengelig')
+        : kind === 'mini-symbol-overview' ? t('Quote unavailable', 'Kursen er utilgjengelig')
+        : t('TradingView did not load. Try again or open the source.', 'TradingView ble ikke lastet inn. Prøv igjen eller åpne kilden.');
     }
-    iframe.addEventListener('load', () => {
+    function loaded() {
       if (frameState.get(slot) !== entry || entry.failed) return;
+      entry.stopListening?.();
       clearTimeout(entry.timer);
       placeholder.hidden = true;
       slot.dataset.widgetState = 'loaded';
       slot.setAttribute('aria-busy', 'false');
-    }, { once: true });
+    }
+    if (signallingWidgets.has(kind)) {
+      // Browsers fire iframe load for blocked cross-origin documents too.
+      const onMessage = event => {
+        if (event.origin === frameOrigin && event.source === iframe.contentWindow && providerSignals.has(event.data?.name)) loaded();
+      };
+      window.addEventListener('message', onMessage);
+      entry.stopListening = () => window.removeEventListener('message', onMessage);
+    } else {
+      iframe.addEventListener('load', () => {
+        loaded();
+        // Legacy embeds provide no readiness signal. Keep recovery within reach.
+        if (frameState.get(slot) === entry) {
+          const retry = slot.querySelector('[data-widget-retry]');
+          retry.hidden = false;
+          retry.textContent = t('Reload', 'Last på nytt');
+          retry.setAttribute('aria-label', retry.textContent + ': ' + title);
+        }
+      }, { once: true });
+    }
     iframe.addEventListener('error', fail, { once: true });
     target.append(iframe);
   }
@@ -230,6 +265,18 @@ function start(root) {
     }
   }
 
+  function syncLanguageLinks() {
+    const current = new URL(location.href);
+    const selected = normalize(current.searchParams.get('symbol'));
+    for (const link of document.querySelectorAll('.lm-language a[hreflang]')) {
+      const target = new URL(link.href);
+      if (allowedSymbol.test(selected)) target.searchParams.set('symbol', selected);
+      else target.searchParams.delete('symbol');
+      target.hash = current.hash;
+      link.href = target.href;
+    }
+  }
+
   function chooseSymbol(value, updateHistory = true) {
     symbol = value;
     const group = marketGroups.find(item => item.symbols.some(entry => entry.symbol === value));
@@ -248,7 +295,10 @@ function start(root) {
       history.replaceState(null, '', url);
       status.textContent = `${t('Chart updated:', 'Graf oppdatert:')} ${namedTicker(value)}`;
     }
+    syncLanguageLinks();
   }
+
+  window.addEventListener('hashchange', syncLanguageLinks);
 
   function checkedTicker(input) {
     const value = normalize(input.value);

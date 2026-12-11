@@ -2,9 +2,10 @@ import {el,button,formField,l,api,connect,session,saved,onIdentityChange,errorTe
 
 export function mountChat(home) {
   const inSpec=Boolean(home.closest('.iv-spec'));
+  const supportDesk=Boolean(home.closest('.iv-support-desk'));
   const invest=!home.hasAttribute?.('data-korvnt-chat');
   const root=el('div',null,'nwf-card nwf-chat');
-  const heading=el('h3',invest?l('Invest support conversation','Supportsamtale hos Invest'):l('Support conversation','Samtale med kundestøtte'));
+  const heading=supportDesk?el('h2',l('Message support','Send en melding')):el('h3',invest?l('Invest support conversation','Supportsamtale hos Invest'):l('Support conversation','Samtale med kundestøtte'));
   const headingRow=el('div',null,'iv-chat-heading'), presence=el('span',null,'iv-presence');
   if(inSpec){headingRow.append(heading,presence);presence.hidden=true;}
   home.append(root);
@@ -23,7 +24,11 @@ export function mountChat(home) {
   root.append(inSpec?headingRow:heading,availability,controls,linked,earlier,history,form,status,privacy);
   if(invest){
     const returnHelp=el('p',l('Continue your Invest conversation in this browser or with the same verified account. Development requests use their project reference; email support tickets return through the email ticket link.','Fortsett Invest-samtalen i denne nettleseren eller med samme bekreftede konto. Utviklingsforespørsler bruker prosjektreferansen; e-postsaker åpnes fra lenken i e-posten.'),'nwf-muted nwf-conversation-help');
-    controls.before?.(returnHelp);
+    if(supportDesk){
+      const help=el('details',null,'iv-support-return');
+      help.append(el('summary',l('Find a previous conversation','Finn en tidligere samtale')),returnHelp);
+      root.append(help);
+    }else controls.before?.(returnHelp);
   }
   earlier.hidden=linked.hidden=true;
 

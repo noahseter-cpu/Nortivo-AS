@@ -5,14 +5,21 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {escapeHtml,readIntent,intentPath,internalPath,registrationAvailable,safeAuthDraft} from '../dist/assets/product-core.js';
+import {getPlanCatalog} from '../netlify/product/plans.mjs';
 
 const current=await readFile(new URL('../dist/assets/product-client.js',import.meta.url),'utf8');
 const baseline=execFileSync('git',['show','d71fca5:dist/assets/product-client.js'],{
   cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8',maxBuffer:2*1024*1024,
 }).replace(/\r\n/g,'\n');
 function definition(source,name){
-  const line=source.split(/\r?\n/).find(value=>new RegExp(`^(?:(?:async )?function ${name}\\(|const ${name}\\s*=)`).test(value));
-  assert.ok(line,`Missing actual source definition: ${name}`);return line;
+  const lines=source.split(/\r?\n/);
+  const declaration=new RegExp(`^(?:(?:async )?function ${name}\\(|const ${name}\\s*=)`);
+  const start=lines.findIndex(line=>declaration.test(line));
+  assert.ok(start>=0,`Missing actual source definition: ${name}`);
+  if(!lines[start].endsWith('{'))return lines[start];
+  const end=lines.findIndex((line,index)=>index>start&&line==='}');
+  assert.ok(end>start,`Unclosed actual source definition: ${name}`);
+  return lines.slice(start,end+1).join('\n');
 }
 const definitions=['L','path','companyPath','productHref','persistIntent','retainAuthDraft','el','button','field','password',
   'errorSlot','formActions','panel','paid','user','ready','canRegister','planName','total','securityInput','syncPageLocale',
@@ -27,7 +34,7 @@ function renderFixture({source=current,locale='en',tier='pro',interval='year',te
     classList:{remove:(...names)=>removedClasses.push(...names)}};
   const dialog={innerHTML:'',title:'',open:false,classList:{add:name=>dialogClasses.add(name)},querySelector:()=>({focus(){}})};
   const user=authenticated?{kind:'user',email:'fixture@example.test',emailVerified:true}:null;
-  const catalog={ready:false,capabilities:{signupEnabled,emailVerification:true},availability:{pro:{ready:false},portfolio:{ready:false}}};
+  const catalog={...getPlanCatalog(),ready:false,capabilities:{signupEnabled,emailVerification:true},availability:{pro:{ready:false},portfolio:{ready:false}}};
   const env={locale,location,intent:structuredClone(chosen),intentTouched:false,authDraft:{name:'Synthetic fixture',email:'fixture@example.test'},
     root,dialog,catalog,snapshot:user?{user,entitlements:{tier:'none'},capabilities:{mfaEnabled:false},billing:{}}:null,
     session:null,surface:'workspace',authMode:'login',sessionExpired:false,callback:null,accountTab:'account',selectedPortfolioId:null,
@@ -43,9 +50,11 @@ function renderFixture({source=current,locale='en',tier='pro',interval='year',te
     refreshSnapshot:async()=>{env.snapshot={onboarding:{returnPath:chosen.returnPath},entitlements:{tier:'none'}};},
     continueIntent:async()=>{},verificationScreen(){},closeDialog(){},clearPrivateWorkspace(){}};
   const helpers=definitions.map(name=>definition(source,name));
+  for(const helper of ['marketFamilyLinks','productHeader','productArrow'])if(source.includes('function '+helper+'('))helpers.push(definition(source,helper));
+  if(source.includes('function publicAuthLayout('))helpers.push(definition(source,'publicAuthLayout'));
   if(source.includes('function publicAccountEntry('))helpers.push(definition(source,'publicAccountEntry'));
   if(source.includes('function fromRankedLeague('))helpers.push(definition(source,'fromRankedLeague'));
-  vm.runInNewContext(helpers.join('\n')+'\nglobalThis.fixtureApi={authScreen,accountPage,productSwitcher,selectedIntentNotice,changeLanguage};',env);
+  vm.runInNewContext(helpers.join('\n')+'\nglobalThis.fixtureApi={authScreen,accountPage,productSwitcher,selectedIntentNotice,changeLanguage,password};',env);
   return {env,root,dialog,bindings,posts,chosen,removedClasses,dialogClasses,api:env.fixtureApi};
 }
 const switcherTitle=html=>html.match(/<summary>(.*?) <svg/s)?.[1];
@@ -61,7 +70,7 @@ test('league account entry explains the free ranked account in both locales',()=
 });
 
 test('public signup carries the selected product and billing interval next to its heading in both locales',async()=>{
-  for(const locale of ['en','nb'])for(const [tier,interval,amount] of [['pro','year',288],['portfolio','month',10]]){
+  for(const locale of ['en','nb'])for(const [tier,interval,amount] of [['pro','year',720],['portfolio','month',20]]){
     const h=renderFixture({locale,tier,interval});const before=structuredClone(h.env.intent);h.api.authScreen('signup');
     assert.match(h.root.innerHTML,/class="p-auth p-panel p-public-account"/);
     assert.equal(switcherTitle(h.root.innerHTML),locale==='nb'?'Nortivo-konto':'Nortivo account');
@@ -80,35 +89,72 @@ test('public signup carries the selected product and billing interval next to it
   }
 });
 
-test('terminal authentication renders the same shell, dialog, product title and notice position as the published baseline',()=>{
+test('terminal guest authentication keeps the workspace, selected plan and submitted fields across dialog and callback views',()=>{
   for(const locale of ['en','nb'])for(const mode of ['login','signup','forgot','reset','verify']){
     const a=renderFixture({locale,terminal:true}),b=renderFixture({source:baseline,locale,terminal:true});
     a.api.authScreen(mode);b.api.authScreen(mode);
-    assert.equal(a.root.innerHTML,b.root.innerHTML);assert.equal(a.dialog.innerHTML,b.dialog.innerHTML);
-    assert.equal(a.dialog.title,b.dialog.title);assert.deepEqual([...a.dialogClasses],[...b.dialogClasses]);
-    assert.equal(a.api.productSwitcher('terminal'),b.api.productSwitcher('terminal'));
-    assert.doesNotMatch(a.root.innerHTML+a.dialog.innerHTML,/p-public-account|Nortivo account|Nortivo-konto/);
-    const content=a.dialog.open?a.dialog.innerHTML:a.root.innerHTML;
+    const popup=['login','signup','forgot'].includes(mode);
+    assert.equal(a.dialog.open,popup);
+    if(popup){
+      assert.equal(a.root.innerHTML,b.root.innerHTML);
+      assert.equal(a.dialog.title,b.dialog.title);
+      assert.deepEqual([...a.dialogClasses],[...b.dialogClasses]);
+      assert.match(a.dialog.innerHTML,/pt-auth-content p-auth-console/);
+    }else{
+      assert.match(a.root.innerHTML,/class="p-auth p-panel p-public-account"/);
+    }
+    const content=popup?a.dialog.innerHTML:a.root.innerHTML;
+    const old=popup?b.dialog.innerHTML:b.root.innerHTML;
+    const submittedFields=html=>[...html.matchAll(/<input[^>]+name="([^"]+)"/g)].map(match=>match[1]).sort();
+    assert.deepEqual(submittedFields(content),submittedFields(old));
     assert.ok(content.indexOf('class="p-intent p-meta"')>content.indexOf('</form>'));
+    assert.match(content,/Nortivo Terminal Pro/);
+    assert.match(content,/USD 720/);
+    assert.equal(a.bindings.filter(binding=>binding.selector==='#product-auth-form').length,1);
+    if(mode==='signup'){
+      assert.doesNotMatch(content,/data-product="forgot"/);
+      assert.match(content,/p-auth-plan-help/);
+    }
+    if(mode==='login')assert.match(content,/class="p-auth-mfa"/);
   }
+  const guest=renderFixture({terminal:true,explicit:false,tier:'portfolio',interval:'month'});
+  guest.api.authScreen('signup');
+  assert.doesNotMatch(guest.dialog.innerHTML,/p-intent p-meta/);
 });
 
-test('authenticated account and unexpected authenticated auth renders retain their exact published presentation',async()=>{
+test('signed-in security gives the current view a heading and preserves published account controls and auth fallback',async()=>{
   for(const locale of ['en','nb'])for(const terminal of [false,true]){
     const a=renderFixture({locale,terminal,authenticated:true}),b=renderFixture({source:baseline,locale,terminal,authenticated:true});
     await a.api.accountPage('account');await b.api.accountPage('account');
-    assert.equal(a.root.innerHTML,b.root.innerHTML);assert.deepEqual(a.removedClasses,b.removedClasses);
+    assert.match(a.root.innerHTML,new RegExp('<h1>'+(locale==='en'?'Account security':'Kontosikkerhet')+'</h1>'));
+    assert.match(a.root.innerHTML,/data-product="account" aria-pressed="true"/);
+    const actions=html=>Array.from(html.matchAll(/data-product="([^"]+)"/g),match=>match[1]).sort();
+    assert.deepEqual(actions(a.root.innerHTML),actions(b.root.innerHTML));
+    assert.equal(a.root.innerHTML.split('<div class="p-account-grid">')[1],b.root.innerHTML.split('<div class="p-account-grid">')[1]);
+    assert.deepEqual(a.removedClasses,b.removedClasses);
     assert.doesNotMatch(a.root.innerHTML,/p-public-account|Nortivo account|Nortivo-konto/);
     a.api.authScreen('login');b.api.authScreen('login');
-    assert.equal(a.root.innerHTML,b.root.innerHTML);assert.equal(a.dialog.innerHTML,b.dialog.innerHTML);
+    assert.equal(a.root.innerHTML.split('</header>').at(-1),b.root.innerHTML.split('</header>').at(-1));
+    assert.equal(a.dialog.innerHTML,b.dialog.innerHTML);
+    if(!terminal){
+      assert.match(a.root.innerHTML, /class="p-brand brand" href="https:\/\/nortivo\.example\.test\/"/);
+      assert.match(a.root.innerHTML, /href="https:\/\/nortivo\.example\.test\/research-map\/"/);
+    }
   }
 });
 
 test('the auth submission handler, password handling, verification and busy/duplicate-submit guards are byte-identical to baseline',()=>{
-  const authHandler=source=>definition(source,'authScreen').slice(definition(source,'authScreen').indexOf("bindForm('#product-auth-form'"));
+  const authHandler=source=>{
+    const auth=definition(source,'authScreen');
+    return auth.slice(auth.indexOf("bindForm('#product-auth-form'"),auth.lastIndexOf('}')).trimEnd();
+  };
   assert.equal(authHandler(current),authHandler(baseline));
-  for(const name of ['bindForm','securityInput','password','canRegister','ready','selectedIntentNotice','retainAuthDraft']){
+  for(const name of ['bindForm','securityInput','canRegister','ready','selectedIntentNotice','retainAuthDraft']){
     assert.equal(definition(current,name),definition(baseline,name),name);
+  }
+  const actual=renderFixture(),published=renderFixture({source:baseline});
+  for(const autocomplete of ['current-password','new-password']){
+    assert.equal(actual.api.password('Fixture password','password',autocomplete),published.api.password('Fixture password','password',autocomplete));
   }
 });
 

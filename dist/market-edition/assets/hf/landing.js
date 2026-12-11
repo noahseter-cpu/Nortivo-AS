@@ -7,7 +7,8 @@
 (function () {
 "use strict";
 if (!document.getElementById("hf-landing")) return;
-const S = JSON.parse(document.getElementById("hf-landing").textContent), root = document.querySelector(".ls"), cv = document.getElementById("cv"), row = document.getElementById("row"), still = matchMedia("(prefers-reduced-motion: reduce)").matches, TAU = Math.PI * 2;
+const S = JSON.parse(document.getElementById("hf-landing").textContent), root = document.querySelector(".ls"), cv = document.getElementById("cv"), row = document.getElementById("row"), motion = matchMedia("(prefers-reduced-motion: reduce)"), TAU = Math.PI * 2;
+let still = motion.matches;
 const COL = ["236,240,244", "250,221,176", "250,194,137", "250,167,155", "250,154,191", "220,175,252", "174,190,252", "152,222,252"];
 // the agents: where each starts (x across, y up, z away) and the sections it feeds
 const SRC = [{n: "AIS", p: [4.4, 2.7, 0.6], to: [0]}, {n: "Orbit", p: [2.2, 3.8, 2.2], to: [1, 0, 7]}, {n: "Flight", p: [0.3, 3.0, 2.8], to: [2]},
@@ -24,9 +25,31 @@ const STR = []; SRC.forEach((o, si) => o.to.forEach((ti, j) => { for (let k = 0;
 const HOT = [[0.7806, 0.4301], [0.6319, 0.6360], [0.4978, 0.7888], [0.1599, 0.6895], [0.2944, 0.7111], [0.2566, 0.7197], [0.2860, 0.6978], [0.2285, 0.6343]], LAND = (window.HFWORLD || {}).land || [], COAST = (window.HFWORLD || {}).coast || [];
 const DUST = Array.from({length: 900}, () => { const k = Math.floor(rnd() * 8), p = HOT[k]; return [p[0] + (rnd() + rnd() + rnd() - 1.5) * .05, p[1] + (rnd() + rnd() + rnd() - 1.5) * .13, k, rnd(), rnd() * TAU]; });
 const PULSE = .42, GW = 12.5, GD = 6.6, G3 = (u, v) => [(u - .5) * GW, 0, (v - .5) * GD + .6];
-let W = 0, H = 0, d = 1, hot = -1, G = null, lit = new Float32Array(8).fill(1), t0 = performance.now(), yaw = 0, pit = .5, ty = 0, tp = .5;
-function set(i) { hot = i; root.classList.toggle("hot", i >= 0); tiles.forEach((a, k) => a.classList.toggle("on", k === i)); slabs.forEach((el, k) => el.classList.toggle("on", i >= 0 && SRC[k].to.includes(i))); }
-function size() { d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; const narrow = innerWidth <= 900; if (!narrow) row.style.top = H * .8 + "px"; const cb = cv.getBoundingClientRect(); G = {narrow, oy: narrow ? cv.offsetTop : 0, ty: tiles.map(a => { const b = a.getBoundingClientRect(); return [b.left + b.width / 2 - cb.left, b.top - cb.top, b.bottom - cb.top, b.width]; })};
+let W = 0, H = 0, d = 1, hot = -1, G = null, lit = new Float32Array(8).fill(1), yaw = 0, pit = .5, ty = 0, tp = .5;
+let frameRequest = 0, previousPaint, sceneSeconds = 0, visible = !('IntersectionObserver' in window);
+function scheduleHedgeFundFrame() {
+  if (visible && !document.hidden && !frameRequest) frameRequest = requestAnimationFrame(frame);
+}
+function updateMotion() {
+  if (!visible || document.hidden || motion.matches) {
+    if (frameRequest) cancelAnimationFrame(frameRequest);
+    frameRequest = 0;
+    previousPaint = undefined;
+  }
+  still = motion.matches;
+  if (still) { yaw = ty = 0; pit = tp = .5; }
+  scheduleHedgeFundFrame();
+}
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    updateMotion();
+  }).observe(cv);
+}
+document.addEventListener("visibilitychange", updateMotion);
+motion.addEventListener("change", updateMotion);
+function set(i) { hot = i; root.classList.toggle("hot", i >= 0); tiles.forEach((a, k) => a.classList.toggle("on", k === i)); slabs.forEach((el, k) => el.classList.toggle("on", i >= 0 && SRC[k].to.includes(i))); scheduleHedgeFundFrame(); }
+function size() { W = cv.clientWidth; H = cv.clientHeight; d = Math.min(2, devicePixelRatio || 1, Math.sqrt(1600000 / Math.max(1, W * H))); previousPaint = undefined; scheduleHedgeFundFrame(); cv.width = W * d; cv.height = H * d; const narrow = innerWidth <= 900; if (!narrow) row.style.top = H * .8 + "px"; const cb = cv.getBoundingClientRect(); G = {narrow, oy: narrow ? cv.offsetTop : 0, ty: tiles.map(a => { const b = a.getBoundingClientRect(); return [b.left + b.width / 2 - cb.left, b.top - cb.top, b.bottom - cb.top, b.width]; })};
   tiles.forEach((a, i) => { const c = a.querySelector("canvas"), w = c.clientWidth, h = 26, g = c.getContext("2d"), v = S[i][1], kind = S[i][0]; if (!v || v.length < 2) return; c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); const lo = Math.min(...v), hi = Math.max(...v);
     if (kind === "line") { g.beginPath(); v.forEach((x, k) => { const px = k / (v.length - 1) * (w - 4) + 1, py = 3 + (1 - (x - lo) / (hi - lo || 1)) * (h - 6); k ? g.lineTo(px, py) : g.moveTo(px, py); }); g.strokeStyle = `rgb(${COL[i]})`; g.lineWidth = 1.1; g.lineJoin = "round"; g.stroke(); g.lineTo(w - 3, h); g.lineTo(1, h); g.closePath(); g.fillStyle = `rgba(${COL[i]},.1)`; g.fill(); const x = v[v.length - 1]; g.fillStyle = "#fff"; g.beginPath(); g.arc(w - 3, 3 + (1 - (x - lo) / (hi - lo || 1)) * (h - 6), 1.8, 0, TAU); g.fill(); }
     else if (kind === "bars") { const bw = Math.min(14, (w - 2) / v.length); v.forEach((x, k) => { const bh = Math.max(1, x / (hi || 1) * (h - 2)); g.fillStyle = `rgba(${COL[i]},${k ? .55 : 1})`; g.fillRect(1 + k * bw, h - bh, Math.max(1, bw - 2), bh); }); }
@@ -35,7 +58,16 @@ function size() { d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H 
 
 function camera(T) { const Tg = [0, 1.25, .6], D = 12.2, c = Math.cos(pit), C = [Tg[0] + Math.sin(yaw) * c * D, Tg[1] + Math.sin(pit) * D, Tg[2] - Math.cos(yaw) * c * D], n = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, fw = n([Tg[0] - C[0], Tg[1] - C[1], Tg[2] - C[2]]), rt = n([fw[2], 0, -fw[0]]), up = [rt[1] * fw[2] - rt[2] * fw[1], rt[2] * fw[0] - rt[0] * fw[2], rt[0] * fw[1] - rt[1] * fw[0]].map(x => -x), f = Math.min(H * 1.12, W * .74) * (G.narrow ? 1.22 : 1), cx = W / 2, cy = H * (G.narrow ? .66 : .4);
   return p => { const v = [p[0] - C[0], p[1] - C[1], p[2] - C[2]], z = v[0] * fw[0] + v[1] * fw[1] + v[2] * fw[2]; return [cx + (v[0] * rt[0] + v[2] * rt[2]) / z * f, cy - (v[0] * up[0] + v[1] * up[1] + v[2] * up[2]) / z * f, z, f / z]; }; }
-function frame(t) { requestAnimationFrame(frame); if (!G) return; const T = still ? 3 : (t - t0) / 1000, g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); for (let k = 0; k < 8; k++) { const w = hot < 0 ? 1 : hot === k ? 2 : .12; lit[k] += (w - lit[k]) * .12; }
+function frame(t) {
+  frameRequest = 0;
+  if (!G || !visible || document.hidden) return;
+  if (!still) {
+    scheduleHedgeFundFrame();
+    if (previousPaint !== undefined && t - previousPaint < 28) return;
+    if (previousPaint !== undefined) sceneSeconds += Math.min(t - previousPaint, 64) / 1000;
+  }
+  previousPaint = t;
+  const T = still ? 3 : sceneSeconds, g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); for (let k = 0; k < 8; k++) { const w = hot < 0 ? 1 : hot === k ? 2 : .12; lit[k] = still ? w : lit[k] + (w - lit[k]) * .12; }
   yaw += (ty + (still ? 0 : Math.sin(T * .13) * .1) - yaw) * .05; pit += (tp - pit) * .05; const P = camera(T); g.globalCompositeOperation = "lighter";
   // the ground: meridians and parallels, the land as points, the outlines over them
   g.lineWidth = .6; g.strokeStyle = "rgba(236,240,244,.075)"; g.beginPath(); for (let k = 0; k <= 12; k++) { const a = P(G3(k / 12, 0)), b = P(G3(k / 12, 1)); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } for (const la of [-40, -20, 0, 20, 40, 60, 80]) { const v = (la + 56) / 136, a = P(G3(0, v)), b = P(G3(1, v)); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } g.stroke();
@@ -67,6 +99,6 @@ function frame(t) { requestAnimationFrame(frame); if (!G) return; const T = stil
     const cr = 3 + busy * 1.2; gr = g.createRadialGradient(C2[0], C2[1], 0, C2[0], C2[1], cr * 3.2); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.3, `rgba(255,255,255,${.9 * a})`); gr.addColorStop(.36, `rgba(${tint},${.4 * a})`); gr.addColorStop(1, `rgba(${tint},0)`); g.fillStyle = gr; g.fillRect(C2[0] - cr * 3.2, C2[1] - cr * 3.2, cr * 6.4, cr * 6.4);
     g.globalCompositeOperation = "source-over"; const L = slabs[i], right = C2[0] > W * .8, off = C2[3] * R * 1.72 + (G.narrow ? 8 : 16); g.strokeStyle = `rgba(242,243,243,${.3 * a})`; g.lineWidth = 1; g.beginPath(); g.moveTo(C2[0] + (right ? -1 : 1) * (off - 12), C2[1]); g.lineTo(C2[0] + (right ? -1 : 1) * (off - 4), C2[1]); g.stroke();
     L.style.left = right ? "auto" : C2[0] + off + "px"; L.style.right = right ? W - C2[0] + off + "px" : "auto"; L.style.textAlign = right ? "right" : "left"; L.style.top = C2[1] - (G.narrow ? 9 : 19) + G.oy + "px"; }); }
-addEventListener("pointermove", e => { ty = (e.clientX / innerWidth - .5) * .4; tp = .5 + (e.clientY / innerHeight - .5) * .14; });
-addEventListener("resize", size); (document.fonts ? document.fonts.ready : Promise.resolve()).then(size); size(); requestAnimationFrame(frame);
+addEventListener("pointermove", e => { if (still || e.pointerType === "touch") return; ty = (e.clientX / innerWidth - .5) * .4; tp = .5 + (e.clientY / innerHeight - .5) * .14; }, { passive: true });
+addEventListener("resize", size); (document.fonts ? document.fonts.ready : Promise.resolve()).then(size); size();
 })();

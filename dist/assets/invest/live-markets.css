@@ -1,11 +1,11 @@
 .lm-site {
-  --lm-bg: #08090b;
-  --lm-surface: #101113;
-  --lm-heading: #f0efec;
-  --lm-text: #d9d9dd;
-  --lm-muted: #acafb9;
-  --lm-accent: #c3b9ff;
-  --lm-line: #28292d;
+  --lm-bg: #080909;
+  --lm-surface: #101212;
+  --lm-heading: #f2f3f3;
+  --lm-text: #d9ddde;
+  --lm-muted: #b0b5b7;
+  --lm-accent: #e2e5e6;
+  --lm-line: #2c2f30;
   color-scheme: dark;
   margin: 0;
   background: var(--lm-bg);
@@ -25,8 +25,6 @@
 .lm-header { position: sticky; top: 0; z-index: 2; background: var(--lm-bg); border-block-end: 1px solid var(--lm-line); }
 .lm-header-inner, .lm-footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 64px; }
 .lm-site .lm-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--lm-heading); text-decoration: none; }
-.lm-brand strong { font-size: .95rem; font-weight: 650; letter-spacing: .13em; }
-.lm-brand span { padding-inline-start: 9px; color: var(--lm-muted); border-inline-start: 1px solid var(--lm-line); font-size: .8rem; }
 .lm-primary, .lm-language, .lm-footer nav { display: flex; align-items: center; gap: clamp(10px, 2.8vw, 42px); }
 .lm-site :is(.lm-primary,.lm-language,.lm-footer nav) a {
   display: inline-flex;
@@ -45,11 +43,12 @@
 .lm-language { gap: 4px; }
 .lm-language a { justify-content: center; width: 35px; }
 .lm-tape { border-block-end: 1px solid var(--lm-line); background: var(--lm-surface); }
+.lm-tape .lm-widget-frame [data-widget-placeholder] { margin: 0 8px; max-width: none; }
 .lm-tape .lm-widget-source { justify-content: end; padding-inline: max(16px, calc((100% - 1300px)/2)); }
 .lm-hero {
   position: relative;
   border-block-end: 1px solid var(--lm-line);
-  background: linear-gradient(90deg, #08090bed 4%, #08090b6b 66%, #08090b4d),
+  background: linear-gradient(90deg, #080909ed 4%, #0809096b 66%, #0809094d),
     url("/market-edition/assets/space.webp") center 40% / cover;
 }
 .lm-hero-inner {
@@ -86,7 +85,7 @@
   max-width: 100%;
   min-height: 44px;
   padding: 6px 10px;
-  border: 1px solid #4a4858;
+  border: 1px solid #4a5052;
   border-radius: 0;
   background: var(--lm-surface);
   color: var(--lm-heading);
@@ -172,7 +171,6 @@
   .lm-language { grid-row: 1; grid-column: 2; }
   .lm-primary a, .lm-language a { font-size: .8rem; }
   .lm-header-inner .lm-brand { min-height: 45px; }
-  .lm-brand img { width: 28px; height: 28px; }
   .lm-hero-inner { display: block; padding-block: 34px 25px; }
   .lm-data-source { margin-block-start: 16px !important; text-align: start; }
   .lm-jump { column-gap: 15px; }
@@ -192,5 +190,9 @@
 .lm-widget-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .lm-widget-source [data-widget-retry] { min-height: 44px; padding: 8px 14px; border: 1px solid var(--lm-line); border-radius: 5px; color: var(--lm-ink, #f2f3f3); background: transparent; font: inherit; cursor: pointer; }
 .lm-widget-source [data-widget-retry]:hover { background: #252632; }
-.lm-widget-source [data-widget-retry]:focus-visible { outline: 2px solid #c3b9ff; outline-offset: 2px; }
+.lm-widget-source [data-widget-retry]:focus-visible { outline: 2px solid #e2e5e6; outline-offset: 2px; }
 .lm-widget-source [data-widget-retry][hidden] { display: none; }
+
+/* Match the embedded documents' CSS color scheme so transparent quote and tape
+   canvases composite onto the local dark surface instead of an opaque white one. */
+.lm-widget-frame iframe { color-scheme: normal; background-color: #101212; }

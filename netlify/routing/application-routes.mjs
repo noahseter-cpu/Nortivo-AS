@@ -140,15 +140,25 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
    return {kind:'rewrite',path:'/market-edition/'+ranked+'/',surface,locale:'en',page:'market-edition',html:true};
   }
  }
+ if(read && surface==='company'){
+  const oldInvest=/^\/invest(?:\/(en|nb))?(?:\/(support|request|research|systems\/(?:bot|engine)))?(?:\/index\.html|\/)?$/.exec(decoded);
+  if(oldInvest){
+   const [,oldLocale,section]=oldInvest,hosts=preview?REVIEW_HOSTS:APPLICATION_HOSTS;
+   const target=marketProductTarget(url,hosts.invest,'/'+(oldLocale||locale)+'/'+(section?section+'/':''),new Set());
+   target.hash='top';
+   return {kind:'redirect',status:308,location:target.href,surface,marketProduct:true};
+  }
+ }
  if(read && marketEdition && surface==='company'){
   if(/^\/contact(?:\/index\.html|\/)?$/.test(decoded)){
    const target=new URL(url.href);
    target.pathname=`/${locale}/contact/`;
    return {kind:'redirect',status:307,location:target.href,surface};
   }
-  if(/^\/(en|nb)\/research(?:\/index\.html|\/)?$/.test(decoded)){
+  const archiveAlias=/^\/(?:en|nb)\/(research|legal|tools-map)(?:\/index\.html|\/)?$/.exec(decoded);
+  if(archiveAlias){
    const target=new URL(url.href);
-   target.pathname='/research/';
+   target.pathname='/'+archiveAlias[1]+'/';
    return {kind:'redirect',status:307,location:target.href,surface};
   }
   const path=marketEditionPath(decoded);

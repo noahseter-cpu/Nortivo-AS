@@ -12,12 +12,12 @@ export async function buildTerminalLocales(distDir) {
       .replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`);
     html = html.replace('</head>', `<link rel="canonical" href="https://invest.nortivo.no/${locale}/terminal/">\n<link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/terminal/">\n<link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/terminal/">\n</head>`);
     html = html
-      .replaceAll('href="/en/"', `href="https://nortivo.no/${locale}/"`)
-      .replaceAll('href="/nb/"', `href="https://nortivo.no/${locale}/"`);
+      .replaceAll('href="/en/"', `href="https://nortivo.no/"`)
+      .replaceAll('href="/nb/"', `href="https://nortivo.no/"`);
     if (locale === 'nb') html = html
       .replaceAll('Skip to workspace', 'Hopp til arbeidsområdet')
       .replaceAll('Opening your workspace…', 'Åpner arbeidsområdet ditt…')
-      .replaceAll('Track your watchlist, study charts and follow market news in one workspace.', 'Følg overvåkingslisten din, analyser kursgrafer og les markedsnyheter på ett sted.')
+      .replaceAll('Charts, watchlists and market news.', 'Kursgrafer, overvåkingslister og markedsnyheter.')
       .replaceAll('The trading workspace needs JavaScript. Your account records stay on the server.', 'Handelsarbeidsområdet trenger JavaScript. Kontoregistreringene dine forblir på serveren.')
       .replaceAll('Return to Nortivo', 'Tilbake til Nortivo')
       ;

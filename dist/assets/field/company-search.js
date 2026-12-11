@@ -26,6 +26,8 @@
     ['live-markets/', 'Live Markets', 'Live markeder', 'stocks charts prices priser aksjer'],
     ['research/', 'Research Library', 'Analysebibliotek', 'reports PDFs marked analyse'],
     ['tools-map/', 'Tools and simulators', 'Verktøy og simulatorer', 'calculator lab replay simulering'],
+    ['analyzer/', 'Filing Analyzer', 'Analyse av selskapsrapporter', 'filing analyzer SEC EDGAR 10-K 10-Q filings regnskap årsrapport selskapsanalyse'],
+    ['forum/', 'Nortivo Forum', 'Nortivo-forum', 'community thread reply discussion diskusjon innlegg tråd svar'],
     ['report-2026/', '2026 trading report', 'Handelsrapport 2026', 'drawdown performance result avkastning', true],
     ['privacy/', 'Privacy', 'Personvern', 'data information cookies opplysninger', true],
     ['about/', 'About Nortivo', 'Om Nortivo', 'company founder grunnlegger', true],

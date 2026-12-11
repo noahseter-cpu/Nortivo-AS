@@ -51,7 +51,8 @@ async function request(action,data) {
     if(caller && session?.scope===caller.scope && session.csrfToken===caller.csrfToken && (res.status===401 || res.status===403&&['FORBIDDEN','CSRF_FAILED'].includes(obj.code))){
       const old=session;session=null;for(const update of changes)update(null,old);
     }
-    throw Object.assign(new Error('Workflow request failed'),{status:res.status,code:obj.code});
+    const retryAfter = res.status === 429 ? Number(res.headers?.get?.('Retry-After')) : 0;
+    throw Object.assign(new Error('Workflow request failed'),{status:res.status,code:obj.code,retryAfter});
   }
   return obj;
 }
@@ -70,7 +71,11 @@ export async function connect(fresh=false) {
 export async function api(action,data) {await connect(); return request(action,data);}
 export function errorText(error) {
   if (error?.status===401 || error?.status===403) return l('Your session changed. Reload the page to continue.','Økten din er endret. Last siden på nytt for å fortsette.');
-  if (error?.status===429) return l('Too many requests. Wait a minute and try again.','For mange forespørsler. Vent litt og prøv igjen.');
+  if (error?.status===429) {
+    const minutes = Math.ceil(error.retryAfter / 60);
+    if (Number.isFinite(minutes) && minutes > 1) return l(`Too many requests. Try again in ${minutes} minutes.`,`For mange forespørsler. Prøv igjen om ${minutes} minutter.`);
+    return l('Too many requests. Try again shortly.','For mange forespørsler. Prøv igjen om litt.');
+  }
   if (error?.status===404) return l('No record is available with these details.','Ingen oppføring er tilgjengelig med disse opplysningene.');
   if (error?.code==='THREAD_CLOSED')return l('This conversation is closed.','Denne samtalen er avsluttet.');
   if (error?.status===409) return l('The record changed. Refresh and retry.','Oppføringen er endret. Oppdater og prøv igjen.');

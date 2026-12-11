@@ -1,9 +1,12 @@
+import { addCompanyHistoryFigure, addNoteOutline, addOpeningAllocation, correctSimulatorCover, groupDashboardSeries, simulatorWatermark, researchDesign, restoreToolFigures } from './market-edition-research-design.mjs';
+import { adaptCompanyNavigation, companyLayout } from './market-edition-company-navigation.mjs';
 import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
 import { organizeMarketHome, styleMarketHomeJourneys } from './market-edition-home-content.mjs';
 import { optimizeSharedSpace, optimizeSharedSpaceStyle, optimizeHomepageStyle } from './market-edition-scroll-style.mjs';
-import { optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-motion.mjs';
+import { optimizeHedgeFundMap, optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-motion.mjs';
 import { isolateMarketWidgetController, isolateMarketWidgetHtml, stabilizeMarketWidgetStyle } from './market-edition-widget-isolation.mjs';
 import { adaptEditionV2Consent, adaptEditionV2Html, adaptEditionV2Leagues, adaptEditionV2Quiz } from './market-edition-v2.mjs';
+import { presentPublicInterior } from './market-edition-public-interiors.mjs';
 import { adaptRankedTerminal } from './market-edition-ranked-terminal.mjs';
 import { adaptMarketEditionCompanyQuote, stabilizeMarketEditionQuoteStyles } from './market-edition-company-quote.mjs';
 import { stabilizeToolsMapHtml, stabilizeToolsMapRenderer } from './market-edition-tools-map.mjs';
@@ -30,6 +33,7 @@ function brandText(text) {
   return text
     .replace(archiveKey, '$1nortivo-edition-')
     .replace(/\bAndra Markets\b/gi, name)
+    .replaceAll('An Nortivo tool', 'A Nortivo tool')
     .replace(/https?:\/\/(?:www\.)?andramarkets\.com(?=[/?#\s"'<>]|$)/gi, origin);
 }
 
@@ -166,6 +170,11 @@ export function brandMarketHtml(html, relativePath) {
     .replace(/Coming with the Nortivo subscription: a full memo on [^.]+, written for professionals\./gi,
       `Explore the company figures, valuation and source notes on this page. <a href="${investOrigin}/en/pricing/">Compare Nortivo plans</a> for platform access.`);
 
+  if (relativePath === 'world/index.html' || relativePath === 'fx/index.html') {
+    output = output.replace(/("topo":)"earth-relief\.jpg(?:\?[^"]*)?"/g, '$1null');
+  }
+  output = output.replace(/(src="[^"]*\/(?:earth|crypto-globe)\.js)(?:\?[^"]*)?"/g, '$1?v=nortivo-textures-1"');
+
   if (relativePath === 'index.html') {
     output = output
       .replace('<h1>Markets, on the record.</h1>', '<h1>Engineering the future of trading</h1>')
@@ -202,6 +211,9 @@ export function brandMarketHtml(html, relativePath) {
         `$1<div class="nav__group market-edition-terminal-mobile">${terminalLink('nav__btn')}</div>$2`);
   }
 
+  if (relativePath === 'companies/con-ticker/index.html') {
+    output = output.replace(/src="(?:\/companies\/con-ticker\/)?logo\.png"/, 'src="/companies/con/logo.png"');
+  }
   if (relativePath === 'contact/index.html') {
     output = descriptions(output, 'Contact Nortivo about projects, support and the trading platform.')
       .replace(/<ul class="contact__list">[\s\S]*?<\/ul>/i, contactDirectory());
@@ -209,13 +221,92 @@ export function brandMarketHtml(html, relativePath) {
     output = replacePolicyBody(output, relativePath.split('/')[0]);
   }
   if (relativePath === 'index.html') output = organizeMarketHome(output);
+  output = addNoteOutline(output, relativePath);
+  output = correctSimulatorCover(output, relativePath);
+  output = groupDashboardSeries(output, relativePath);
+  output = presentPublicInterior(output, relativePath);
   return stabilizeToolsMapHtml(isolateMarketWidgetHtml(output, relativePath));
 }
 
+
+// Both archive editions share this shell. Keep long market labels and the account
+// control reachable at intermediate widths, including the simulated trading desk.
+const interiorLayout = `
+@media (min-width: 961px) and (max-width: 1200px) {
+  :where(body:not([data-company-base])) .site-header .wrap { gap: 8px; padding-inline: max(16px, 2vw); }
+  :where(body:not([data-company-base])) .site-header .brand { margin-right: 0; gap: 6px; }
+  :where(body:not([data-company-base])) .site-header .nav { gap: 10px; }
+}
+@media (max-width: 960px) {
+  :where(body:not([data-company-base])) .site-header .contact-btn[data-market-terminal] { display: none; }
+  html.js :where(body:not([data-company-base])) .site-header .nav {
+    justify-content: safe center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block: 12px max(20px, env(safe-area-inset-bottom));
+  }
+  html.js :where(body:not([data-company-base])) .site-header a.nav__btn { min-height: clamp(44px, 8svh, 76px); }
+  body:not([data-company-base]):has(.site-header.is-open) > .ck { visibility: hidden; }
+}
+@media (max-width: 520px) {
+  :where(body:not([data-company-base])) .site-header .brand { min-width: 0; gap: 6px; }
+  :where(body:not([data-company-base])) .site-header .contact-btn[href*="/account/"] { display: inline-flex; }
+}
+@media (min-width: 900px) {
+  .ch nav .ch__list { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); }
+  .ch__list li:nth-child(-n+4) a { margin-left: auto; text-align: right; }
+}
+.cl-wrap { overflow-x: auto; }
+.cl__table :is(.cl__prior, .cl__actual, .cl__act, .cl__react) { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .term .top .tbrand { min-width: 0; flex-wrap: wrap; gap: 3px 10px; padding: 4px 0; }
+  .term .top .tbrand em { white-space: normal; }
+  .term .chartrow .ov {
+    grid-template-columns: minmax(0, 1fr);
+    place-items: safe center;
+    padding: 12px;
+    overflow-y: auto;
+  }
+  .term .chartrow .ov > div { width: 100%; min-width: 0; }
+  .term .chartrow .ov .seg { display: flex; flex-wrap: wrap; }
+  .term .chartrow .ov .seg button { flex: 1 1 40%; }
+}
+`;
+
+// The archive includes day and night maps. A neutral texture lets the
+// globe render when optional relief and cloud artwork are absent.
+function restoreGlobeTextures(text, relativePath) {
+  if (relativePath === 'assets/earth.js') {
+    return text
+      .replace('topo:$+g.tex.topo', 'topo:g.tex.topo?$+g.tex.topo:null')
+      .replace('a.src=r}e&&', 'r&&(a.src=r)}e&&');
+  }
+  if (relativePath === 'assets/crypto-globe.js') {
+    return text.replace(
+      'gt("earth-day.jpg",0,"day"),gt("earth-night.jpg",1,"night"),gt("earth-clouds.jpg",2,"cloud",!0);',
+      `var cloudTexture = n.createTexture();
+n.activeTexture(n.TEXTURE2);
+n.bindTexture(n.TEXTURE_2D, cloudTexture);
+n.texImage2D(n.TEXTURE_2D, 0, n.LUMINANCE, 1, 1, 0, n.LUMINANCE, n.UNSIGNED_BYTE, new Uint8Array([0]));
+n.uniform1i(w.cloud, 2);
+gt("../earth-day.jpg", 0, "day");
+gt("../earth-night.jpg", 1, "night");`
+    );
+  }
+  return text;
+}
+
 export function brandMarketAsset(text, relativePath) {
-  let output = brandText(text);
+  let output = restoreGlobeTextures(brandText(text), relativePath);
+  if (relativePath === 'assets/terminal.css') {
+    if (!output.includes('inset: 16px 18px auto auto')) output += simulatorWatermark;
+    output = output.replace(/url\((?:\.\.\/\.\.\/)?andra-horse\.png\)/g, `url(../..${logo})`);
+  }
+  if (relativePath === 'assets/company.js') output = addCompanyHistoryFigure(adaptCompanyNavigation(output));
+  if (relativePath === 'assets/portfolio-game.js') output = addOpeningAllocation(output);
+  if (relativePath === 'assets/tools-figure.js') output = restoreToolFigures(output);
   if (relativePath === 'assets/profile.js') output = adaptMarketEditionCompanyQuote(output);
-  if (relativePath === 'assets/site.css') output = stabilizeMarketEditionQuoteStyles(output);
+  if (relativePath === 'assets/site.css') output = stabilizeMarketEditionQuoteStyles(output) + companyLayout;
   if (relativePath === 'assets/consent.js' && output.includes('googletagmanager.com')) output = adaptEditionV2Consent(output);
   if (relativePath === 'assets/division-test.js' && output.includes('/auth/v1/')) output = adaptEditionV2Quiz(output);
   if (relativePath === 'assets/leagues.js') output = adaptEditionV2Leagues(output);
@@ -224,13 +315,37 @@ export function brandMarketAsset(text, relativePath) {
   if (relativePath === 'assets/space.js') output = optimizeSharedSpace(output);
   if (relativePath === 'assets/home.css') output = styleMarketHomeJourneys(optimizeHomepageStyle(output));
   if (relativePath === 'assets/library-map.js') output = optimizeLibraryMap(output);
+  if (relativePath === 'assets/hf/landing.js') output = optimizeHedgeFundMap(output);
   if (relativePath === 'assets/tools-atoms.js') output = optimizeToolsAtoms(output);
   if (relativePath === 'assets/tools-map.js') output = stabilizeToolsMapRenderer(output);
-  if (relativePath === 'assets/markets.js') output = isolateMarketWidgetController(output);
+  if (relativePath === 'assets/site.js') {
+    output = output.replace('s.setAttribute("data-href",Ue+o.it.u)', 's.setAttribute("data-href",(document.body.dataset.companyBase||Ue)+o.it.u)');
+  }
+  if (relativePath === 'assets/consent.js') {
+    output = output.replace('b=p.getAttribute("data-base")||""', 'b=p.dataset.companyBase||p.getAttribute("data-base")||""');
+  }
+  if (relativePath === 'assets/connections.js') {
+    output = output.replace('t&&t.getAttribute("data-tv-symbol")&&e(t.getAttribute("data-tv-symbol"))',
+      't&&(!p.hasAttribute("data-cx-select-first")||new URL(location.href).searchParams.has("symbol"))&&t.getAttribute("data-tv-symbol")&&e(t.getAttribute("data-tv-symbol"))');
+  }
+  if (relativePath === 'assets/markets.js') {
+    output = isolateMarketWidgetController(output)
+      .replace('(document.body.getAttribute("data-base")||"")+"companies/go/"',
+        '(document.body.dataset.companyBase||document.body.getAttribute("data-base")||"")+"companies/go/"')
+      .replace('J(l.chart.symbol,!1)', 'J(pageSymbol(l.chart.symbol),!1)')
+      .replace('function J(t,e){', `function pageSymbol(fallback){
+  if (!document.body?.dataset.companyBase) return fallback;
+  const ticker = new URL(location.href).searchParams.get("symbol");
+  return /^(?:[A-Z0-9]{1,12}:)?[A-Z0-9][A-Z0-9._!&-]{0,19}$/.test(ticker || "") ? ticker : fallback;
+}
+function J(t,e){`);
+  }
   if (relativePath === 'assets/markets.css') output = stabilizeMarketWidgetStyle(output);
   if (relativePath === 'assets/theme.css') {
     output = optimizeSharedSpaceStyle(output);
     output += '\n.market-edition-terminal-mobile{display:none}@media(max-width:960px){.market-edition-terminal-mobile{display:block}}\nbody.has-scene:has(nav.tools-map){overflow-x:clip}\n@media(max-width:1440px){.wrap>.tools-map.is-live{margin-inline:calc(-1 * var(--gutter))}}\n';
+    output += interiorLayout;
+    output += '\n' + researchDesign;
   }
   if (/^assets\/hf\/[a-z-]+\.css$/i.test(relativePath)) {
     output += '\n.market-edition-mark{width:1.15em;height:1.15em;object-fit:contain;vertical-align:-.22em;margin-right:.4em}.market-edition-compact-brand,.market-edition-compact-terminal{color:inherit;white-space:nowrap;text-decoration:none}.market-edition-compact-terminal{margin-inline:.55rem;text-decoration:underline;text-underline-offset:.25em}\n';

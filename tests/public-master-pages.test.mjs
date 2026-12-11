@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { getPlanCatalog } from '../netlify/product/plans.mjs';
 import { investPage } from '../scripts/public-pages/invest.mjs';
 import { securityPage, parentSecurityPage } from '../scripts/public-pages/security.mjs';
 
@@ -10,18 +9,17 @@ const read = file => readFile(new URL(file,dist), 'utf8');
 
 for (const lang of ['en','nb']) {
   test(`Invest ${lang} is a complete public document, independent of account and terminal startup`,async()=>{
-    const catalog=getPlanCatalog();
     const html=await read(`invest/${lang}/index.html`);
-    assert.equal(html,investPage(lang,'home',catalog));
+    assert.equal(html,investPage(lang,'home'));
     for(const id of ['main','platform','systems','request','support','iv-preview-title']) assert.ok(html.includes(`id="${id}"`),id);
     assert.doesNotMatch(html,/data-nortivo-intake|nwf-launcher/);
     assert.equal(html.match(/<div data-nortivo-chat>/g)?.length,1);
     assert.ok(html.includes('<div hidden><div data-nortivo-chat></div></div>'));
-    assert.match(html,/data-nortivo-chat-launch data-nortivo-topic="research"/);
+    assert.match(html,/<a href="[^"]+support\/" id="support" data-nortivo-chat-launch>/);
     for (const url of [`/${lang}/request/`,`/${lang}/request/#track`,`/${lang}/support/`,`/${lang}/support/#questions`]) {
       assert.ok(html.includes(`href="${url}"`),url);
     }
-    assert.match(html,/<section class="iv-offering" id="systems"><div class="iv-wrap">/);
+    assert.match(html,/<section id="systems"><h2>/);
     assert.ok(html.includes('/assets/brand/nortivo-approved.png'));
     const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
     assert.ok(main, 'Main content is present');
@@ -31,22 +29,23 @@ for (const lang of ['en','nb']) {
     const firstLink = opening.match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
     assert.equal(firstLink?.[1], `/${lang}/terminal/`);
     assert.ok(firstLink[2].includes(lang === 'en' ? 'Open Terminal Pro' : 'Åpne Terminal Pro'));
-    assert.match(opening, /<img\b[^>]*src="\/terminal\/workspace-preview\.jpg"/);
+    assert.ok(opening.includes(`href="/terminal/workspace-preview-${lang}.webp?v=full-1" data-enlarge`));
+    assert.ok(opening.includes(`<img src="/terminal/workspace-preview-${lang}.webp?v=full-1" width="2880" height="1593"`),
+      'The complete localised terminal capture is visible in the page before the preview opens');
+    assert.match(opening, /class="iv-long-arrow"/);
     assert.ok(main.indexOf('id="research-overview"') > main.indexOf(opening) + opening.length, 'Research follows the Terminal Pro opening');
     assert.ok(html.includes(`https://nortivo.no/${lang}/report-2026/`));
     assert.ok(html.includes(`href="/${lang}/terminal/"`) && html.includes(`href="/${lang}/pricing/"`));
     assert.doesNotMatch(html,/src="[^"]*(?:terminal\/app|product-entry|product-client)\.js"/);
-    for(const plan of catalog.plans){
-      assert.ok(html.includes(`USD ${plan.prices.month.amount/100}</b>`));
-      assert.ok(html.includes(`USD ${plan.prices.year.amount/100} /`));
-      assert.ok(html.includes(`data-plan-availability="${plan.tier}"`));
-    }
+    assert.doesNotMatch(main, /class="iv-plan"|data-plan-availability|class="iv-chapter-nav"/);
+    for (const path of [`/${lang}/portfolio/?auth=signup`, `/${lang}/systems/bot/`, `/${lang}/systems/engine/`, '/leagues/']) assert.ok(main.includes(`href="${path}"`));
+    for (const section of ['companies','markets','calendar']) assert.ok(main.includes(`href="/${lang}/research/#${section}"`));
   });
   test(`${lang} dedicated requests keep the chosen service, a summary below the form and one support composer`,async()=>{
     for(const page of ['bot','engine','request']){
       const route=page==='request'?'request':'systems/'+page;
       const html=await read(`invest/${lang}/${route}/index.html`);
-      assert.equal(html,investPage(lang,page,getPlanCatalog()));
+      assert.equal(html,investPage(lang,page));
       if (page!=='request') assert.ok(html.includes(`data-nortivo-intake data-service="${page}"`));
       assert.match(html,/<div class="iv-spec-paper">\s*<div data-nortivo-intake[^>]* id="track"><\/div>[\s\S]*?<section class="iv-brief-section"[^>]*><div data-nortivo-intake-summary><\/div><\/section>\s*<\/div><aside class="iv-spec-side">/);
       assert.match(html,/<section class="iv-spec-chat" id="support"[\s\S]*?<section class="iv-request-next"[\s\S]*?<ol>/);
@@ -89,17 +88,14 @@ for (const lang of ['en','nb']) {
     assert.ok(standalone.includes('core-symbol.svg') && standalone.includes('class="ks-endorsement"'));
   });
 }
-test('the public overview uses the catalog’s totals, monthly equivalents and annual discount',()=>{
-  const catalog=getPlanCatalog();
-  catalog.annualDiscountPercent=25;
-  Object.assign(catalog.plans[0].prices.month,{amount:1600});
-  Object.assign(catalog.plans[0].prices.year,{amount:14400,monthlyEquivalent:1200});
-  for(const lang of ['en','nb']){
-    const html=investPage(lang,'home',catalog);
-    const plan=html.match(/<article class="iv-plan">([\s\S]*?)<\/article>/)?.[1];
-    assert.match(plan,/USD 16<\/b>/);assert.match(plan,/USD 144 \/ (?:year|år)/);
-    assert.match(plan,/USD 12 \/ (?:month|måned)/);
-    assert.ok(html.includes(lang==='nb'?'25 % rabatt':'25% discount'));
+test('public Invest mastheads link the company, product and research tools directly',()=>{
+  for(const lang of ['en','nb']) for (const page of ['home','bot','engine','support','request','research']) {
+    const header = investPage(lang,page).match(/<header[^>]*>([\s\S]*?)<\/header>/)[1];
+    for (const href of ['https://nortivo.no/','https://nortivo.no/research-map/','https://nortivo.no/tools-map/',`/${lang}/`]) {
+      assert.ok(header.includes(`href="${href}"`));
+    }
+    assert.match(header, /class="iv-brand" href="https:\/\/nortivo\.no\/"/);
+    assert.match(header, /class="iv-invest-home"/);
   }
 });
 test('default Invest and security documents are complete English fallbacks',async()=>{

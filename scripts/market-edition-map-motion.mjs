@@ -210,3 +210,60 @@ else window.addEventListener("resize",W);
 W();U()`],
   ]);
 }
+
+// Keep Andra's map drawing and dataset links while controlling its frame budget.
+export function optimizeHedgeFundMap(source) {
+  if (source.includes('function scheduleHedgeFundFrame()')) return source;
+  const controller = `
+let frameRequest = 0, previousPaint, sceneSeconds = 0, visible = !('IntersectionObserver' in window);
+function scheduleHedgeFundFrame() {
+  if (visible && !document.hidden && !frameRequest) frameRequest = requestAnimationFrame(frame);
+}
+function updateMotion() {
+  if (!visible || document.hidden || motion.matches) {
+    if (frameRequest) cancelAnimationFrame(frameRequest);
+    frameRequest = 0;
+    previousPaint = undefined;
+  }
+  still = motion.matches;
+  if (still) { yaw = ty = 0; pit = tp = .5; }
+  scheduleHedgeFundFrame();
+}
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    updateMotion();
+  }).observe(cv);
+}
+document.addEventListener("visibilitychange", updateMotion);
+motion.addEventListener("change", updateMotion);`;
+  const changes = [
+    ['still = matchMedia("(prefers-reduced-motion: reduce)").matches, TAU = Math.PI * 2;',
+      'motion = matchMedia("(prefers-reduced-motion: reduce)"), TAU = Math.PI * 2;\nlet still = motion.matches;'],
+    ['t0 = performance.now(), yaw = 0, pit = .5, ty = 0, tp = .5;',
+      'yaw = 0, pit = .5, ty = 0, tp = .5;' + controller],
+    ['slabs.forEach((el, k) => el.classList.toggle("on", i >= 0 && SRC[k].to.includes(i))); }',
+      'slabs.forEach((el, k) => el.classList.toggle("on", i >= 0 && SRC[k].to.includes(i))); scheduleHedgeFundFrame(); }'],
+    ['function size() { d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;',
+      'function size() { W = cv.clientWidth; H = cv.clientHeight; d = Math.min(2, devicePixelRatio || 1, Math.sqrt(1600000 / Math.max(1, W * H))); previousPaint = undefined; scheduleHedgeFundFrame();'],
+    ['function frame(t) { requestAnimationFrame(frame); if (!G) return; const T = still ? 3 : (t - t0) / 1000, g = cv.getContext("2d");',
+      `function frame(t) {
+  frameRequest = 0;
+  if (!G || !visible || document.hidden) return;
+  if (!still) {
+    scheduleHedgeFundFrame();
+    if (previousPaint !== undefined && t - previousPaint < 28) return;
+    if (previousPaint !== undefined) sceneSeconds += Math.min(t - previousPaint, 64) / 1000;
+  }
+  previousPaint = t;
+  const T = still ? 3 : sceneSeconds, g = cv.getContext("2d");`],
+    ['lit[k] += (w - lit[k]) * .12;', 'lit[k] = still ? w : lit[k] + (w - lit[k]) * .12;'],
+    ['addEventListener("pointermove", e => { ty = (e.clientX / innerWidth - .5) * .4; tp = .5 + (e.clientY / innerHeight - .5) * .14; });',
+      'addEventListener("pointermove", e => { if (still || e.pointerType === "touch") return; ty = (e.clientX / innerWidth - .5) * .4; tp = .5 + (e.clientY / innerHeight - .5) * .14; }, { passive: true });'],
+    ['.then(size); size(); requestAnimationFrame(frame);', '.then(size); size();'],
+  ];
+  return changes.reduce((script, [before, after]) => {
+    if (!script.includes(before)) throw new Error('Review the updated Andra hedge fund map before applying the motion budget.');
+    return script.replace(before, after);
+  }, source);
+}

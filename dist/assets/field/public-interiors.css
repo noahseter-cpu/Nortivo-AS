@@ -477,3 +477,70 @@ body.nt-site.public-interior[data-page="about"] .company-review > header { posit
   .public-interior.nt-site .nt-header .invest-languages button { min-width: 28px; }
   .public-interior.nt-site .nt-header .menu-toggle { padding-inline: 10px; }
 }
+
+/* Company documents share the split masthead and proper reading surface of the market edition. */
+body.nt-site.public-interior[data-page="privacy"] #main .privacy-banner {
+  padding-block: clamp(48px, 7vw, 100px);
+  background: linear-gradient(112deg, #09090dd9, transparent);
+  text-align: left;
+}
+.public-interior[data-page="privacy"] .privacy-banner .wrap {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,.72fr);
+  align-items: end;
+  gap: 20px clamp(32px,8vw,110px);
+}
+body.nt-site.public-interior[data-page="privacy"] #main .privacy-banner h1,
+body.nt-site.public-interior[data-page="reviews"] #main .reviews-intro h1 {
+  margin: 0;
+  max-width: 15ch;
+  font: 580 clamp(2.65rem,5.8vw,5.65rem)/1.02 var(--market-body-font);
+  letter-spacing: -.055em;
+  color: #efedf4;
+}
+body.nt-site.public-interior[data-page="privacy"] #main .privacy-banner p { margin: 0; color: #c2bfcd; }
+.public-interior[data-page="privacy"] .privacy-contents details { width: 100%; }
+.public-interior[data-page="privacy"] .privacy-index-links { display: grid; }
+.public-interior[data-page="privacy"] .privacy-index-links a { display: flex; align-items: center; min-height: 44px; }
+.public-interior[data-page="privacy"] .privacy-contents summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-block: 8px 12px; min-height: 44px; border-bottom: 1px solid #645d78;
+  color: #d8d1e8; font-size: .88rem; font-weight: 570; list-style: none; cursor: pointer;
+}
+.public-interior[data-page="privacy"] .privacy-contents summary::-webkit-details-marker { display: none; }
+.public-interior[data-page="privacy"] .privacy-contents summary::after { content: '+'; color: #bfb2d8; font-size: 1.15rem; }
+.public-interior[data-page="privacy"] .privacy-contents [open] summary::after { content: '−'; }
+body.nt-site.public-interior[data-page="privacy"] .privacy-contents a[aria-current="location"] { background: #17151d; color: #ded5ef; }
+body.nt-site.public-interior[data-page="privacy"] .privacy-section:target h2 { color: #dad0ee; }
+
+body.nt-site.public-interior[data-page="reviews"] #main {
+  background: linear-gradient(155deg, #0b090f22, #09090c 33rem);
+}
+.public-interior.nt-site[data-page="reviews"] .reviews-overview {
+  grid-template-columns: minmax(0,1.13fr) minmax(0,.84fr);
+  gap: clamp(28px,6vw,98px);
+  padding-block: clamp(44px,6vw,94px);
+}
+.public-interior.nt-site[data-page="reviews"] .reviews-intro { padding: 0; }
+.public-interior.nt-site[data-page="reviews"] .reviews-intro p { max-width: 34ch; color: #c4c1cc; }
+.public-interior.nt-site[data-page="reviews"] .reviews-overview .reviews-feedback {
+  padding: clamp(22px,3.2vw,44px); border: 1px solid #414049; border-top: 2px solid #a69abd;
+  background: #131317; color: #f1eff5;
+}
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback h2 { font: 550 clamp(1.4rem,2.6vw,2.4rem)/1.15 var(--market-body-font); letter-spacing: -.04em; }
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback p { color: #bdbac6; }
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback .invest-button {
+  display: flex; justify-content: space-between; align-items: center; width: 100%;
+  min-height: 48px; padding: 12px 0; border: 0; border-block-end: 1px solid #756985;
+  border-radius: 0; background: transparent; color: #e1d9f2;
+}
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback .invest-button .v2-action-face { width: 100%; justify-content: space-between; }
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback .invest-button:has(.v2-action-arrow)::after { content: none; }
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback .invest-button:is(:hover,:focus-visible) { color: white; border-color: white; }
+.public-interior.nt-site[data-page="reviews"] .reviews-published { margin-block: clamp(24px,4vw,64px); }
+@media (max-width: 735px) {
+  .public-interior[data-page="privacy"] .privacy-banner .wrap,
+  .public-interior.nt-site[data-page="reviews"] .reviews-overview { grid-template-columns: minmax(0,1fr); }
+  .public-interior.nt-site[data-page="privacy"] .privacy-contents { display: block; }
+  .public-interior.nt-site[data-page="privacy"] .privacy-index-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import * as core from '../dist/assets/product-core.js';
+import * as preview from '../dist/assets/invest/workspace-preview.mjs';
 import { researchCompanies } from '../dist/assets/invest/research-directory.mjs';
 
 const source = (await readFile(new URL('../dist/assets/product-client.js', import.meta.url), 'utf8'))
@@ -16,7 +17,7 @@ function harness({ owner = true, locale = 'en', billing = { status: 'none' }, us
     querySelector: () => ({}), addEventListener() {},
   };
   const nodes = new Map([['#billing-plan-form', form], ['#billing-readiness-note', {}], ['#billing-plan-disclosure', {}]]);
-  const context = vm.createContext({ ...core, researchCompanies, esc: core.escapeHtml, MarketChart: class {}, URL, URLSearchParams, Intl, Set, Map, Date,
+  const context = vm.createContext({ ...core, ...preview, researchCompanies, esc: core.escapeHtml, MarketChart: class {}, URL, URLSearchParams, Intl, Set, Map, Date,
     console, crypto: webcrypto,
     location: { pathname: `/${locale}/portfolio/`, search: '', origin: 'https://invest.nortivo.no', assign: () => {} },
     history: { replaceState() {} },
@@ -102,7 +103,8 @@ test('ordinary paid customers retain quota display and subscription management',
   const h = harness({ owner: false, billing: { status: 'active', tier: 'pro', interval: 'month', subscriptionId: 'sub_customer' },
     usage: { remainingRequests: 0, requestLimit: 200, resetAt: Date.parse('2026-12-01T00:00:00Z') } });
   await h.run("accountPage('billing')");
-  assert.match(h.context.markup, /Your subscription|Paid access/);
+  assert.match(h.context.markup, /<h2>Nortivo Terminal Pro<\/h2>/);
+  assert.match(h.context.markup, /<span class="p-status">Active<\/span>/);
   assert.match(h.context.markup, /billing-plan-form/);
   assert.match(h.run('aiPanel(true)'), /Remaining requests: 0 \/ 200/);
   assert.doesNotMatch(h.run('aiPanel(true)'), /Owner requests|Unlimited/);

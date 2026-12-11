@@ -8,9 +8,28 @@ export function stripeMode(env){return MODES.includes(env.STRIPE_MODE)?env.STRIP
 export function createStripe(env){const mode=stripeMode(env),key=env.STRIPE_SECRET_KEY;if(typeof key!=='string'||!key.startsWith(`sk_${mode}_`))fail('BILLING_NOT_READY','Subscriptions are not configured for purchase.',503);return new Stripe(key,{apiVersion:STRIPE_API_VERSION,maxNetworkRetries:2,timeout:10000});}
 function client(ctx){return ctx.stripe&&ctx.env.PRODUCT_TEST_MODE==='true'?ctx.stripe:createStripe(ctx.env);}
 function validId(body){if(typeof body.requestId!=='string'||!/^[A-Za-z0-9_.:-]{8,128}$/.test(body.requestId))fail('INVALID_REQUEST_ID','Provide a unique request ID.',400);return body.requestId;}
-function assertPrice(p,env,tier,interval,{active=false}={}){if(!p||(active&&!p.active)||p.livemode!==(stripeMode(env)==='live')||p.currency!=='usd'||p.unit_amount!==PRICES[tier][interval]||p.recurring?.interval!==interval||p.recurring?.interval_count!==1||p.type!=='recurring')fail('INVALID_BILLING_CATALOG','The subscription price configuration needs attention.',503);}
-function matchPlan(env,price){for(const tier of Object.keys(PRICES))for(const interval of ['month','year'])if(env[`STRIPE_PRICE_${tier.toUpperCase()}_${interval.toUpperCase()}`]===price)return {tier,interval};return null;}
+function assertPrice(p,env,tier,interval,{active=false,amount=PRICES[tier][interval]}={}){if(!p||(active&&!p.active)||p.livemode!==(stripeMode(env)==='live')||p.currency!=='usd'||p.unit_amount!==amount||p.recurring?.interval!==interval||p.recurring?.interval_count!==1||p.type!=='recurring')fail('INVALID_BILLING_CATALOG','The subscription price configuration needs attention.',503);}
+const LEGACY_PRICES={portfolio:{month:1000,year:9600},pro:{month:3000,year:28800}};
 const sid=v=>typeof v==='string'?v:v?.id;
+function subscriptionPlan(env,price){
+ const id=sid(price);
+ if(typeof id==='string'&&/^price_[A-Za-z0-9]+$/.test(id)){
+  for(const [prefix,catalog] of [['STRIPE_PRICE',PRICES],['STRIPE_LEGACY_PRICE',LEGACY_PRICES]]){
+   for(const [tier,prices] of Object.entries(catalog)){
+    for(const [interval,amount] of Object.entries(prices)){
+     if(env[`${prefix}_${tier.toUpperCase()}_${interval.toUpperCase()}`]!==id)continue;
+     // Existing subscriptions can still point at the previously configured price.
+     // Checkout separately requires the new catalog amount.
+     const previousAmount=LEGACY_PRICES[tier][interval];
+     const expectedAmount=prefix==='STRIPE_PRICE'&&price.unit_amount===previousAmount?previousAmount:amount;
+     assertPrice(price,env,tier,interval,{amount:expectedAmount});
+     return {tier,interval};
+    }
+   }
+  }
+ }
+ fail('INVALID_SUBSCRIPTION','The subscription price is not supported.',409);
+}
 async function customerSubscriptions(stripe,customer){
  const result=[];let cursor;
  for(let page=0;page<100;page++){
@@ -45,7 +64,7 @@ export async function reconcileSubscription(ctx,stripe,subscription,{eventId=nul
  const customer=sid(subscription.customer),mode=stripeMode(ctx.env),map=await ctx.store.get('billing_customers',`${mode}:customer:${customer}`);
  if(!map||map.ownerId!==subscription.metadata?.nortivo_user||subscription.livemode!==(mode==='live'))fail('BILLING_OWNER','Subscription ownership could not be verified.',403);
  const userId=map.ownerId,items=subscription.items?.data||[];if(items.length!==1||items[0].quantity!==1)fail('INVALID_SUBSCRIPTION','The subscription configuration needs attention.',409);
- const item=items[0],plan=matchPlan(ctx.env,sid(item.price));if(!plan)fail('INVALID_SUBSCRIPTION','The subscription price is not supported.',409);assertPrice(item.price,ctx.env,plan.tier,plan.interval);
+ const item=items[0],plan=subscriptionPlan(ctx.env,item.price);
  let invoice=subscription.latest_invoice;if(typeof invoice==='string')invoice=await stripe.invoices.retrieve(invoice);
  const start=Number(item.current_period_start??subscription.current_period_start)*1000,end=Number(item.current_period_end??subscription.current_period_end)*1000;
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end<=start)fail('INVALID_SUBSCRIPTION','The subscription dates need attention.',409);
@@ -107,7 +126,7 @@ export async function handleBilling(ctx,action,body={}){
  });
  if(action==='product-change-preview'){
   const verifiedPrices=await verifyPrices(ctx,stripe);
-  const target=selectedPlan(body),s=await ownedSub(ctx,stripe),item=s.items.data[0],old=matchPlan(ctx.env,sid(item.price));if(s.status!=='active')fail('BILLING_PAYMENT_REQUIRED','Resolve the current subscription payment before changing plans.',409);if(s.pending_update||s.schedule)fail('BILLING_CHANGE_PENDING','Resolve the pending subscription change first.',409);
+  const target=selectedPlan(body),s=await ownedSub(ctx,stripe),item=s.items.data[0],old=subscriptionPlan(ctx.env,item.price);if(s.status!=='active')fail('BILLING_PAYMENT_REQUIRED','Resolve the current subscription payment before changing plans.',409);if(s.pending_update||s.schedule)fail('BILLING_CHANGE_PENDING','Resolve the pending subscription change first.',409);
   const immediate=target.tier==='pro'&&old.tier==='portfolio';let invoice=null;const prorationDate=Math.floor(ctx.now/1000);
   if(immediate)invoice=await stripe.invoices.createPreview({customer:sid(s.customer),subscription:s.id,subscription_details:{items:[{id:item.id,price:priceId(ctx.env,target.tier,target.interval)}],proration_behavior:'always_invoice',proration_date:prorationDate}});
   const targetPrice=verifiedPrices.get(`${target.tier}:${target.interval}`),futureRecurring={amountMinor:targetPrice.unit_amount,currency:targetPrice.currency.toUpperCase(),interval:targetPrice.recurring.interval,intervalCount:targetPrice.recurring.interval_count};

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import * as core from '../dist/assets/product-core.js';
+import * as preview from '../dist/assets/invest/workspace-preview.mjs';
+import {getPlanCatalog} from '../netlify/product/plans.mjs';
 
 const source=(await readFile(new URL('../dist/assets/product-client.js',import.meta.url),'utf8'))
   .replace(/^import .*;\r?\n/gm,'').replace('export async function startProduct','async function startProduct');
@@ -11,7 +13,7 @@ function fixture({kind='signed-out',locale='en',ready=false,registration=true,pr
   const writes=[],destinations=[],nodes=new Map();
   const form={elements:{tier:{value:'pro',options:[{value:'portfolio'},{value:'pro'}]},interval:{value:'year'}},querySelector:()=>({}),addEventListener(){}};
   nodes.set('#billing-plan-form',form);nodes.set('#billing-readiness-note',{});nodes.set('#billing-plan-disclosure',{});
-  const context=vm.createContext({...core,esc:core.escapeHtml,MarketChart:class{},URL,URLSearchParams,Intl,Set,Map,Date,setTimeout,clearTimeout,
+  const context=vm.createContext({...core,...preview,esc:core.escapeHtml,MarketChart:class{},URL,URLSearchParams,Intl,Set,Map,Date,setTimeout,clearTimeout,
     location:{pathname:`/${locale}/pricing/`,origin:'https://invest.nortivo.no',search:'',assign:value=>destinations.push(value)},
     history:{replaceState(){}},sessionStorage:{getItem:()=>null,setItem:(key,value)=>writes.push({key,value})},
     document:{querySelector:selector=>nodes.get(selector)||null,documentElement:{}}});
@@ -21,9 +23,7 @@ function fixture({kind='signed-out',locale='en',ready=false,registration=true,pr
     entitlements:{tier:kind==='owner'||kind==='active'?'pro':'free',reason:kind==='owner'?'owner':'paid',billingExempt:kind==='owner',features:[]},
     billing:{status:kind==='expired'?'expired':kind==='active'?'active':'none'},
     capabilities:{signupEnabled:registration},ai:{},readiness:{}};
-  context.fixtureCatalog={ready,capabilities:{signupEnabled:registration},availability:{portfolio:{ready},pro:{ready}},plans:prices||[
-    {tier:'portfolio',prices:{month:{amount:1000},year:{amount:9600}}},
-    {tier:'pro',prices:{month:{amount:3000},year:{amount:28800}}}]};
+  context.fixtureCatalog={ready,capabilities:{signupEnabled:registration},availability:{portfolio:{ready},pro:{ready}},plans:prices||getPlanCatalog().plans};
   vm.runInContext(`snapshot=fixtureSnapshot;catalog=fixtureCatalog;intent={tier:'pro',interval:'year',locale,returnPath:'/'+locale+'/terminal/'};
     root={classList:{add(){},remove(){}},querySelector:()=>null};dialog={open:false};
     shell=html=>{globalThis.markup=html;};footer=()=>'';destroyChart=()=>{};bindForm=()=>{};`,context);
@@ -72,11 +72,59 @@ test('public pricing distinguishes an unknown catalog from closed purchases and 
   assert.doesNotMatch(h.context.markup,/Subscriptions are not open yet/);
 });
 
-test('dedicated billing follows catalog while the terminal account disclosure stays unchanged',async()=>{
+test('dedicated and terminal billing use the same catalog disclosure',async()=>{
   const prices=[{tier:'portfolio',prices:{month:{amount:2000},year:{amount:18000}}},{tier:'pro',prices:{month:{amount:5000},year:{amount:42000}}}];
   const h=fixture({kind:'active',prices});
   h.context.location.pathname='/en/portfolio/';await h.run("accountPage('billing')");
   assert.match(h.nodes.get('#billing-plan-disclosure').textContent,/USD 35\/month equivalent/);
   h.context.location.pathname='/en/terminal/';await h.run("accountPage('billing')");
-  assert.match(h.nodes.get('#billing-plan-disclosure').textContent,/USD 24\/month equivalent/);
+  assert.match(h.nodes.get('#billing-plan-disclosure').textContent,/USD 35\/month equivalent/);
+});
+
+test('an account with no billing records sees its plan control without empty invoice details',async()=>{
+  const h=fixture({kind:'expired'});
+  h.context.location.pathname='/en/portfolio/';
+  await h.run("accountPage('billing')");
+  assert.match(h.context.markup,/<h1>Subscription<\/h1>/);
+  assert.match(h.context.markup,/<fieldset[^>]*><legend>Billing interval<\/legend>/);
+  assert.match(h.context.markup,/type="radio" name="interval" value="year" checked/);
+  assert.match(h.context.markup,/#compare-workspaces/);
+  assert.doesNotMatch(h.context.markup,/class="p-detail"|data-product="portal"|A downgrade takes effect/);
+});
+
+test('subscription changes distinguish the payment deadline from the date a scheduled plan takes effect',async()=>{
+  const h=fixture({kind:'active',locale:'nb'});
+  const bill=h.context.fixtureSnapshot.billing;
+  Object.assign(bill,{tier:'pro',interval:'year',customerId:'fixture',changePending:{kind:'payment_pending',expiresAt:1900000000000}});
+  await h.run("accountPage('billing')");
+  assert.match(h.context.markup,/Endringen utløper/);
+  assert.doesNotMatch(h.context.markup,/Gjelder fra/);
+  assert.match(h.context.markup,/data-product="portal"/);
+  bill.changePending={kind:'scheduled',tier:'portfolio',effectiveAt:1900000000000};
+  await h.run("accountPage('billing')");
+  assert.match(h.context.markup,/Gjelder fra/);
+  assert.doesNotMatch(h.context.markup,/Endringen utløper/);
+});
+
+test('both localized pricing shells and interactive cards agree with the catalog, including offline fallback', async()=>{
+  for(const locale of ['en','nb']){
+    const h=fixture({locale});
+    h.run("catalog=null;renderPricing()");
+    const annual=h.context.markup;
+    assert.match(annual,/\$192<small>/);
+    assert.match(annual,/\$720<small>/);
+    assert.match(annual,/USD 16\//);
+    assert.match(annual,/USD 60\//);
+    assert.ok(annual.includes(preview.workspacePreviewUrl(locale)));
+    assert.ok(annual.includes(`/assets/invest/portfolio-preview-${locale}.webp`));
+    h.run("intent.interval='month';renderPricing()");
+    assert.match(h.context.markup,/\$20<small>/);
+    assert.match(h.context.markup,/\$75<small>/);
+    const html=await readFile(new URL(`../dist/${locale}/pricing/index.html`,import.meta.url),'utf8');
+    for(const tier of getPlanCatalog().plans){
+      const {month,year}=tier.prices;
+      assert.match(html,new RegExp(`USD ${month.amount/100} `));
+      assert.match(html,new RegExp(`USD ${year.amount/100} `));
+    }
+  }
 });

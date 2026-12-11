@@ -12,10 +12,14 @@
   const initialSource = reportReference(search.get('chart')) ? search.get('chart') : null;
   const entries = get('entries');
   const status = get('status');
+  const emptyTopics = get('empty-topics');
   const more = get('more');
   const retry = get('retry');
   const action = get('compose-link');
+  const gate = get('compose-gate');
+  const gateCopy = get('compose-gate-copy');
   const composer = get('composer');
+  const composeStatus = get('compose-status');
   const form = get('compose-form');
   const account = get('account-link');
   const accountStatus = get('account-status');
@@ -40,12 +44,66 @@
   let pending = false;
   let pageGeneration = 0;
   let lastDraft = null;
+  let resumeCompose = search.get('compose') === '1';
 
   function el(tag, value, className) {
     const node = document.createElement(tag);
     if (value != null) node.textContent = value;
     if (className) node.className = className;
     return node;
+  }
+
+  function initializeDisclosures() {
+    const media = matchMedia('(max-width: 800px)');
+    const menu = { button:get('forum-menu-toggle'), panel:get('forum-nav') };
+    const info = { button:get('forum-info-toggle'), panel:get('forum-info'), close:get('forum-info-close') };
+    const disclosures = [menu, info];
+    const set = ({ button, panel }, open) => {
+      button.setAttribute('aria-expanded', String(open));
+      panel.classList.toggle('is-open', open);
+    };
+    for (const item of disclosures) {
+      item.button.hidden = false;
+      item.button.addEventListener('click', event => {
+        const open = item.button.getAttribute('aria-expanded') !== 'true';
+        for (const other of disclosures) set(other, other === item && open);
+        if (open && event.detail === 0) (item.close || item.panel.querySelector('a'))?.focus();
+      });
+    }
+    // On a phone each disclosure covers part of the room. Reveal the next
+    // control as soon as focus or a pointer moves outside the open panel.
+    const dismissOutside = event => {
+      if (!media.matches) return;
+      for (const item of disclosures) {
+        if (item.button.getAttribute('aria-expanded') === 'true'
+          && !item.button.contains(event.target) && !item.panel.contains(event.target)) {
+          set(item, false);
+        }
+      }
+    };
+    document.addEventListener('focusin', dismissOutside);
+    document.addEventListener('pointerdown', dismissOutside);
+    info.close.hidden = false;
+    info.close.addEventListener('click', () => { set(info,false); info.button.focus(); });
+    media.addEventListener('change', () => {
+      for (const item of disclosures) set(item,false);
+    });
+    document.addEventListener('keydown',event => {
+      if (event.key !== 'Escape' || !media.matches) return;
+      const active = disclosures.find(item => item.button.getAttribute('aria-expanded') === 'true');
+      if (!active) return;
+      set(active,false);
+      active.button.focus();
+    });
+    moderation.addEventListener('click', () => set(info,false));
+    document.body.classList.add('forum-ready');
+  }
+
+  function setComposer(open, focus = false) {
+    composer.hidden = !open;
+    gate.hidden = open || page === 'reports';
+    composeStatus.hidden = true;
+    if (focus) (open ? get(threadId ? 'post-body' : 'post-title') : action).focus();
   }
 
   function reportReference(value) {
@@ -96,6 +154,8 @@
     retry.hidden = true;
     more.disabled = true;
     if (!append) {
+      document.querySelector('.fm-room').dataset.view = page;
+      emptyTopics.hidden = true;
       entries.replaceChildren();
       get('thread').replaceChildren();
       announce(page === 'reports' ? 'Loading reports…' : 'Loading discussions…');
@@ -121,19 +181,26 @@
     cursor = result.next || null;
     more.hidden = !cursor;
     if (entries.children.length || append) announce('');
-    else announce({feed:'No discussions yet.',thread:'No replies yet.',reports:'No reports awaiting review.'}[page]);
+    else {
+      announce({feed:'No discussions yet.',thread:'No replies yet.',reports:'No reports awaiting review.'}[page]);
+      emptyTopics.hidden = page !== 'feed';
+    }
   }
 
   function renderPost(post, listItem) {
-    const article = el('article',null,post.id === threadId ? 'item' : undefined);
-    if (post.title) {
-      const heading = el('h3');
-      if (listItem) heading.append(link(forumUrl(location.origin,{thread:post.id}),post.title));
-      else heading.textContent = post.title;
-      article.append(heading);
+    const author = post.author || 'Member';
+    const own = session?.verified && post.author === session.author;
+    const article = el('article',null,own ? 'fm-m is-me' : 'fm-m');
+    const bubble = el('div',null,'fm-b');
+    if (!own) {
+      const initial = Array.from(author.trim())[0]?.toLocaleUpperCase('en') || 'M';
+      const avatar = el('span',initial,'fm-av');
+      avatar.setAttribute('aria-hidden','true');
+      article.append(avatar);
     }
+
     const meta = el('p',null,'meta');
-    meta.append(el('span',post.author || 'Member'));
+    meta.append(el('span',author));
     const date = new Date(post.postedAt);
     if (Number.isFinite(date.valueOf())) {
       const time = el('time',dateFormat.format(date));
@@ -143,18 +210,25 @@
     const ref = reportReference(post.source);
     if (ref) meta.append(link(ref.href,ref.title));
     if (page === 'reports' && post.reports) meta.append(el('span',post.reports + (post.reports === 1 ? ' report' : ' reports')));
-    article.append(meta,el('p',post.body,'message'));
+    bubble.append(meta);
+    if (post.title) {
+      const heading = el('h2');
+      if (listItem) heading.append(link(forumUrl(location.origin,{thread:post.id}),post.title));
+      else heading.textContent = post.title;
+      bubble.append(heading);
+    }
+    bubble.append(el('p',post.body,'message'));
     if (session?.verified) {
-      const own = post.author === session.author;
       const op = page === 'reports' ? 'hide' : own ? 'remove' : 'report';
       const label = {hide:'Hide post',remove:'Remove',report:'Report'}[op];
       const buttons = el('div',null,'item-actions');
-      const button = el('button',label,'secondary');
+      const button = el('button',label,'fm-link');
       button.type = 'button';
       button.addEventListener('click', () => actOnPost(op,post.id,button));
       buttons.append(button);
-      article.append(buttons);
+      bubble.append(buttons);
     }
+    article.append(bubble);
     return article;
   }
 
@@ -180,36 +254,45 @@
     account.target = '_blank';
     account.rel = 'noopener';
     moderation.hidden = !session?.moderator;
+    gateCopy.hidden = Boolean(session?.verified);
     if (previous && previous.author !== session?.author && !composer.hidden) {
-      composer.hidden = true;
+      setComposer(false);
       form.reset();
       lastDraft = null;
       accountStatus.hidden = false;
       accountStatus.textContent = 'Your sign-in changed. Open the composer again to start a new post.';
     }
-    return previous?.author !== session?.author;
+    return previous?.author !== session?.author || previous?.signed !== session?.signed;
   }
 
   function showCompose() {
     if (!onInvest) return;
     if (!session?.verified) {
-      accountStatus.replaceChildren(document.createTextNode(session?.signed ? 'Verify your email to post. ' : 'Sign in to post. '));
-      const signIn = link(signInLink(),session?.signed ? 'Open your account ↗' : 'Open sign-in ↗');
+      resumeCompose = true;
+      gate.hidden = true;
+      const instruction = session?.signed
+        ? 'Verify your email, then return to this tab to post.'
+        : 'Open sign-in in a separate tab, then return here to post.';
+      accountStatus.replaceChildren(el('span',instruction));
+      const signIn = link(signInLink(),session?.signed ? 'Open your account' : 'Open sign-in');
+      signIn.className = 'fm-go';
+      signIn.append(action.querySelector('svg').cloneNode(true));
       signIn.target = '_blank';
       signIn.rel = 'noopener';
       accountStatus.append(signIn);
       accountStatus.hidden = false;
+      signIn.focus();
       return;
     }
+    resumeCompose = false;
     accountStatus.hidden = true;
-    composer.hidden = false;
-    (threadId ? get('post-body') : get('post-title')).focus();
+    setComposer(true,true);
   }
 
   action.href = forumUrl(invest,{compose:'1',thread:threadId,chart:initialSource});
   if (onInvest) action.addEventListener('click',event=>{ event.preventDefault(); showCompose(); });
   if (threadId) {
-    action.textContent = 'Reply';
+    get('compose-label').textContent = 'Reply';
     document.querySelector('.back').hidden = false;
     get('compose-title').textContent = 'Reply';
     get('title-field').hidden = true;
@@ -243,13 +326,14 @@
     pending = false;
     submit.disabled = false;
     if (result.error) {
-      announce(errorText[result.error] || errorText.unavailable);
+      composeStatus.textContent = errorText[result.error] || errorText.unavailable;
+      composeStatus.hidden = false;
       return;
     }
     const destination = forumUrl(location.origin,{thread:result.thread});
     if (threadId && idPattern.test(result.thread)) {
       form.reset();
-      composer.hidden = true;
+      setComposer(false,true);
       lastDraft = null;
       await loadPage();
       announce('Reply posted.');
@@ -257,7 +341,7 @@
     else announce(errorText.unavailable);
   });
 
-  get('cancel-compose').addEventListener('click',()=>{ composer.hidden=true; action.focus(); });
+  get('cancel-compose').addEventListener('click',()=>setComposer(false,true));
   more.addEventListener('click',()=>loadPage(true));
   retry.addEventListener('click',()=>loadPage());
   moderation.addEventListener('click',()=>{
@@ -265,21 +349,24 @@
     page = 'reports';
     get('feed-title').textContent = 'Reported posts';
     document.querySelector('.back').hidden = false;
-    action.hidden = true;
-    composer.hidden = true;
+    setComposer(false);
+    accountStatus.hidden = true;
+    get('main').focus();
     loadPage();
   });
+
+  initializeDisclosures();
 
   if (onInvest) document.addEventListener('visibilitychange',async ()=>{
     if (document.hidden) return;
     const changed = await readSession();
     if (changed) {
       await loadPage();
-      if (search.get('compose') === '1') showCompose();
+      if (resumeCompose) showCompose();
     }
   });
   readSession().then(()=>{
     loadPage();
-    if (search.get('compose') === '1') showCompose();
+    if (resumeCompose) showCompose();
   });
 })();

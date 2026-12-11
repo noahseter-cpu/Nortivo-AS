@@ -3519,6 +3519,7 @@ html[data-input="keyboard"] .v2-action-face, html[data-input="keyboard"] .v2-act
 }
 
 :root {
+  --market-wordmark-symbol: 26px;
   --market-body-font: Inter, 'Helvetica Neue', Arial, sans-serif;
   --market-display-font: 'Schibsted Grotesk', var(--market-body-font);
 }
@@ -4002,6 +4003,73 @@ body.nt-site.public-interior[data-page="about"] .company-review > header { posit
   .public-interior.nt-site .nt-header .menu-toggle { padding-inline: 10px; }
 }
 
+/* Company documents share the split masthead and proper reading surface of the market edition. */
+body.nt-site.public-interior[data-page="privacy"] #main .privacy-banner {
+  padding-block: clamp(48px, 7vw, 100px);
+  background: linear-gradient(112deg, #09090dd9, transparent);
+  text-align: left;
+}
+.public-interior[data-page="privacy"] .privacy-banner .wrap {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,.72fr);
+  align-items: end;
+  gap: 20px clamp(32px,8vw,110px);
+}
+body.nt-site.public-interior[data-page="privacy"] #main .privacy-banner h1,
+body.nt-site.public-interior[data-page="reviews"] #main .reviews-intro h1 {
+  margin: 0;
+  max-width: 15ch;
+  font: 580 clamp(2.65rem,5.8vw,5.65rem)/1.02 var(--market-body-font);
+  letter-spacing: -.055em;
+  color: #efedf4;
+}
+body.nt-site.public-interior[data-page="privacy"] #main .privacy-banner p { margin: 0; color: #c2bfcd; }
+.public-interior[data-page="privacy"] .privacy-contents details { width: 100%; }
+.public-interior[data-page="privacy"] .privacy-index-links { display: grid; }
+.public-interior[data-page="privacy"] .privacy-index-links a { display: flex; align-items: center; min-height: 44px; }
+.public-interior[data-page="privacy"] .privacy-contents summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-block: 8px 12px; min-height: 44px; border-bottom: 1px solid #645d78;
+  color: #d8d1e8; font-size: .88rem; font-weight: 570; list-style: none; cursor: pointer;
+}
+.public-interior[data-page="privacy"] .privacy-contents summary::-webkit-details-marker { display: none; }
+.public-interior[data-page="privacy"] .privacy-contents summary::after { content: '+'; color: #bfb2d8; font-size: 1.15rem; }
+.public-interior[data-page="privacy"] .privacy-contents [open] summary::after { content: '−'; }
+body.nt-site.public-interior[data-page="privacy"] .privacy-contents a[aria-current="location"] { background: #17151d; color: #ded5ef; }
+body.nt-site.public-interior[data-page="privacy"] .privacy-section:target h2 { color: #dad0ee; }
+
+body.nt-site.public-interior[data-page="reviews"] #main {
+  background: linear-gradient(155deg, #0b090f22, #09090c 33rem);
+}
+.public-interior.nt-site[data-page="reviews"] .reviews-overview {
+  grid-template-columns: minmax(0,1.13fr) minmax(0,.84fr);
+  gap: clamp(28px,6vw,98px);
+  padding-block: clamp(44px,6vw,94px);
+}
+.public-interior.nt-site[data-page="reviews"] .reviews-intro { padding: 0; }
+.public-interior.nt-site[data-page="reviews"] .reviews-intro p { max-width: 34ch; color: #c4c1cc; }
+.public-interior.nt-site[data-page="reviews"] .reviews-overview .reviews-feedback {
+  padding: clamp(22px,3.2vw,44px); border: 1px solid #414049; border-top: 2px solid #a69abd;
+  background: #131317; color: #f1eff5;
+}
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback h2 { font: 550 clamp(1.4rem,2.6vw,2.4rem)/1.15 var(--market-body-font); letter-spacing: -.04em; }
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback p { color: #bdbac6; }
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback .invest-button {
+  display: flex; justify-content: space-between; align-items: center; width: 100%;
+  min-height: 48px; padding: 12px 0; border: 0; border-block-end: 1px solid #756985;
+  border-radius: 0; background: transparent; color: #e1d9f2;
+}
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback .invest-button .v2-action-face { width: 100%; justify-content: space-between; }
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback .invest-button:has(.v2-action-arrow)::after { content: none; }
+.public-interior.nt-site[data-page="reviews"] .reviews-feedback .invest-button:is(:hover,:focus-visible) { color: white; border-color: white; }
+.public-interior.nt-site[data-page="reviews"] .reviews-published { margin-block: clamp(24px,4vw,64px); }
+@media (max-width: 735px) {
+  .public-interior[data-page="privacy"] .privacy-banner .wrap,
+  .public-interior.nt-site[data-page="reviews"] .reviews-overview { grid-template-columns: minmax(0,1fr); }
+  .public-interior.nt-site[data-page="privacy"] .privacy-contents { display: block; }
+  .public-interior.nt-site[data-page="privacy"] .privacy-index-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
 /* Contact and email support share an explicit choice, then one focused task. */
 .customer-journey { --journey-rule: #343536; --journey-muted: #b0b1b4; --journey-ink: #ededeb; --journey-plane: #101113; }
 .customer-journey [hidden] { display: none !important; }
@@ -4380,6 +4448,28 @@ body.nt-site.public-interior .contact-aligned .contact-destinations {
   .support-workspace .form-actions .button { width: 100%; }
 }
 
+/* The ticket workspace starts directly beneath the editorial masthead. */
+.nt-site.public-interior .support-center .support-intro { text-align: left; }
+.nt-site.public-interior .support-center .support-intro .wrap {
+  display: grid; align-items: end;
+  grid-template-columns: minmax(0,1fr) minmax(0,.72fr);
+  gap: 16px clamp(24px,7vw,90px);
+}
+.nt-site.public-interior .support-center#main .support-intro h1 {
+  font-size: clamp(3rem,6.8vw,6.25rem); font-weight: 560; line-height: 1;
+  letter-spacing: -.057em; color: #e9e8ee;
+}
+.nt-site.public-interior .support-center .support-intro .portal-lead { margin: 0; color: #c3c1ca; }
+.nt-site.public-interior .support-center .support-workspace .journey-tabs { border-color: #414049; }
+.nt-site.public-interior .support-center .support-workspace .tab[aria-selected="true"] {
+  border-bottom-color: #bcafd3; color: #e4def0;
+}
+.nt-site.public-interior .support-center :is(input,textarea):focus-visible { outline: 2px solid #c6badd; outline-offset: 2px; }
+@media (max-width: 735px) {
+  .nt-site.public-interior .support-center .support-intro .wrap { grid-template-columns: minmax(0,1fr); }
+  .nt-site.public-interior .support-center .support-channel-jump { justify-self: start; margin-inline-start: 0; }
+}
+
 @font-face {
   font-family: Inter;
   src: url('/market-edition/assets/fonts/inter-latin.woff2') format('woff2');
@@ -4397,6 +4487,7 @@ body.nt-site.public-interior .contact-aligned .contact-destinations {
 }
 
 :root {
+  --market-wordmark-symbol: 26px;
   --market-body-font: Inter, 'Helvetica Neue', Arial, sans-serif;
   --market-display-font: 'Schibsted Grotesk', var(--market-body-font);
 }
@@ -4452,8 +4543,8 @@ body.nt-site.public-interior .contact-aligned .contact-destinations {
 
 .nt-site .nt-header.company-site-header .brand .company-symbol,
 .nt-site .company-site-footer .brand .company-symbol {
-  width: 28px;
-  height: 28px;
+  width: var(--market-wordmark-symbol);
+  height: var(--market-wordmark-symbol);
   object-fit: contain;
 }
 
@@ -4533,6 +4624,19 @@ body.nt-site.public-interior.company-atmosphere :is(.systems-service-intro,.syst
   color: #d7d9db;
 }
 
+body.nt-site.public-interior[data-page="about"] .company-hero::before {
+  background:
+    linear-gradient(90deg, #080809 18%, #080809b8 54%, #08080916),
+    linear-gradient(0deg, #080809 3%, #08080900 62%),
+    url('/market-edition/assets/space.webp') center 42% / cover no-repeat;
+}
+
+.nt-site.public-interior[data-page="404"] {
+  background:
+    linear-gradient(180deg, #08080926 6%, #080809 570px),
+    #080809 url('/market-edition/assets/space.webp') center top / auto 570px no-repeat;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   @keyframes market-interior-enter {
     from { opacity: .76; transform: translateY(8px); }
@@ -4543,8 +4647,17 @@ body.nt-site.public-interior.company-atmosphere :is(.systems-service-intro,.syst
   }
 }
 
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .nt-site .nt-header.company-site-header :is(.desktop-nav, .mobile-nav) a {
+    transition: color 180ms var(--ease-out);
+  }
+}
+
 @media (max-width: 760px) {
   .company-atmosphere > .space { --far-stars: 720px; --near-stars: 980px; }
+  body.nt-site.public-interior[data-page="about"] .company-hero::before {
+    background-position: center, center, 62% 34%;
+  }
 }
 
 .nt-site .nt-header.company-site-header :is(.desktop-nav, .mobile-nav) a {

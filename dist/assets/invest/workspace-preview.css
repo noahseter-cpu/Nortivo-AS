@@ -1,0 +1,96 @@
+/* The public landing and guest terminal use the same Nortivo sky and display type. */
+:root {
+  --workspace-heading-color: #e2e4e6;
+  --workspace-heading: 700 clamp(2.5rem, 4.35vw, 4.4rem)/1.02 var(--market-body-font, Inter, "Helvetica Neue", Arial, sans-serif);
+  --workspace-scene:
+    linear-gradient(180deg, #08090b38 0%, transparent 32%, transparent 61%, var(--workspace-fade, #08090b) 100%),
+    url('/assets/invest/workspace-horizon.webp') 37% 54% / max(112%, 940px) auto no-repeat,
+    url('/market-edition/assets/space.webp') center 38% / cover,
+    #08090b;
+}
+
+
+.iv-market-opening > canvas[data-nortivo-sky],
+.terminal-edition .pt-entry-panel > canvas[data-nortivo-sky] {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.terminal-edition .pt-entry-panel > canvas[data-nortivo-sky] {
+  inset-inline: auto;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+}
+
+.iv-market-opening .nortivo-graphite-action,
+.terminal-edition .pt-entry-actions .nortivo-graphite-action {
+  position: relative;
+  isolation: isolate;
+  min-height: 50px;
+  padding: 0 17px;
+  border: 1px solid #737985;
+  background: linear-gradient(163deg,#272b31 0%,#111317 64%,#191c21);
+  box-shadow: inset 0 1px #f0f4ff21, 0 7px 20px #0006;
+  color: #f2f3f3;
+}
+.nortivo-graphite-action::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(155deg,#dde8ff36,transparent 84%);
+  opacity: .1;
+  pointer-events: none;
+}
+.iv-market-opening .nortivo-graphite-action:is(:hover,:focus-visible),
+.terminal-edition .pt-entry-actions .nortivo-graphite-action:is(:hover,:focus-visible) {
+  border-color: #b0bac6;
+  color: #fff;
+}
+.nortivo-graphite-action:is(:hover,:focus-visible)::before { opacity: 1; }
+.iv-market-opening .nortivo-graphite-action:active,
+.terminal-edition .pt-entry-actions .nortivo-graphite-action:active {
+  border-color: #919aa6;
+  background: #111419;
+}
+.nortivo-graphite-action:focus-visible { outline: 2px solid #f2f3f3; outline-offset: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .nortivo-graphite-action::before { transition: opacity 220ms cubic-bezier(.2,.8,.2,1); }
+  .iv-market-opening .nortivo-graphite-action,
+  .terminal-edition .pt-entry-actions .nortivo-graphite-action {
+    transition: border-color 180ms cubic-bezier(.2,.8,.2,1);
+  }
+  .iv-workspace-preview, .terminal-edition .pt-entry-demo {
+    animation: nortivo-workspace-arrive .66s cubic-bezier(.2,.8,.2,1) .09s backwards;
+  }
+}
+@keyframes nortivo-workspace-arrive {
+  from { opacity: .72; transform: translate3d(0,9px,0); }
+}
+
+.iv-preview-dialog{width:min(96vw,1960px);max-width:96vw;max-height:92dvh;padding:0;overflow:hidden;border:1px solid #77787b;border-radius:3px;color:var(--ink,#f2f3f3);background:#111212}
+.iv-preview-dialog::backdrop{background:rgb(0 0 0 / 88%)}
+.iv-dialog-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;padding:4px 18px}
+.iv-dialog-controls{display:flex;align-items:center;gap:18px;margin-left:auto}
+.iv-dialog-zoom{min-height:44px;padding:6px 12px;border:1px solid #747b87;background:transparent;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+.iv-dialog-zoom[aria-pressed="true"]{background:#f2f1ed;color:#08090b}
+.iv-preview-dialog :is(button,[tabindex]):focus-visible{outline:2px solid #f2f1ed;outline-offset:-3px}
+.iv-dialog-bar h2{font-size:1.05rem;letter-spacing:0}
+.iv-preview-dialog>p{font-size:.85rem;line-height:1.5;padding:0 18px 12px;margin:0}
+.iv-dialog-image{display:flex;align-items:center;justify-content:center;overflow:hidden;max-height:calc(92dvh - 170px);overscroll-behavior:contain;border-top:1px solid var(--line,#353738);background:#08090b}
+.iv-dialog-image img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(92dvh - 170px);object-fit:contain}
+.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image{display:block;height:calc(92dvh - 170px);overflow:auto}
+.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image img{width:auto;max-width:none;max-height:none}
+
+.iv-preview-dialog .iv-dialog-close { min-height: 44px; border: 0; background: transparent; color: inherit; font-size: .875rem; cursor: pointer; }
+.iv-preview-dialog .iv-dialog-zoom { font-size: .875rem; }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-edition .pt-entry-panel > canvas[data-nortivo-sky] { visibility: hidden; }
+}

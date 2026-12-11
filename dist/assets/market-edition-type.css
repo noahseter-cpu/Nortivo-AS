@@ -15,6 +15,7 @@
 }
 
 :root {
+  --market-wordmark-symbol: 26px;
   --market-body-font: Inter, 'Helvetica Neue', Arial, sans-serif;
   --market-display-font: 'Schibsted Grotesk', var(--market-body-font);
 }

@@ -1,4 +1,11 @@
 export function stabilizeToolsMapHtml(html) {
+  // Older lab and simulator bookmarks open a short page linking to the relevant category.
+  if (html.includes('The Tools map')) {
+    html = html.replace(/(<p class="lede">)([^<]+) is now part of (<a class="link"[^>]+>)the Tools map<\/a>\./g,
+      '$1Browse $3$2</a> in Tools.')
+      .replace(/content="([^"]+) is now part of the Tools map\."/g, 'content="Browse $1 in Tools."')
+      .replaceAll('The Tools map', 'Tools');
+  }
   const script = /<script src="([^"]*\/tools-map\.js)(?:\?[^"]*)?" defer><\/script>/;
   const source = html.match(script)?.[1];
   if (!source || html.includes('data-map-stage')) return html;

@@ -226,3 +226,25 @@
   .support-workspace .form-grid { grid-template-columns: minmax(0, 1fr); }
   .support-workspace .form-actions .button { width: 100%; }
 }
+
+/* The ticket workspace starts directly beneath the editorial masthead. */
+.nt-site.public-interior .support-center .support-intro { text-align: left; }
+.nt-site.public-interior .support-center .support-intro .wrap {
+  display: grid; align-items: end;
+  grid-template-columns: minmax(0,1fr) minmax(0,.72fr);
+  gap: 16px clamp(24px,7vw,90px);
+}
+.nt-site.public-interior .support-center#main .support-intro h1 {
+  font-size: clamp(3rem,6.8vw,6.25rem); font-weight: 560; line-height: 1;
+  letter-spacing: -.057em; color: #e9e8ee;
+}
+.nt-site.public-interior .support-center .support-intro .portal-lead { margin: 0; color: #c3c1ca; }
+.nt-site.public-interior .support-center .support-workspace .journey-tabs { border-color: #414049; }
+.nt-site.public-interior .support-center .support-workspace .tab[aria-selected="true"] {
+  border-bottom-color: #bcafd3; color: #e4def0;
+}
+.nt-site.public-interior .support-center :is(input,textarea):focus-visible { outline: 2px solid #c6badd; outline-offset: 2px; }
+@media (max-width: 735px) {
+  .nt-site.public-interior .support-center .support-intro .wrap { grid-template-columns: minmax(0,1fr); }
+  .nt-site.public-interior .support-center .support-channel-jump { justify-self: start; margin-inline-start: 0; }
+}

@@ -99,3 +99,57 @@ test('the analyzer is GET-only and rejects foreign origins and unrecognized inpu
   assert.equal((await handle(event({ ...query, source: 'https://example.test/' }))).statusCode, 400);
   assert.equal((await handle({ ...event(query), rawUrl: url + '?action=search&q=AAPL&q=MSFT' })).statusCode, 400);
 });
+
+test('live excerpts share source paragraphs in filing order and keep nearby context within its section', () => {
+  const business = 'Our products and services support customers in several markets through agreements with recurring fees.';
+  const middle = 'The comparative figures in this paragraph cover the same fiscal period in the preceding year.';
+  const finance = 'Revenue and gross margin increased, while expenses and operating income were reported for both fiscal periods.';
+  const danger = 'Any risk or uncertainty in production could adversely affect the available supply chain for the remainder of the year.';
+  const result = scanFiling(`
+    <a name="operations-anchor"></a><h2>Operating performance</h2>
+    <p>${business}</p><p>${middle}</p><p>${finance}</p>
+    <div id="risk-chapter"></div><h2>Item 1A. Risk Factors</h2><p>${danger}</p>
+    <p><span aria-hidden="TRUE">concealed-data</span>Future events may differ from the estimates in the reporting period.</p>
+    <ix:header><p>concealed-header</p></ix:header><form><textarea>concealed-control</textarea></form>
+    <p style="color: red; visibility: hidden !important">concealed-style</p>
+  `);
+  const byId = new Map(result.sourceBlocks.map(block => [block.id, block]));
+  const find = subject => result.excerpts.find(excerpt => excerpt.subject === subject);
+  const context = excerpt => excerpt.contextBlockIds.map(id => byId.get(id).text);
+  assert.deepEqual(context(find('business')), ['Operating performance', business, middle]);
+  assert.deepEqual(context(find('financials')), [middle, finance]);
+  assert.deepEqual(context(find('risk')), ['Item 1A. Risk Factors', danger, 'Future events may differ from the estimates in the reporting period.']);
+  assert.deepEqual(result.sourceBlocks.map(block => block.id), [...byId.keys()].sort((a, b) => a - b));
+  assert.equal(result.sourceBlocks.filter(block => block.text === middle).length, 1);
+  assert.equal(byId.get(find('financials').sourceBlockId).anchor, 'operations-anchor');
+  assert.equal(byId.get(find('risk').sourceBlockId).anchor, 'risk-chapter');
+  for (const excerpt of result.excerpts) assert.ok(byId.get(excerpt.sourceBlockId).text.includes(excerpt.text));
+  assert.doesNotMatch(JSON.stringify(result), /concealed/);
+});
+
+test('source reading is bounded even when a selected sentence is near the end of a long paragraph', () => {
+  const long = 'The table compares the reporting years. '.repeat(70);
+  const last = 'Operating income and revenue both rose across the periods presented in the financial statements.';
+  const text = long + last;
+  const result = scanFiling(`<h2>Item 8. Financial Statements</h2>
+    <p>${long}</p><p id="operating-income">${text}</p><p>${long}</p>`);
+  const selected = result.excerpts.find(excerpt => excerpt.subject === 'financials');
+  const focus = result.sourceBlocks.find(block => block.id === selected.sourceBlockId);
+  assert.equal(selected.text, last);
+  assert.ok(focus.text.endsWith(last));
+  assert.equal(focus.anchor, 'operating-income');
+  assert.deepEqual(selected.contextBlockIds, [focus.id]);
+  assert.equal(scanFiling('<p>Nothing matched.</p>').sourceBlocks.length, 0);
+});
+
+test('the featured Palantir filing resolves through the normal index without a live SEC connection', async () => {
+  const handle = createFilingAnalyzer({ env: {}, fetcher: () => assert.fail('unexpected Internet access') });
+  const search = read(await handle(event({ action: 'search', q: 'Palantir' })));
+  const company = search.issuers.find(item => item.symbol === 'PLTR');
+  const filings = read(await handle(event({ action: 'filings', cik: company.cik, form: '10-Q' })));
+  const filing = filings.filings[0];
+  const scan = read(await handle(event({ action: 'scan', cik: company.cik, form: filing.form, accession: filing.accession })));
+  assert.equal(scan.mode, 'reading');
+  assert.equal(scan.reading.filing.accession, filing.accession);
+  assert.deepEqual(read(await handle(event({ action: 'filings', cik: company.cik, form: '10-K' }))).filings, []);
+});

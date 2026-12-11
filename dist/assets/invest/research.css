@@ -7,13 +7,13 @@
 
 .iv-home,
 .iv-research-page {
-  --research-night: #08090b;
-  --research-paper: #f0efec;
-  --research-accent: #c3b9ff;
-  --research-muted: #acafb9;
-  --research-ink: #08090b;
+  --research-night: #080909;
+  --research-paper: #f2f3f3;
+  --research-accent: #e2e5e6;
+  --research-muted: #b0b5b7;
+  --research-ink: #080909;
   --research-paper-muted: #535761;
-  --research-line: #28292d;
+  --research-line: #2c2f30;
   --research-paper-line: #b7b8b7;
   --research-data: "Invest Data", "Courier New", monospace;
   --canvas: var(--research-night);
@@ -42,7 +42,7 @@
   margin: min(10vh, 100px) auto auto;
   padding: clamp(16px, 4vw, 32px);
   border: 1px solid var(--research-line);
-  background: #101113;
+  background: #101212;
   color: var(--research-paper);
   color-scheme: dark;
   overscroll-behavior: contain;
@@ -113,7 +113,7 @@ html:has(.iv-quick-dialog[open]) { overflow: hidden; }
   text-decoration: none;
 }
 
-.iv-quick-group a:is(:hover,:focus-visible) { background: #1b1d21; }
+.iv-quick-group a:is(:hover,:focus-visible) { background: #1c1f20; }
 .iv-quick-group small { font-size: .8125rem; color: var(--research-muted); }
 
 .iv-company-index {
@@ -759,7 +759,7 @@ html:has(.iv-quick-dialog[open]) { overflow: hidden; }
   .iv-home .iv-research-actions .iv-primary:hover,
   .iv-research-search button:not(:disabled):hover,
   .iv-research-retry:hover {
-    background: #ded8ff;
+    background: #fff;
   }
 }
 

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import vm from 'node:vm';
+import { recoverSimulatorSnapshot } from '../scripts/import-andra-edition.mjs';
 import { adaptEditionV2Html, comparisonHistory } from '../scripts/market-edition-v2.mjs';
 
 const archive = new URL('../dist/market-edition/', import.meta.url);
@@ -46,6 +50,65 @@ test('the complete V2 static archive includes the historical simulator, new tool
   new vm.Script(await read('assets/terminal.js'));
 });
 
+test('both risk tools ship local return histories for every company in their picker', async () => {
+  const datasets = new Map();
+  for (const tool of ['portfolio-analyser', 'risk-correlation']) {
+    const page = await read('lab/' + tool + '/index.html');
+    const config = JSON.parse(/<script type="application\/json" id="(?:pa-data|lt-data)">([^<]+)<\/script>/.exec(page)[1]);
+    for (const [region, reference] of Object.entries(config.files)) {
+      if (datasets.has(reference)) continue;
+      const name = reference.split('?')[0];
+      assert.equal(name, 'lab-risk-' + region + '.js');
+      const data = await read('assets/' + name);
+      const prefix = '(window.ANDRA_RISK=window.ANDRA_RISK||{}).' + region + '=';
+      assert.ok(data.startsWith(prefix) && data.endsWith(';\n'));
+      // The donor minifier leaves identifier keys unquoted. Return values are numeric lists.
+      const json = data.slice(prefix.length, -2).replace(/([{,])([A-Za-z_$][\w$]*):/g, '$1"$2":');
+      datasets.set(reference, JSON.parse(json).series);
+    }
+    for (const company of config.companies) {
+      assert.ok(datasets.get(config.files[company.m])?.[company.s]?.includes(','), company.s);
+    }
+    if (tool === 'portfolio-analyser') assert.ok(datasets.get(config.files.fx)?.EUR);
+  }
+});
+
+test('Tools Map simulators can load the dataset referenced by their start buttons', async () => {
+  const map = await read('tools-map/index.html');
+  const routes = [...map.matchAll(/href="(\/simulators\/[a-z-]+\/)"/g)].map(match => match[1]);
+  const datasets = new Set();
+  for (const route of new Set(routes)) {
+    const page = await read(route.slice(1) + 'index.html');
+    const config = /<script\b[^>]*\bid="(?:quiz|pb|fed)-config"[^>]*>([^<]+)<\/script>/.exec(page);
+    if (!config) continue;
+    const { file, src } = JSON.parse(config[1]);
+    const [name, version] = file.split('?v=');
+    const dataset = await read('assets/' + name);
+    assert.equal(createHash('sha256').update(dataset).digest('hex').slice(0, 10), version, route);
+    assert.ok(src, route);
+    const payload = /^\(window\.ANDRA_SIMDATA=window\.ANDRA_SIMDATA\|\|\{\}\)\.[a-z]+=(\{[^\n]+\});\n$/.exec(dataset);
+    assert.ok(payload, route);
+    assert.ok(Object.keys(JSON.parse(payload[1])).length, route);
+    datasets.add(name);
+  }
+  assert.equal(datasets.size, 5);
+});
+
+test('the importer restores absent simulator data together with its source label', async t => {
+  const target = await mkdtemp(path.join(tmpdir(), 'nortivo-simdata-'));
+  t.after(() => rm(target, { recursive: true, force: true }));
+  const route = 'simulators/name-the-crash/index.html';
+  const asset = 'assets/simdata-crash.js';
+  const old = '<script type="application/json" id="quiz-config">{"file":"simdata-crash.js?v=older","src":"Older snapshot","rounds":10}</script>';
+  assert.equal(await recoverSimulatorSnapshot(old, route, new Set([asset]), target), old);
+  const restored = await recoverSimulatorSnapshot(old, route, new Set(), target);
+  const config = JSON.parse(restored.match(/>([^<]+)</)[1]);
+  assert.equal(config.rounds, 10);
+  assert.notEqual(config.src, 'Older snapshot');
+  assert.equal(await readFile(path.join(target, asset), 'utf8'), await read(asset));
+  assert.ok((await read(route)).includes(config.file));
+});
+
 test('Crypto Compare preserves dated prices from the source without generating missing observations', async () => {
   assert.deepEqual(comparisonHistory({ t0: '2026-12-04' }, { start: '2026-12-03', p: [5, 6, 4] }),
     { s: '2026-12-04', p: [6, 4] });
@@ -59,4 +122,23 @@ test('Crypto Compare preserves dated prices from the source without generating m
     assert.ok(series.p.length >= 2);
     assert.ok(series.p.every(value => Number.isFinite(value) && value > 0));
   }
+});
+
+test('the Fed district map can load both of its local WebGL texture inputs', async () => {
+  const page = await read('fed-rates/index.html');
+  const config = JSON.parse(/<div class="fr-night"[^>]*>[\s\S]*?<script type="application\/json">([^<]+)<\/script>/.exec(page)[1]);
+  for (const src of [config.day, config.night]) {
+    const route = new URL(src, 'https://nortivo.no/fed-rates/').pathname;
+    assert.match(route, /^\/market-edition\/assets\//);
+    const bytes = await readFile(new URL(route.slice('/market-edition/'.length), archive));
+    assert.equal(bytes.readUInt16BE(), 0xffd8);
+  }
+});
+
+test('Crypto Compare loads the Andra layout for its coin picker and export menu', async () => {
+  const page = await read('crypto/compare/index.html');
+  const styles = [...page.matchAll(/<link rel="stylesheet" href="\/market-edition\/([^"?]+)(?:\?[^"]*)?">/g)];
+  const css = (await Promise.all(styles.map(match => read(match[1])))).join('\n');
+  assert.match(css, /\.cp-pick\s*\{[^}]*display:\s*flex/);
+  assert.match(css, /\.cp-exp__m\s*\{[^}]*position:\s*absolute/);
 });

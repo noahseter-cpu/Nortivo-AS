@@ -91,7 +91,13 @@ export function mountIntake(home,summary) {
   function syncViewPath(k){
     if(!specification || !globalThis.history)return;
     const route=k||home.dataset.service||'general',fragment=trackOpen?'#track':'';
-    if(k){home.dataset.service=k==='general'?'':k;document.title=briefName(k)+' — Nortivo Invest';}
+    if(k){
+      home.dataset.service=k==='general'?'':k;
+      document.title=briefName(k)+' — Nortivo Invest';
+      const section=home.closest('.iv-spec'),kind=home.dataset.service||'request';
+      section.dataset.briefKind=kind;
+      for(const text of section.querySelectorAll('[data-brief-text]'))text.textContent=text.dataset[kind];
+    }
     const url=new URL(location.href);
     url.pathname=briefPath(route);url.hash=fragment;
     history.replaceState(history.state,'',url);
@@ -426,7 +432,13 @@ export function mountIntake(home,summary) {
         if(session&&!ready)identityChanged();if(!ready)throw Error('No workflow session');
         if(shouldFocus)focusView();
       }
-      catch(error){if(!ready){initializationState='failed';notice.textContent=l('Your saved draft is kept. Check your connection and try again.','Det lagrede utkastet er beholdt. Sjekk tilkoblingen og prøv igjen.');render();}}
+      catch(error){
+        if(!ready){
+          initializationState='failed';
+          notice.textContent=error?.status===429 ? errorText(error) : l('Your saved draft is kept. Check your connection and try again.','Det lagrede utkastet er beholdt. Sjekk tilkoblingen og prøv igjen.');
+          render();
+        }
+      }
       finally{globalThis.clearTimeout?.(delayed);initialization=null;}
     })();
     return initialization;

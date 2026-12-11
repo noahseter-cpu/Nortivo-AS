@@ -1,18 +1,18 @@
-/* Invest homepage continuity: editorial titles, quiet surfaces and lavender focus. */
+/* Invest homepage continuity: editorial titles, graphite surfaces and silver focus. */
 :where(.iv-field:not(.iv-home), .lm-site, .terminal-edition, .p-field-pricing, .p-field-account) {
-  --invest-accent: #c3b9ff;
+  --invest-accent: #e2e5e6;
   --invest-ease: cubic-bezier(.23, 1, .32, 1);
 }
 .iv-page-kicker {
   display: flex; align-items: center; gap: 12px; margin: 0 0 22px;
-  color: #c3b9ff; font: 500 .7rem/1.5 var(--market-body-font, Inter, sans-serif);
+  color: #e2e5e6; font: 500 .7rem/1.5 var(--market-body-font, Inter, sans-serif);
   letter-spacing: .14em; text-transform: uppercase;
 }
 .iv-page-kicker::before { content: ''; width: 24px; height: 1px; background: currentColor; flex: none; }
 /* The sky belongs to the introduction; data and forms retain a calm ground. */
 .iv-field:not(.iv-home), .lm-site {
-  --invest-section-sky: radial-gradient(ellipse at 76% 94%, #76629c29, transparent 55%),
-    linear-gradient(180deg, #08090b52, #08090bdf 94%),
+  --invest-section-sky: radial-gradient(ellipse at 76% 94%, #7a828529, transparent 55%),
+    linear-gradient(180deg, #08090952, #080909df 94%),
     url('/market-edition/assets/space-cloud.webp') center 40% / cover no-repeat;
 }
 .iv-field .iv-research-page-intro,
@@ -25,7 +25,6 @@
 .iv-field.iv-workspace-page .iv-spec-head h1,
 .lm-site .lm-hero h1 { max-width: 19ch; letter-spacing: -.045em; }
 .iv-field .iv-research-page-intro > .iv-link { justify-content: flex-start; }
-.iv-field .iv-research-jump { margin-top: 20px; }
 .iv-field.iv-support-page .iv-support-opening > .iv-five > :is(h1, .iv-lead, .iv-page-kicker) {
   grid-column: 1 / -1; margin-inline: 0; text-align: left;
 }
@@ -37,18 +36,18 @@
 .p-field-pricing .p-price-heading, .p-field-account .p-page-heading {
   position: relative; padding: clamp(28px, 4vw, 56px) 0 32px;
   border-bottom: 1px solid var(--app-border);
-  background: radial-gradient(ellipse at 78% 80%, #76629c22, transparent 62%);
+  background: radial-gradient(ellipse at 78% 80%, #7a828522, transparent 62%);
 }
 .p-field-pricing .p-price-heading h1 { max-width: 22ch; text-wrap: balance; }
 .terminal-edition .pt-terminal-shell {
   --app-font: var(--market-body-font, Inter, sans-serif);
-  --app-focus: #c3b9ff; --app-panel-radius: 4px;
+  --app-focus: #e2e5e6; --app-panel-radius: 4px;
 }
 .terminal-edition .pt-page .pt-screen-head {
   position: relative; isolation: isolate; align-items: end; gap: 20px;
   padding: 38px clamp(18px, 2.6vw, 38px) 28px; margin-block: 12px 24px;
-  border-block: 1px solid #35323e;
-  background: radial-gradient(ellipse at 85% 100%, #76629c25, transparent 62%), #0d0e12;
+  border-block: 1px solid #35393a;
+  background: radial-gradient(ellipse at 85% 100%, #7a828525, transparent 62%), #0c0d0e;
 }
 .terminal-edition .pt-page .pt-screen-head > div:first-child::before {
   content: 'NORTIVO / TERMINAL'; display: block; margin-bottom: 14px;
@@ -62,7 +61,7 @@
 .terminal-edition .pt-page :is(.p-panel, .panel) { background: #0c0d10; border-color: #292b32; }
 .terminal-edition .pt-page :is(.p-panel-head, .panel-heading) { background: transparent; border-color: #292b32; padding-block: 16px; }
 .terminal-edition .pt-page :is(.p-panel-head, .panel-heading) h2 { font-size: 1rem; letter-spacing: -.02em; }
-.terminal-edition .sidebar .navlink.active { color: #f2efff; background: #25222f; border-left-color: var(--invest-accent); }
+.terminal-edition .sidebar .navlink.active { color: #f2f3f3; background: #242728; border-left-color: var(--invest-accent); }
 .terminal-edition .pt-page :is(.p-panel-body, .panel-body) { line-height: 1.6; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   :is(.iv-field:not(.iv-home), .lm-site) a .iv-icon { transition: transform 160ms var(--invest-ease); }
@@ -81,7 +80,7 @@
 .iv-field #main p.iv-page-kicker,
 .lm-site #main p.iv-page-kicker {
   font: 500 .7rem/1.5 var(--market-body-font, Inter, sans-serif);
-  color: #c3b9ff; letter-spacing: .14em; margin: 0 0 22px;
+  color: #e2e5e6; letter-spacing: .14em; margin: 0 0 22px;
 }
 .p-field-account .p-page-heading h1 {
   font-family: var(--market-display-font, 'Schibsted Grotesk', sans-serif);
@@ -95,3 +94,273 @@
   :is(.p-field-pricing, .p-field-account) .p-header > .p-nav { display: none; }
   :is(.p-field-pricing, .p-field-account) .p-header-actions button { padding-inline: 10px; }
 }
+
+/* Keep the brief alongside its subject and the form immediately below it. */
+.iv-field.iv-workspace-page .iv-spec-head {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding-block-start: clamp(30px, 5.5vw, 68px);
+  background: #090a0c;
+}
+.iv-field.iv-workspace-page .iv-spec-head::before {
+  position: absolute; content: ""; z-index: -1; pointer-events: none; inset: 0 0 0 33%;
+  background: url('/assets/brand/invest-titanium-request-1280.jpg') center 51% / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 39%);
+}
+.iv-field [data-brief-kind="engine"] .iv-spec-head::before {
+  background-image: url('/assets/engineered-hero.jpg'); background-position: right 44%;
+}
+.iv-field [data-brief-kind="bot"] .iv-spec-head::before {
+  background: url('/assets/nortivo-scenes/crypto-sign.webp') 76% 51% / auto 156% no-repeat;
+  filter: grayscale(1); opacity: .86;
+}
+.iv-field.iv-workspace-page .iv-spec-head .iv-wrap { padding-block-end: clamp(28px,4.7vw,65px); }
+.iv-field.iv-workspace-page .iv-spec-head h1 { max-width: min(17ch,60%); }
+.iv-field.iv-workspace-page .iv-spec-head .iv-spec-intro { max-width: min(44ch,58%); }
+
+.p-field-pricing .p-price-page .p-shell { padding-top: clamp(24px,4vw,58px); }
+.p-field-pricing .p-price-heading {
+  display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr); align-items: end;
+  gap: clamp(16px,4vw,76px); padding: 12px 0 clamp(22px,3.5vw,45px);
+  margin-block-end: 24px; background: none;
+}
+.p-field-pricing .p-price-heading h1 { max-width: 12ch; font-size: clamp(3rem,6.7vw,6.35rem); letter-spacing: -.065em; line-height: .98; }
+.p-field-pricing .p-price-heading p { font-size: clamp(.95rem,1.35vw,1.1rem); line-height: 1.55; margin: 0; max-width: 43ch; color: var(--app-muted); }
+.p-field-pricing .p-price-jump {
+  display: inline-flex; align-items: center; gap: 16px; min-height: 44px;
+  color: var(--app-text); border-bottom: 1px solid var(--app-border-strong);
+  text-decoration: none; font-size: .86rem;
+}
+.p-field-pricing .p-price-jump:is(:focus-visible,:hover) { border-color: currentColor; }
+.p-field-pricing .p-purchase-notice[data-kind="warning"] {
+  border: 0; border-left: 2px solid var(--app-warning,#e8c76a); border-radius: 0;
+  padding: 8px 14px; margin-block: 22px; color: var(--app-muted); background: transparent;
+}
+.p-field-pricing .p-purchase-notice strong { color: var(--app-text); }
+.p-field-pricing .p-plan h2 { font-weight: 570; font-size: clamp(1.5rem,2.8vw,2.3rem); letter-spacing: -.055em; }
+.p-field-pricing .p-plan > p:first-of-type { min-height: 3em; max-width: 40ch; }
+.p-field-pricing .p-plan-price { font-size: clamp(2.8rem,5vw,4.25rem); letter-spacing: -.065em; line-height: 1.1; }
+.p-field-pricing .p-plan-total { margin-bottom: 10px; }
+#compare-workspaces { scroll-margin-top: 80px; }
+@media (max-width: 760px) {
+  .iv-field.iv-workspace-page .iv-spec-head h1,
+  .iv-field.iv-workspace-page .iv-spec-head .iv-spec-intro { max-width: min(28ch,75%); }
+  .iv-field.iv-workspace-page .iv-spec-head::before {
+    inset-inline-start: 45%; opacity: .62; mask-image: linear-gradient(90deg,transparent,#000 70%);
+  }
+  .iv-field [data-brief-kind="bot"] .iv-spec-head::before { background-position: 18% 50%; background-size: auto 125%; }
+  .p-field-pricing .p-price-heading { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .p-field-pricing .p-plan > p:first-of-type { min-height: 0; }
+  .p-field-pricing .p-compare table { width: 100%; min-width: 0; table-layout: fixed; }
+  .p-field-pricing .p-compare :is(th,td) { padding: 10px 5px; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; font-size: .8rem; vertical-align: top; }
+  .p-field-pricing .p-compare th:first-child { width: 35%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .p-field-pricing .p-price-jump span { transition: transform .18s ease-out; }
+  .p-field-pricing .p-price-jump:is(:focus-visible,:hover) span { transform: translateY(3px); }
+}
+
+/* A single frame from Andra's account horizon shader stays below the form. */
+.p-field-account .p-auth-entry::after {
+  content: ""; pointer-events: none; position: absolute; z-index: -1;
+  left: 0; right: 0; bottom: 0; height: clamp(140px,24vh,240px);
+  background: url('/assets/invest/account-horizon.webp') center 55% / max(100%, 760px) auto no-repeat;
+  mix-blend-mode: screen; opacity: .65;
+}
+@media (max-width: 600px) {
+  .p-field-pricing #compare-workspaces { scroll-margin-top: 138px; }
+  .p-field-pricing .p-compare :is(td,th) { hyphens: auto; }
+  .p-field-account .p-auth-entry::after { height: 100px; opacity: .45; }
+}
+
+/* Signed-out Portfolio shares the market edition’s horizon and typography. */
+.p-field-account .p-guest-portfolio {
+  --guest-rule: #353738; --guest-secondary: #b3b8ba;
+  width: min(1320px, calc(100% - 2 * clamp(18px, 4vw, 56px)));
+  padding-inline: 0; margin-inline: auto;
+  font-family: var(--market-body-font, Inter, sans-serif);
+}
+.p-field-account .p-guest-portfolio .p-onboarding { border: 0; background: transparent; }
+.p-guest-intro { position: relative; isolation: isolate; overflow: hidden; padding: clamp(32px, 6vw, 82px) 0; }
+.p-guest-intro::after {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 0 48%; pointer-events: none;
+  background:
+    linear-gradient(0deg, #090a0c 1%, #090a0c00 55%),
+    url('/assets/invest/nortivo-horizon.webp') center 58% / 110% auto no-repeat,
+    url('/market-edition/assets/space.webp') center 50% / cover no-repeat;
+  background-blend-mode: normal, screen, normal;
+  mask-image: linear-gradient(to right, transparent, #000 24%, #000 87%, transparent);
+}
+.p-field-account .p-guest-parent,.p-field-account .p-guest-plans {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px;
+  color: var(--guest-secondary); text-decoration: none; font: 450 .85rem/1.4 var(--market-body-font, Inter, sans-serif);
+}
+.p-field-account .p-guest-parent:hover,.p-field-account .p-guest-plans:hover { color: #f2f3f3; }
+.p-field-account .p-guest-intro h1 {
+  font: 590 clamp(2.9rem, 6vw, 6.5rem)/1 var(--market-body-font, Inter, sans-serif);
+  letter-spacing: -.068em; margin: .16em 0 .24em; max-width: 13ch; text-wrap: balance;
+}
+.p-field-account .p-guest-intro .p-guest-lead {
+  color: var(--guest-secondary); font-size: clamp(1rem,1.4vw,1.22rem);
+  line-height: 1.6; max-width: 38ch; text-wrap: pretty;
+}
+.p-field-account .p-guest-intro .p-actions { gap: 16px 24px; margin: clamp(16px,2.3vw,32px) 0 0; }
+.p-field-account .p-guest-intro .p-primary { border-radius: 0; min-height: 44px; padding-inline: 18px; }
+.p-field-account .p-guest-intro .p-primary::after { content: "→"; margin-inline-start: 16px; }
+.p-field-account .p-guest-intro .p-guest-secondary {
+  min-height: 44px; padding-inline: 0; font-weight: 500; color: #f2f3f3;
+  background: transparent; border: 0; border-bottom: 1px solid var(--guest-rule); border-radius: 0;
+}
+.p-field-account .p-guest-desk {
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px,7vw,106px);
+  border-top: 1px solid var(--guest-rule); padding-block: clamp(30px, 4vw, 60px);
+}
+.p-field-account .p-guest-access h2 { margin: 0 0 12px; font: 560 clamp(1.5rem,2.5vw,2.5rem)/1.1 var(--market-body-font, Inter, sans-serif); letter-spacing: -.055em; }
+.p-field-account .p-guest-desk p { margin: 0; max-width: 46ch; color: var(--guest-secondary); line-height: 1.55; }
+.p-field-account .p-guest-plans { border-bottom: 1px solid var(--guest-rule); color: #f2f3f3; margin-top: 9px; }
+.p-field-account .p-guest-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.p-field-account .p-guest-steps li {
+  border-top: 1px solid var(--guest-rule); padding: 14px 0;
+  display: grid; grid-template-columns: 1fr 1.3fr; align-items: baseline; gap: 12px 20px;
+}
+.p-field-account .p-guest-steps strong { font-size: 1rem; font-weight: 550; }
+.p-field-account .p-guest-steps p { font-size: .9rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .p-guest-intro h1, .p-guest-intro::after { animation: guest-intro-in .48s cubic-bezier(.2,.8,.2,1) backwards; }
+  .p-guest-intro::after { animation-duration: .65s; }
+  .p-guest-plans span, .p-guest-parent span { transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .p-guest-plans:is(:hover,:focus-visible) span { transform: translateX(4px); }
+  .p-guest-parent:is(:hover,:focus-visible) span { transform: translateX(-3px); }
+}
+@keyframes guest-intro-in { from { opacity: .4; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) {
+  .p-field-account .p-guest-intro { padding-block: 20px 30px; }
+  .p-guest-intro::after {
+    inset: 0 -8% 25% 30%;
+    background-position: center, right 64%, right center;
+    background-size: auto, auto 125%, cover;
+    opacity: .78;
+  }
+  .p-field-account .p-guest-intro h1 { max-width: 11ch; }
+  .p-field-account .p-guest-intro .p-guest-lead { max-width: min(27ch,85%); }
+  .p-field-account .p-guest-desk { grid-template-columns: 1fr; }
+  .p-field-account .p-guest-steps li { gap: 12px; }
+}
+@media (max-width: 510px) {
+  .p-guest-intro::after {
+    inset: 0 -5% auto 28%;
+    height: 175px;
+    background-position: center, 70% 60%, right center;
+    mask-image: linear-gradient(to right, transparent, #000 65%);
+  }
+  .p-field-account .p-guest-intro h1 { max-width: 70%; }
+}
+
+.p-field-account .p-shell:has(> .p-onboarding) .p-page-heading {
+  isolation: isolate; overflow: hidden; padding: clamp(35px,5vw,70px) clamp(20px,3vw,45px);
+  background: linear-gradient(90deg, #090a0d, #101116);
+}
+.p-field-account .p-shell:has(> .p-onboarding) .p-page-heading::after {
+  content: ''; position: absolute; inset: 0 0 0 48%; z-index: -1; pointer-events: none;
+  background: url('/market-edition/assets/home-markets.webp') 60% 50% / auto 140% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 24%); opacity: .8;
+}
+.p-field-account .p-onboarding { border: 0; background: transparent; }
+.p-field-account .p-onboarding .p-panel-body {
+  padding: 18px clamp(20px,3vw,45px) clamp(28px,4vw,54px); max-width: none;
+  display: grid; grid-template-columns: minmax(0,1.25fr) minmax(220px,.75fr); gap: 0 clamp(24px,7vw,100px);
+}
+.p-field-account .p-onboarding .p-panel-body > * { grid-column: 1; }
+.p-field-account .p-onboarding h2 { margin: 0 0 12px; font-weight: 575; letter-spacing: -.045em; font-size: clamp(1.55rem,2.7vw,2.3rem); }
+.p-field-account .p-onboarding .pt-source-list { grid-column: 2; grid-row: 1 / span 4; display: grid; grid-template-columns: minmax(0,1fr); gap: 0; align-self: start; margin: 0; }
+.p-field-account .p-onboarding .pt-source-list li { padding-top: 10px; }
+@media (max-width: 760px) {
+  .p-field-account .p-onboarding .p-panel-body { display: block; padding-inline: 4px; }
+  .p-field-account .p-onboarding .pt-source-list { margin-top: 20px; }
+  .p-field-account .p-shell:has(> .p-onboarding) .p-page-heading { padding-inline: 12px; }
+  .p-field-account .p-shell:has(> .p-onboarding) .p-page-heading::after { inset-inline-start: 50%; opacity: .32; }
+}
+
+/* The Invest account masthead follows the wordmark, rules and gutters of the market edition. */
+:is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header {
+  gap: clamp(12px, 1.8vw, 28px); min-height: 84px; padding: 6px clamp(20px, 5vw, 72px);
+  background: #080909; border-bottom: 1px solid #303434;
+}
+:is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header .p-brand {
+  gap: 12px; min-height: 44px; text-decoration: none; text-transform: uppercase; font: 400 .8125rem/1 var(--market-body-font, Inter, sans-serif);
+  letter-spacing: .30em; color: #f2f3f3;
+}
+.p-header .p-brand .nortivo-symbol { width: var(--market-wordmark-symbol, 26px); height: var(--market-wordmark-symbol, 26px); margin: 0; }
+.p-header > .pt-system { margin: 0; border-inline-start-color: #343939; padding-inline-start: clamp(10px,1.6vw,22px); }
+.p-header .pt-system summary { color: #bec3c5; font-weight: 450; gap: 8px; min-height: 44px; }
+.p-header .pt-system[open] summary, .p-header .pt-system summary:is(:hover,:focus-visible) { color: #f2f3f3; }
+.p-header .pt-system summary svg { width: 14px; height: 14px; }
+.p-header .pt-system[open] summary svg { transform: rotate(180deg); }
+.p-header .pt-system nav {
+  top: calc(100% + 3px); background: #0c0d0e; border: 1px solid #424747; border-radius: 0; max-height: min(68vh,32rem); overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: 0 14px 36px #0009; padding: 6px 14px;
+}
+.p-header .pt-system nav :is(a,button) {
+  color: #bfc3c6; background: transparent; padding-inline: 0; border: 0; border-radius: 0;
+  border-bottom: 1px solid #303333; min-height: 44px; font-weight: 450;
+}
+.p-header .pt-system nav :last-child { border-bottom: 0; }
+.p-header .pt-system nav :is(a,button):is(:hover,:focus-visible,[aria-current=page]) { color: #fff; }
+.p-header .pt-system nav [aria-current=page] { font-weight: 600; }
+.p-header .pt-system nav [aria-current=page]::after { content: ""; width: 14px; height: 1px; background: currentColor; margin-inline-start: auto; }
+.p-header .p-nav { margin-left: auto; gap: clamp(12px, 2vw, 28px); }
+.p-header .p-nav a, .product-app .p-header-actions button {
+  position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 2px;
+  color: #bfc3c6; font: 400 .8125rem/1.2 var(--market-body-font, Inter, sans-serif);
+  letter-spacing: .02em; white-space: nowrap; border: 0; border-radius: 0; background: transparent;
+}
+.p-header .p-nav a::after, .p-header-actions button::after {
+  content: ""; position: absolute; bottom: 6px; height: 1px; inset-inline: 2px;
+  background: currentColor; transform: scaleX(0); transform-origin: left;
+}
+.p-header :is(.p-nav a,.p-header-actions button):is(:hover,:focus-visible,[aria-current=page])::after { transform: scaleX(1); }
+.p-header :is(.p-nav a,.p-header-actions button):is(:hover,:focus-visible,[aria-current=page]) { color: #fff; background: transparent; }
+.p-header .p-header-actions { margin-left: 0; padding-inline-start: clamp(8px,1.8vw,26px); gap: 14px; border-inline-start: 1px solid #303333; }
+.p-header .p-header-actions .p-language { min-width: 32px; font-size: .74rem; letter-spacing: .08em; }
+@media (max-width: 960px) {
+  :is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header {
+    display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
+    gap: 9px; min-height: 64px; padding: 4px clamp(20px, 5vw, 72px);
+  }
+  :is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header > .p-brand { grid-area: 1 / 1; gap: 9px; }
+  :is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header > .pt-system { grid-area: 1 / 2; justify-self: start; max-width: 100%; }
+  :is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header > .p-nav { display: none; }
+  :is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header > .p-header-actions { grid-area: 1 / 3; gap: 8px; padding: 0; border: 0; }
+  :is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header-actions button { padding-inline: 2px; }
+  .p-header .pt-system summary { white-space: normal; overflow-wrap: anywhere; line-height: 1.18; }
+  #app .p-header > .pt-system { position: static; }
+  #app .p-header > .pt-system nav,
+  #app:has(> .p-auth-entry) > .p-header > .pt-system nav {
+    left: clamp(20px,5vw,72px); right: auto; top: 100%;
+    min-width: min(250px, calc(100vw - 40px)); max-width: calc(100vw - 40px);
+  }
+}
+@media (max-width: 360px) {
+  .p-header .pt-system summary { gap: 4px; }
+  :is(.p-field-pricing,.p-field-account,.pt-entry-shell,.terminal-edition:has(.p-auth-entry)) .p-header .p-brand { font-size: .75rem; letter-spacing: .19em; gap: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .p-header .pt-system summary svg, .p-header .p-nav a::after, .p-header-actions button::after {
+    transition: transform 180ms cubic-bezier(.23,1,.32,1);
+  }
+  .p-header .pt-system[open] nav { animation: invest-switcher-open 160ms cubic-bezier(.23,1,.32,1); }
+  @keyframes invest-switcher-open { from { opacity: .68; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+}
+
+
+/* Motion stays behind the page heading and the form controls. */
+.p-membership-heading > .p-membership-sky,
+.p-guest-intro > .p-guest-sky {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.p-membership-heading > .p-membership-sky { z-index: 0; opacity: .62; }
+.p-guest-intro > .p-guest-sky { opacity: .7; }

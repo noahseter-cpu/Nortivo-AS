@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {bindWorkspacePreview} from '../dist/assets/invest/workspace-preview.mjs';
 import {investPage} from '../scripts/public-pages/invest.mjs';
 import {securityPage} from '../scripts/public-pages/security.mjs';
-import {getPlanCatalog} from '../netlify/product/plans.mjs';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 class Node {
@@ -47,9 +47,13 @@ function previewFixture(surface) {
   const context = {document, matchMedia: () => ({addEventListener() {}}), scrollX: 7, scrollY: 1480};
   context.window = context;
   context.scrollTo = options => {context.restoredScroll = options;};
-  let code = read(invest ? 'dist/assets/invest/public.js' : 'dist/assets/investment-v2.js');
-  if (!invest) code = code.slice(code.lastIndexOf('(() => {'));
-  vm.runInNewContext(code, context);
+  if (invest) {
+    document.defaultView = context;
+    bindWorkspacePreview(document);
+  } else {
+    const code = read('dist/assets/investment-v2.js');
+    vm.runInNewContext(code.slice(code.lastIndexOf('(() => {')), context);
+  }
   return {dialog, region, zoom, close, triggers, root, body, context};
 }
 
@@ -110,21 +114,15 @@ for (const surface of ['Invest', 'Homepage']) {
 
 for (const lang of ['en', 'nb']) {
   test(`Invest ${lang} exposes the current terminal screenshot and optional full size control`, () => {
-    const html = investPage(lang, 'home', getPlanCatalog());
-    const figure = html.match(/<figure class="iv-preview"[\s\S]*?<\/figure>/)?.[0];
-    assert.ok(figure, 'The showcase is present');
-    assert.match(figure, /href="\/terminal\/workspace-preview\.jpg"[^>]*data-enlarge/);
-    const image = figure.match(/<img\b[^>]*src="\/terminal\/workspace-preview\.jpg"[^>]*>/)?.[0];
-    assert.ok(image, 'The showcase uses the current workspace capture');
-    assert.match(image, /width="1440"/);
-    assert.match(image, /height="675"/);
-    assert.doesNotMatch(image, /loading="lazy"/);
+    const html = investPage(lang, 'home');
+    const asset = `/terminal/workspace-preview-${lang}.webp?v=full-1`;
+    assert.ok(html.includes(`href="${asset}" data-enlarge`));
     const dialog = html.match(/<dialog class="iv-preview-dialog"[\s\S]*?<\/dialog>/)[0];
     assert.match(dialog, /data-zoomed="false"/);
     assert.match(dialog, /data-preview-zoom aria-pressed="false" aria-controls="iv-preview-image"/);
     assert.match(dialog, /id="iv-preview-image" tabindex="0" role="region"/);
-    assert.match(dialog, /src="\/terminal\/workspace-preview\.jpg"/);
-    assert.match(dialog, /width="1440" height="675"/);
+    assert.ok(dialog.includes(`src="${asset}" loading="lazy"`));
+    assert.match(dialog, /width="2880" height="1593"/);
     assert.ok(dialog.includes(lang === 'en' ? 'fictional market data.' : 'fiktive markedsdata.'));
   });
   test(`KORVNT ${lang} separates collection information from technical qualifications`, () => {
