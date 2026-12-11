@@ -335,20 +335,41 @@ function renderTerminalEntry(){
         <section class="pt-entry-next" aria-labelledby="terminal-access-title">
           <h2 id="terminal-access-title">${L('Access and permissions','Tilgang og tillatelser')}</h2>
           <dl class="pt-entry-info">
-            <div><dt>${L('Nortivo account','Nortivo-konto')}</dt><dd>${L('Free registration with email verification.','Gratis registrering med bekreftelse på e-post.')}</dd></div>
+            <div><dt>${L('Nortivo account','Nortivo-konto')}</dt><dd>${registrationOpen?L('Free registration with email verification.','Gratis registrering med bekreftelse på e-post.'):L('Registration is closed. Existing accounts can sign in.','Registrering er stengt. Eksisterende kontoer kan logge inn.')}</dd></div>
             <div><dt>${L('Trading tools','Handelsverktøy')}</dt><dd>${L('Paid tools require an eligible plan and connected providers.','Betalte verktøy krever riktig abonnement og tilkoblede leverandører.')}</dd></div>
             <div><dt>${L('Broker access','Meglertilgang')}</dt><dd>${L('Brokerage and automation require your separate approval.','Meglertilgang og automatisering krever egen godkjenning.')}</dd></div>
           </dl>
         </section>
-        <footer class="pt-entry-footer">
-          <a href="${companyPath('support')}">${L('Support','Kundestøtte')}</a>
-          <a href="${plans}">${L('Compare plans','Sammenlign abonnementer')}</a>
-          <a href="${companyPath('privacy')}">${L('Privacy','Personvern')}</a>
+        <footer class="pt-entry-footer" id="terminal-footer">
+          <nav class="pt-entry-footer-nav" aria-label="${L('More from Nortivo','Mer fra Nortivo')}">
+            <div>
+              <strong><a href="/${locale}/">Nortivo Invest</a></strong>
+              <a href="${path('portfolio')}">${L('Portfolio','Portefølje')}</a>
+              <a href="${plans}">${L('Compare plans','Sammenlign abonnementer')}</a>
+              <a href="${companyPath('support')}">${L('Invest support','Invest kundestøtte')}</a>
+            </div>
+            <div>
+              <strong>${L('Explore','Utforsk')}</strong>
+              <a href="${company}/research-map/">Research</a>
+              <a href="${company}/tools-map/">${L('Tools','Verktøy')}</a>
+            </div>
+            <div>
+              <strong>${L('Company','Selskap')}</strong>
+              <a href="${company}/">${L('Nortivo home','Nortivo-forsiden')}</a>
+              <a href="${company}/forum/">Forum</a>
+              <a href="${siteOrigin('security')}/hedge-fund-data/">${L('Hedge Fund Data at KORVNT','Hedgefonddata hos KORVNT')}</a>
+            </div>
+          </nav>
+          <div class="pt-entry-footer-legal">
+            <span>© 2026 Nortivo</span>
+            <a href="${companyPath('privacy')}">${L('Privacy and cookies','Personvern og informasjonskapsler')}</a>
+          </div>
         </footer>
       </main>
     </div>
     <div id="product-toast" class="p-toast" role="status" aria-live="polite"></div>`;
   explainDisabledActions(root);
+  if(location.hash==='#terminal-footer')root.querySelector('#terminal-footer')?.scrollIntoView();
 }
 
 async function openTerminalSample(trigger) {

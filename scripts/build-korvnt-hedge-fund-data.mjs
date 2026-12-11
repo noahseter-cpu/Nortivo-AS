@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { korvntHeader, KORVNT_PRESENTATION_VERSION } from './public-pages/security.mjs';
 
 const tools = ['ships', 'orbit', 'jets', 'attention', 'predictions', 'positioning', 'insiders', 'power'];
 const korvnt = 'https://korvnt.no';
@@ -27,13 +28,7 @@ const snapshotCopy = new Map([
   ['lower 48, now', 'Lower 48 demand snapshot'],
 ]);
 
-const landingHeader = `<header class="hf-header" id="top">
-  <a class="hf-brand" href="/en/" aria-label="KORVNT home"><img src="${mark}" alt="" width="32" height="32">KORVNT</a>
-  <nav class="hf-nav" aria-label="Primary">
-    <a class="nav__btn" href="/en/#services">Cybersecurity</a>
-    <a class="nav__btn" href="${collection}" aria-current="page">Hedge Fund Data</a>
-  </nav>
-</header>`;
+const masthead = `<div class="hf-masthead ks-site" id="top">${korvntHeader('en', { dataPage: true })}</div>`;
 
 const landingFooter = `<footer class="hf-footer">
   <a href="/en/">KORVNT</a>
@@ -61,17 +56,21 @@ function rebrandPage(input, tool, styleVersion) {
     .replace(/(<link rel="(?:icon|apple-touch-icon)" href="[^"]+") type="image\/png"/g, '$1 type="image/svg+xml"')
     .replace(/<link rel="alternate" type="application\/rss\+xml"[^>]*>\n?/g, '')
     .replace(/<script src="\/market-edition\/assets\/consent\.js(?:\?[^"]*)?" defer><\/script>/g, '');
-  html = replaceAnchor(html, /<\/head>/, `<link rel="stylesheet" href="${collection}shell.css?v=${styleVersion}">\n</head>`);
+  html = replaceAnchor(html, /<\/head>/, `<link rel="stylesheet" href="/assets/security-core/styles.css?v=${KORVNT_PRESENTATION_VERSION}">
+<link rel="stylesheet" href="/assets/security-core/type.css">
+<link rel="stylesheet" href="${collection}shell.css?v=${styleVersion}">
+<script defer src="/assets/security-core/preview.js?v=${KORVNT_PRESENTATION_VERSION}"></script>
+</head>`);
   for (const [before, after] of snapshotCopy) html = html.replaceAll(before, after);
 
   if (tool) {
     const map = ['ships', 'jets', 'orbit'].includes(tool);
     html = replaceAnchor(html, /<body data-base="\/">/,
       `<body data-base="/" class="hf-tool hf-tool--${map ? 'map' : 'desk'}">`);
-    const brand = /<a class="(?:fn|opt market-edition-compact-brand)"[^>]*>(<img[^>]+>)Nortivo<\/a>/;
+    html = replaceAnchor(html, /<a class="skip" href="#main">Skip to content<\/a>/, `$&\n${masthead}`);
+    const brand = /<a class="(?:fn|opt market-edition-compact-brand)"[^>]*><img[^>]+>Nortivo<\/a>/;
     const terminal = /<a class="market-edition-compact-terminal"[^>]*>Terminal<\/a>/;
-    html = replaceAnchor(html, brand, (_match, image) =>
-      `<a class="${map ? 'opt market-edition-compact-brand' : 'fn'}" href="/en/" aria-label="KORVNT home">${image}KORVNT</a>`);
+    html = replaceAnchor(html, brand, '');
     html = replaceAnchor(html, terminal,
       `<a class="market-edition-compact-terminal" href="${collection}" aria-label="Back to Hedge Fund Data">Data tools</a>`);
     return replaceAnchor(html, /src="\/market-edition\/assets\/connections\.js(?:\?[^"]*)?"/,
@@ -80,7 +79,7 @@ function rebrandPage(input, tool, styleVersion) {
 
   html = replaceAnchor(html, /<body data-base="\/" class="has-scene">/,
     '<body data-base="/" class="has-scene hf-hub">');
-  html = replaceAnchor(html, /<header class="site-header">[\s\S]*?<\/header>/, landingHeader);
+  html = replaceAnchor(html, /<header class="site-header">[\s\S]*?<\/header>/, masthead);
   html = replaceAnchor(html, /(<canvas id="cv"[^>]*><\/canvas>)\s*(<header class="ls__head">)[\s\S]*?<\/header>/,
     `$2<h1>Hedge Fund Data</h1><p>${caption}</p><a class="go" href="#row">Browse datasets${sectionArrow}</a></header>\n  $1`);
   html = replaceAnchor(html, /<nav class="ls__row" id="row" aria-label="Hedge Fund Data">/,

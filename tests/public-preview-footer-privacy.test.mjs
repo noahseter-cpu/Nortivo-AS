@@ -135,7 +135,7 @@ for (const lang of ['en', 'nb']) {
     assert.ok(html.includes(lang === 'en' ? 'There is no automatic deletion schedule' : 'Dagens løsning har ingen automatisk sletteplan'));
     assert.ok(html.includes(lang === 'en' ? 'It does not delete submitted records.' : 'Innsendte opplysninger slettes ikke.'));
     assert.ok(html.includes(lang === 'en' ? 'Technical controls and responsibilities' : 'Tekniske kontroller og ansvar'));
-    assert.ok(html.includes('aperture-1586.jpg'));
+    assert.match(html, /<section class="ks-data-service" id="datasets"/);
     assert.match(html.match(/<footer[\s\S]*?<\/footer>/)[0],/href="\/hedge-fund-data\/"/);
     assert.ok(read('services/security-core/preview/preview.js').includes("'enquiry-privacy'"), 'Language navigation keeps the active privacy topic');
   });

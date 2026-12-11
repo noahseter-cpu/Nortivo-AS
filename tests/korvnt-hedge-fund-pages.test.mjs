@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildKorvntHedgeFundData } from '../scripts/build-korvnt-hedge-fund-data.mjs';
+import { korvntHeader, KORVNT_PRESENTATION_VERSION } from '../scripts/public-pages/security.mjs';
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const modules = ['attention', 'insiders', 'jets', 'orbit', 'positioning', 'power', 'predictions', 'ships'];
@@ -34,12 +35,18 @@ test('the local build produces the KORVNT suite with the current dataset bytes',
     assert.ok(page.includes(`property="og:url" content="https://korvnt.no${pathname}"`));
     assert.match(page, /<title>[^<]+ · KORVNT<\/title>/);
     assert.match(page, /href="\/en\/" aria-label="KORVNT home"/);
+    assert.ok(page.includes(`<div class="hf-masthead ks-site" id="top">${korvntHeader('en', { dataPage: true })}</div>`));
+    assert.equal((page.match(/class="ks-header"/g) || []).length, 1);
+    assert.equal((page.match(/id="ks-menu"/g) || []).length, 1);
+    assert.ok(page.includes(`href="/assets/security-core/styles.css?v=${KORVNT_PRESENTATION_VERSION}"`));
+    assert.ok(page.includes(`src="/assets/security-core/preview.js?v=${KORVNT_PRESENTATION_VERSION}"`));
     assert.match(page, /href="\/hedge-fund-data\/shell\.css\?v=[0-9a-f]{10}"/);
     assert.doesNotMatch(page, /nortivo-approved|search-btn|assets\/consent\.js|data-market-terminal/);
     if (tool) {
       assert.ok(page.includes(`src="/${suite}/${tool}/data.js?`));
       assert.match(page, /href="\/hedge-fund-data\/" aria-label="Back to Hedge Fund Data"/);
       assert.match(page, /src="\/hedge-fund-data\/connections\.js/);
+      assert.doesNotMatch(page, /market-edition-compact-brand|class="fn"/);
       assert.deepEqual(await readFile(path.join(output, tool, 'data.js')), await readFile(path.join(source, suite, tool, 'data.js')));
     } else {
       assert.match(page, /class="go" href="#row">Browse datasets<svg class="arr" viewBox="0 0 64 10" aria-hidden="true"><path d="M0 5h62M57 1l5 4-5 4"/);

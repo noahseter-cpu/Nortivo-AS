@@ -65,13 +65,16 @@ for (const lang of ['en','nb']) {
     assert.equal(standalone,securityPage(lang));assert.equal(parent,parentSecurityPage(lang));
     assert.ok(standalone.includes(`rel="canonical" href="https://korvnt.no/${lang}/"`));
     assert.ok(parent.includes(`rel="canonical" href="https://nortivo.no/${lang}/security/"`));
-    const heading=lang==='en'?'Cybersecurity &amp;<br>Hedge Fund Data':'Cybersikkerhet og<br>hedgefonddata';
-    assert.ok(standalone.includes(`id="hero-title">${heading}</h1>`) && standalone.includes('aperture-1586.jpg'));
+    const heading=lang==='en'?'Market data.<br>Cybersecurity.':'Markedsdata.<br>Cybersikkerhet.';
+    assert.ok(standalone.includes(`id="hero-title">${heading}</h1>`));
+    assert.match(standalone, /<img\b[^>]*class="ks-company-image"[^>]*src="\/assets\/security-core\/korvnt-signal\.webp"/);
+    assert.match(standalone, /id="ks-menu"/);
+    assert.match(standalone, /id="datasets"[^]*id="services"[^]*id="terminal"[^]*id="needs"/);
+    assert.match(standalone, /<figcaption><span class="ks-terminal-stage">Alpha<\/span>/);
     assert.match(standalone, /<a class="go" href="\/hedge-fund-data\/">[^<]+<svg class="arr" viewBox="0 0 64 10"/);
     assert.match(standalone, /d="M0 5h62M57 1l5 4-5 4"/);
     assert.match(standalone,/<a class="go" href="\/operations\/\?demo=1">/);
     assert.match(standalone,/<a class="go" href="\/operations\/">/);
-    assert.match(standalone,/srcset="[^"]*aperture-960\.jpg 960w, [^"]*aperture-1586\.jpg 1586w"/);
     for(const id of ['enquiry','track','support']){
       assert.ok(standalone.includes(`href="#${id}"`),id);
       assert.ok(standalone.includes(`<details id="${id}"`),id);

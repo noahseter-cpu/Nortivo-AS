@@ -32,7 +32,7 @@ export async function buildPublicPages(distDir = path.join(root,'dist')) {
   }
   const target = path.join(distDir,'assets/security-core');
   await mkdir(target,{recursive:true});
-  for (const file of ['styles.css','type.css','preview.js','enquiry.js','core-symbol.svg']) {
+  for (const file of ['styles.css','type.css','preview.js','enquiry.js','core-symbol.svg','korvnt-signal.webp']) {
     await copyFile(path.join(preview,file),path.join(target,file));
   }
 }

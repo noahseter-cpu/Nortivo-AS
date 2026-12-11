@@ -25,16 +25,29 @@
 <link rel="stylesheet" href="/market-edition/assets/hf/positioning.css?v=789c4adbdf"><link rel="stylesheet" href="/market-edition/assets/connections.css?v=3c6c3c8e8c">
 <script src="/hedge-fund-data/positioning/data.js?v=a0c00fb9c3" defer></script>
 
-<link rel="stylesheet" href="/hedge-fund-data/shell.css?v=3a3300e8d3">
+<link rel="stylesheet" href="/assets/security-core/styles.css?v=company-motion-2">
+<link rel="stylesheet" href="/assets/security-core/type.css">
+<link rel="stylesheet" href="/hedge-fund-data/shell.css?v=6abc9194b5">
+<script defer src="/assets/security-core/preview.js?v=company-motion-2"></script>
 </head>
 <body data-base="/" class="hf-tool hf-tool--desk">
 
 <a class="skip" href="#main">Skip to content</a>
+<div class="hf-masthead ks-site" id="top">  <header class="ks-header"><div class="ks-wrap ks-headrow">
+    <a class="ks-brand" href="/en/" aria-label="KORVNT home"><img src="/assets/security-core/core-symbol.svg" alt="" width="32" height="36"><b>KORVNT</b></a>
+    <nav class="ks-nav" aria-label="Main navigation"><a class="nav__btn" href="/hedge-fund-data/">Hedge Fund Data</a><a class="nav__btn" href="https://nortivo.no/live-markets/">Live Markets</a><a class="nav__btn" href="/en/#services">Cybersecurity</a><a class="nav__btn" href="/en/#terminal">Terminal</a><a class="nav__btn" href="/en/#needs">Contact</a></nav>
+    <div class="ks-header-tools"><nav class="ks-languages" aria-label="Language"><a lang="nb" hreflang="nb" href="/nb/" aria-label="KORVNT homepage in Norwegian">NO</a><a lang="en" hreflang="en" href="/en/" aria-label="KORVNT homepage in English">EN</a></nav><button class="menu-toggle ks-menu-control" type="button" aria-controls="ks-menu" aria-expanded="false" aria-haspopup="dialog">Menu</button></div>
+  </div></header>
+  <dialog class="ks-menu-dialog" id="ks-menu" aria-label="Main navigation">
+    <div class="ks-wrap ks-headrow"><a class="ks-brand" href="/en/" aria-label="KORVNT home"><img src="/assets/security-core/core-symbol.svg" alt="" width="32" height="36"><b>KORVNT</b></a><div class="ks-header-tools"><nav class="ks-languages" aria-label="Language"><a lang="nb" hreflang="nb" href="/nb/" aria-label="KORVNT homepage in Norwegian">NO</a><a lang="en" hreflang="en" href="/en/" aria-label="KORVNT homepage in English">EN</a></nav><button class="ks-menu-control ks-menu-close" type="button" data-ks-menu-close>Close</button></div></div>
+    <nav class="ks-wrap ks-menu-nav" id="navigation" aria-label="Main navigation"><a href="/hedge-fund-data/"><span>Hedge Fund Data</span><svg class="arr" viewBox="0 0 64 10" aria-hidden="true" focusable="false"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg></a><a href="https://nortivo.no/live-markets/"><span>Live Markets</span><svg class="arr" viewBox="0 0 64 10" aria-hidden="true" focusable="false"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg></a><a href="/en/#services"><span>Cybersecurity</span><svg class="arr" viewBox="0 0 64 10" aria-hidden="true" focusable="false"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg></a><a href="/en/#terminal"><span>Terminal</span><svg class="arr" viewBox="0 0 64 10" aria-hidden="true" focusable="false"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg></a><a href="/en/#needs"><span>Contact</span><svg class="arr" viewBox="0 0 64 10" aria-hidden="true" focusable="false"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg></a></nav>
+    <div class="ks-wrap ks-menu-footer"><a class="ks-endorsement" href="https://nortivo.no/en/">A Nortivo company<svg class="arr" viewBox="0 0 64 10" aria-hidden="true" focusable="false"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg></a></div>
+  </dialog></div>
 
 
 
 <div id="main" role="main" class="app">
-  <div class="bar"><a class="fn" href="/en/" aria-label="KORVNT home"><img class="market-edition-mark" src="/assets/security-core/core-symbol.svg" alt="" width="22" height="22">KORVNT</a><a class="market-edition-compact-terminal" href="/hedge-fund-data/" aria-label="Back to Hedge Fund Data">Data tools</a><div class="ttl" role="heading" aria-level="1">Positioning</div><i class="live"></i><div class="asof" id="asof"></div><div class="grow"></div>
+  <div class="bar"><a class="market-edition-compact-terminal" href="/hedge-fund-data/" aria-label="Back to Hedge Fund Data">Data tools</a><div class="ttl" role="heading" aria-level="1">Positioning</div><i class="live"></i><div class="asof" id="asof"></div><div class="grow"></div>
     <div class="seg" role="group" aria-label="View"><button data-m="cot" aria-pressed="true">Futures</button><button data-m="short" aria-pressed="false">Short selling</button></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="r1">

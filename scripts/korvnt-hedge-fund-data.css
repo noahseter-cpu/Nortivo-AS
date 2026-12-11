@@ -11,7 +11,6 @@
 }
 
 .hf-hub {
-  --hf-masthead: 64px;
   height: auto;
   overflow: visible;
   background: var(--hf-ground);
@@ -22,7 +21,20 @@
   opacity: .62;
 }
 
-.hf-header,
+/* Reserve room for fixed site navigation while preserving tool-specific chrome. */
+.hf-hub,
+.hf-tool {
+  --hf-masthead: 65px;
+  padding-top: var(--hf-masthead);
+}
+
+.hf-masthead.ks-site {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 20;
+  background: transparent;
+}
+
 .hf-footer {
   display: flex;
   align-items: center;
@@ -32,15 +44,6 @@
   padding-inline: var(--hf-gutter);
 }
 
-.hf-header {
-  position: relative;
-  z-index: 4;
-  min-height: var(--hf-masthead);
-  border-bottom: 1px solid var(--hf-rule);
-  background: var(--hf-ground);
-}
-
-.hf-header a,
 .hf-footer a {
   display: inline-flex;
   align-items: center;
@@ -49,20 +52,13 @@
   text-decoration: none;
 }
 
-.hf-header .hf-brand,
 .hf-footer > a {
-  gap: 10px;
   color: var(--hf-ink);
   font-size: .875rem;
   font-weight: 650;
   letter-spacing: .18em;
 }
 
-.hf-brand img {
-  flex-shrink: 0;
-}
-
-.hf-nav,
 .hf-footer nav {
   display: flex;
   flex-wrap: wrap;
@@ -70,33 +66,10 @@
   font-size: .8125rem;
 }
 
-.hf-hub .hf-nav .nav__btn {
-  display: inline-flex;
-  min-height: 44px;
-  padding: 0;
-  color: var(--hf-muted);
-  font-size: .8125rem;
-  font-weight: 400;
-  letter-spacing: .02em;
-  white-space: nowrap;
-}
-
-.hf-hub .hf-nav .nav__btn::after { content: none; }
-
-.hf-nav a:hover,
-.hf-nav a[aria-current="page"],
 .hf-footer a:hover {
   color: var(--hf-ink);
   text-decoration: underline;
   text-underline-offset: .38em;
-}
-
-.hf-hub .hf-nav .nav__btn:is(:hover, [aria-current="page"]) {
-  color: var(--hf-ink);
-}
-
-.hf-hub .hf-nav .nav__btn:focus-visible {
-  outline: 2px solid var(--hf-ink) !important;
 }
 
 .hf-footer {
@@ -244,18 +217,10 @@
   letter-spacing: .08em;
 }
 
-.hf-tool .top .brand,
-.hf-tool .bar .fn,
-.hf-tool .cmd .fn {
-  color: var(--hf-ink);
-  letter-spacing: .18em;
-}
-
-.hf-tool .market-edition-mark {
-  width: 20px;
-  height: 20px;
-  vertical-align: middle;
-}
+/* Atlas headers, side panels and floating controls remain in their own grids. */
+.hf-tool--map .top { top: calc(var(--hf-masthead) + 12px); }
+.hf-tool--map :is(.left, .card) { top: calc(var(--hf-masthead) + 72px); }
+.hf-tool--map .card { max-height: calc(100dvh - var(--hf-masthead) - 130px); }
 
 .hf-tool .market-edition-compact-terminal {
   margin-inline: 0;
@@ -302,10 +267,19 @@
   --rule: var(--hf-rule);
 }
 
-.hf-hub :is(a, #row):focus-visible,
-.hf-tool :is(a, button, input, select, [tabindex]):focus-visible {
+.hf-hub :is(a, #row):focus-visible:not(.hf-masthead *),
+.hf-tool :is(a, button, input, select, [tabindex]):focus-visible:not(.hf-masthead *) {
   outline: 2px solid var(--hf-ink);
   outline-offset: -2px;
+}
+
+@media (max-width: 1000px) {
+  /* With JavaScript disabled, the direct links wrap into a visible row. */
+  .hf-hub, .hf-tool { --hf-masthead: 117px; }
+}
+
+@media (max-width: 500px) {
+  .hf-hub, .hf-tool { --hf-masthead: 161px; }
 }
 
 @media (max-width: 900px) {
@@ -328,6 +302,9 @@
 }
 
 @media (min-width: 761px) {
+  .hf-tool--desk > :is(.app, .desk) {
+    height: calc(100dvh - var(--hf-masthead));
+  }
   .hf-tool .desk {
     grid-template-rows: auto 30px minmax(0, 1fr) 28px;
   }
@@ -343,17 +320,21 @@
     flex-wrap: wrap;
   }
   .hf-tool--map .top > * { min-height: 44px; }
-  .hf-tool--map :is(.left, .card) { top: 112px; }
+  .hf-tool--map :is(.left, .card) { top: calc(var(--hf-masthead) + 112px); }
 }
 
 @media (901px <= width <= 1150px) {
   .hf-hub .ls { min-height: max(905px, calc(100svh - var(--hf-masthead))); }
 }
 
+@media (max-width: 760px) {
+  .hf-tool--map .top { top: var(--hf-masthead); }
+  .hf-tool--map .top .seg { top: calc(var(--hf-masthead) + 56px); }
+  .hf-tool--map :is(.left, .card) { top: auto; }
+  .hf-tool--map .card { max-height: 62dvh; }
+}
+
 @media (max-width: 600px) {
-  .hf-hub { --hf-masthead: 56px; }
-  .hf-header .hf-brand { gap: 6px; font-size: .75rem; }
-  .hf-brand img { width: 24px; height: 24px; }
   .hf-hub .ls__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hf-hub .ls__t { padding-inline-end: 6px; }
 }
@@ -363,7 +344,7 @@
   .hf-tool--map .top .brand b { font-size: 15px; }
   .hf-tool--map .top .stat.live {
     position: fixed;
-    top: 92px;
+    top: calc(var(--hf-masthead) + 92px);
     right: 10px;
     min-height: 30px;
     padding-inline: 8px;

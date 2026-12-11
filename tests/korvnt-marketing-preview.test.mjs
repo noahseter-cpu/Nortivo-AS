@@ -8,10 +8,10 @@ import {applicationRoute} from '../netlify/routing/application-routes.mjs';
 import {createMasterPreviewServer} from '../scripts/preview-master.mjs';
 
 test('responsive marketing imagery has an exact public allowlist without opening application files',()=>{
-  for(const file of ['aperture-960.jpg','aperture-1586.jpg','enquiry-process.png','enquiry-process-768.png']){
+  for(const file of ['aperture-960.jpg','aperture-1586.jpg','korvnt-signal.webp','enquiry-process.png','enquiry-process-768.png']){
     assert.equal(applicationRoute('https://korvnt.no/assets/security-core/'+file,{korvntReady:true}).kind,'pass');
   }
-  for(const file of ['enquiry-process-original.png','aperture-2000.jpg','private.json','server.mjs']){
+  for(const file of ['enquiry-process-original.png','aperture-2000.jpg','korvnt-signal.blend','market-panel.js','private.json','server.mjs']){
     assert.equal(applicationRoute('https://korvnt.no/assets/security-core/'+file,{korvntReady:true}).kind,'deny');
   }
 });

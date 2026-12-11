@@ -5,7 +5,7 @@ export const APPLICATION_HOSTS=Object.freeze({company:'nortivo.no',invest:'inves
 export const REVIEW_HOSTS=Object.freeze({company:'nortivo.localhost',invest:'invest.localhost',security:'security.localhost',korvnt:'korvnt.localhost'});
 export const LIVE_MARKETS_FRAMES = 'frame-src https://www.tradingview-widget.com';
 const supported=value=>value==='en'||value==='nb';
-const publicAsset=/^\/(?:favicon\.png|assets\/security-core\/(?:styles\.css|type\.css|core-symbol\.svg|preview\.js|enquiry\.js|terminal-showcase\.jpg|aperture-(?:960|1586)\.jpg|enquiry-process(?:-768)?\.png)|assets\/brand\/(?:korvnt-aperture\.png|nortivo-approved\.png)|assets\/(?:workflow-chat\.js|workflow-client\.js|workflows\.css)|assets\/fonts\/[A-Za-z0-9_-]+\.(?:woff2|ttf))$/;
+const publicAsset=/^\/(?:favicon\.png|assets\/security-core\/(?:styles\.css|type\.css|core-symbol\.svg|preview\.js|enquiry\.js|terminal-showcase\.jpg|aperture-(?:960|1586)\.jpg|korvnt-signal\.webp|enquiry-process(?:-768)?\.png)|assets\/brand\/(?:korvnt-aperture\.png|nortivo-approved\.png)|assets\/(?:workflow-chat\.js|workflow-client\.js|workflows\.css)|assets\/fonts\/[A-Za-z0-9_-]+\.(?:woff2|ttf))$/;
 const documents=new Set(['/','/index.html','/en','/en/','/en/index.html','/nb','/nb/','/nb/index.html']);
 const introduction=/^\/(?:en\/|nb\/)?security(?:\/index\.html|\/)?$/;
 const endpoint='/.netlify/functions/korvnt-service';

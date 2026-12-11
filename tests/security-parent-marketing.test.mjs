@@ -22,7 +22,7 @@ for (const locale of ['en','nb']) {
     for(const preview of [false,true]) {
       const standalone=securityPage(locale,preview);
       assert.doesNotMatch(standalone,/security-parent\.(?:css|js)|sp-site|sp-header/);
-      assert.ok(standalone.includes(local?'Cybersecurity &amp;<br>Hedge Fund Data':'Cybersikkerhet og<br>hedgefonddata'));
+      assert.ok(standalone.includes(local?'id="hero-title">Market data.<br>Cybersecurity.</h1>':'id="hero-title">Markedsdata.<br>Cybersikkerhet.</h1>'));
     }
   });
 }

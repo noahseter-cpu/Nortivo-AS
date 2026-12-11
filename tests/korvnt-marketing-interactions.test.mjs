@@ -22,41 +22,85 @@ class Node {
   contains(node){return this===node||this.children.some(child=>child.contains(node));}
   querySelector(selector){if(selector==='a')return this.children.find(child=>child.tagName==='A');if(selector==='summary')return this.children.find(child=>child.tagName==='SUMMARY');if(selector==='h1,h2,h3')return this.children.find(child=>/^H[123]$/.test(child.tagName));return this.controls?.[selector]||null;}
   matches(selector){return /^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(this.tagName)||this.attrs.tabindex!=null;}
-  closest(selector){if(selector==='a')return this.tagName==='A'?this:null;if(selector==='a[href^="#"]')return this.tagName==='A'&&this.getAttribute('href')?.startsWith('#')?this:null;return null;}
+  closest(selector) {
+    if (this.tagName!=='A') return null;
+    if (selector==='a') return this;
+    if (selector==='a[href]'&&this.hasAttribute('href')) return this;
+    if (selector==='a[href^="#"]'&&this.getAttribute('href')?.startsWith('#')) return this;
+    return null;
+  }
   get hash(){return this.getAttribute('href')?.includes('#')?'#'+this.getAttribute('href').split('#')[1]:'';}
 }
 
 function menuFixture(hash='#track',surface='korvnt'){
   const doc=new Node();doc.documentElement={lang:'en'};doc.body=new Node('body');doc.body.dataset={surface};
-  const location={hash};const win=new Node();let desktop=false;
-  win.getComputedStyle=()=>({display:desktop?'none':'block'});
-  const menu=new Node('button',{'aria-expanded':'false'},doc),nav=new Node('nav',{},doc),desktopLink=new Node('a',{href:'#terminal'},doc);
+  const location={hash};const win=new Node();win.innerWidth=390;
+  const menu=new Node('button',{'aria-expanded':'false','aria-controls':surface==='korvnt'?'ks-menu':'navigation'},doc);
+  const nav=new Node('nav',{},doc);
   const track=new Node('details',{},doc),summary=new Node('summary',{},doc);track.append(summary);
-  const link=new Node('a',{href:'#track'},doc);nav.append(link);
+  const link=new Node('a',{href:'#track'},doc),dataLink=new Node('a',{href:'/hedge-fund-data/'},doc);
+  nav.append(link,dataLink);
+  const dialog=new Node('dialog',{},doc),close=new Node('button',{'data-ks-menu-close':''},doc);
+  const brand=new Node('a',{href:'/en/'},doc),endorsement=new Node('a',{href:'https://nortivo.no/en/'},doc);
+  dialog.append(brand,close,nav,endorsement);
+  dialog.open=false;
+  dialog.querySelector=selector=>({'a':brand,'[data-ks-menu-close]':close,'#navigation':nav})[selector]||null;
+  dialog.querySelectorAll=selector=>selector==='a[href],button'?[brand,close,link,dataLink,endorsement]:[];
+  dialog.showModal=()=>{dialog.open=true;close.focus();};
+  dialog.close=()=>{dialog.open=false;void dialog.emit('close');};
+
   const languages=[new Node('a',{href:'/nb/'},doc),new Node('a',{href:'/en/'},doc)];
   const framework=new Node('details',{},doc),privacy=new Node('h3',{},doc);framework.append(privacy);
-  const nodes={navigation:nav,track,privacy};
+  const nodes={navigation:nav,'ks-menu':surface==='korvnt'?dialog:null,track,privacy};
   doc.getElementById=id=>nodes[id]||null;
-  doc.querySelector=selector=>({'.menu-toggle':menu,'.ks-nav a':desktopLink})[selector]||null;
+  doc.querySelector=selector=>({'.menu-toggle':menu,'#ks-menu':nodes['ks-menu']})[selector]||null;
   doc.querySelectorAll=selector=>selector==='.ks-languages a'?languages:[];
   vm.runInNewContext(presentation,{document:doc,window:win,location,Set});
-  return {doc,win,menu,nav,link,track,summary,languages,framework,privacy,location,desktopLink,setDesktop:value=>{desktop=value;}};
+  return {
+    doc,win,menu,nav,link,dataLink,dialog,close,brand,endorsement,track,summary,languages,framework,privacy,location,
+    async cancelDialog(){
+      let canceled=false;
+      await dialog.emit('cancel',{preventDefault(){canceled=true;}});
+      if(!canceled&&dialog.open)dialog.close();
+    },
+    async clickMenuLink(target){
+      await nav.emit('click',{target});
+      await dialog.emit('click',{target});
+      assert.equal(dialog.open,false,'Close the menu before the document handles the destination');
+      await doc.emit('click',{target});
+    },
+  };
 }
 
-test('KORVNT menu supports keyboard entry, Escape recovery and returning to desktop navigation',async()=>{
+test('KORVNT dialog supports keyboard entry, stays open on resize, and restores focus on Escape',async()=>{
   const f=menuFixture();
   f.menu.focus();await f.menu.emit('click',{detail:0});
-  assert.equal(f.menu.getAttribute('aria-expanded'),'true');assert.equal(f.nav.inert,false);assert.equal(f.doc.activeElement,f.link);
-  await f.doc.emit('keydown',{key:'Escape'});
-  assert.equal(f.menu.getAttribute('aria-expanded'),'false');assert.equal(f.nav.inert,true);assert.equal(f.doc.activeElement,f.menu);
-  await f.menu.emit('keydown',{key:'ArrowDown'});assert.equal(f.doc.activeElement,f.link);
-  f.setDesktop(true);await f.win.emit('resize');
-  assert.equal(f.menu.getAttribute('aria-expanded'),'false');assert.equal(f.doc.activeElement,f.desktopLink);
+  assert.equal(f.menu.getAttribute('aria-expanded'),'true');assert.equal(f.dialog.open,true);assert.equal(f.doc.activeElement,f.link);
+  f.win.innerWidth=1440;await f.win.emit('resize');
+  assert.equal(f.menu.getAttribute('aria-expanded'),'true');assert.equal(f.dialog.open,true);assert.equal(f.doc.activeElement,f.link);
+  f.endorsement.focus();await f.dialog.emit('keydown',{key:'Tab'});
+  assert.equal(f.doc.activeElement,f.brand);
+  await f.dialog.emit('keydown',{key:'Tab',shiftKey:true});
+  assert.equal(f.doc.activeElement,f.endorsement);
+  await f.cancelDialog();
+  assert.equal(f.menu.getAttribute('aria-expanded'),'false');assert.equal(f.dialog.open,false);assert.equal(f.doc.activeElement,f.menu);
+  await f.menu.emit('keydown',{key:'ArrowDown'});
+  assert.equal(f.dialog.open,true);assert.equal(f.doc.activeElement,f.link);
+  await f.close.emit('click');
+  assert.equal(f.menu.getAttribute('aria-expanded'),'false');assert.equal(f.dialog.open,false);assert.equal(f.doc.activeElement,f.menu);
+});
+
+test('ordinary KORVNT links close the menu before navigation',async()=>{
+  const f=menuFixture();
+  await f.menu.emit('click',{detail:1});
+  assert.equal(f.dialog.open,true);
+  await f.clickMenuLink(f.dataLink);
+  assert.equal(f.menu.getAttribute('aria-expanded'),'false');
 });
 
 test('marketing destinations reveal task disclosures and language links retain only known public context',async()=>{
   const f=menuFixture();assert.equal(f.languages[0].getAttribute('href'),'/nb/#track');
-  await f.menu.emit('click',{detail:1});await f.nav.emit('click',{target:f.link});await f.doc.emit('click',{target:f.link});
+  await f.menu.emit('click',{detail:1});await f.clickMenuLink(f.link);
   assert.equal(f.track.open,true);assert.equal(f.doc.activeElement,f.summary);assert.equal(f.menu.getAttribute('aria-expanded'),'false');
   f.location.hash='#privacy';await f.win.emit('hashchange');
   assert.equal(f.framework.open,true);assert.equal(f.doc.activeElement,f.privacy);assert.equal(f.languages[1].getAttribute('href'),'/en/#privacy');
@@ -68,7 +112,7 @@ test('parent security navigation retains its existing disclosure behaviour witho
   const f=menuFixture('#track','parent');f.menu.focus();await f.menu.emit('click',{detail:0});
   assert.equal(f.menu.getAttribute('aria-expanded'),'true');assert.equal(f.doc.activeElement,f.menu);assert.equal(f.nav.inert,undefined);
   assert.equal(f.languages[0].getAttribute('href'),'/nb/');
-  f.setDesktop(true);await f.win.emit('resize');assert.equal(f.menu.getAttribute('aria-expanded'),'true');
+  f.win.innerWidth=1440;await f.win.emit('resize');assert.equal(f.menu.getAttribute('aria-expanded'),'true');
   await f.doc.emit('keydown',{key:'Escape'});assert.equal(f.menu.getAttribute('aria-expanded'),'false');assert.equal(f.doc.activeElement,f.menu);
   await f.menu.emit('keydown',{key:'ArrowDown'});assert.equal(f.menu.getAttribute('aria-expanded'),'false');
 });
