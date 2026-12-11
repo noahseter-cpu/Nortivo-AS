@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getPlanCatalog } from '../netlify/product/plans.mjs';
 import { investPage } from './public-pages/invest.mjs';
-import { liveMarketsPage } from './public-pages/live-markets.mjs';
+import { archivedLiveMarketsPage, archivedLiveMarketsController, LIVE_MARKETS_CONTROLLERS, liveMarketsPage } from './public-pages/live-markets.mjs';
 import { securityPage, parentSecurityPage } from './public-pages/security.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -12,7 +12,22 @@ async function output(file, content) {
   await mkdir(path.dirname(file), {recursive:true});
   await writeFile(file, content, 'utf8');
 }
+export async function buildLiveMarketsPage(distDir = path.join(root,'dist')) {
+  const archive = path.join(distDir,'market-edition');
+  const desk = path.join(distDir,'live-markets');
+  const original = await readFile(path.join(archive,'live-markets/index.html'),'utf8');
+  await mkdir(desk,{recursive:true});
+  await Promise.all([
+    output(path.join(desk,'index.html'),archivedLiveMarketsPage(original)),
+    copyFile(path.join(root,'scripts/korvnt-live-markets.css'),path.join(desk,'shell.css')),
+    ...LIVE_MARKETS_CONTROLLERS.map(async name => {
+      const source = await readFile(path.join(archive,'assets',name+'.js'),'utf8');
+      await output(path.join(desk,name+'.js'),archivedLiveMarketsController(name,source));
+    }),
+  ]);
+}
 export async function buildPublicPages(distDir = path.join(root,'dist')) {
+  await buildLiveMarketsPage(distDir);
   const catalog = getPlanCatalog();
   for (const lang of ['en','nb']) {
     await output(path.join(distDir,'invest',lang,'live-markets/index.html'),liveMarketsPage(lang));

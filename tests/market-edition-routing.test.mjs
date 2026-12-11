@@ -11,7 +11,6 @@ const routing = { marketEdition: true };
 test('market edition serves the recovered collection with the original public addresses', () => {
   const paths = [
     ['/', '/market-edition/'], ['/en/', '/market-edition/'], ['/nb/', '/market-edition/'],
-    ['/live-markets/', '/market-edition/live-markets/'],
     ['/companies/aapl/', '/market-edition/companies/aapl/'],
     ['/tools-map/', '/market-edition/tools-map/'],
     ['/research/pdf/report.pdf', '/market-edition/research/pdf/report.pdf'],
@@ -21,7 +20,7 @@ test('market edition serves the recovered collection with the original public ad
     assert.equal(applicationRoute(company + entry, routing).path, output);
   }
   assert.equal(applicationRoute('https://invest.nortivo.no/en/terminal/', routing).kind, 'pass');
-  assert.equal(applicationRoute('https://invest.nortivo.no/en/live-markets/', routing).page, 'live-markets');
+  assert.equal(applicationRoute('https://invest.nortivo.no/en/live-markets/', {...routing, korvntReady:true}).location, 'https://korvnt.no/live-markets/#top');
   assert.equal(applicationRoute('https://korvnt.no/', {...routing, korvntReady:true}).path, '/korvnt/en/index.html');
   for (const privatePath of ['/en/support/', '/admin/', '/.netlify/functions/admin-session', '/companies/.env', '/companies/%2e%2e/admin/']) {
     assert.equal(applicationRoute(company + privatePath, routing).page, undefined);

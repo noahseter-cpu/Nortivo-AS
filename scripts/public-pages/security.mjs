@@ -35,7 +35,7 @@ export function korvntHeader(lang,{preview=false,dataPage=false}={}){
   const navLabel=t('Main navigation','Hovedmeny');
   const links=[
     [dataHub,t('Hedge Fund Data','Hedgefonddata')],
-    ['https://nortivo.no/live-markets/',t('Live Markets','Markeder')],
+    ['https://korvnt.no/live-markets/',t('Live Markets','Markeder')],
     [section('services'),t('Cybersecurity','Cybersikkerhet')],
     [section('terminal'),'Terminal'],
     [section('needs'),t('Contact','Kontakt')]

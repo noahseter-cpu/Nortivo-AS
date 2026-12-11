@@ -1,9 +1,11 @@
 // The public and operator hosts use the same source tree with separate allowlists.
 import { marketEditionPath, isMarketEditionDocument } from './market-edition.mjs';
+import { LIVE_MARKETS_SYMBOL } from './live-markets-symbol.mjs';
 import { hedgeFundAsset, hedgeFundResource, HEDGE_FUND_NEWS } from './hedge-fund-data.mjs';
 export const APPLICATION_HOSTS=Object.freeze({company:'nortivo.no',invest:'invest.nortivo.no',korvnt:'korvnt.no',korvntWww:'www.korvnt.no',security:'security.nortivo.no',securityAlias:'korvnt.nortivo.no'});
 export const REVIEW_HOSTS=Object.freeze({company:'nortivo.localhost',invest:'invest.localhost',security:'security.localhost',korvnt:'korvnt.localhost'});
-export const LIVE_MARKETS_FRAMES = 'frame-src https://www.tradingview-widget.com';
+const liveMarketsPage = /^\/(?:(?:en|nb)\/)?live-markets(?:\/index\.html|\/)?$/;
+const liveMarketsAsset = /^\/(?:live-markets\/(?:shell\.css|(?:markets|connections|site|consent)\.js)|market-edition\/assets\/(?:markets\.css|(?:markets-config|search-index)\.js))$/;
 const supported=value=>value==='en'||value==='nb';
 const publicAsset=/^\/(?:favicon\.png|assets\/security-core\/(?:styles\.css|type\.css|core-symbol\.svg|preview\.js|enquiry\.js|terminal-showcase\.jpg|aperture-(?:960|1586)\.jpg|korvnt-signal\.webp|enquiry-process(?:-768)?\.png)|assets\/brand\/(?:korvnt-aperture\.png|nortivo-approved\.png)|assets\/(?:workflow-chat\.js|workflow-client\.js|workflows\.css)|assets\/fonts\/[A-Za-z0-9_-]+\.(?:woff2|ttf))$/;
 const documents=new Set(['/','/index.html','/en','/en/','/en/index.html','/nb','/nb/','/nb/index.html']);
@@ -35,7 +37,7 @@ export function isKorvntHostname(hostname){
 export function applicationRoute(input,{preview=false,korvntReady=false,korvntAliasReady=false,language='en',method='GET',marketEdition=false}={}){
  const url=input instanceof URL?input:new URL(input),surface=applicationHost(url.hostname,{preview});
  const deny=(status=404)=>({kind:'deny',status,surface});
- if(!surface)return isKorvntHostname(url.hostname)||hedgeFundResource(url.pathname)?deny():null;
+ if(!surface)return isKorvntHostname(url.hostname)||hedgeFundResource(url.pathname)||liveMarketsPage.test(url.pathname)?deny():null;
  const locale=/^\/(en|nb)(?:\/|$)/.exec(url.pathname)?.[1]||(supported(language)?language:'en');
  let decoded;try{decoded=decodeURIComponent(url.pathname);}catch{return deny(400);}
  if(/[\\\u0000-\u001f]/.test(decoded))return deny(400);
@@ -43,6 +45,20 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  const data=hedgeFundResource(decoded);
  const onKorvnt=isKorvntHostname(url.hostname);
  const dataReady=preview||korvntReady;
+ if(liveMarketsPage.test(decoded)){
+  if(!read||!preview&&(url.protocol!=='https:'||url.port))return deny();
+  if(!dataReady||(!preview&&onKorvnt&&surface!=='korvnt'&&!korvntAliasReady))return deny(503);
+  const pathname='/live-markets/';
+  if(surface==='korvnt'&&url.pathname===pathname){
+   return {kind:'rewrite',path:'/live-markets/index.html',surface,locale:'en',page:'archive-live-markets'};
+  }
+  const target=new URL(pathname,url);
+  target.hostname=preview?REVIEW_HOSTS.korvnt:APPLICATION_HOSTS.korvnt;
+  const symbols=url.searchParams.getAll('symbol');
+  if(symbols.length===1&&LIVE_MARKETS_SYMBOL.test(symbols[0]))target.searchParams.set('symbol',symbols[0]);
+  target.hash=target.searchParams.has('symbol')?'lm-chart':'top';
+  return {kind:'redirect',status:/^\/(en|nb)\//.test(decoded)?308:307,location:target.href,surface,page:'live-markets'};
+ }
  if(data&&(onKorvnt||marketEdition&&dataReady&&['company','invest'].includes(surface))){
   if(!read||!preview&&(url.protocol!=='https:'||url.port))return deny();
   if(onKorvnt&&(!dataReady||(!preview&&surface!=='korvnt'&&!korvntAliasReady)))return deny(503);
@@ -75,7 +91,7 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  }
  if(isKorvntHostname(url.hostname)){
   const alias=!preview&&surface!=='korvnt';
-  const home=documents.has(decoded)||introduction.test(decoded),asset=publicAsset.test(decoded)||hedgeFundAsset(decoded);
+  const home=documents.has(decoded)||introduction.test(decoded),asset=publicAsset.test(decoded)||hedgeFundAsset(decoded)||liveMarketsAsset.test(decoded);
   if(!preview&&(url.protocol!=='https:'||url.port))return deny();
   if(decoded===endpoint && !alias && ['GET','POST'].includes(method)){
    return preview||korvntReady?{kind:'pass',surface}:deny(503);
@@ -137,15 +153,6 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
   }
   const path=marketEditionPath(decoded);
   if(path)return {kind:'rewrite',path,surface,locale:'en',page:'market-edition',html:isMarketEditionDocument(path)};
- }
- if(read && /^\/(?:(?:en|nb)\/)?live-markets(?:\/index\.html|\/)?$/.test(decoded)){
-  if(surface==='invest')return {kind:'rewrite',path:`/invest/${locale}/live-markets/index.html`,surface,locale,page:'live-markets'};
-  if(surface==='company'){
-   const target=new URL(`/${locale}/live-markets/`,url);
-   target.hostname=preview?REVIEW_HOSTS.invest:APPLICATION_HOSTS.invest;
-   target.hash='top';
-   return {kind:'redirect',status:307,location:target.href,surface};
-  }
  }
  if(surface!=='invest'||!read)return {kind:'pass',surface};
  if(documents.has(decoded))return {kind:'rewrite',path:'/invest/'+locale+'/index.html',surface,locale};

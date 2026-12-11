@@ -199,6 +199,10 @@ export async function importAndraEdition(sourceDir, targetDir) {
 
   const inlinePath = path.join(target, 'assets', 'inline');
   await mkdir(inlinePath, { recursive: true });
+  for (const image of ['home-tools-map.webp', 'home-markets.webp']) {
+    const source = new URL('../dist/market-edition/assets/' + image, import.meta.url);
+    await writeFile(path.join(target, 'assets', image), await readFile(source));
+  }
   if (files.has('assets/tools-map.js')) {
     const mapStyle = await readFile(new URL('../dist/market-edition/assets/tools-map.css', import.meta.url));
     await writeFile(path.join(target, 'assets', 'tools-map.css'), mapStyle);

@@ -4,7 +4,6 @@
   const status = tape.querySelector('[role="status"]');
   const view = tape.querySelector('.home-tape__view');
   const [list, copy] = tape.querySelectorAll('.home-tape__list');
-  const ticker = tape.closest('.home-tape');
   const priceFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   const percentFormat = new Intl.NumberFormat('en-US', {
     style: 'percent',
@@ -14,7 +13,6 @@
   });
   const timeFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   const refreshInterval = 120_000;
-  let inView = !('IntersectionObserver' in window);
   let pending = false;
   let nextRefresh = 0;
   let timer;
@@ -73,7 +71,7 @@
 
   function schedule() {
     clearTimeout(timer);
-    if (inView && !document.hidden && !pending && tape.getClientRects().length) {
+    if (!document.hidden && !pending && tape.getClientRects().length) {
       timer = setTimeout(refresh, Math.max(0, nextRefresh - Date.now()));
     }
   }
@@ -97,15 +95,6 @@
   }
 
   if ('ResizeObserver' in window) new ResizeObserver(updateMotion).observe(view);
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-      document.documentElement.classList.toggle('home-tape-in-view', inView);
-      schedule();
-    }).observe(ticker);
-  } else {
-    document.documentElement.classList.add('home-tape-in-view');
-  }
   document.addEventListener('visibilitychange', schedule);
   schedule();
 })();

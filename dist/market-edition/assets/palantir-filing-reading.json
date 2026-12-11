@@ -1,0 +1,2060 @@
+{
+  "issuer": {
+    "symbol": "PLTR",
+    "name": "Palantir Technologies Inc.",
+    "cik": "0001321655"
+  },
+  "filing": {
+    "form": "10-Q",
+    "filed": "2026-11-03",
+    "reportDate": "2026-09-30",
+    "accession": "0001321655-26-000048",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000048/pltr-20260930.htm",
+    "primaryDocumentDescription": "Quarterly report",
+    "cik": "0001321655"
+  },
+  "periods": [
+    "2026-09-30",
+    "2025-09-30"
+  ],
+  "sourceTitle": "Palantir Technologies Inc. · Quarterly report filed November 3, 2026",
+  "sourceKind": "Selected pages of the filed Form 10-Q with separate editorial findings",
+  "totalPages": 90,
+  "pages": [
+    {
+      "id": "balance-sheet",
+      "page": 3,
+      "section": "Part I · Item 1",
+      "title": "Condensed Consolidated Balance Sheets",
+      "summary": "Cash, investments and customer balances at the quarter-end and the preceding fiscal year-end.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_16",
+      "periods": [
+        "2026-09-30",
+        "2025-12-31"
+      ],
+      "periodLabels": [
+        "Sep 30, 2026",
+        "Dec 31, 2025"
+      ],
+      "unit": "USD thousands",
+      "rows": [
+        {
+          "id": "cash-equivalents",
+          "label": "Cash and cash equivalents",
+          "values": [
+            3619414,
+            1423796
+          ],
+          "anchor": "f-32"
+        },
+        {
+          "id": "marketable-securities",
+          "label": "Marketable securities",
+          "values": [
+            6942117,
+            5753247
+          ],
+          "anchor": "f-34"
+        },
+        {
+          "id": "receivables",
+          "label": "Accounts receivable, net",
+          "values": [
+            1883498,
+            1042065
+          ],
+          "anchor": "f-36"
+        },
+        {
+          "id": "current-assets",
+          "label": "Total current assets",
+          "values": [
+            12767770,
+            8358174
+          ],
+          "anchor": "f-40"
+        },
+        {
+          "id": "assets",
+          "label": "Total assets",
+          "values": [
+            13412976,
+            8900392
+          ],
+          "anchor": "f-48"
+        },
+        {
+          "id": "deferred-revenue",
+          "label": "Deferred revenue",
+          "values": [
+            661255,
+            408963
+          ],
+          "anchor": "f-52"
+        },
+        {
+          "id": "customer-deposits",
+          "label": "Customer deposits",
+          "values": [
+            512573,
+            357066
+          ],
+          "anchor": "f-54"
+        },
+        {
+          "id": "current-liabilities",
+          "label": "Total current liabilities",
+          "values": [
+            1797716,
+            1175581
+          ],
+          "anchor": "f-56"
+        },
+        {
+          "id": "liabilities",
+          "label": "Total liabilities",
+          "values": [
+            2067876,
+            1412381
+          ],
+          "anchor": "f-66"
+        },
+        {
+          "id": "equity",
+          "label": "Total equity",
+          "values": [
+            11345100,
+            7488011
+          ],
+          "anchor": "f-104"
+        }
+      ],
+      "paragraphs": [
+        {
+          "heading": "Quarter-end balances",
+          "text": "By September 30, 2026, cash and cash equivalents had grown to $3.619 billion. Palantir reported marketable securities separately, with a carrying value of $6.942 billion on the same date.",
+          "anchor": "f-32"
+        }
+      ],
+      "findingRowId": "cash-equivalents",
+      "blocks": [
+        {
+          "id": "p3-b1",
+          "type": "table",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_16",
+          "rowIds": [
+            "cash-equivalents",
+            "marketable-securities",
+            "receivables",
+            "current-assets",
+            "assets",
+            "deferred-revenue",
+            "customer-deposits",
+            "current-liabilities",
+            "liabilities",
+            "equity"
+          ],
+          "columnLabels": [
+            "Sep 30, 2026",
+            "Dec 31, 2025"
+          ],
+          "unit": "In thousands, except per share amounts",
+          "displayRows": [
+            {
+              "label": "Assets",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Current assets:",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Cash and cash equivalents",
+              "valuesAsText": [
+                "$ 3,619,414",
+                "$ 1,423,796"
+              ],
+              "anchor": "f-32",
+              "rowId": "cash-equivalents"
+            },
+            {
+              "label": "Marketable securities",
+              "valuesAsText": [
+                "6,942,117",
+                "5,753,247"
+              ],
+              "anchor": "f-34",
+              "rowId": "marketable-securities"
+            },
+            {
+              "label": "Accounts receivable, net",
+              "valuesAsText": [
+                "1,883,498",
+                "1,042,065"
+              ],
+              "anchor": "f-36",
+              "rowId": "receivables"
+            },
+            {
+              "label": "Prepaid expenses and other current assets",
+              "valuesAsText": [
+                "322,741",
+                "139,066"
+              ],
+              "anchor": "f-38"
+            },
+            {
+              "label": "Total current assets",
+              "valuesAsText": [
+                "12,767,770",
+                "8,358,174"
+              ],
+              "anchor": "f-40",
+              "rowId": "current-assets"
+            },
+            {
+              "label": "Property and equipment, net",
+              "valuesAsText": [
+                "65,000",
+                "51,960"
+              ],
+              "anchor": "f-42"
+            },
+            {
+              "label": "Operating lease right-of-use assets",
+              "valuesAsText": [
+                "244,938",
+                "200,105"
+              ],
+              "anchor": "f-44"
+            },
+            {
+              "label": "Other assets",
+              "valuesAsText": [
+                "335,268",
+                "290,153"
+              ],
+              "anchor": "f-46"
+            },
+            {
+              "label": "Total assets",
+              "valuesAsText": [
+                "$ 13,412,976",
+                "$ 8,900,392"
+              ],
+              "anchor": "f-48",
+              "rowId": "assets"
+            },
+            {
+              "label": "Liabilities and Equity",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Current liabilities:",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Accounts payable, accrued liabilities, and other",
+              "valuesAsText": [
+                "$ 623,888",
+                "$ 409,552"
+              ],
+              "anchor": "f-50"
+            },
+            {
+              "label": "Deferred revenue",
+              "valuesAsText": [
+                "661,255",
+                "408,963"
+              ],
+              "anchor": "f-52",
+              "rowId": "deferred-revenue"
+            },
+            {
+              "label": "Customer deposits",
+              "valuesAsText": [
+                "512,573",
+                "357,066"
+              ],
+              "anchor": "f-54",
+              "rowId": "customer-deposits"
+            },
+            {
+              "label": "Total current liabilities",
+              "valuesAsText": [
+                "1,797,716",
+                "1,175,581"
+              ],
+              "anchor": "f-56",
+              "rowId": "current-liabilities"
+            },
+            {
+              "label": "Deferred revenue, noncurrent",
+              "valuesAsText": [
+                "32,660",
+                "46,216"
+              ],
+              "anchor": "f-58"
+            },
+            {
+              "label": "Customer deposits, noncurrent",
+              "valuesAsText": [
+                "268",
+                "18"
+              ],
+              "anchor": "f-60"
+            },
+            {
+              "label": "Operating lease liabilities, noncurrent",
+              "valuesAsText": [
+                "225,267",
+                "183,474"
+              ],
+              "anchor": "f-62"
+            },
+            {
+              "label": "Other noncurrent liabilities",
+              "valuesAsText": [
+                "11,965",
+                "7,092"
+              ],
+              "anchor": "f-64"
+            },
+            {
+              "label": "Total liabilities",
+              "valuesAsText": [
+                "2,067,876",
+                "1,412,381"
+              ],
+              "anchor": "f-66",
+              "rowId": "liabilities"
+            },
+            {
+              "label": "Palantir's stockholders’ equity:",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Common stock, $0.001 par value: 20,000,000 Class A shares authorized as of September 30, 2026 and December 31, 2025; 2,306,361 and 2,290,987 shares issued and outstanding as of September 30, 2026 and December 31, 2025, respectively; 2,700,000 Class B shares authorized as of September 30, 2026 and December 31, 2025; 101,787 and 99,200 shares issued and outstanding as of September 30, 2026 and December 31, 2025, respectively; and 1,005 Class F shares authorized, issued, and outstanding as of September 30, 2026 and December 31, 2025",
+              "valuesAsText": [
+                "2,409",
+                "2,391"
+              ],
+              "anchor": "f-68"
+            },
+            {
+              "label": "Additional paid-in capital",
+              "valuesAsText": [
+                "11,739,968",
+                "10,933,325"
+              ],
+              "anchor": "f-94"
+            },
+            {
+              "label": "Accumulated other comprehensive income (loss), net",
+              "valuesAsText": [
+                "(12,435)",
+                "13,942"
+              ],
+              "anchor": "f-96"
+            },
+            {
+              "label": "Accumulated deficit",
+              "valuesAsText": [
+                "(501,961)",
+                "(3,562,390)"
+              ],
+              "anchor": "f-98"
+            },
+            {
+              "label": "Total Palantir's stockholders’ equity",
+              "valuesAsText": [
+                "11,227,981",
+                "7,387,268"
+              ],
+              "anchor": "f-100"
+            },
+            {
+              "label": "Noncontrolling interests",
+              "valuesAsText": [
+                "117,119",
+                "100,743"
+              ],
+              "anchor": "f-102"
+            },
+            {
+              "label": "Total equity",
+              "valuesAsText": [
+                "11,345,100",
+                "7,488,011"
+              ],
+              "anchor": "f-104",
+              "rowId": "equity"
+            },
+            {
+              "label": "Total liabilities and equity",
+              "valuesAsText": [
+                "$ 13,412,976",
+                "$ 8,900,392"
+              ],
+              "anchor": "f-106"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "page": 4,
+      "section": "Part I · Item 1",
+      "title": "Condensed Consolidated Statements of Operations",
+      "summary": "The unaudited statement compares the September quarter and the first nine months with the corresponding 2025 periods.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_19",
+      "periods": [
+        "2026-09-30",
+        "2025-09-30",
+        "2026-09-30",
+        "2025-09-30"
+      ],
+      "periodLabels": [
+        "3 months · Sep 2026",
+        "3 months · Sep 2025",
+        "9 months · Sep 2026",
+        "9 months · Sep 2025"
+      ],
+      "unit": "USD thousands",
+      "rows": [
+        {
+          "id": "revenue",
+          "label": "Revenue",
+          "values": [
+            2313411,
+            1181092,
+            5881458,
+            3068644
+          ],
+          "anchor": "f-108"
+        },
+        {
+          "id": "cost-of-revenue",
+          "label": "Cost of revenue",
+          "values": [
+            383286,
+            207307,
+            895954,
+            573211
+          ],
+          "anchor": "f-112"
+        },
+        {
+          "id": "gross-profit",
+          "label": "Gross profit",
+          "values": [
+            1930125,
+            973785,
+            4985504,
+            2495433
+          ],
+          "anchor": "f-116"
+        },
+        {
+          "id": "sales-marketing",
+          "label": "Sales and marketing",
+          "values": [
+            396711,
+            274636,
+            1055431,
+            754733
+          ],
+          "anchor": "f-120"
+        },
+        {
+          "id": "research-development",
+          "label": "Research and development",
+          "values": [
+            219720,
+            144191,
+            573214,
+            414123
+          ],
+          "anchor": "f-124"
+        },
+        {
+          "id": "general-administrative",
+          "label": "General and administrative",
+          "values": [
+            228849,
+            161702,
+            606012,
+            487956
+          ],
+          "anchor": "f-128"
+        },
+        {
+          "id": "operating-expenses",
+          "label": "Total operating expenses",
+          "values": [
+            845280,
+            580529,
+            2234657,
+            1656812
+          ],
+          "anchor": "f-132"
+        },
+        {
+          "id": "operating-income",
+          "label": "Income from operations",
+          "values": [
+            1084845,
+            393256,
+            2750847,
+            838621
+          ],
+          "anchor": "f-136"
+        },
+        {
+          "id": "tax",
+          "label": "Provision for income taxes",
+          "values": [
+            13560,
+            3753,
+            41142,
+            12948
+          ],
+          "anchor": "f-152"
+        },
+        {
+          "id": "net-income",
+          "label": "Net income",
+          "values": [
+            1134441,
+            476748,
+            3076805,
+            1023037
+          ],
+          "anchor": "f-156"
+        }
+      ],
+      "paragraphs": [
+        {
+          "heading": "Quarterly results",
+          "text": "Revenue rose from $1.181 billion in the September 2025 quarter to $2.313 billion a year later. The nine-month columns cover January through September and include the amounts shown for the third quarter.",
+          "anchor": "f-108"
+        }
+      ],
+      "findingRowId": "revenue",
+      "blocks": [
+        {
+          "id": "p4-b1",
+          "type": "table",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_19",
+          "rowIds": [
+            "revenue",
+            "cost-of-revenue",
+            "gross-profit",
+            "sales-marketing",
+            "research-development",
+            "general-administrative",
+            "operating-expenses",
+            "operating-income",
+            "tax",
+            "net-income"
+          ],
+          "columnLabels": [
+            "3 months · Sep 2026",
+            "3 months · Sep 2025",
+            "9 months · Sep 2026",
+            "9 months · Sep 2025"
+          ],
+          "unit": "In thousands, except per share amounts",
+          "displayRows": [
+            {
+              "label": "Revenue",
+              "valuesAsText": [
+                "$ 2,313,411",
+                "$ 1,181,092",
+                "$ 5,881,458",
+                "$ 3,068,644"
+              ],
+              "anchor": "f-108",
+              "rowId": "revenue"
+            },
+            {
+              "label": "Cost of revenue",
+              "valuesAsText": [
+                "383,286",
+                "207,307",
+                "895,954",
+                "573,211"
+              ],
+              "anchor": "f-112",
+              "rowId": "cost-of-revenue"
+            },
+            {
+              "label": "Gross profit",
+              "valuesAsText": [
+                "1,930,125",
+                "973,785",
+                "4,985,504",
+                "2,495,433"
+              ],
+              "anchor": "f-116",
+              "rowId": "gross-profit"
+            },
+            {
+              "label": "Operating expenses:",
+              "valuesAsText": [
+                "",
+                "",
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Sales and marketing",
+              "valuesAsText": [
+                "396,711",
+                "274,636",
+                "1,055,431",
+                "754,733"
+              ],
+              "anchor": "f-120",
+              "rowId": "sales-marketing"
+            },
+            {
+              "label": "Research and development",
+              "valuesAsText": [
+                "219,720",
+                "144,191",
+                "573,214",
+                "414,123"
+              ],
+              "anchor": "f-124",
+              "rowId": "research-development"
+            },
+            {
+              "label": "General and administrative",
+              "valuesAsText": [
+                "228,849",
+                "161,702",
+                "606,012",
+                "487,956"
+              ],
+              "anchor": "f-128",
+              "rowId": "general-administrative"
+            },
+            {
+              "label": "Total operating expenses",
+              "valuesAsText": [
+                "845,280",
+                "580,529",
+                "2,234,657",
+                "1,656,812"
+              ],
+              "anchor": "f-132",
+              "rowId": "operating-expenses"
+            },
+            {
+              "label": "Income from operations",
+              "valuesAsText": [
+                "1,084,845",
+                "393,256",
+                "2,750,847",
+                "838,621"
+              ],
+              "anchor": "f-136",
+              "rowId": "operating-income"
+            },
+            {
+              "label": "Interest income",
+              "valuesAsText": [
+                "88,936",
+                "59,762",
+                "232,835",
+                "166,458"
+              ],
+              "anchor": "f-140"
+            },
+            {
+              "label": "Other income (expense), net",
+              "valuesAsText": [
+                "(25,780)",
+                "27,483",
+                "134,265",
+                "30,906"
+              ],
+              "anchor": "f-144"
+            },
+            {
+              "label": "Income before provision for income taxes",
+              "valuesAsText": [
+                "1,148,001",
+                "480,501",
+                "3,117,947",
+                "1,035,985"
+              ],
+              "anchor": "f-148"
+            },
+            {
+              "label": "Provision for income taxes",
+              "valuesAsText": [
+                "13,560",
+                "3,753",
+                "41,142",
+                "12,948"
+              ],
+              "anchor": "f-152",
+              "rowId": "tax"
+            },
+            {
+              "label": "Net income",
+              "valuesAsText": [
+                "1,134,441",
+                "476,748",
+                "3,076,805",
+                "1,023,037"
+              ],
+              "anchor": "f-156",
+              "rowId": "net-income"
+            },
+            {
+              "label": "Less: Net income attributable to noncontrolling interests",
+              "valuesAsText": [
+                "6,429",
+                "1,149",
+                "16,376",
+                "6,680"
+              ],
+              "anchor": "f-160"
+            },
+            {
+              "label": "Net income attributable to common stockholders",
+              "valuesAsText": [
+                "$ 1,128,012",
+                "$ 475,599",
+                "$ 3,060,429",
+                "$ 1,016,357"
+              ],
+              "anchor": "f-164"
+            },
+            {
+              "label": "Earnings per share attributable to common stockholders, basic",
+              "valuesAsText": [
+                "$ 0.47",
+                "$ 0.20",
+                "$ 1.28",
+                "$ 0.43"
+              ],
+              "anchor": "f-168"
+            },
+            {
+              "label": "Earnings per share attributable to common stockholders, diluted",
+              "valuesAsText": [
+                "$ 0.44",
+                "$ 0.18",
+                "$ 1.19",
+                "$ 0.40"
+              ],
+              "anchor": "f-172"
+            },
+            {
+              "label": "Weighted-average shares of common stock outstanding used in computing earnings per share attributable to common stockholders, basic",
+              "valuesAsText": [
+                "2,405,718",
+                "2,377,167",
+                "2,399,846",
+                "2,363,785"
+              ],
+              "anchor": "f-176"
+            },
+            {
+              "label": "Weighted-average shares of common stock outstanding used in computing earnings per share attributable to common stockholders, diluted",
+              "valuesAsText": [
+                "2,573,926",
+                "2,571,057",
+                "2,571,225",
+                "2,562,367"
+              ],
+              "anchor": "f-180"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cash-flows",
+      "page": 8,
+      "section": "Part I · Item 1",
+      "title": "Condensed Consolidated Statements of Cash Flows",
+      "summary": "Cash movements for the nine months ended September 30. Parentheses in the source identify deductions or outflows.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_28",
+      "periods": [
+        "2026-09-30",
+        "2025-09-30"
+      ],
+      "periodLabels": [
+        "9 months · Sep 2026",
+        "9 months · Sep 2025"
+      ],
+      "unit": "USD thousands",
+      "rows": [
+        {
+          "id": "cash-net-income",
+          "label": "Net income",
+          "values": [
+            3076805,
+            1023037
+          ],
+          "anchor": "f-364"
+        },
+        {
+          "id": "depreciation",
+          "label": "Depreciation and amortization",
+          "values": [
+            22031,
+            19127
+          ],
+          "anchor": "f-366"
+        },
+        {
+          "id": "noncash-stock-pay",
+          "label": "Stock-based compensation",
+          "values": [
+            785690,
+            487628
+          ],
+          "anchor": "f-368"
+        },
+        {
+          "id": "receivables-change",
+          "label": "Accounts receivable, net",
+          "values": [
+            -843438,
+            -422977
+          ],
+          "anchor": "f-374"
+        },
+        {
+          "id": "payables-change",
+          "label": "Accounts payable and accrued liabilities",
+          "values": [
+            204240,
+            90582
+          ],
+          "anchor": "f-378"
+        },
+        {
+          "id": "contract-liabilities-change",
+          "label": "Contract liabilities",
+          "values": [
+            396996,
+            160154
+          ],
+          "anchor": "f-380"
+        },
+        {
+          "id": "operating-cash",
+          "label": "Net cash provided by operating activities",
+          "values": [
+            3319902,
+            1357178
+          ],
+          "anchor": "f-384"
+        },
+        {
+          "id": "investing-cash",
+          "label": "Net cash used in investing activities",
+          "values": [
+            -1138605,
+            -1825720
+          ],
+          "anchor": "f-394"
+        },
+        {
+          "id": "financing-cash",
+          "label": "Net cash provided by (used in) financing activities",
+          "values": [
+            20115,
+            -16012
+          ],
+          "anchor": "f-400"
+        }
+      ],
+      "paragraphs": [
+        {
+          "heading": "Operating activities",
+          "text": "The reconciliation starts with net income and adds back noncash expenses, including stock-based compensation. It then accounts for changes in working capital. The $397 million increase from contract liabilities is a cash-flow adjustment for this period.",
+          "anchor": "f-380"
+        }
+      ],
+      "findingRowId": "operating-cash",
+      "blocks": [
+        {
+          "id": "p8-b1",
+          "type": "table",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_28",
+          "rowIds": [
+            "cash-net-income",
+            "depreciation",
+            "noncash-stock-pay",
+            "receivables-change",
+            "payables-change",
+            "contract-liabilities-change",
+            "operating-cash",
+            "investing-cash",
+            "financing-cash"
+          ],
+          "columnLabels": [
+            "9 months · Sep 2026",
+            "9 months · Sep 2025"
+          ],
+          "unit": "USD thousands",
+          "displayRows": [
+            {
+              "label": "Operating activities",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Net income",
+              "valuesAsText": [
+                "$ 3,076,805",
+                "$ 1,023,037"
+              ],
+              "anchor": "f-364",
+              "rowId": "cash-net-income"
+            },
+            {
+              "label": "Adjustments to reconcile net income to net cash provided by operating activities:",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Depreciation and amortization",
+              "valuesAsText": [
+                "22,031",
+                "19,127"
+              ],
+              "anchor": "f-366",
+              "rowId": "depreciation"
+            },
+            {
+              "label": "Stock-based compensation",
+              "valuesAsText": [
+                "785,690",
+                "487,628"
+              ],
+              "anchor": "f-368",
+              "rowId": "noncash-stock-pay"
+            },
+            {
+              "label": "Unrealized and realized (gain) loss from marketable securities, net",
+              "valuesAsText": [
+                "(34,997)",
+                "5,005"
+              ],
+              "anchor": "f-370"
+            },
+            {
+              "label": "Other operating activities",
+              "valuesAsText": [
+                "(97,557)",
+                "(16,220)"
+              ],
+              "anchor": "f-372"
+            },
+            {
+              "label": "Changes in operating assets and liabilities:",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Accounts receivable, net",
+              "valuesAsText": [
+                "(843,438)",
+                "(422,977)"
+              ],
+              "anchor": "f-374",
+              "rowId": "receivables-change"
+            },
+            {
+              "label": "Prepaid expenses and other assets",
+              "valuesAsText": [
+                "(162,110)",
+                "50,343"
+              ],
+              "anchor": "f-376"
+            },
+            {
+              "label": "Accounts payable and accrued liabilities",
+              "valuesAsText": [
+                "204,240",
+                "90,582"
+              ],
+              "anchor": "f-378",
+              "rowId": "payables-change"
+            },
+            {
+              "label": "Contract liabilities",
+              "valuesAsText": [
+                "396,996",
+                "160,154"
+              ],
+              "anchor": "f-380",
+              "rowId": "contract-liabilities-change"
+            },
+            {
+              "label": "Other liabilities",
+              "valuesAsText": [
+                "(27,758)",
+                "(39,501)"
+              ],
+              "anchor": "f-382"
+            },
+            {
+              "label": "Net cash provided by operating activities",
+              "valuesAsText": [
+                "3,319,902",
+                "1,357,178"
+              ],
+              "anchor": "f-384",
+              "rowId": "operating-cash"
+            },
+            {
+              "label": "Investing activities",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Purchases of property and equipment",
+              "valuesAsText": [
+                "(29,969)",
+                "(20,610)"
+              ],
+              "anchor": "f-386"
+            },
+            {
+              "label": "Purchases of marketable securities",
+              "valuesAsText": [
+                "(5,137,861)",
+                "(6,091,513)"
+              ],
+              "anchor": "f-388"
+            },
+            {
+              "label": "Proceeds from sales and redemption of marketable securities",
+              "valuesAsText": [
+                "4,079,225",
+                "4,360,327"
+              ],
+              "anchor": "f-390"
+            },
+            {
+              "label": "Other investing activities",
+              "valuesAsText": [
+                "(50,000)",
+                "(73,924)"
+              ],
+              "anchor": "f-392"
+            },
+            {
+              "label": "Net cash used in investing activities",
+              "valuesAsText": [
+                "(1,138,605)",
+                "(1,825,720)"
+              ],
+              "anchor": "f-394",
+              "rowId": "investing-cash"
+            },
+            {
+              "label": "Financing activities",
+              "valuesAsText": [
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Proceeds from the exercise of common stock options",
+              "valuesAsText": [
+                "22,606",
+                "120,839"
+              ],
+              "anchor": "f-396"
+            },
+            {
+              "label": "Other financing activities",
+              "valuesAsText": [
+                "(2,491)",
+                "(136,851)"
+              ],
+              "anchor": "f-398"
+            },
+            {
+              "label": "Net cash provided by (used in) financing activities",
+              "valuesAsText": [
+                "20,115",
+                "(16,012)"
+              ],
+              "anchor": "f-400",
+              "rowId": "financing-cash"
+            },
+            {
+              "label": "Effect of foreign exchange on cash, cash equivalents, and restricted cash",
+              "valuesAsText": [
+                "(20)",
+                "9,444"
+              ],
+              "anchor": "f-402"
+            },
+            {
+              "label": "Net increase (decrease) in cash, cash equivalents, and restricted cash",
+              "valuesAsText": [
+                "2,201,392",
+                "(475,110)"
+              ],
+              "anchor": "f-404"
+            },
+            {
+              "label": "Cash, cash equivalents, and restricted cash - beginning of period",
+              "valuesAsText": [
+                "1,451,425",
+                "2,119,936"
+              ],
+              "anchor": "f-406"
+            },
+            {
+              "label": "Cash, cash equivalents, and restricted cash - end of period",
+              "valuesAsText": [
+                "$ 3,652,817",
+                "$ 1,644,826"
+              ],
+              "anchor": "f-408"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "organization-policies",
+      "page": 9,
+      "section": "Part I · Item 1 · Notes 1–2",
+      "title": "Significant Accounting Policies",
+      "summary": "Palantir describes its business, the estimates used in preparing its interim statements, and its exposure to credit risk.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_34",
+      "periods": [],
+      "periodLabels": [],
+      "unit": "",
+      "rows": [],
+      "paragraphs": [],
+      "findingRowId": null,
+      "blocks": [
+        {
+          "id": "p9-b3",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_34",
+          "text": "1. Organization"
+        },
+        {
+          "id": "p9-b4",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_34",
+          "text": "Palantir Technologies Inc. (including its subsidiaries, “Palantir” or the “Company”) was incorporated in Delaware on May 6, 2003. The Company builds and deploys software platforms that serve as the central operating systems for its customers."
+        },
+        {
+          "id": "p9-b5",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "2. Significant Accounting Policies"
+        },
+        {
+          "id": "p9-b6",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Basis of Presentation and Consolidation"
+        },
+        {
+          "id": "p9-b7",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "The accompanying unaudited condensed consolidated financial statements have been prepared in accordance with United States (“U.S.”) generally accepted accounting principles (“GAAP”) and applicable rules and regulations of the Securities and Exchange Commission (“SEC”) regarding interim financial reporting. The accompanying condensed consolidated financial statements include the accounts of Palantir Technologies Inc. and its consolidated subsidiaries. All significant intercompany balances and transactions have been eliminated in consolidation. Investments in entities where the Company holds at least a 20% ownership interest and has the ability to exercise significant influence over, but does not control, the investee are accounted for using the equity method of accounting. Certain prior year balances have been reclassified to conform to the current year presentation. Such reclassifications did not affect total revenues, income from operations, net income, or cash flows. The Company's fiscal year ends on December 31."
+        },
+        {
+          "id": "p9-b10",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Use of Estimates"
+        },
+        {
+          "id": "p9-b11",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "The preparation of the condensed consolidated financial statements in conformity with GAAP requires management to make certain estimates, judgments, and assumptions that affect the reported amounts of assets and liabilities, disclosure of contingent assets and liabilities at the date of the condensed consolidated financial statements, and the reported amounts of revenue and expenses during the reporting periods."
+        },
+        {
+          "id": "p9-b13",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Summary of Significant Accounting Policies"
+        },
+        {
+          "id": "p9-b14",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "The Company’s significant accounting policies are discussed in Note 2. Significant Accounting Policies in the notes to consolidated financial statements in its Annual Report on Form 10-K for the year ended December 31, 2025, which was filed with the SEC on February 17, 2026. There have been no significant changes to these policies during the nine months ended September 30, 2026, except for the changes noted below."
+        },
+        {
+          "id": "p9-b15",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Concentrations of Credit Risk"
+        },
+        {
+          "id": "p9-b16",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Financial instruments that potentially subject the Company to significant concentrations of credit risk consist primarily of cash, cash equivalents, restricted cash, accounts receivable, marketable securities, and privately-held equity securities. Cash equivalents primarily consist of money market funds with original maturities of three months or less, which are invested primarily with U.S. financial institutions. Cash deposits with financial institutions, including restricted cash, generally exceed federally insured limits. Management believes minimal credit risk exists with respect to these financial institutions and the Company has not experienced any losses on such amounts."
+        }
+      ]
+    },
+    {
+      "id": "accounting-policies",
+      "page": 10,
+      "section": "Part I · Item 1 · Note 2",
+      "title": "Stock-Based Compensation",
+      "summary": "The September 2026 filing explains how Palantir values equity awards and when it records compensation expense.",
+      "anchor": "f-415",
+      "periods": [
+        "2026-09-30",
+        "2025-12-31"
+      ],
+      "periodLabels": [
+        "Sep 30, 2026",
+        "Dec 31, 2025"
+      ],
+      "unit": "Percent of accounts receivable",
+      "rows": [
+        {
+          "id": "customer-concentration",
+          "label": "Customer I’s share of receivables",
+          "values": [
+            27,
+            25
+          ],
+          "anchor": "f-417"
+        }
+      ],
+      "paragraphs": [
+        {
+          "heading": "Credit concentration",
+          "text": "One customer accounted for 27% of receivables on September 30, 2026, up from 25% at the end of 2025. Palantir disclosed that no other customer crossed 10% at either date.",
+          "anchor": "f-417"
+        },
+        {
+          "heading": "Stock-based compensation",
+          "text": "Palantir measures awards when they are granted or modified. The expense follows the period in which employees earn the award. Management’s valuation assumptions affect the resulting expense, and forfeitures are recorded when they occur.",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37"
+        },
+        {
+          "heading": "Service-based awards",
+          "text": "Employees can earn restricted stock units, options and stock appreciation rights through continued service. Palantir generally spreads the cost evenly over the required service period. The grant-date share price determines the value of its restricted stock units.",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37"
+        },
+        {
+          "heading": "Performance-based awards",
+          "text": "Some awards require both continued service and a performance target. Palantir records expense when it considers achievement probable, based on the number of units it expects to vest.",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37"
+        }
+      ],
+      "findingRowId": "customer-concentration",
+      "blocks": [
+        {
+          "id": "p10-b3",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "f-415",
+          "text": "The Company is exposed to concentrations of credit risk with respect to accounts receivable presented on the condensed consolidated balance sheets. The Company’s accounts receivable balances as of September 30, 2026 and December 31, 2025 were $1.9 billion and $1.0 billion, respectively. Customer I represented 27% and 25% of total accounts receivable as of September 30, 2026 and December 31, 2025, respectively. No other customer represented more than 10% of total accounts receivable as of September 30, 2026 or December 31, 2025.",
+          "rowIds": [
+            "customer-concentration"
+          ]
+        },
+        {
+          "id": "p10-b4",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "For the three and nine months ended September 30, 2026 and 2025, no customer represented more than 10% of total revenue."
+        },
+        {
+          "id": "p10-b5",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Stock-Based Compensation"
+        },
+        {
+          "id": "p10-b6",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "The Company accounts for stock-based compensation expense in accordance with the fair value recognition and measurement provisions of GAAP, which require compensation cost for the grant-date fair value of stock-based awards to be recognized over the requisite service period. The Company determines the fair value of stock-based awards granted or modified on the grant date or modification date using appropriate valuation techniques. The assumptions used to determine the grant-date fair value of the awards represent management’s best estimates. These estimates involve inherent uncertainties and the application of management’s judgment. The Company recognizes forfeitures as they occur."
+        },
+        {
+          "id": "p10-b7",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Service-Based Awards"
+        },
+        {
+          "id": "p10-b8",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "The Company grants awards, including RSUs, stock option awards, and SARs, which vest based upon the satisfaction of a service condition. For such awards, the Company records stock-based compensation expense on a straight-line basis over the requisite service periods. The Company determines the grant-date fair value of the RSUs based on the fair value of the Company’s common stock on the grant date. For stock option awards and SARs that vest over an explicit service period and are exercisable at expiration, during a limited window, the Company uses the Black-Scholes-Merton (“Black-Scholes”) option pricing model to determine the grant-date fair value of the awards. The Black-Scholes option pricing model requires the input of highly subjective assumptions, including the expected term of the award, the expected volatility rate, risk-free interest rate, and the expected dividend yield of the common stock. For SARs that are fully vested and exercisable upon grant with an exercise price equal to the fair market value of the Company’s common stock on the grant date, the Company estimates the grant-date fair value using a Monte Carlo simulation model, which requires the use of various assumptions including the contractual term, expected volatility rate, risk-free interest rate, annual post-vest termination rate, and expected exercise factor as of the grant date."
+        },
+        {
+          "id": "p10-b9",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Performance-Based Awards"
+        },
+        {
+          "id": "p10-b10",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "The Company also grants awards, including RSUs, that vest upon the satisfaction of both a service condition and a performance condition. The Company determines the grant-date fair value of P-RSUs based on the fair value of the Company’s common stock on the grant date and records stock-based compensation expense using the accelerated attribution method over the service period. The Company recognizes expense for the number of P-RSUs expected to vest, determined based on the level of achievement against certain performance conditions, over the requisite service period when it is probable that the performance condition will be achieved."
+        },
+        {
+          "id": "p10-b11",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "Recent Accounting Pronouncements Not Yet Adopted"
+        },
+        {
+          "id": "p10-b12",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_37",
+          "text": "In November 2024, the Financial Accounting Standards Board (“FASB”) issued Accounting Standards Update (“ASU”) 2024-03, Income Statement—Reporting Comprehensive Income—Expense Disaggregation Disclosures, which requires the disclosure of additional information about specific expense categories in the notes to the consolidated financial statements on an annual and interim basis. The standard is effective for fiscal years beginning after December 15, 2026, and interim periods within fiscal years beginning after December 15, 2027 on either a prospective or retrospective basis, with early adoption permitted. The Company is currently evaluating the impacts of the new standard on its consolidated financial statements."
+        }
+      ]
+    },
+    {
+      "id": "contract-obligations",
+      "page": 11,
+      "section": "Part I · Item 1 · Note 3",
+      "title": "Contract Liabilities and Remaining Performance Obligations",
+      "summary": "The note distinguishes amounts customers have already paid from future revenue under noncancelable contracts.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_40",
+      "periods": [
+        "2026-09-30"
+      ],
+      "periodLabels": [
+        "Sep 30, 2026"
+      ],
+      "unit": "USD billions",
+      "rows": [
+        {
+          "id": "contract-balances",
+          "label": "Contract liabilities",
+          "values": [
+            1.2
+          ],
+          "anchor": "f-422"
+        },
+        {
+          "id": "performance-obligations",
+          "label": "Remaining performance obligations",
+          "values": [
+            4.9
+          ],
+          "anchor": "f-426"
+        }
+      ],
+      "paragraphs": [
+        {
+          "heading": "Contract liabilities",
+          "text": "The balance combines deferred revenue with deposits received from customers. It increased from $0.8 billion at December 31, 2025 to $1.2 billion at September 30, 2026. During the first nine months of 2026, Palantir recognized $718 million from balances already outstanding at the start of the year.",
+          "anchor": "f-422"
+        },
+        {
+          "heading": "Remaining performance obligations",
+          "text": "Palantir reports the contracted revenue it cannot cancel and has yet to recognize. Its disclosure excludes cancelable revenue and contracts that originally ran for twelve months or less. Some amounts in the balance will be invoiced in the future.",
+          "anchor": "f-426"
+        },
+        {
+          "heading": "Expected timing",
+          "text": "At September 30, 2026 the balance was $4.9 billion. Palantir expected roughly 44% to become revenue within twelve months and 37% during months 13 through 36. The rest was expected later.",
+          "anchor": "f-427"
+        }
+      ],
+      "findingRowId": "performance-obligations",
+      "blocks": [
+        {
+          "id": "p11-b4",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_40",
+          "text": "3. Contract Liabilities and Remaining Performance Obligations"
+        },
+        {
+          "id": "p11-b5",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_40",
+          "text": "Contract Liabilities"
+        },
+        {
+          "id": "p11-b6",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "f-422",
+          "text": "The Company’s contract liabilities consist of deferred revenue and customer deposits. As of September 30, 2026 and December 31, 2025, the Company's contract liabilities were $1.2 billion and $0.8 billion, respectively. Revenue of $718 million and $507 million was recognized during the nine months ended September 30, 2026 and 2025, respectively, that was included in contract liabilities as of December 31, 2025 and 2024, respectively.",
+          "rowIds": [
+            "contract-balances"
+          ]
+        },
+        {
+          "id": "p11-b7",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_40",
+          "text": "Remaining Performance Obligations"
+        },
+        {
+          "id": "p11-b8",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_40",
+          "text": "The Company’s arrangements with its customers often have terms that span over multiple years. However, the Company allows many of its customers to terminate contracts for convenience prior to the end of the stated term with less than twelve months’ notice. Revenue allocated to remaining performance obligations represents noncancelable contracted revenue that has not yet been recognized, which includes deferred revenue and, in certain instances, amounts that will be invoiced. The Company has elected the practical expedient allowing the Company to not disclose remaining performance obligations for contracts with original terms of twelve months or less. Cancelable contracted revenue, which includes customer deposits, is not considered a remaining performance obligation."
+        },
+        {
+          "id": "p11-b9",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "f-426",
+          "text": "The Company’s remaining performance obligations were $4.9 billion as of September 30, 2026, of which the Company expects to recognize approximately 44% as revenue over the next 12 months, 37% as revenue over the subsequent 13 to 36 months, and the remainder thereafter.",
+          "rowIds": [
+            "performance-obligations"
+          ]
+        },
+        {
+          "id": "p11-b10",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_43",
+          "text": "4. Investments and Fair Value Measurements"
+        },
+        {
+          "id": "p11-b11",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_43",
+          "text": "The following tables present the Company’s assets that are measured at fair value on a recurring basis and indicate the fair value hierarchy of the valuation (in thousands):"
+        },
+        {
+          "id": "p11-fair-value",
+          "type": "table",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_43",
+          "title": "Fair value at September 30, 2026",
+          "unit": "USD thousands",
+          "rowIds": [],
+          "columnLabels": [
+            "Total",
+            "Level 1",
+            "Level 2",
+            "Level 3"
+          ],
+          "displayRows": [
+            {
+              "label": "Assets:",
+              "valuesAsText": [
+                "",
+                "",
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Cash and cash equivalents:",
+              "valuesAsText": [
+                "",
+                "",
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Money market funds",
+              "valuesAsText": [
+                "$ 2,994,667",
+                "$ 2,994,667",
+                "$ —",
+                "$ —"
+              ],
+              "anchor": "f-434"
+            },
+            {
+              "label": "Prepaid expenses and other current assets and other assets:",
+              "valuesAsText": [
+                "",
+                "",
+                "",
+                ""
+              ],
+              "heading": true
+            },
+            {
+              "label": "Certificates of deposit",
+              "valuesAsText": [
+                "4,860",
+                "—",
+                "4,860",
+                "—"
+              ],
+              "anchor": "f-438"
+            },
+            {
+              "label": "Marketable securities:",
+              "valuesAsText": [
+                "",
+                "",
+                "",
+                "—"
+              ],
+              "heading": true
+            },
+            {
+              "label": "U.S. Treasury securities",
+              "valuesAsText": [
+                "6,756,734",
+                "—",
+                "6,756,734",
+                "—"
+              ],
+              "anchor": "f-442"
+            },
+            {
+              "label": "Publicly-traded equity securities",
+              "valuesAsText": [
+                "185,383",
+                "185,383",
+                "—",
+                "—"
+              ],
+              "anchor": "f-446"
+            },
+            {
+              "label": "Total",
+              "valuesAsText": [
+                "$ 9,941,644",
+                "$ 3,180,050",
+                "$ 6,761,594",
+                "$ —"
+              ],
+              "anchor": "f-450"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stock-compensation",
+      "page": 17,
+      "section": "Part I · Item 1 · Note 9",
+      "title": "Stock-Based Compensation Expense",
+      "summary": "The expense for equity awards appears across four functions. Figures below compare the quarter and nine-month period with 2025.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_58",
+      "periods": [
+        "2026-09-30",
+        "2025-09-30",
+        "2026-09-30",
+        "2025-09-30"
+      ],
+      "periodLabels": [
+        "3 months · Sep 2026",
+        "3 months · Sep 2025",
+        "9 months · Sep 2026",
+        "9 months · Sep 2025"
+      ],
+      "unit": "USD thousands",
+      "rows": [
+        {
+          "id": "comp-cost-revenue",
+          "label": "Cost of revenue",
+          "values": [
+            37892,
+            15789,
+            86687,
+            45778
+          ],
+          "anchor": "f-667"
+        },
+        {
+          "id": "comp-marketing",
+          "label": "Sales and marketing",
+          "values": [
+            123477,
+            63148,
+            306440,
+            171701
+          ],
+          "anchor": "f-671"
+        },
+        {
+          "id": "comp-research",
+          "label": "Research and development",
+          "values": [
+            65214,
+            35049,
+            159952,
+            98951
+          ],
+          "anchor": "f-675"
+        },
+        {
+          "id": "comp-general",
+          "label": "General and administrative",
+          "values": [
+            92306,
+            58332,
+            232611,
+            171198
+          ],
+          "anchor": "f-679"
+        },
+        {
+          "id": "comp-total",
+          "label": "Total stock-based compensation expense",
+          "values": [
+            318889,
+            172318,
+            785690,
+            487628
+          ],
+          "anchor": "f-683"
+        }
+      ],
+      "paragraphs": [
+        {
+          "heading": "Restricted stock units",
+          "text": "On September 30, 2026, $1.4 billion of expense associated with outstanding RSUs had yet to be recognized. Palantir expected recognition over a weighted-average service period of four years.",
+          "anchor": "f-663"
+        },
+        {
+          "heading": "Expense by function",
+          "text": "Sales and marketing accounted for $123.477 million of equity compensation in the quarter. Across all four functions, quarterly expense came to $318.889 million, compared with $172.318 million in 2025.",
+          "anchor": "f-683"
+        }
+      ],
+      "findingRowId": "comp-total",
+      "blocks": [
+        {
+          "id": "p17-b3",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "f-663",
+          "text": "As of September 30, 2026, the total unrecognized stock-based compensation expense related to the RSUs outstanding was $1.4 billion, which the Company expects to recognize over a weighted-average service period of four years. As of September 30, 2026, there was no unrecognized stock-based compensation expense related to the P-RSUs outstanding."
+        },
+        {
+          "id": "p17-b4",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_58",
+          "text": "Stock-based Compensation Expense"
+        },
+        {
+          "id": "p17-b5",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_58",
+          "text": "Total stock-based compensation expense was as follows (in thousands):"
+        },
+        {
+          "id": "p17-b6",
+          "type": "table",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_58",
+          "rowIds": [
+            "comp-cost-revenue",
+            "comp-marketing",
+            "comp-research",
+            "comp-general",
+            "comp-total"
+          ],
+          "columnLabels": [
+            "3 months · Sep 2026",
+            "3 months · Sep 2025",
+            "9 months · Sep 2026",
+            "9 months · Sep 2025"
+          ],
+          "unit": "USD thousands",
+          "displayRows": [
+            {
+              "label": "Cost of revenue",
+              "valuesAsText": [
+                "$ 37,892",
+                "$ 15,789",
+                "$ 86,687",
+                "$ 45,778"
+              ],
+              "anchor": "f-667",
+              "rowId": "comp-cost-revenue"
+            },
+            {
+              "label": "Sales and marketing",
+              "valuesAsText": [
+                "123,477",
+                "63,148",
+                "306,440",
+                "171,701"
+              ],
+              "anchor": "f-671",
+              "rowId": "comp-marketing"
+            },
+            {
+              "label": "Research and development",
+              "valuesAsText": [
+                "65,214",
+                "35,049",
+                "159,952",
+                "98,951"
+              ],
+              "anchor": "f-675",
+              "rowId": "comp-research"
+            },
+            {
+              "label": "General and administrative",
+              "valuesAsText": [
+                "92,306",
+                "58,332",
+                "232,611",
+                "171,198"
+              ],
+              "anchor": "f-679",
+              "rowId": "comp-general"
+            },
+            {
+              "label": "Total stock-based compensation expense",
+              "valuesAsText": [
+                "$ 318,889",
+                "$ 172,318",
+                "$ 785,690",
+                "$ 487,628"
+              ],
+              "anchor": "f-683",
+              "rowId": "comp-total"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management-overview",
+      "page": 22,
+      "section": "Part I · Item 2",
+      "title": "Management’s Discussion and Analysis",
+      "summary": "Management describes its software platforms and how customers use them in government and industry.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_82",
+      "periods": [],
+      "periodLabels": [],
+      "unit": "",
+      "rows": [],
+      "paragraphs": [],
+      "findingRowId": null,
+      "blocks": [
+        {
+          "id": "p22-b1",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_82",
+          "text": "ITEM 2. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS"
+        },
+        {
+          "id": "p22-b2",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_82",
+          "text": "The following discussion and analysis of our financial condition and results of operations should be read in conjunction with our condensed consolidated financial statements and the accompanying notes thereto included elsewhere in this Quarterly Report on Form 10-Q. This discussion contains forward-looking statements based upon current plans, expectations, and beliefs, involving risks and uncertainties. Our actual results may differ materially from those anticipated in these forward-looking statements. You should review the section titled “Special Note Regarding Forward-Looking Statements” for a discussion of forward-looking statements and the section titled “Risk Factors” for a discussion of factors that could cause actual results to differ materially from the results described in or implied by the forward-looking statements contained in the following discussion and analysis and elsewhere in this Quarterly Report on Form 10-Q. Our historical results are not necessarily indicative of the results that may be expected for any period in the future."
+        },
+        {
+          "id": "p22-b3",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "Overview"
+        },
+        {
+          "id": "p22-b4",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "We build software that empowers organizations to effectively integrate their data, decisions, and operations at scale."
+        },
+        {
+          "id": "p22-b5",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "We were founded in 2003 and started building software for the intelligence community in the United States to assist in counterterrorism investigations and operations. We later began working with commercial enterprises, who often faced fundamentally similar challenges in working with data."
+        },
+        {
+          "id": "p22-b6",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "We have built four principal software platforms, Gotham, Foundry, Apollo, and our Artificial Intelligence Platform (“AIP”). Foundry is our foundational data operations platform, which provides the core capabilities for data management, logic authoring, systemic mapping development through our Ontology, analytics, and workflow development. AIP is our generative AI platform, which provides secure connectivity to third-party-provided large language models (“LLMs”), a development toolchain for building AI-powered agents and automations, an array of AI-enabled end user applications, a broad evaluations framework for governing AI workflows in production, and more. Apollo is our continuous delivery platform, enabling the orchestration of upgrades of services and assets every day to manage the underlying infrastructure that hosts our other platforms. Gotham integrates with our other platforms, as well as our broader defense offerings, to power a wide array of missions across allied defense and intelligence operations."
+        },
+        {
+          "id": "p22-b7",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "For over a decade, Gotham has surfaced insights for global defense agencies, the intelligence community, disaster relief organizations and beyond. Foundry is becoming a central operating system not only for individual institutions but also for entire industries. Apollo, which we began offering as a commercial solution in 2021, is a cloud-agnostic, single control layer that coordinates ongoing delivery of new features, security updates, and platform configurations, helping to ensure the continuous operation of critical systems. Apollo allows our customers to run their software in virtually any environment."
+        },
+        {
+          "id": "p22-b8",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "In 2023, we began deploying our newest offering, AIP, which is designed for customers across the commercial and government sectors, enabling them to derive value from recent breakthroughs in artificial intelligence via the combination of our existing software platforms with generative AI models, including LLMs. We believe AIP uniquely allows users to connect LLMs and other AI with their data and operations to facilitate decision-making within the legal, ethical, and security constraints that they require."
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "page": 23,
+      "section": "Part I · Item 2",
+      "title": "Our Business",
+      "summary": "The quarterly discussion compares reported results across government and commercial customers.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+      "periods": [
+        "2026-09-30",
+        "2025-09-30",
+        "2026-09-30",
+        "2025-09-30"
+      ],
+      "periodLabels": [
+        "3 months · Sep 2026",
+        "3 months · Sep 2025",
+        "9 months · Sep 2026",
+        "9 months · Sep 2025"
+      ],
+      "unit": "Percent of revenue",
+      "rows": [
+        {
+          "id": "gross-margin",
+          "label": "Gross margin",
+          "values": [
+            83,
+            82,
+            85,
+            81
+          ],
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85"
+        }
+      ],
+      "paragraphs": [
+        {
+          "heading": "Gross margin",
+          "text": "Palantir reported a gross margin of 83% for the September 2026 quarter, compared with 82% in the September 2025 quarter.",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85"
+        }
+      ],
+      "findingRowId": "gross-margin",
+      "blocks": [
+        {
+          "id": "p23-b1",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "Our Business"
+        },
+        {
+          "id": "p23-b2",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "Our customers pay us to use the software platforms we have built. While we generally offer contract terms of one to five years in length, our customers sometimes enter into shorter-term contracts. Revenue is generally recognized ratably over the contract term. Many of our customer contracts contain termination for convenience provisions."
+        },
+        {
+          "id": "p23-b3",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "For the three months ended September 30, 2026, we generated $2.3 billion in revenue, reflecting a 96% growth rate from the three months ended September 30, 2025, when we generated $1.2 billion in revenue. For the nine months ended September 30, 2026, we generated $5.9 billion in revenue, reflecting a 92% growth rate from the nine months ended September 30, 2025, when we generated $3.1 billion in revenue."
+        },
+        {
+          "id": "p23-b4",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "In the three months ended September 30, 2026 and 2025, we generated income from operations of $1.1 billion and $0.4 billion, respectively, or adjusted income from operations of $1.4 billion and $0.6 billion, respectively, when excluding stock-based compensation and related employer payroll taxes. In the nine months ended September 30, 2026 and 2025, we generated income from operations of $2.8 billion and $0.8 billion, respectively, or adjusted income from operations of $3.6 billion and $1.5 billion, respectively, when excluding stock-based compensation and related employer payroll taxes."
+        },
+        {
+          "id": "p23-b5",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "In the three months ended September 30, 2026 and 2025, our gross profit was $1.9 billion and $1.0 billion, respectively, reflecting a gross margin of 83% and 82%, respectively, or 85% and 84%, respectively, when excluding stock-based compensation. In the nine months ended September 30, 2026 and 2025, our gross profit was $5.0 billion and $2.5 billion, respectively, reflecting a gross margin of 85% and 81%, respectively, or 86% and 83%, respectively, when excluding stock-based compensation.",
+          "rowIds": [
+            "gross-margin"
+          ]
+        },
+        {
+          "id": "p23-b7",
+          "type": "heading",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "Our Customers"
+        },
+        {
+          "id": "p23-b8",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "We define a customer as an organization from which we have recognized revenue during the trailing twelve-month period. During the periods ended September 30, 2026 and 2025, we had 1,090 and 911 customers, respectively, including companies in various commercial sectors and government agencies around the world."
+        },
+        {
+          "id": "p23-b9",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "For large government agencies, where a single institution has multiple divisions, units, or subsidiary agencies, each such division, unit, or subsidiary agency that enters into a separate contract with us and is invoiced as a separate entity is treated as a separate customer. For example, while the U.S. Food and Drug Administration, Centers for Disease Control and Prevention, and National Institutes of Health are subsidiary agencies of the U.S. Department of Health and Human Services, we treat each of those agencies as a separate customer given that the governing structures and procurement processes of each agency are independent."
+        },
+        {
+          "id": "p23-b10",
+          "type": "paragraph",
+          "source": "filing",
+          "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+          "text": "We have built lasting and significant customer relationships and partnerships with some of the world’s leading government institutions and companies. Our average revenue for the top twenty customers during the trailing twelve months ended September 30, 2026 was $146 million, which grew 76% from an average of $83 million in revenue from the top twenty customers during the trailing twelve months ended September 30, 2025, demonstrating our expanding relationships with existing customers."
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "cash-equivalents",
+      "pageId": "balance-sheet",
+      "rowId": "cash-equivalents",
+      "rowIndex": 0,
+      "label": "Cash and cash equivalents",
+      "summary": "Palantir held $3.619 billion at September 30, 2026, compared with $1.424 billion at December 31, 2025.",
+      "anchor": "f-32",
+      "subject": "Capital"
+    },
+    {
+      "id": "revenue",
+      "pageId": "operations",
+      "rowId": "revenue",
+      "rowIndex": 0,
+      "label": "Quarterly revenue",
+      "summary": "Third-quarter revenue reached $2.313 billion in 2026, compared with $1.181 billion in the 2025 quarter.",
+      "anchor": "f-108",
+      "subject": "Revenue"
+    },
+    {
+      "id": "operating-cash",
+      "pageId": "cash-flows",
+      "rowId": "operating-cash",
+      "rowIndex": 6,
+      "label": "Cash from operations",
+      "summary": "Operating activities generated $3.320 billion in the first nine months of 2026, versus $1.357 billion in the same period of 2025.",
+      "anchor": "f-384",
+      "subject": "Capital"
+    },
+    {
+      "id": "customer-concentration",
+      "pageId": "accounting-policies",
+      "rowId": "customer-concentration",
+      "rowIndex": 0,
+      "label": "Customer concentration",
+      "summary": "Customer I accounted for 27% of receivables at September 30, 2026, compared with 25% at the preceding year-end.",
+      "anchor": "f-417",
+      "subject": "Risk"
+    },
+    {
+      "id": "performance-obligations",
+      "pageId": "contract-obligations",
+      "rowId": "performance-obligations",
+      "rowIndex": 1,
+      "label": "Contracted future revenue",
+      "summary": "At September 30, 2026, Palantir reported $4.9 billion of remaining performance obligations. The company expected about 44% to become revenue within a year.",
+      "anchor": "f-426",
+      "subject": "Revenue"
+    },
+    {
+      "id": "comp-total",
+      "pageId": "stock-compensation",
+      "rowId": "comp-total",
+      "rowIndex": 4,
+      "label": "Stock-based compensation",
+      "summary": "Quarterly equity compensation reached $318.889 million in the period ended September 30, 2026. The comparable 2025 quarter was $172.318 million.",
+      "anchor": "f-683",
+      "subject": "Compensation"
+    },
+    {
+      "id": "gross-margin",
+      "pageId": "business",
+      "rowId": "gross-margin",
+      "rowIndex": 0,
+      "label": "Gross margin",
+      "summary": "Gross margin was 83% in the September 2026 quarter and 82% in the September 2025 quarter.",
+      "anchor": "id0eb5953f3a64a0b8ba763440d74088a_85",
+      "subject": "Revenue"
+    }
+  ]
+}

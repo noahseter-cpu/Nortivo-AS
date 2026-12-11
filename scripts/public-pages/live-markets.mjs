@@ -1,4 +1,75 @@
+import { LIVE_MARKETS_SYMBOL } from '../../netlify/routing/live-markets-symbol.mjs';
+import { korvntHeader, KORVNT_PRESENTATION_VERSION } from './security.mjs';
 import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
+
+export const LIVE_MARKETS_CONTROLLERS = Object.freeze(['consent', 'site', 'markets', 'connections']);
+
+export function archivedLiveMarketsPage(original) {
+  const company = 'https://nortivo.no';
+  const portal = 'https://korvnt.no/live-markets/';
+  const archiveHeader = /<header class="site-header">[\s\S]*?<\/header>/;
+  const search = original.match(/<button class="search-btn"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  if (!archiveHeader.test(original) || !search) throw new Error('The archived Live Markets header changed');
+  const masthead = `<div class="hf-masthead ks-site">${korvntHeader('en', { dataPage: true })}</div>`;
+  const assets = '/assets/security-core/';
+  return original
+    .replace(archiveHeader, '')
+    .replaceAll(company + '/live-markets/', portal)
+    .replace('<body data-base="/"', `<body id="top" data-base="/" data-company-base="${company}/"`)
+    .replace('class="has-scene"', 'class="has-scene lm-korvnt"')
+    .replace(/href="\/(?!\/|assets\/|market-edition\/|hedge-fund-data\/)([^"]*)"/g, (_, route) => `href="${company}/${route}"`)
+    .replaceAll('Live Markets: Nortivo', 'Live Markets · KORVNT')
+    .replace('property="og:site_name" content="Nortivo"', 'property="og:site_name" content="KORVNT"')
+    .replace(/(<link rel="(?:icon|apple-touch-icon)" href=")\/assets\/brand\/nortivo-approved\.png/g,
+      `$1${assets}core-symbol.svg`)
+    .replace('core-symbol.svg" type="image/png"', 'core-symbol.svg" type="image/svg+xml"')
+    .replace('</head>', `<link rel="stylesheet" href="${assets}styles.css?v=${KORVNT_PRESENTATION_VERSION}">
+<link rel="stylesheet" href="${assets}type.css">
+<link rel="stylesheet" href="/live-markets/shell.css?v=korvnt-route-1">
+<script defer src="${assets}preview.js?v=${KORVNT_PRESENTATION_VERSION}"></script>
+</head>`)
+    .replace(/<a class="skip" href="#main">Skip to content<\/a>/, `$&\n${masthead}`)
+    .replace(/<h1 class="page__title">Live Markets<\/h1>/, `<div class="lm-site-heading">$&${search}</div>`)
+    .replace(/src="\/market-edition\/assets\/(consent|site|markets|connections)\.js(?:\?[^"]*)?"/g,
+      (_, name) => `src="/live-markets/${name}.js?v=korvnt-route-1"`)
+    .replace(/<p class="tv-ask">[\s\S]*?<\/p>/,
+      '<p class="tv-ask">The quotes and charts on this page are TradingView’s, which may set its own cookies. <button type="button" data-ck-allow="tv">Show them</button></p>');
+}
+
+// The desk keeps the archived UI but sends company search and consent links
+// back to Nortivo. Its own copies leave the other archive pages untouched.
+const requestedSymbol = `function requestedLiveMarketsSymbol(){
+  var symbols = new URL(location.href).searchParams.getAll("symbol");
+  if (symbols.length === 1 && ${LIVE_MARKETS_SYMBOL}.test(symbols[0])) return symbols[0];
+}`;
+const relocatedSource = {
+  site: [
+    ['s.setAttribute("data-href",Ue+o.it.u)', 's.setAttribute("data-href",(document.body.dataset.companyBase||Ue)+o.it.u)'],
+  ],
+  consent: [
+    ['b=p.getAttribute("data-base")||""', 'b=p.dataset.companyBase||p.getAttribute("data-base")||""'],
+  ],
+  markets: [
+    ['(document.body.getAttribute("data-base")||"")+"companies/go/"',
+      '(document.body.dataset.companyBase||document.body.getAttribute("data-base")||"")+"companies/go/"'],
+    ['J(l.chart.symbol,!1)', 'J(requestedLiveMarketsSymbol()||l.chart.symbol,!1)'],
+    ['function J(t,e){', requestedSymbol + '\nfunction J(t,e){'],
+  ],
+  connections: [
+    ['t&&t.getAttribute("data-tv-symbol")&&e(t.getAttribute("data-tv-symbol"))',
+      't&&requestedLiveMarketsSymbol()&&t.getAttribute("data-tv-symbol")&&e(t.getAttribute("data-tv-symbol"))'],
+  ],
+};
+
+export function archivedLiveMarketsController(name, original) {
+  let source = original;
+  for (const [before, after] of relocatedSource[name]) {
+    if (!source.includes(before)) throw new Error(`The archived Live Markets ${name} controller changed: ${before}`);
+    source = source.replace(before, after);
+  }
+  return name === 'connections' ? requestedSymbol + '\n' + source : source;
+}
+
 
 const html = value => String(value).replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);

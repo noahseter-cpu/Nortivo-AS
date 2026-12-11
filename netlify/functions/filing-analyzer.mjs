@@ -1,3 +1,4 @@
+import featuredReading from '../../dist/market-edition/assets/palantir-filing-reading.json' with { type: 'json' };
 import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
 import { ApiError } from '../../services/market-data/core.mjs';
 import { createSec } from '../../services/market-data/providers/sec.mjs';
@@ -20,6 +21,10 @@ const getAccession = url => /\/([0-9]{18})\//.exec(url)?.[1].replace(/^(\d{10})(
 const unavailable = new Set(['requires_configuration', 'temporarily_unavailable', 'plan_restricted', 'rate_limited', 'invalid_upstream_data', 'invalid_provider_data']);
 
 function archivedFilings(cik, form) {
+  if (cik === featuredReading.issuer.cik) {
+    const { filing, issuer } = featuredReading;
+    return { source, mode: 'archive', issuer: issuer.name, filings: !form || form === filing.form ? [filing] : [] };
+  }
   const issuer = archiveIssuers.get(cik);
   if (!issuer) return null;
   const snapshot = filedSnapshot(issuer);
@@ -33,6 +38,9 @@ function archivedBrief(cik, form, accession) {
   const result = archivedFilings(cik, form);
   const filing = result?.filings.find(item => item.accession === accession);
   if (!filing) return null;
+  if (filing.accession === featuredReading.filing.accession) {
+    return { source, mode: 'reading', issuer: featuredReading.issuer, filing, reading: featuredReading };
+  }
   const { facts, asOf } = filedSnapshot(archiveIssuers.get(cik));
   return {
     source, mode: 'archive', filing, facts: facts.filter(fact => fact.end === asOf)
@@ -98,7 +106,7 @@ export function createFilingAnalyzer({ env = process.env, fetcher = fetch, clock
     } catch (error) {
       if (!unavailable.has(error.code)) throw error;
       const query = q.toLowerCase();
-      const issuers = researchCompanies.filter(company =>
+      const issuers = [...researchCompanies, featuredReading.issuer].filter(company =>
         [company.symbol, company.name, company.cik, String(Number(company.cik))]
           .some(value => value.toLowerCase().includes(query)))
         .map(({ cik, symbol, name, exchange }) => ({ cik, symbol, name, exchange }));

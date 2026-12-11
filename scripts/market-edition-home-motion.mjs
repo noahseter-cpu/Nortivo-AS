@@ -1,4 +1,70 @@
-// Serialized into the imported renderer. Keep dependencies inside the function.
+// The dust, bright filaments and no-WebGL stills use the same figure coordinates.
+export function buildHomeChapterGeometry(candles) {
+  const tools = { n: [], e: [], segmentShare: .78 };
+  // Two groups on Andra’s Tools Map: 11 lab tools and 13 simulator / league destinations.
+  // The alternating radius and curved spokes follow that map's satellite layout.
+  for (const angle of [Math.PI * 1.14, Math.PI * .14]) {
+    const x = .49 * Math.cos(angle);
+    const y = .49 * Math.sin(angle);
+    tools.n.push([x, y, 0, 1]);
+  }
+  tools.e.push([0, 1, .12, 1], [0, 1, -.12, 1]);
+  for (const [hub, count] of [11, 13].entries()) {
+    const [x, y] = tools.n[hub];
+    const direction = Math.atan2(y, x);
+    for (let i = 0; i < count; i++) {
+      const angle = direction + (i - (count - 1) / 2) * .46;
+      const radius = i % 2 === 0 ? .39 : .49;
+      const leaf = tools.n.push([x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, 0, .25]) - 1;
+      tools.e.push([hub, leaf, -.12, .34]);
+    }
+  }
+
+  // Follow the exact OHLC values used by the high-DPI Andra candlestick painter.
+  const markets = { n: [], e: [], segmentShare: .93 };
+  function stroke(points, density) {
+    const first = markets.n.length;
+    for (const [i, [x, y]] of points.entries()) {
+      markets.n.push([x, y, 0, .15]);
+      if (i > 0) markets.e.push([first + i - 1, first + i, 0, density]);
+    }
+  }
+  const stride = 1.64 / candles.length;
+  const halfBody = stride * .28;
+  const ordinate = price => price * .98 + .12;
+  candles.forEach((candle, index) => {
+    const x = -.84 + stride * (index + .5);
+    const open = ordinate(candle.o);
+    const close = ordinate(candle.c);
+    stroke([[x, ordinate(candle.l)], [x, Math.min(open, close)]], .25);
+    stroke([[x, Math.max(open, close)], [x, ordinate(candle.h)]], .25);
+    stroke([[x - halfBody, open], [x + halfBody, open], [x + halfBody, close],
+      [x - halfBody, close], [x - halfBody, open]], .6);
+  });
+  return { tools, markets };
+}
+
+function paintHomeToolOrbits(surface, points, scale, time, opacity, lineWidth) {
+  // Andra's map gives each core a handful of incomplete, tilted orbital paths.
+  // Whole ellipses remain crisp on scaled displays and need no point tessellation.
+  surface.lineWidth = .6 * lineWidth;
+  for (let index = 0; index < points.length; index++) {
+    const hub = index < 2;
+    const radius = (hub ? .064 : .020) * scale;
+    const [x, y] = points[index];
+    for (let ring = 0; ring < (hub ? 8 : 4); ring++) {
+      const phase = index * 2.39996 + ring * 1.724;
+      const extent = radius * (.81 + .22 * Math.sin(phase * 2.71));
+      const start = phase + time * (ring % 2 ? -.21 : .17);
+      surface.strokeStyle = 'rgba(226,236,252,' + opacity * (.23 + .13 * Math.sin(phase)) + ')';
+      surface.beginPath();
+      surface.ellipse(x, y, extent, extent * (.38 + .27 * Math.cos(phase)), phase, start,
+        start + 2.8 + 1.3 * Math.sin(phase * 1.4));
+      surface.stroke();
+    }
+  }
+}
+
 export function createHomeFrameLoop(render, keepAnimating) {
   let ready = false;
   let frame = null;
@@ -160,6 +226,25 @@ export function homePlanetRows(size, roll, tilt) {
   return [bottom, top - bottom];
 }
 
+// The logo and the horizon share a separate two-component mask. Chapters
+// 5 and 6 use the same position attribute as chapter 4 in the Andra shader.
+export function homeParticleSlots(shapes) {
+  return [1, 2, 3, 4].filter(slot =>
+    shapes.includes(slot) || (slot === 4 && (shapes.includes(5) || shapes.includes(6)))
+  );
+}
+
+export function homeParticleLimits(small, conserve) {
+  if (conserve) {
+    return small
+      ? { maximum: 22000, minimum: 9000, scrolling: 13000, stars: 850 }
+      : { maximum: 36000, minimum: 15000, scrolling: 24000, stars: 1900 };
+  }
+  return small
+    ? { maximum: 40000, minimum: 12000, scrolling: 22000, stars: 1050 }
+    : { maximum: 96000, minimum: 24000, scrolling: 44000, stars: 3200 };
+}
+
 // Chrome may hit a long frame before the adaptive loop has enough samples.
 // Bound buffer allocation up front, then adapt the number of points drawn.
 export function createHomeParticleBudget(max, min) {
@@ -297,11 +382,95 @@ function replaceRequired(source, needle, replacement) {
   return source.replace(needle, replacement);
 }
 
+function initializeHomeMenu() {
+  const button = document.getElementById('menu-btn');
+  const sheet = document.getElementById('sheet');
+  if (!button || !sheet) return;
+  const header = button.closest('header');
+  const brand = header.querySelector('.brand');
+  const links = Array.from(sheet.querySelectorAll('a[href]'));
+  const controls = [brand, button, ...links];
+  const backgrounds = new Set();
+  const desktop = matchMedia('(min-width: 861px)');
+  let open = false;
+  let focusedLink = null;
+  sheet.inert = true;
+
+  function close() {
+    if (!open) return;
+    open = false;
+    sheet.classList.remove('open');
+    sheet.inert = true;
+    button.setAttribute('aria-expanded', 'false');
+    button.textContent = 'Menu';
+    for (const element of backgrounds) element.inert = false;
+    backgrounds.clear();
+  }
+
+  button.addEventListener('click', event => {
+    if (open) {
+      close();
+      button.focus();
+      return;
+    }
+    if (desktop.matches) return;
+    open = true;
+    focusedLink = null;
+    for (const element of document.body.querySelectorAll(':scope > :is(.skip, .rail, main, .home-tape, .ck)')) {
+      if (!element.inert) {
+        element.inert = true;
+        backgrounds.add(element);
+      }
+    }
+    sheet.inert = false;
+    sheet.classList.add('open');
+    sheet.scrollTop = 0;
+    button.setAttribute('aria-expanded', 'true');
+    button.textContent = 'Close';
+    if (!event.detail) links[0]?.focus();
+  });
+
+  document.addEventListener('keydown', event => {
+    if (!open) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      button.focus();
+    } else if (event.key === 'Tab') {
+      const first = controls[0];
+      const last = controls.at(-1);
+      const boundary = event.shiftKey ? first : last;
+      if (document.activeElement === boundary || !controls.includes(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
+  });
+  document.addEventListener('focusin', event => {
+    if (open && controls.includes(event.target)) focusedLink = links.includes(event.target) ? event.target : null;
+  });
+  sheet.addEventListener('click', event => { if (event.target.closest('a[href]')) close(); });
+  brand.addEventListener('click', close);
+  desktop.addEventListener('change', () => {
+    if (!open || !desktop.matches) return;
+    // A breakpoint can hide the focused link before Chrome dispatches the media change.
+    const href = focusedLink?.getAttribute('href');
+    close();
+    const equivalent = Array.from(header.querySelectorAll('.nav a')).find(link => link.getAttribute('href') === href);
+    (equivalent || brand).focus();
+  });
+  window.addEventListener('pagehide', close);
+}
+
 export function optimizeHomepageRenderer(source) {
   const replacements = [
     [
-      'document.addEventListener("keydown",function(j){j.key==="Escape"&&k(!1)})',
-      'document.addEventListener("keydown",function(j){if(j.key==="Escape"&&r.classList.contains("open")){k(!1);I.focus()}})',
+      'var I=document.getElementById("menu-btn"),r=document.getElementById("sheet");if(!I||!r)return;'
+        + 'function k(j){r.classList.toggle("open",j),I.setAttribute("aria-expanded",j),I.textContent=j?"Close":"Menu"}'
+        + 'I.addEventListener("click",function(){k(!r.classList.contains("open"))}),'
+        + 'r.addEventListener("click",function(j){j.target.closest("a")&&k(!1)}),'
+        + 'document.addEventListener("keydown",function(j){j.key==="Escape"&&k(!1)})',
+      `${initializeHomeMenu.toString()}\ninitializeHomeMenu();`,
     ],
     [
       'u0=matchMedia("(prefers-reduced-motion: reduce)").matches;',
@@ -543,8 +712,37 @@ k=document`,
 if(!r){document.documentElement.classList.add("no-gl","is-live");return}`,
     ],
     [
-      'Y=T0?64000:160000',
-      'Y=nortivoSoftware?T0?32000:56000:T0?64000:156000',
+      'for(var T0=Math.min(innerWidth,innerHeight)<700,Y=T0?64000:160000,U0=T0?1500:4800,f0=Y,Ht=0,l0=[null],Gt=1;Gt<5;Gt++)l0.push(new Float32Array(Y*3));',
+      `${homeParticleSlots.toString()}
+${homeParticleLimits.toString()}
+var T0=Math.min(innerWidth,innerHeight)<700;
+var nortivoConserveParticles=nortivoSoftware||navigator.connection?.saveData===true||Boolean(navigator.deviceMemory&&navigator.deviceMemory<=4);
+var nortivoLimits=homeParticleLimits(T0,nortivoConserveParticles);
+var Y=nortivoLimits.maximum,U0=nortivoLimits.stars,f0=Y,Ht=0,l0=[];
+var nortivoSlots=homeParticleSlots(Array.from(document.querySelectorAll("section[data-shape]"),section=>Number(section.dataset.shape)));
+for(const slot of nortivoSlots)l0[slot]=new Float32Array(Y*3);`,
+    ],
+    [
+      'Rt(c,l0[1],Mt[0]),xe(c,l0[2]),Rt(c,l0[3],Mt[2]),Rt(c,l0[4],Mt[3])',
+      'l0[1]&&Rt(c,l0[1],Mt[0]),l0[2]&&xe(c,l0[2]),l0[3]&&Rt(c,l0[3],Mt[2]),l0[4]&&Rt(c,l0[4],Mt[3])',
+    ],
+    [
+      'p=1;p<5;p++)l0[p][i]=h,l0[p][i+1]=m,l0[p][i+2]=v;',
+      'p=0;p<nortivoSlots.length;p++){const positions=l0[nortivoSlots[p]];positions[i]=h;positions[i+1]=m;positions[i+2]=v;}',
+    ],
+    [
+      'for(var d=1;d<5;d++){var b=r.createBuffer()',
+      'for(const d of nortivoSlots){var b=r.createBuffer()',
+    ],
+    // The background and logo quads may use an otherwise inactive attribute.
+    // Clear their small buffers before attaching the full-size particle buffers.
+    [
+      'r.useProgram(r0);for(var S0=0;S0<B0.length;S0++)',
+      'r.useProgram(r0);r.disableVertexAttribArray(w0.bq);r.disableVertexAttribArray(w0.sq);for(var S0=0;S0<B0.length;S0++)',
+    ],
+    [
+      'createHomeParticleBudget(Y,T0?16000:36000)',
+      'createHomeParticleBudget(Y,nortivoLimits.minimum)',
     ],
     [
       'var l=homeSurfaceScale(F0,h0,Math.min(1.2,window.devicePixelRatio||1),950000),s=Math.round(F0*l),c=Math.round(h0*l);(n0.width!==s||n0.height!==c)&&(n0.width=s,n0.height=c),u.setTransform(1,0,0,1,0,0),u.clearRect(0,0,s,c),u.globalCompositeOperation="lighter";var i=(o*.5+.5)*s,h=(.5-a*.5)*c,m=n*c*.5*2.75/3.4;',
@@ -593,7 +791,7 @@ var i=(o*.5+.5)*s,h=(.5-a*.5)*c,m=n*c*.5*2.75/3.4;`,
       'var nortivoHomeFrames=createHomeFrameLoop(re,function(){return !u0||window.__clock!=null});',
       `${homeFigureViewport.toString()}
 ${createHomeSceneCadence.toString()}
-var nortivoSceneCadence=createHomeSceneCadence(nortivoSoftware||navigator.connection?.saveData===true||Boolean(navigator.deviceMemory&&navigator.deviceMemory<=4));
+var nortivoSceneCadence=createHomeSceneCadence(nortivoConserveParticles);
 var nortivoLightFigure=false,nortivoFigurePaint=-Infinity,nortivoFigureBounds="",nortivoReducedRetry=null;
 var nortivoHomeFrames=createHomeFrameLoop(nortivoPaintScene,function(){return !u0||window.__clock!=null});
 function nortivoPaintScene(time){
@@ -627,7 +825,7 @@ function nortivoPaintScene(time){
     ],
     [
       'fe=e-Ht;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);r.uniform1f(O.uGain,Math.min(5,.3*16e5/f0)*(T0?.2:1))',
-      'fe=displayGap;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);var scrollLimit=nortivoSoftware?(T0?20000:38000):(T0?36000:72000),drawCount=nortivoScrolling?Math.min(f0,scrollLimit):f0;r.uniform1f(O.uGain,Math.min(5,.3*16e5/drawCount)*(T0?.2:1))',
+      'fe=displayGap;Ht=e;f0=nortivoParticleBudget.update(fe,!et&&!u0&&window.__clock==null);var drawCount=nortivoScrolling?Math.min(f0,nortivoLimits.scrolling):f0;r.uniform1f(O.uGain,Math.min(5,.3*16e5/drawCount)*(T0?.2:1))',
     ],
     [
       'et||r.drawArrays(r.POINTS,0,f0),(et||f0<Y-U0)&&r.drawArrays(r.POINTS,Y-U0,U0)',
@@ -662,7 +860,176 @@ function nortivoPaintScene(time){
     ],
   ];
   for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
-  return trimHomeScrollWork(budgetHomeRuntime(distributeHomeRendering(reuseHomeArtworkGeometry(source))));
+  const renderer = trimHomeScrollWork(budgetHomeRuntime(distributeHomeRendering(reuseHomeArtworkGeometry(source))));
+  return useHomepageParticleChapters(followHomepageChapterOrder(renderer));
+}
+
+function markHomeRailLocation(links, hash) {
+  for (const link of links) {
+    const current = link.hash === hash;
+    link.classList.toggle('on', current);
+    if (current) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+function followStaticHomeRail() {
+  const links = document.querySelectorAll('.rail a');
+  const sections = Array.from(document.querySelectorAll('section[data-shape]'));
+  let frame = 0;
+  let current;
+  function update() {
+    frame = 0;
+    const center = window.innerHeight / 2;
+    const section = sections.find(element => element.getBoundingClientRect().bottom > center) || sections.at(-1);
+    if (section && section !== current) {
+      current = section;
+      markHomeRailLocation(links, '#' + section.id);
+    }
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(update);
+  }
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  update();
+}
+
+export function followHomepageChapterOrder(source) {
+  if (source.includes('v0[n][2],f=v0[f][2]')) return source;
+  // Interpolate between adjacent chapters. Their artwork IDs can be in any order.
+  const timedJump = [
+    ',a=u0?1:1-Math.pow(.91,step);E0+=(o[1]-E0)*(u0?1:1-Math.pow(.88,step)),',
+    '!e0&&Math.abs(o[0]-t0)>1.15&&!u0&&(e0={a:Math.round(t0),b:Math.round(o[0]),t0:e});',
+    'var n,f,l;if(e0){var s=Math.min(1,(e-e0.t0)/1500);e0.fixed||(e0.b=Math.round(o[0])),',
+    'n=e0.a,f=e0.b,l=s,s>=1&&(t0=o[0],e0=null,n=Math.min(6,Math.floor(t0)),f=n+1,l=t0-n)}',
+    'else t0+=(o[0]-t0)*a,Math.abs(o[0]-t0)<5e-4&&(t0=o[0]),n=Math.min(6,Math.floor(t0)),f=n+1,l=t0-n;',
+  ].join('');
+  const anchorJump = [
+    `document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest('a[href^="#"]');`,
+    'if(!(!t||u0)){var o=document.getElementById(t.getAttribute("href").slice(1));',
+    'if(!(!o||!o.hasAttribute("data-shape"))){var a=+o.getAttribute("data-shape"),',
+    'n=Math.round(t0);e0&&(n=e0.b),a!==n&&(e0={a:n,b:a,t0:performance.now(),fixed:!0},nortivoHomeFrames.invalidate())}}});',
+  ].join('');
+  const replacements = [
+    ['var s=v0[n][2],c=v0[n+1]?v0[n+1][2]:s,i=', 'var i='],
+    ['o=s+(c-s)*i,a=n===0', 'o=n+(v0[n+1]?i:0),a=n===0'],
+    ['return[Math.min(7,o),a]', 'return[o,a]'],
+    // Both canvases follow the same scroll position, including anchors, history and trackpad reversals.
+    [timedJump, ';t0=o[0];E0=o[1];var n=Math.floor(t0),f=Math.min(n+1,v0.length-1),l=t0-n;'],
+    ['n===f&&(l=0);function c(se)', 'n=v0[n][2],f=v0[f][2],n===f&&(l=0);function c(se)'],
+    [anchorJump, ''],
+    ['var e0=null,E0=0', 'var E0=0'],
+    ['||e0!==null||', '||'],
+    ['var settled=!e0&&', 'var settled='],
+    ['  e0=null;\n  nortivoScrollTop=null;', '  nortivoScrollTop=null;'],
+    [
+      'if(!r){document.documentElement.classList.add("no-gl","is-live");return}',
+      `${markHomeRailLocation.toString()}
+${followStaticHomeRail.toString()}
+if(!r){document.documentElement.classList.add("no-gl","is-live");followStaticHomeRail();return}`,
+    ],
+    [
+      'for(var nt=0;nt<wt.length;nt++)wt[nt].classList.toggle("on",wt[nt].getAttribute("href")===Ie[at])',
+      'markHomeRailLocation(wt,Ie[at]);',
+    ],
+    ['t0<6.999', 't0<v0.length-1.001'],
+    ['prepareHomePlanetNearSection(document.getElementById("crypto")', 'prepareHomePlanetNearSection(document.querySelector("section#crypto")'],
+  ];
+  for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
+  return source;
+}
+
+export function homeChapterDetailOpacity(weight) {
+  // The particle cloud carries the middle of the morph. Only the nearer chapter has crisp detail.
+  const amount = Math.min(1, Math.max(0, (weight - 0.5) * 2));
+  return amount * amount * (3 - 2 * amount);
+}
+
+export function useHomepageParticleChapters(source) {
+  if (source.includes('function paintHomeToolOrbits(')) return source;
+  const replacements = [
+    [
+      'function nortivoQueueFigure(time,weights,x,y,size){\n  if(u0||window.__clock!=null){',
+      `${homeChapterDetailOpacity.toString()}
+var nortivoFigureShape=-1,nortivoFigureOpacity=-1;
+function nortivoQueueFigure(time,weights,x,y,size){
+  var shape=weights.findIndex(function(weight){return weight>.5});
+  var opacity=shape<0?0:homeChapterDetailOpacity(weights[shape]);
+  if(opacity!==nortivoFigureOpacity){
+    nortivoFigureOpacity=opacity;
+    n0.style.setProperty("--figure-opacity",String(opacity));
+  }
+  var changed=shape!==nortivoFigureShape;
+  weights.fill(0);
+  if(shape>=0)weights[shape]=1;
+  if(changed){
+    // Replace (or clear) the old artwork before the next composite, even under the slow-frame budget.
+    nortivoFigureShape=shape;
+    nortivoFigurePaint=-Infinity;
+  }
+  if(changed||u0||window.__clock!=null){`,
+    ],
+    [
+      'var Mt=[gt(de()),null,gt(be()),gt(pe([2,2,5,4,5,4]))];',
+      `${buildHomeChapterGeometry.toString()}
+${paintHomeToolOrbits.toString()}
+var Mt,nortivoToolFigure;`,
+    ],
+    [
+      'function loadHomeCryptoFigure(){',
+      `var nortivoChapterGeometry=buildHomeChapterGeometry(K0);
+Mt=[gt(nortivoChapterGeometry.markets),null,gt(be()),gt(nortivoChapterGeometry.tools)];
+nortivoToolFigure=Me(
+  nortivoChapterGeometry.tools.n.map(function(node,index){
+    return [node[0],node[1],index<2?1.64:0,index*2.39996];
+  }),
+  nortivoChapterGeometry.tools.e.map(function(edge){
+    var trunk=edge[1]===1;
+    return [edge[0],edge[1],-edge[2],trunk?64:22,trunk?.072:.023,trunk?2:1];
+  })
+);
+function loadHomeCryptoFigure(){`,
+    ],
+    ['if(n<.6){for(;v<o.el.length', 'if(n<(o.segmentShare??.6)){for(;v<o.el.length'],
+    [
+      'v===1?Ee(e,i,h,d*.84):v===2?Ae(Re,e,i,h,d*.98,.3):v===3?Le(e,i,h,d,m,s):v===4?we(e,i,h,d):ye(e,i,h,d)',
+      `if(v===1) we(e,i,h,d);
+else if(v===4){
+  Ae(nortivoToolFigure,e,i,h,d,.17);
+  paintHomeToolOrbits(u,nortivoToolFigure.screen,d,e,$,H);
+}else if(v===2) Ae(Re,e,i,h,d*.98,.3);
+else if(v===3) Le(e,i,h,d,m,s);
+else ye(e,i,h,d);`,
+    ],
+    [
+      '["208,190,255","172,144,255","132,104,255"]',
+      '["226,236,252","215,230,255","190,215,255"]',
+    ],
+    // Keep short portrait chapters clear of their wrap-prone descriptions and actions.
+    [
+      'E.push(M*g[T]*(T===0?.86:1),x,0)',
+      'E.push(M*g[T]*(T===0?.86:1),x+(h&&(T===4||T===1)?Math.max(0,Math.min(.26,(750-h0)/430)):0),0)',
+    ],
+    // Match the aligned 2D figure at rest. Shared particles keep their volume
+    // and drift between scenes, then yield the brightest detail to the foreground.
+    ['float w=0.0,w0=0.0,', 'float w=0.0,w0=0.0,chapter=0.0,'],
+    ['vec3 g1=rot(a1,uRot[1]);', 'chapter+=w; vec3 g1=mix(a1,rot(a1,uRot[1]),amb);'],
+    ['p+=w*(rot(a4,uRot[4])', 'chapter+=w; p+=w*(mix(a4,rot(a4,uRot[4]),amb)'],
+    ['p.xy+=uPtr*0.06*(p.z+0.6)*(1.0-wh*(1.0-amb));',
+      'p.xy+=uPtr*0.06*(p.z+0.6)*(1.0-max(wh,chapter)*(1.0-amb));'],
+    ['*(1.0-(1.0-amb)*(1.0-wh));', '*mix(max(wh,chapter*(0.018+0.80*burst)),1.0,amb);'],
+    [
+      'var jt=[[1,1,1],[.8,.7,1],[1,.82,.56],[1,.9,.78],',
+      'var jt=[[1,1,1],[.90,.94,1],[1,.82,.56],[1,.9,.78],',
+    ],
+    [
+      ',\nprepareHomePlanetNearSection(document.getElementById("filing-analyzer")||document.getElementById("hedge-fund-data"),_e,function(){return G!==null})',
+      '',
+    ],
+  ];
+  for (const [needle, replacement] of replacements) source = replaceRequired(source, needle, replacement);
+  return source;
 }
 
 function trimHomeScrollWork(source) {

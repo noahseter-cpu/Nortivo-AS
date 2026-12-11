@@ -16,7 +16,7 @@ import {createKorvntService} from '../netlify/functions/korvnt-service.mjs';
 import {createKorvntInbox} from '../netlify/functions/korvnt-inbox.mjs';
 import {createAdminSecurity,adminJson,adminError} from '../netlify/security-core/admin.mjs';
 import {securityHeaders} from '../services/security-core/src/headers.mjs';
-import {applicationRoute,applicationHost,REVIEW_HOSTS,LIVE_MARKETS_FRAMES} from '../netlify/routing/application-routes.mjs';
+import {applicationRoute,applicationHost,REVIEW_HOSTS} from '../netlify/routing/application-routes.mjs';
 import {marketEditionPolicy} from '../netlify/routing/market-edition.mjs';
 import {HEDGE_FUND_CSP,HEDGE_FUND_NEWS} from '../netlify/routing/hedge-fund-data.mjs';
 import {leagueShareResponse} from '../netlify/routing/league-share.mjs';
@@ -35,7 +35,7 @@ function marketTapeFixture(){
 function localizeDocument(html,port){
  const origins={company:`http://${REVIEW_HOSTS.company}:${port}`,invest:`http://${REVIEW_HOSTS.invest}:${port}`,security:`http://${REVIEW_HOSTS.korvnt}:${port}`};
  // Only navigation/resource attributes are rewritten. Report facts, metadata and script text remain intact.
- html=html.replace(/\b(href|src|action)=(['"])(https:\/\/(?:www\.)?nortivo\.no|https:\/\/invest\.nortivo\.no|https:\/\/(?:security|korvnt)\.nortivo\.no|https:\/\/(?:www\.)?korvnt\.no)([^'"<>]*)\2/g,(whole,attr,quote,origin,suffix)=>{
+ html=html.replace(/\b(href|src|action|data-company-base)=(['"])(https:\/\/(?:www\.)?nortivo\.no|https:\/\/invest\.nortivo\.no|https:\/\/(?:security|korvnt)\.nortivo\.no|https:\/\/(?:www\.)?korvnt\.no)([^'"<>]*)\2/g,(whole,attr,quote,origin,suffix)=>{
   const kind=origin.includes('invest.')?'invest':origin.includes('korvnt')||origin.includes('security.')?'security':'company';return `${attr}=${quote}${origins[kind]}${suffix}${quote}`;
  });
  for(const name of Object.keys(origins))html=html.replace(new RegExp(`<meta\\b(?=[^>]*name=["']nortivo-${name}-origin["'])[^>]*>`,'gi'),'');
@@ -144,8 +144,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
    let body=staticResult.body;
    if(String(staticResult.headers?.['Content-Type']||staticResult.headers?.['content-type']||'').includes('text/html'))body=localizeDocument(Buffer.isBuffer(body)?body.toString('utf8'):String(body),port);
    const staticHeaders={...baseHeaders,...staticResult.headers,'Cache-Control':'private, no-store'};
-   if(route?.page==='live-markets'&&staticResult.status===200)staticHeaders['Content-Security-Policy']+=`; ${LIVE_MARKETS_FRAMES}`;
-   if(route?.page==='market-edition'&&route.html){
+   if(route?.page==='archive-live-markets'||route?.page==='market-edition'&&route.html){
     staticHeaders['Content-Security-Policy']=marketEditionPolicy(route.path);
     staticHeaders['Content-Language']='en';
    }

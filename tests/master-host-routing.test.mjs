@@ -22,27 +22,57 @@ test('Invest roots serve their own public homepage without terminal initializati
  assert.equal(applicationRoute('https://invest.nortivo.no/en/support/').path,'/invest/en/support/index.html');
  assert.equal(applicationRoute('https://invest.nortivo.no/en/terminal/').kind,'pass');
 });
-test('Live Markets resolves on Invest with a narrowly scoped TradingView frame policy',async()=>{
- for(const locale of ['en','nb']){
-  const path=`/${locale}/live-markets/`;
-  const route=applicationRoute(`https://invest.nortivo.no${path}`);
-  assert.equal(route.path,`/invest${path}index.html`);
-  assert.equal(route.page,'live-markets');
-  const response=languageRedirect(new Request(`https://invest.nortivo.no${path}`));
-  assert.equal(response.status,200);
-  assert.equal(response.headers.get('content-language'),locale);
-  const csp=response.headers.get('content-security-policy');
-  assert.match(csp,/script-src 'self';/);
-  assert.match(csp,/frame-ancestors 'none'; frame-src https:\/\/www\.tradingview-widget\.com$/);
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(new URL(`../dist${route.path}`,import.meta.url)));
-  const head=languageRedirect(new Request(`https://invest.nortivo.no${path}`,{method:'HEAD'}));
-  assert.equal(head.body,null);
-  const alias=languageRedirect(new Request(`https://nortivo.no${path}?token=private`));
-  assert.equal(alias.status,307);
-  assert.equal(alias.headers.get('location'),`https://invest.nortivo.no${path}#top`);
-  const local=applicationRoute(`http://nortivo.localhost:4791${path}`,{preview:true});
-  assert.equal(local.location,`http://invest.localhost:4791${path}#top`);
-  assert.equal(applicationRoute(`https://korvnt.no${path}`,{korvntReady:true}).kind,'deny');
+test('Nortivo and Invest Live Markets bookmarks redirect only a validated symbol to KORVNT',()=>{
+ const ready={korvntReady:true,korvntAliasReady:true},env={get:()=> 'true'};
+ const canonical='https://korvnt.no/live-markets/';
+ for(const host of ['nortivo.no','www.nortivo.no','invest.nortivo.no','www.korvnt.no']){
+  for(const path of ['/live-markets/','/en/live-markets/','/nb/live-markets/index.html']){
+   const source=new URL(path+'?symbol=NASDAQ%3AAAPL&token=private&lang=nb#session','https://'+host);
+   const route=applicationRoute(source,ready);
+   assert.equal(route.page,'live-markets');
+   assert.ok([307,308].includes(route.status));
+   assert.equal(route.location,canonical+'?symbol=NASDAQ%3AAAPL#lm-chart');
+   const response=languageRedirect(new Request(source),{},env);
+   assert.equal(response.headers.get('location'),route.location);
+  }
+ }
+ for(const query of ['symbol=NASDAQ%3AAAPL&symbol=TSLA','symbol=https%3A%2F%2Fexample.org','symbol=%0AAAPL','token=private']){
+  const response=languageRedirect(new Request('https://nortivo.no/live-markets/?'+query),{},env);
+  assert.equal(response.headers.get('location'),canonical+'#top');
+ }
+ assert.equal(applicationRoute('http://nortivo.localhost:4791/nb/live-markets/',{preview:true}).location,
+  'http://korvnt.localhost:4791/live-markets/#top');
+ assert.equal(applicationRoute(canonical).status,503);
+ assert.equal(applicationRoute(canonical,{...ready,method:'POST'}).status,404);
+ assert.equal(applicationRoute('https://example.org/live-markets/',ready).status,404);
+});
+test('KORVNT Live Markets serves the archived desk, its exact assets and the TradingView frame policy',async()=>{
+ const canonical='https://korvnt.no/live-markets/';
+ const route=applicationRoute(canonical,{korvntReady:true});
+ assert.equal(route.path,'/live-markets/index.html');
+ const html=await readFile(new URL('../dist'+route.path,import.meta.url));
+ assert.match(html.toString(),/<link rel="canonical" href="https:\/\/korvnt\.no\/live-markets\/">/);
+ assert.match(html.toString(),/<header class="ks-header">/);
+ assert.match(html.toString(),/<div class="lm-tape">[\s\S]*?<h1 class="page__title">Live Markets<\/h1>[\s\S]*?lm-minis-sec[\s\S]*?id="lm-chart"/);
+ const context={next:()=>new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Content-Length':String(html.length)}})};
+ const env={get:key=>key==='KORVNT_SITE_READY'?'true':undefined};
+ const result=await languageRedirect(new Request(canonical),context,env);
+ assert.equal(result.status,200);
+ assert.equal(result.headers.get('content-language'),'en');
+ assert.equal(result.headers.get('content-length'),null);
+ const csp=result.headers.get('content-security-policy');
+ assert.match(csp,/script-src 'self';/);
+ assert.match(csp,/frame-src https:\/\/www\.tradingview-widget\.com;/);
+ assert.match(csp,/frame-ancestors 'none'/);
+ assert.deepEqual(Buffer.from(await result.arrayBuffer()),html);
+ const head=await languageRedirect(new Request(canonical,{method:'HEAD'}),context,env);
+ assert.equal(head.body,null);
+ for(const path of ['site.js','consent.js','markets.js','connections.js','shell.css']){
+  assert.equal(applicationRoute(canonical+path,{korvntReady:true}).kind,'pass');
+  await readFile(new URL('../dist/live-markets/'+path,import.meta.url));
+ }
+ for(const path of ['/live-markets/unrelated.js','/market-edition/assets/markets.js','/en/terminal/']){
+  assert.equal(applicationRoute(new URL(path,canonical),{korvntReady:true}).kind,'deny');
  }
 });
 test('standalone KORVNT and optional compatibility names keep their own routes and activation gates',()=>{

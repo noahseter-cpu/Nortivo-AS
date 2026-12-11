@@ -1,0 +1,563 @@
+{
+  "0000320193-26-000026": {
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+    "wordCount": 34499,
+    "blockCount": 3232,
+    "excerpts": [
+      {
+        "subject": "business",
+        "label": "Business",
+        "sourceBlockId": 181,
+        "text": "The Company offers a portfolio of fee-based service and support products under the AppleCare® brand.",
+        "complete": true,
+        "section": "Item 1. Business",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_22",
+        "contextBlockIds": [
+          179,
+          181,
+          183
+        ]
+      },
+      {
+        "subject": "risk",
+        "label": "Risk factors",
+        "sourceBlockId": 288,
+        "text": "The Company and its global supply chain are dependent on complex information technology systems and are exposed to information technology system failures or network",
+        "complete": false,
+        "section": "Item 1A. Risk Factors",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_58",
+        "contextBlockIds": [
+          287,
+          288,
+          289
+        ]
+      },
+      {
+        "subject": "financials",
+        "label": "Financial results",
+        "sourceBlockId": 496,
+        "text": "Macroeconomic conditions, including inflation, interest rates, component pricing, supply constraints and currency fluctuations, have directly and indirectly impacted, and could in the future materially",
+        "complete": false,
+        "section": "Item 7. Management’s Discussion and Analysis of Financial Condition and Results of Operations",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_103",
+        "contextBlockIds": [
+          495,
+          496,
+          497
+        ]
+      },
+      {
+        "subject": "operations",
+        "label": "Operations",
+        "sourceBlockId": 793,
+        "text": "The Company also obtains individual components for its products from a wide variety of individual suppliers.",
+        "complete": true,
+        "section": "Manufacturing Purchase Obligations",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_166",
+        "contextBlockIds": [
+          792,
+          793,
+          795
+        ]
+      },
+      {
+        "subject": "capital",
+        "label": "Capital and liquidity",
+        "sourceBlockId": 785,
+        "text": "The Company believes its balances of cash, cash equivalents and marketable securities, which totaled $136.9 billion as of September 26, 2026, along with cash",
+        "complete": false,
+        "section": "Liquidity and Capital Resources",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_166",
+        "contextBlockIds": [
+          784,
+          785,
+          786
+        ]
+      },
+      {
+        "subject": "governance",
+        "label": "Governance",
+        "sourceBlockId": 2857,
+        "text": "The information required by this Item will be included in the Company’s definitive proxy statement to be filed with the SEC within 120 days",
+        "complete": false,
+        "section": "Item 10. Directors, Executive Officers and Corporate Governance",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_268",
+        "contextBlockIds": [
+          2856,
+          2857
+        ]
+      }
+    ],
+    "sourceBlocks": [
+      {
+        "id": 179,
+        "text": "The Company’s advertising services include third-party licensing arrangements and the Company’s own advertising platforms.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_22"
+      },
+      {
+        "id": 181,
+        "text": "The Company offers a portfolio of fee-based service and support products under the AppleCare® brand. The offerings provide priority access to Apple technical support, access to the global Apple authorized service network for repair and replacement services, and in many cases additional coverage for instances of accidental damage or theft and loss, depending on the country and type of product.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_22"
+      },
+      {
+        "id": 183,
+        "text": "The Company’s cloud services store and keep customers’ content up-to-date and available across multiple Apple devices and Windows personal computers, and will provide expanded access to Apple Intelligence™ and Siri® AI features.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_22"
+      },
+      {
+        "id": 287,
+        "text": "The Company’s business and reputation are impacted by information technology system failures and network disruptions.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_58"
+      },
+      {
+        "id": 288,
+        "text": "The Company and its global supply chain are dependent on complex information technology systems and are exposed to information technology system failures or network disruptions caused by natural disasters, accidents, power disruptions, telecommunications failures, acts of terrorism or war, computer viruses, physical or electronic break-ins, ransomware or other cybersecurity incidents, or other events or disruptions. Additionally, the implementation of upgrades or replacements to the Company’s global enterprise resource planning system may result in disruptions, cost overruns or data integrity failures that could impair the Company’s ability to, among other things, process orders, manage inventory, and report accurate and timely financial results. System upgrades, redundancy and other continuity measures may be ineffective or inadequate, and the Company’s or its suppliers’ business continuity and disaster recovery planning may not be sufficient for all eventualities. Such failures or disruptions can adversely impact the Company’s business by, among other things, preventing access to the Company’s online services, interfering with customer transactions or impeding the manufacturing and shipping of the Company’s products. These events could materially adversely affect the Company’s business, reputation, results of operations, financial condition and stock price.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_58"
+      },
+      {
+        "id": 289,
+        "text": "The Company experiences cybersecurity incidents and inadvertent losses and unauthorized access to or releases of confidential information, including personal information.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_58"
+      },
+      {
+        "id": 495,
+        "text": "Macroeconomic Conditions",
+        "type": "heading",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_103"
+      },
+      {
+        "id": 496,
+        "text": "Macroeconomic conditions, including inflation, interest rates, component pricing, supply constraints and currency fluctuations, have directly and indirectly impacted, and could in the future materially impact, the Company’s business, revenue, costs, gross margin, results of operations and financial condition.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_103"
+      },
+      {
+        "id": 497,
+        "text": "The Company is experiencing supply constraints and rising costs driven by industry-wide supply-demand imbalances for key components, including advanced semiconductors, memory and storage. The Company expects these trends to intensify for memory and storage components. Actions, such as price increases, that have been and may in the future be taken by the Company may not effectively mitigate these negative impacts, and may also reduce demand for the Company’s products.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_103"
+      },
+      {
+        "id": 784,
+        "text": "Liquidity and Capital Resources",
+        "type": "heading",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_166"
+      },
+      {
+        "id": 785,
+        "text": "The Company believes its balances of cash, cash equivalents and marketable securities, which totaled $136.9 billion as of September 26, 2026, along with cash generated by ongoing operations and continued access to debt markets, will be sufficient to satisfy its cash requirements and capital return program over the next 12 months and beyond.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_166"
+      },
+      {
+        "id": 786,
+        "text": "The Company’s material cash requirements include the following contractual obligations:",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_166"
+      },
+      {
+        "id": 792,
+        "text": "Manufacturing Purchase Obligations",
+        "type": "heading",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_166"
+      },
+      {
+        "id": 793,
+        "text": "The Company utilizes several outsourcing partners to manufacture subassemblies for the Company’s products and to perform final assembly and testing of finished products. The Company also obtains individual components for its products from a wide variety of individual suppliers. As of September 26, 2026, the Company had manufacturing purchase obligations of $89.7 billion, with $82.7 billion payable within 12 months.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_166"
+      },
+      {
+        "id": 795,
+        "text": "The Company’s other purchase obligations primarily consist of noncancelable obligations related to supplier arrangements, licensed content and intellectual property, distribution rights, and the acquisition of capital assets. As of September 26, 2026, the Company had other purchase obligations of $27.3 billion, with $9.9 billion payable within 12 months.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_166"
+      },
+      {
+        "id": 2856,
+        "text": "Item 10. Directors, Executive Officers and Corporate Governance",
+        "type": "heading",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_268"
+      },
+      {
+        "id": 2857,
+        "text": "The information required by this Item will be included in the Company’s definitive proxy statement to be filed with the SEC within 120 days after September 26, 2026, in connection with the solicitation of proxies for the Company’s 2027 annual meeting of shareholders (“2027 Proxy Statement”), and is incorporated herein by reference.",
+        "type": "paragraph",
+        "anchor": "ie59c230427654e04baa2d272b23a8a12_268"
+      }
+    ]
+  },
+  "0001193125-26-323660": {
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+    "wordCount": 48183,
+    "blockCount": 5284,
+    "excerpts": [
+      {
+        "subject": "business",
+        "label": "Business",
+        "sourceBlockId": 153,
+        "text": "We offer an array of services, including cloud-based solutions that provide customers with AI, software, services, platforms, and content, and we provide solution support",
+        "complete": false,
+        "section": "ITEM 1. BUSINESS",
+        "anchor": "item_1_business",
+        "contextBlockIds": [
+          152,
+          153,
+          154
+        ]
+      },
+      {
+        "subject": "risk",
+        "label": "Risk factors",
+        "sourceBlockId": 346,
+        "text": "Our operations and financial results are subject to various risks and uncertainties, including those described below, that could adversely affect our business, operations, financial",
+        "complete": false,
+        "section": "ITEM 1A. RISK FACTORS",
+        "anchor": "item_1a_risk_factors",
+        "contextBlockIds": [
+          345,
+          346,
+          348
+        ]
+      },
+      {
+        "subject": "financials",
+        "label": "Financial results",
+        "sourceBlockId": 625,
+        "text": "We generate revenue by offering a wide range of cloud-based solutions, content, and other services to people and businesses; licensing and supporting an array",
+        "complete": false,
+        "section": "ITEM 7. MANAGEMENT’S DISCUSSION AND ANALYSIS OF FINANCIAL CONDITION AND RESULTS OF OPERATIONS",
+        "anchor": "item_7_managements_discussion_analysis_f",
+        "contextBlockIds": [
+          624,
+          625,
+          626
+        ]
+      },
+      {
+        "subject": "operations",
+        "label": "Operations",
+        "sourceBlockId": 274,
+        "text": "We engage third-party manufacturers to produce our devices and have implemented measures to enhance supply chain efficiency and resilience, including the ability to relocate",
+        "complete": false,
+        "section": "OPERATIONS",
+        "anchor": null,
+        "contextBlockIds": [
+          273,
+          274,
+          275
+        ]
+      },
+      {
+        "subject": "capital",
+        "label": "Capital and liquidity",
+        "sourceBlockId": 613,
+        "text": "We returned $10.2 billion to shareholders in the form of share repurchases and dividends in the fourth quarter of fiscal year 2026.",
+        "complete": true,
+        "section": "SHARE REPURCHASES AND DIVIDENDS",
+        "anchor": null,
+        "contextBlockIds": [
+          612,
+          613
+        ]
+      },
+      {
+        "subject": "governance",
+        "label": "Governance",
+        "sourceBlockId": 4816,
+        "text": "Information about our directors may be found under the caption “Our Director Nominees” in our Proxy Statement for the Annual Meeting of Shareholders to",
+        "complete": false,
+        "section": "ITEM 10. DIRECTORS, EXECUTIVE OFFICERS, AND CORPORATE GOVERNANCE",
+        "anchor": "item_10_directors_executive_ficers_corpo",
+        "contextBlockIds": [
+          4815,
+          4816,
+          4817
+        ]
+      }
+    ],
+    "sourceBlocks": [
+      {
+        "id": 152,
+        "text": "Founded in 1975, we develop and support software, services, devices, and solutions that deliver new value for customers and help people and businesses realize their full potential.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 153,
+        "text": "We offer an array of services, including cloud-based solutions that provide customers with AI, software, services, platforms, and content, and we provide solution support and consulting services. We also deliver relevant online advertising to a global audience.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 154,
+        "text": "Our products include operating systems, server applications, business solution applications, software development tools, desktop and server management tools, and video games. We also design and sell devices, including PCs, tablets, gaming and entertainment consoles, other intelligent devices, and related accessories.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 273,
+        "text": "In addition to our operations center, we also operate datacenters throughout each of these regions. We continue to align our datacenter locations and server capacity to meet the evolving needs of our customers, particularly given the growing demand for AI services. Our datacenters depend on the availability of permitted and buildable land, predictable energy, networking supplies, and servers, including graphics processing units and other components.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 274,
+        "text": "We engage third-party manufacturers to produce our devices and have implemented measures to enhance supply chain efficiency and resilience, including the ability to relocate production geographically.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 275,
+        "text": "There are few qualified suppliers for certain components of our servers and devices. Extended or unforeseen disruptions, or limited availability of components from these suppliers could impact our ability to operate our datacenters and manufacture devices on time to meet consumer demand.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 345,
+        "text": "ITEM 1A. RISK FACTORS",
+        "type": "heading",
+        "anchor": "item_1a_risk_factors"
+      },
+      {
+        "id": 346,
+        "text": "Our operations and financial results are subject to various risks and uncertainties, including those described below, that could adversely affect our business, operations, financial condition, results of operations, liquidity, and the trading price of our common stock. Statements in this section reflect our beliefs and opinions as to matters that could adversely affect us in the future. References to past events are provided by way of example only and are not intended to be a complete listing or a representation as to whether or not such matters have occurred in the past.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 348,
+        "text": "We face intense competition across all markets for our products and services, which could adversely affect our results of operations.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 612,
+        "text": "6,759",
+        "type": "heading",
+        "anchor": null
+      },
+      {
+        "id": 613,
+        "text": "We returned $10.2 billion to shareholders in the form of share repurchases and dividends in the fourth quarter of fiscal year 2026. Refer to Note 15 – Stockholders’ Equity of the Notes to Financial Statements (Part II, Item 8 of this Form 10-K) for further discussion regarding share repurchases and dividends.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 624,
+        "text": "Microsoft is a technology company committed to making digital technology and artificial intelligence (“AI”) available broadly and doing so responsibly, with a mission to empower every person and every organization on the planet to achieve more. We create platforms and applications, powered by AI, that deliver innovative solutions that meet the evolving needs of our customers.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 625,
+        "text": "We generate revenue by offering a wide range of cloud-based solutions, content, and other services to people and businesses; licensing and supporting an array of software products; delivering relevant online advertising to a global audience; and designing and selling devices. Our most significant expenses are related to compensating employees; supporting and investing in our cloud-based services, including datacenter operations; designing, manufacturing, marketing, and selling our other products and services; and income taxes.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 626,
+        "text": "Highlights from fiscal year 2026 compared with fiscal year 2025 included:",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 4815,
+        "text": "ITEM 10. DIRECTORS, EXECUTIVE OFFICERS, AND CORPORATE GOVERNANCE",
+        "type": "heading",
+        "anchor": "item_10_directors_executive_ficers_corpo"
+      },
+      {
+        "id": 4816,
+        "text": "A list of our executive officers and biographical information appears in Part I, Item 1 of this Form 10-K. Information about our directors may be found under the caption “Our Director Nominees” in our Proxy Statement for the Annual Meeting of Shareholders to be held December 8, 2026 (the “Proxy Statement”). Information about our Audit Committee may be found under the caption “Board Committees” in the Proxy Statement. Information about our trading policies and procedures can be found under the caption “Insider Trading Policies and Procedures” in the Proxy Statement. That information is incorporated herein by reference.",
+        "type": "paragraph",
+        "anchor": null
+      },
+      {
+        "id": 4817,
+        "text": "We have adopted the Microsoft Finance Code of Professional Conduct (the “finance code of ethics”), a code of ethics that applies to our Chief Executive Officer, Chief Financial Officer, Chief Accounting Officer, and other finance organization employees. The finance code of ethics is publicly available on our website at https://aka.ms/FinanceCodeProfessionalConduct. If we make any substantive amendments to the finance code of ethics or grant any waiver, including any implicit waiver, from a provision of the code to our Chief Executive Officer, Chief Financial Officer, or Chief Accounting Officer, we will disclose the nature of the amendment or waiver on that website or in a report on Form 8-K.",
+        "type": "paragraph",
+        "anchor": null
+      }
+    ]
+  },
+  "0001045810-26-000021": {
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+    "wordCount": 51170,
+    "blockCount": 3872,
+    "excerpts": [
+      {
+        "subject": "business",
+        "label": "Business",
+        "sourceBlockId": 163,
+        "text": "NVIDIA has a platform strategy, bringing together hardware, systems, software, algorithms, libraries, AI models and training data sets, and services to create unique value",
+        "complete": false,
+        "section": "Item 1. Business",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_1828",
+        "contextBlockIds": [
+          162,
+          163
+        ]
+      },
+      {
+        "subject": "risk",
+        "label": "Risk factors",
+        "sourceBlockId": 445,
+        "text": "Breaches of our security measures, along with reported or perceived vulnerabilities or unapproved dissemination of proprietary information or sensitive or confidential data about us",
+        "complete": false,
+        "section": "Risk Factors",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_16",
+        "contextBlockIds": [
+          445,
+          446
+        ]
+      },
+      {
+        "subject": "financials",
+        "label": "Financial results",
+        "sourceBlockId": 775,
+        "text": "The preparation of these financial statements requires us to make estimates and judgments that affect the reported amounts of assets, liabilities, revenue, cost of",
+        "complete": false,
+        "section": "Item 7. Management's Discussion and Analysis of Financial Condition and Results of Operations",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_46",
+        "contextBlockIds": [
+          774,
+          775
+        ]
+      },
+      {
+        "subject": "operations",
+        "label": "Operations",
+        "sourceBlockId": 224,
+        "text": "We utilize a fabless and contracting manufacturing strategy, whereby we employ and partner with key suppliers for all phases of the manufacturing process, including",
+        "complete": false,
+        "section": "Manufacturing",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_1989",
+        "contextBlockIds": [
+          223,
+          224,
+          225
+        ]
+      },
+      {
+        "subject": "capital",
+        "label": "Capital and liquidity",
+        "sourceBlockId": 1047,
+        "text": "Our primary sources of liquidity include cash, cash equivalents, marketable securities, and cash generated by our operations.",
+        "complete": true,
+        "section": "Liquidity",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_2481",
+        "contextBlockIds": [
+          1046,
+          1047,
+          1048
+        ]
+      },
+      {
+        "subject": "governance",
+        "label": "Governance",
+        "sourceBlockId": 1156,
+        "text": "Information regarding our Audit Committee required by this item will be contained in our 2026 Proxy Statement under the captions “Report of the Audit",
+        "complete": false,
+        "section": "Item 10. Directors, Executive Officers and Corporate Governance",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_79",
+        "contextBlockIds": [
+          1155,
+          1156
+        ]
+      }
+    ],
+    "sourceBlocks": [
+      {
+        "id": 162,
+        "text": "The GPU was initially used to simulate human imagination, enabling the virtual worlds of video games and films. Today, it also simulates human intelligence, enabling a deeper understanding of language, science, and the physical world. Its parallel processing capabilities, supported by tens of thousands of computing cores, are essential for deep learning algorithms. This form of AI, in which software writes itself by learning from large amounts of data, can serve as the brain of computers, robots, and self-driving cars that can perceive, understand and reason about the world. GPU-powered AI solutions are being developed by thousands of enterprises to deliver services and products that would have been immensely difficult or even impossible with traditional coding. Examples include generative AI, which can create new content such as text, code, images, audio, video, molecule structures, and recommendation systems; and agentic AI where systems of AI models work in concert to automatically complete a task.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_1828"
+      },
+      {
+        "id": 163,
+        "text": "NVIDIA has a platform strategy, bringing together hardware, systems, software, algorithms, libraries, AI models and training data sets, and services to create unique value for the markets we serve. While the computing requirements of these end markets are diverse, we address them with a unified underlying programmable architecture allowing us to support several multi-billion-dollar end markets with the same underlying technology by using a variety of software stacks developed either internally or by third-party developers and partners. The large and growing number of developers and installed base across our platforms strengthens our ecosystem and increases the value of our platform for our customers.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_1828"
+      },
+      {
+        "id": 223,
+        "text": "Manufacturing",
+        "type": "heading",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_1989"
+      },
+      {
+        "id": 224,
+        "text": "We utilize a fabless and contracting manufacturing strategy, whereby we employ and partner with key suppliers for all phases of the manufacturing process, including wafer fabrication, assembly, testing, and packaging. We use the expertise of industry-leading suppliers that are certified by the International Organization for Standardization in such areas as fabrication, assembly, quality control and assurance, reliability, and testing. Additionally, we can avoid many of the significant costs and risks associated with owning and operating manufacturing operations. While we may directly procure certain raw materials used in the production of our products, such as memory, substrates, and a variety of components, our suppliers are responsible for procurement of most raw materials used in the production of our products. As a result, we can focus our resources on product design, quality assurance, marketing, and customer support. In periods of growth, we may place non-cancellable inventory orders for certain product components in advance of our historical lead times, pay premiums, or provide deposits to secure future supply and capacity and may need to continue to do so.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_1989"
+      },
+      {
+        "id": 225,
+        "text": "We have expanded our supplier relationships to build redundancy and resilience in our operations to provide long-term manufacturing capacity aligned with growing customer demand. While currently our supply chain is mainly concentrated in Asia, we are expanding into the U.S. and Latin America. We utilize foundries, such as Taiwan Semiconductor Manufacturing Company Limited, or TSMC, and Samsung Electronics Co., Ltd., or Samsung, to produce our semiconductor wafers. We purchase memory from SK Hynix Inc., Micron Technology, Inc., and Samsung. We utilize CoWoS technology for semiconductor packaging. We engage with independent subcontractors and contract manufacturers such as Hon Hai Precision Industry Co., Ltd., Wistron Corporation, and Fabrinet to perform assembly, testing and packaging of our final products.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_1989"
+      },
+      {
+        "id": 445,
+        "text": "We hold confidential, sensitive, personal and proprietary information, including information from partners and customers. Breaches of our security measures, along with reported or perceived vulnerabilities or unapproved dissemination of proprietary information or sensitive or confidential data about us or third parties, could expose us and the parties affected to a risk of loss, or misuse of this information, potentially resulting in litigation and subsequent liability, regulatory inquiries or actions, damage to our brand and reputation or other harm, including financial, to our business. For example, we hold proprietary game source code from third-party partners in our GFN service. Breaches of our GFN security measures, which have happened in the past, could expose our partners to the risk of loss or misuse of this source code, damage both us and our partners, and expose NVIDIA to potential litigation and liability. If we or a third party we rely on experience a security incident, which has occurred in the past, or are perceived to have experienced a security incident, we may experience adverse consequences, including government enforcement actions, additional reporting requirements and/or oversight, restrictions on processing data, litigation, indemnification obligations, reputational harm, diversion of funds, diversion of management attention, financial loss, loss of data, material disruptions in our systems and operations, supply chain, and ability to produce, sell and distribute our goods and services, and other similar harms. Inability to fulfill orders, delayed sales, lower margins or lost customers as a result of these disruptions could adversely affect our financial results, stock price and reputation. We are required by certain data privacy and security obligations to notify relevant stakeholders, including affected individuals, customers, regulators and investors, of security incidents, and mandatory disclosure of such incidents could lead to negative publicity. In addition to experiencing a security incident, third parties may gather, collect or infer sensitive information about us from public sources, data brokers or other means that reveals competitively sensitive details about our organization and could be used to harm our business.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_16"
+      },
+      {
+        "id": 446,
+        "text": "Business disruptions could harm our operations, lead to a decline in revenue and increase our costs.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_16"
+      },
+      {
+        "id": 774,
+        "text": "Critical Accounting Estimates",
+        "type": "heading",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_46"
+      },
+      {
+        "id": 775,
+        "text": "Our consolidated financial statements are prepared in accordance with accounting principles generally accepted in the United States, or U.S. GAAP. The preparation of these financial statements requires us to make estimates and judgments that affect the reported amounts of assets, liabilities, revenue, cost of revenue, expenses and related disclosure of contingencies. Critical accounting estimates are those estimates that involve a significant level of estimation uncertainty and could have a material impact on our financial condition or results of operations. We have critical accounting estimates in the areas of inventories, income taxes, non-marketable equity securities, and revenue recognition. Refer to Note 1 of the Notes to the Consolidated Financial Statements in Part IV, Item 15 of this Annual Report on Form 10-K for a summary of significant accounting policies.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_46"
+      },
+      {
+        "id": 1046,
+        "text": "Liquidity",
+        "type": "heading",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_2481"
+      },
+      {
+        "id": 1047,
+        "text": "Our primary sources of liquidity include cash, cash equivalents, marketable securities, and cash generated by our operations. As of January 25, 2026, we had $62.6 billion in cash, cash equivalents, and marketable securities. We believe that we have sufficient liquidity to meet our operating requirements for at least the next twelve months and for the foreseeable future, including our future obligations. We continuously evaluate our liquidity and capital resources, including our access to external capital, to ensure we can finance future capital requirements.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_2481"
+      },
+      {
+        "id": 1048,
+        "text": "Our marketable securities consist of publicly-held equity securities, debt securities issued by the U.S. government and its agencies, highly-rated corporations and financial institutions, and foreign government entities, as well as certificates of deposit issued by highly-rated financial institutions. These marketable securities are primarily denominated in U.S. dollars. Refer to Note 7 of the Notes to the Consolidated Financial Statements in Part IV, Item 15 of this Annual Report on Form 10-K for additional information.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_2481"
+      },
+      {
+        "id": 1155,
+        "text": "Identification of Audit Committee and Financial Experts",
+        "type": "heading",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_79"
+      },
+      {
+        "id": 1156,
+        "text": "Information regarding our Audit Committee required by this item will be contained in our 2026 Proxy Statement under the captions “Report of the Audit Committee of the Board of Directors” and “Information About the Board of Directors and Corporate Governance,” and is hereby incorporated by reference.",
+        "type": "paragraph",
+        "anchor": "i82ea215a7c1f4862b6518f1348ddc832_79"
+      }
+    ]
+  }
+}

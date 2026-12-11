@@ -3,7 +3,7 @@ const starOverscan = 144;
 const homepageFallbackStyle = `
 #figs { right: auto; bottom: auto; }
 .no-gl .sec--hero::before,
-.no-gl #record::before {
+.no-gl .statement#record::before {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -15,7 +15,7 @@ const homepageFallbackStyle = `
     radial-gradient(ellipse 18% 21% at 50% 45%, #dce6ff54, transparent),
     radial-gradient(ellipse 67% 103% at 50% 147%, #000 98.5%, #dbe4f7 99.2%, #7e8da96e 100%, transparent 101.7%);
 }
-.no-gl #record::before {
+.no-gl .statement#record::before {
   top: 25svh;
   left: 65%;
   width: min(33vw, 390px);
@@ -25,7 +25,7 @@ const homepageFallbackStyle = `
   opacity: .8;
 }
 @media (max-width: 860px) {
-  .no-gl #record::before { top: 27svh; left: 50%; width: min(52vw, 280px); }
+  .no-gl .statement#record::before { top: 27svh; left: 50%; width: min(52vw, 280px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   html.no-gl.opening.is-live .sec--hero::before { animation: home-in 1.8s ease-out .2s backwards; }

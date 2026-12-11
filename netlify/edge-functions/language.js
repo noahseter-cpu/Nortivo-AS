@@ -1,10 +1,9 @@
 // Netlify uses .js ES modules for edge functions; no package or external request is needed.
 // API: https://docs.netlify.com/build/edge-functions/api/
 // Routing: https://docs.netlify.com/build/edge-functions/declarations/
-import { applicationRoute, LIVE_MARKETS_FRAMES } from '../routing/application-routes.mjs';
+import { applicationRoute } from '../routing/application-routes.mjs';
 import { securityPage } from '../../scripts/public-pages/security.mjs';
-import { liveMarketsPage } from '../../scripts/public-pages/live-markets.mjs';
-import { marketEditionResponse } from '../routing/market-edition.mjs';
+import { marketEditionPolicy, marketEditionResponse } from '../routing/market-edition.mjs';
 import { hedgeFundDocument } from '../routing/hedge-fund-data.mjs';
 import { leagueShareResponse } from '../routing/league-share.mjs';
 import { crawlerResponse } from '../routing/crawler-policy.mjs';
@@ -76,6 +75,15 @@ function savedLanguage(request) {
   try { return entry ? decodeURIComponent(entry.slice('nortivo_language='.length)) : ''; } catch { return ''; }
 }
 
+async function archiveLiveMarketsDocument(request, context, pathname) {
+  const source = await context.next();
+  const headers = new Headers(source.headers);
+  for (const name of ['content-length','content-encoding','transfer-encoding']) headers.delete(name);
+  headers.set('Content-Security-Policy', marketEditionPolicy(pathname));
+  headers.set('Content-Language', 'en');
+  return new Response(request.method === 'HEAD' ? null : source.body, { status: source.status, headers });
+}
+
 export default function languageRedirect(request, context = {}, env = globalThis.Netlify?.env) {
   const url = new URL(request.url);
   const crawler = crawlerResponse(url, { method: request.method, userAgent: request.headers.get('user-agent') });
@@ -98,18 +106,12 @@ export default function languageRedirect(request, context = {}, env = globalThis
   const language = supported(explicit) ? explicit : pathLanguage || (supported(queryLanguage) ? queryLanguage : supported(saved) ? saved : context.geo?.country?.code === 'NO' ? 'nb' : 'en');
   const application=applicationRoute(url,{language,method:request.method,marketEdition:true,...activation});
   if(application?.kind==='deny')return new Response(null,{status:application.status,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
-  if(application?.kind==='redirect'){const target=new URL(application.location);if(!application.marketProduct&&(target.origin!=='https://korvnt.no'||target.pathname!=='/operations/'))target.search=safeQueries(target.searchParams).toString();return new Response(null,{status:application.status,headers:{Location:target.href,'Cache-Control':'private, no-store'}});}
+  if(application?.kind==='redirect'){const target=new URL(application.location);if(application.page!=='live-markets'&&!application.marketProduct&&(target.origin!=='https://korvnt.no'||target.pathname!=='/operations/'))target.search=safeQueries(target.searchParams).toString();return new Response(null,{status:application.status,headers:{Location:target.href,'Cache-Control':'private, no-store'}});}
   if(application?.kind==='league-share')return leagueShareResponse(application.handle,request.method);
   if(application?.page==='hedge-fund-data'&&application.html)return hedgeFundDocument(request,context);
   if(application?.kind==='rewrite'){
     if(application.page==='market-edition'&&application.html)return marketEditionResponse(request,application.path);
-    if(application.page==='live-markets'){
-      const headers=securityHeaders({api:false,https:true});
-      headers['Content-Security-Policy'] += `; ${LIVE_MARKETS_FRAMES}`;
-      headers['Content-Type'] = 'text/html; charset=utf-8';
-      headers['Content-Language'] = application.locale;
-      return new Response(request.method==='HEAD'?null:liveMarketsPage(application.locale),{headers});
-    }
+    if(application.page==='archive-live-markets')return archiveLiveMarketsDocument(request,context,application.path);
     if(application.surface==='korvnt'){
       const body=request.method==='HEAD'?null:securityPage(application.locale);
       return new Response(body,{headers:{

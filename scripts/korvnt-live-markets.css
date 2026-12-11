@@ -1,0 +1,46 @@
+.lm-korvnt .hf-masthead.ks-site {
+  background: transparent;
+}
+
+.lm-korvnt .lm {
+  padding-top: 0;
+}
+
+.lm-korvnt.ks-enhanced .lm {
+  padding-top: var(--hf-masthead, 65px);
+}
+
+.lm-korvnt :is(#main, #lm-chart) {
+  scroll-margin-top: calc(var(--hf-masthead, 65px) + 12px);
+}
+
+.lm-site-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lm-site-heading .search-btn {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (min-width: 701px) {
+  .lm-site-heading {
+    position: relative;
+    display: block;
+  }
+
+  .lm-site-heading .search-btn {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+  }
+}
+
+@media (max-width: 500px) {
+  .lm-site-heading .search-btn span { display: none; }
+}

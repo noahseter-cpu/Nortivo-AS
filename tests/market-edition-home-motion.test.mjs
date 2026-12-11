@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
-import { createHomeFrameLoop, createHomeOrbitGeometry, createHomeParticleBudget, createHomeSceneCadence, homeFigureViewport, homePlanetRows, homeSurfaceScale, keepHomeFigureViewport, prepareHomePlanetNearSection } from '../scripts/market-edition-home-motion.mjs';
+import { buildHomeChapterGeometry, createHomeFrameLoop, createHomeOrbitGeometry, createHomeParticleBudget, createHomeSceneCadence, homeChapterDetailOpacity, homeFigureViewport, homeParticleLimits, homeParticleSlots, homePlanetRows, homeSurfaceScale, keepHomeFigureViewport, prepareHomePlanetNearSection } from '../scripts/market-edition-home-motion.mjs';
 
 function frameHarness({ animate = false, hidden = false } = {}) {
   const document = { hidden };
@@ -110,6 +110,21 @@ test('a figure holds its drawing buffer as it moves inside the allocated bounds'
   assert.ok(expanded.width * expanded.height * expanded.scale ** 2 <= 3_200_001);
 });
 
+test('only active chapter attributes use buffers and scrolling leaves room for ambient stars', () => {
+  assert.deepEqual(homeParticleSlots([0,4,1,7]), [1,4]);
+  assert.deepEqual(homeParticleSlots([0,6,5,2,3,7]), [2,3,4]);
+  assert.deepEqual(homeParticleSlots([0,7]), []);
+  for (const small of [false,true]) {
+    const full = homeParticleLimits(small,false);
+    const limited = homeParticleLimits(small,true);
+    assert.ok(limited.maximum < full.maximum);
+    for (const budget of [full, limited]) {
+      assert.ok(budget.minimum < budget.scrolling);
+      assert.ok(budget.scrolling + budget.stars < budget.maximum);
+    }
+  }
+});
+
 test('particle density drops for consecutive slow frames and recovers inside bounded limits', () => {
   const budget=createHomeParticleBudget(160000,36000);
   let count;
@@ -194,11 +209,23 @@ test('planet warmup yields until the chapter is near and idle time is available'
   assert.equal(disconnected, true);
 });
 
+test('reversing a chapter morph always shows at most one detailed figure', () => {
+  const positions = [0, .05, .27, .49, .5, .69, 1, .67, .54, .51, .5, .49, .2, 0];
+  for (const position of positions) {
+    const incoming = homeChapterDetailOpacity(position);
+    const outgoing = homeChapterDetailOpacity(1 - position);
+    assert.ok(incoming * outgoing === 0);
+    assert.ok(incoming >= 0 && incoming <= 1 && outgoing >= 0 && outgoing <= 1);
+  }
+  assert.equal(homeChapterDetailOpacity(1), 1);
+  assert.equal(homeChapterDetailOpacity(.5), 0);
+});
+
 test('published homepage ships the managed frame loop and only paints a visible figure layer', () => {
   const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
   const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
-  assert.ok(home.includes('home.js?v=nortivo-motion-11'));
-  assert.ok(home.includes('home.css?v=nortivo-motion-11'));
+  assert.ok(home.includes('home.js?v=nortivo-motion-17'));
+  assert.ok(home.includes('home.css?v=nortivo-motion-19'));
   assert.ok(home.includes('space.js?v=nortivo-motion-5'));
   assert.ok(renderer.includes(createHomeFrameLoop.toString().replaceAll('\r\n','\n')));
   assert.doesNotMatch(renderer, /requestAnimationFrame\(re\)/);
@@ -209,8 +236,59 @@ test('published homepage ships the managed frame loop and only paints a visible 
   assert.match(renderer, /scale\("\+n\*c\/f\+"\)"/);
   assert.match(renderer, /function nortivoRenderFrame\(time\)\{\s*clearTimeout\(nortivoIdleFrame\);\s*nortivoUpdateCopy\(\);/);
   assert.match(renderer, /nortivoOrbitStrokes\.draw\(\)/);
+  assert.match(renderer, /o=n\+\(v0\[n\+1\]\?i:0\)/);
+  assert.match(renderer, /n=v0\[n\]\[2\],f=v0\[f\]\[2\]/);
+  assert.doesNotMatch(renderer, /e0\.fixed|e0=\{a:Math\.round|t0\+=\(o\[0\]-t0\)/);
+  assert.ok(renderer.includes(homeChapterDetailOpacity.toString()));
+  assert.ok(renderer.includes('t0=o[0];E0=o[1];'));
+  assert.ok(renderer.includes('if(changed||u0||window.__clock!=null)'));
+  assert.ok(renderer.includes("setAttribute('aria-current', 'location')"));
+  assert.ok(renderer.includes(buildHomeChapterGeometry.toString()));
+  assert.match(renderer, /Mt=\[gt\(nortivoChapterGeometry\.markets\),null,gt\(be\(\)\),gt\(nortivoChapterGeometry\.tools\)\]/);
+  assert.match(renderer, /chapter\*\(0\.018\+0\.80\*burst\)/);
   assert.doesNotMatch(renderer, /nortivoCopyFrames/);
   assert.doesNotMatch(renderer, /style\.setProperty\("--on"/);
+});
+
+test('the full-screen menu wraps forward and reverse Tab and restores the page on Escape', () => {
+  const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8');
+  const controller = renderer.slice(renderer.indexOf('function initializeHomeMenu()'), renderer.indexOf('initializeHomeMenu();'));
+  const doc = new EventTarget();
+  const element = () => Object.assign(new EventTarget(), {
+    focus() { doc.activeElement = this; },
+    setAttribute() {},
+  });
+  const button = element(), brand = element(), sheet = element();
+  const first = element(), last = element(), main = element(), alreadyInert = element();
+  alreadyInert.inert = true;
+  const header = { querySelector: () => brand };
+  button.closest = () => header;
+  doc.getElementById = id => id === 'menu-btn' ? button : sheet;
+  doc.body = { querySelectorAll: () => [main, alreadyInert] };
+  sheet.classList = { add() {}, remove() {} };
+  sheet.querySelectorAll = () => [first, last];
+  vm.runInNewContext(controller + 'initializeHomeMenu();', {
+    document: doc, window: new EventTarget(), matchMedia: () => new EventTarget(),
+  });
+  function key(key, shiftKey = false) {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key, shiftKey });
+    doc.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  button.dispatchEvent(new Event('click'));
+  assert.equal(doc.activeElement, first);
+  assert.equal(main.inert, true);
+  last.focus();
+  assert.equal(key('Tab'), true);
+  assert.equal(doc.activeElement, brand);
+  assert.equal(key('Tab', true), true);
+  assert.equal(doc.activeElement, last);
+  assert.equal(key('Escape'), true);
+  assert.equal(doc.activeElement, button);
+  assert.equal(sheet.inert, true);
+  assert.equal(main.inert, false);
+  assert.equal(alreadyInert.inert, true);
+  assert.equal(key('Tab'), false);
 });
 
 test('homepage keeps the chapter composition visible and retries WebGL with a smaller software budget', () => {
@@ -220,9 +298,10 @@ test('homepage keeps the chapter composition visible and retries WebGL with a sm
   assert.match(renderer, /nortivoSoftware\?630000:2050000/);
   assert.match(renderer, /homeFigureViewport\(F0,h0,centerX,centerY,size,window.devicePixelRatio,nortivoSoftware\)/);
   assert.match(renderer, /nortivoFigureVisible&&nortivoScrolling&&e-nortivoFigurePaint<\(nortivoLightFigure\?\.105:\.077\)/);
+  assert.match(styles, /#figs\s*\{\s*opacity: var\(--figure-opacity, 1\); transition-property: transform;/);
   assert.doesNotMatch(renderer + styles, /scene-figure-paused/);
   assert.match(styles, /\.no-gl \.sec--hero::before/);
-  assert.match(styles, /\.no-gl #record::before[\s\S]*url\(\/assets\/brand\/nortivo-approved\.png\)/);
+  assert.match(styles, /\.no-gl \.statement#record::before[\s\S]*url\(\/assets\/brand\/nortivo-approved\.png\)/);
 });
 
 test('a slow scroll budgets the background separately from the full-size artwork', () => {
@@ -233,34 +312,51 @@ test('a slow scroll budgets the background separately from the full-size artwork
   assert.match(renderer, /nortivoPaintRay\(e,t,m,v,p,l\*\$,z\)/);
 });
 
-test('homepage leads with the terminal and reserves the bottom quote tape', () => {
+test('homepage leads with the terminal and shares one bottom ticker across all chapters', () => {
   const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
   const hero = /<section class="sec sec--hero"[^>]*>([\s\S]*?)<\/section>/.exec(home)[1];
   const live = /<section[^>]+id="markets"[^>]*>([\s\S]*?)<\/section>/.exec(home)[1];
-  const filing = /<section[^>]+id="filing-analyzer"[^>]+>([\s\S]*?)<\/section>/.exec(home)[1];
-  assert.match(hero, /<p class="home-intro">Stock and crypto bots, market research, and automated company analysis\.<\/p>/);
+  const tools = /<section[^>]+id="tools-map"[^>]+>([\s\S]*?)<\/section>/.exec(home)[1];
+  assert.match(hero, /<p class="home-intro">Stock and crypto trading bots, market research and automated filing analysis\.<\/p>/);
   assert.match(hero, /class="go" href="https:\/\/invest\.nortivo\.no\/en\/terminal\/" data-market-terminal>Open Trading Terminal<svg class="arr"/);
-  assert.equal([...hero.matchAll(/class="go" href=/g)].length, 1);
+  assert.deepEqual([...hero.matchAll(/class="go" href="([^"]+)"/g)].map(match => match[1]),
+    ['https://invest.nortivo.no/en/terminal/', '/research-map/']);
+  assert.match(hero, /href="\/research-map\/">Research<svg class="arr"/);
   assert.doesNotMatch(hero, /Open Live Markets|Scan a filing/);
   assert.doesNotMatch(live, /Open Live Markets/);
-  assert.match(home, /name="description" content="Automated trading bots for stocks and crypto, market research, and company analytics powered by public filing crawlers and analyzers\."/);
+  assert.match(home, /name="description" content="Stock and crypto trading bots, market research and automated analysis of company filings\."/);
   assert.match(hero, /M0 5h62M57 1l5 4-5 4/);
-  assert.match(hero, /class="home-tape__go" href="\/live-markets\/">Live Markets/);
-  assert.match(hero, /data-home-quotes/);
+  const ticker = /<\/main>\s*<aside class="home-tape"[^>]*>([\s\S]*?)<\/aside>/.exec(home)[1];
+  assert.doesNotMatch(hero, /data-home-quotes/);
+  assert.match(ticker, /class="home-tape__go" href="https:\/\/korvnt\.no\/live-markets\/">Live Markets/);
+  assert.match(ticker, /data-home-quotes/);
   assert.doesNotMatch(hero, /Enable live quotes/);
-  assert.match(home, /<script src="\/assets\/nortivo-home-quotes\.js\?v=1" defer><\/script>/);
-  assert.match(hero, /data-tv="tape" data-tv-defer/);
+  assert.match(home, /<script src="\/assets\/nortivo-home-quotes\.js\?v=5" defer><\/script>/);
+  assert.match(ticker, /data-tv="tape" data-tv-defer/);
   assert.equal([...home.matchAll(/data-tv="tape"/g)].length, 1);
-  assert.match(live, /href="\/markets\/">Explore the markets map/);
-  assert.match(filing, /id="hedge-fund-data"/);
-  assert.match(filing, /href="\/analyzer\/">Scan a filing/);
+  assert.match(tools, /class="go" href="\/tools-map\/">Open Tools<svg class="arr"/);
+  assert.match(tools, /id="tools"/);
+  assert.match(live, /id="filing-analyzer"/);
+  assert.match(live, /id="hedge-fund-data"/);
+  assert.match(live, /class="go" href="\/analyzer\/">Open Filing Analyzer<svg class="arr"/);
+  assert.match(live, /href="\/markets\/">Markets map/);
+  assert.doesNotMatch(tools + hero, /href="\/analyzer\/"/);
+  assert.doesNotMatch(home, /data-home-art|nortivo-home-art\.js/);
   for (const navigation of ['nav', 'sheet']) {
     const links = new RegExp(`<nav class="${navigation}"[^>]*>[^]*?<\\/nav>`).exec(home)[0];
+    assert.doesNotMatch(links, /href="[^"]*\/live-markets\/"/);
     assert.match(links, /href="https:\/\/korvnt\.no\/hedge-fund-data\/">Hedge Fund Data/);
+    assert.match(links, /href="\/tools-map\/">Tools</);
     assert.match(links, /href="\/forum\/">Forum/);
+    assert.match(links, /href="\/research-map\/">Research</);
   }
-  assert.deepEqual([...home.matchAll(/<section[^>]*data-shape="(\d+)"/g)].map(([,shape]) => Number(shape)),
-    [0, 0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(home.includes('href="https://invest.nortivo.no/">Nortivo Invest</a>'));
+  const chapters = [...home.matchAll(/<section[^>]*id="([^"]+)"[^>]*data-shape="(\d+)"/g)];
+  assert.deepEqual(chapters.map(([, id, shape]) => [id, Number(shape)]),
+    [['top', 0], ['tools-map', 4], ['markets', 1], ['contact', 7]]);
+  const rail = /<nav class="rail"[^>]*>[\s\S]*?<\/nav>/.exec(home)[0];
+  assert.deepEqual([...rail.matchAll(/href="#([^"]+)"/g)].map(([, id]) => id), chapters.map(([, id]) => id));
+  assert.match(home, /id="contact"[\s\S]*?href="\/contact\/">Get in touch/);
 });
 
 test('headline enters immediately and the artwork references shipped production assets', () => {

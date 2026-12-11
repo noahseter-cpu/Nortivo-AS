@@ -29,15 +29,15 @@ test('all data pages and snapshots move to the canonical KORVNT site', () => {
   assert.equal(applicationRoute(company + HEDGE_FUND_ROOT, { marketEdition: true }).kind, 'rewrite');
 });
 
-test('only the dedicated public data and its selected assets open on KORVNT', () => {
+test('KORVNT public datasets and desk use an explicit shared-asset allowlist', () => {
   for (const path of [
     HEDGE_FUND_ROOT + 'connections.js', HEDGE_FUND_ROOT + 'cx.js', HEDGE_FUND_ROOT + 'shell.css',
     '/market-edition/assets/hf/ships.js', '/market-edition/assets/hf/vendor/maplibre-gl.js',
-    HEDGE_FUND_NEWS,
+    '/market-edition/assets/search-index.js', HEDGE_FUND_NEWS,
   ]) assert.equal(applicationRoute(korvnt + path, ready).kind, 'pass', path);
   for (const path of [
     '/account/', '/portfolio/', '/forum/', '/.netlify/functions/terminal', '/api/market-edition-data/quote',
-    HEDGE_FUND_ROOT + 'missing/', '/market-edition/assets/search-index.js',
+    HEDGE_FUND_ROOT + 'missing/', '/market-edition/assets/search.js',
   ]) assert.equal(applicationRoute(korvnt + path, ready).kind, 'deny', path);
   assert.equal(applicationRoute(korvnt + HEDGE_FUND_NEWS, { ...ready, method: 'POST' }).kind, 'deny');
   assert.equal(applicationRoute(korvnt + HEDGE_FUND_ROOT, { ...ready, method: 'POST' }).kind, 'deny');

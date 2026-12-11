@@ -9,15 +9,21 @@ const subjectRules = [
   { id: 'governance', label: 'Governance', headings: /^(?:Item 10[. :]+|Item 11[. :]+|board of directors|corporate governance|executive compensation)/i, matches: /\b(?:board of directors|governance|audit committee|executive compensation|related party|shareholders?)\b/gi },
 ];
 
-const ignoredTags = new Set(['head', 'script', 'style', 'noscript', 'template', 'iframe', 'object', 'svg', 'ix:hidden', 'ix:header']);
+const ignoredTags = new Set([
+  'head', 'script', 'style', 'noscript', 'template', 'iframe', 'object', 'embed', 'svg',
+  'form', 'button', 'textarea', 'select', 'canvas', 'video', 'audio', 'ix:hidden', 'ix:header',
+]);
 const blockTags = new Set(['div', 'p', 'li', 'td', 'th', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'article']);
 const scopeHeading = /^item\s+(?:[1-9]\d?[A-C]?)\b/i;
 const maxBlocks = 35_000;
+const nearbyTextLimit = 1_200;
+const hiddenStyle = /(?:^|;)\s*(?:display\s*:\s*none|(?:content-)?visibility\s*:\s*(?:hidden|collapse)|opacity\s*:\s*0(?:\.0+)?)(?:\s*!important)?\s*(?:;|$)/i;
+const validAnchor = /^[\w.:-]{1,130}$/;
 
 function ignored(node) {
   return ignoredTags.has(node.tagName) || node.attrs?.some(({ name, value }) =>
-    name === 'hidden' || (name === 'aria-hidden' && value === 'true') ||
-    (name === 'style' && /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(value)));
+    name === 'hidden' || (name === 'aria-hidden' && value.trim().toLowerCase() === 'true') ||
+    (name === 'style' && hiddenStyle.test(value)));
 }
 
 function extractText(node, depth) {
@@ -29,10 +35,16 @@ function extractText(node, depth) {
 
 function visibleBlocks(document) {
   const blocks = [];
+  let precedingAnchor = null;
   function walk(node, depth, anchor) {
     if (depth > 120 || blocks.length >= maxBlocks || ignored(node)) return false;
-    const id = node.attrs?.find(attribute => attribute.name === 'id' || attribute.name === 'name')?.value;
-    const sourceAnchor = id && /^[\w.:-]{1,130}$/.test(id) ? id : anchor;
+    const id = node.attrs?.find(attribute => attribute.name === 'id' || (node.tagName === 'a' && attribute.name === 'name'))?.value;
+    const sourceAnchor = id && validAnchor.test(id) ? id : anchor;
+    // EDGAR often inserts an empty named element immediately before a section.
+    if (id && validAnchor.test(id) && ['div', 'a', 'span'].includes(node.tagName) &&
+        (node.childNodes || []).every(child => child.nodeName === '#text' && !child.value.trim())) {
+      precedingAnchor = id;
+    }
     let hasTextBlock = false;
     for (const child of node.childNodes || []) {
       if (walk(child, depth + 1, sourceAnchor)) hasTextBlock = true;
@@ -40,7 +52,13 @@ function visibleBlocks(document) {
     if (hasTextBlock || !blockTags.has(node.tagName) || blocks.length >= maxBlocks) return hasTextBlock;
     const text = extractText(node, depth).replace(/\s+/g, ' ').trim();
     if (!text || text.length > 6_000) return false;
-    blocks.push({ text, anchor: sourceAnchor });
+    const child = node.childNodes?.find(item => item.tagName);
+    const styledHeading = child && text.length <= 130 && !/[.!?]$/.test(text) &&
+      (node.childNodes || []).every(item => item === child || (item.nodeName === '#text' && !item.value.trim())) &&
+      (['b', 'strong'].includes(child.tagName) || child.attrs?.some(attr =>
+        attr.name === 'style' && /font-weight\s*:\s*(?:bold|[7-9]00)\b/i.test(attr.value)));
+    const type = /^h[1-6]$/.test(node.tagName) || styledHeading ? 'heading' : 'paragraph';
+    blocks.push({ text, type, anchor: sourceAnchor || precedingAnchor });
     return true;
   }
   walk(document, 0, null);
@@ -55,15 +73,35 @@ function shortExcerpt(text, matches) {
   return { text: words.slice(0, 24).join(' '), complete };
 }
 
+function nearbyBlocks(blocks, sourceId) {
+  const ids = [sourceId];
+  for (const direction of [-1, 1]) {
+    for (let step = 1; step <= 3; step++) {
+      const id = sourceId + direction * step;
+      const block = blocks[id];
+      if (!block) break;
+      if (block.type === 'heading') {
+        if (direction < 0 && block.text.length <= 130) ids.push(id);
+        break;
+      }
+      if (block.text.length < 40) continue;
+      if (block.text.length <= nearbyTextLimit) ids.push(id);
+      break;
+    }
+  }
+  return ids.sort((a, b) => a - b);
+}
+
 export function scanFiling(html) {
   const blocks = visibleBlocks(parse(html, { scriptingEnabled: false }));
   let heading = null;
   let wordCount = 0;
   const bestBySubject = new Map(subjectRules.map(rule => [rule.id, []]));
-  for (const block of blocks) {
+  for (const [blockId, block] of blocks.entries()) {
     wordCount += block.text.split(' ').length;
     const matchingHeading = block.text.length <= 130 && subjectRules.find(rule => rule.headings.test(block.text));
     if (matchingHeading || (block.text.length <= 130 && scopeHeading.test(block.text))) {
+      block.type = 'heading';
       heading = matchingHeading ? { subject: matchingHeading.id, text: block.text, anchor: block.anchor } : null;
       continue;
     }
@@ -80,7 +118,7 @@ export function scanFiling(html) {
       if (candidates.some(item => item.text === excerpt.text) ||
           (candidates.length >= 3 && score <= candidates.at(-1).score)) continue;
       candidates.push({
-        subject: rule.id, label: rule.label, score, ...excerpt,
+        subject: rule.id, label: rule.label, score, sourceBlockId: blockId, ...excerpt,
         section: fromHeading ? heading.text : null, anchor: block.anchor || (fromHeading ? heading.anchor : null),
       });
       candidates.sort((a, b) => b.score - a.score);
@@ -93,7 +131,9 @@ export function scanFiling(html) {
     if (!chosen) return [];
     seen.add(chosen.text);
     const { score, ...item } = chosen;
-    return [item];
+    return [{ ...item, contextBlockIds: nearbyBlocks(blocks, item.sourceBlockId) }];
   });
-  return { wordCount, blockCount: blocks.length, excerpts };
+  const blockIds = [...new Set(excerpts.flatMap(excerpt => excerpt.contextBlockIds))].sort((a, b) => a - b);
+  const sourceBlocks = blockIds.map(id => ({ id, ...blocks[id] }));
+  return { wordCount, blockCount: blocks.length, excerpts, sourceBlocks };
 }
