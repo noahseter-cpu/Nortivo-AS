@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { marketEditionStoragePath } from '../netlify/routing/market-edition.mjs';
 import test from 'node:test';
 import { filedSnapshot } from '../netlify/research/filing-snapshots.mjs';
 import { researchCompanies } from '../dist/assets/invest/research-directory.mjs';
 
 const assets = new URL('../dist/market-edition/assets/', import.meta.url);
 const loadAsset = async name => JSON.parse(await readFile(new URL(name, assets), 'utf8'));
+
+test('filing covers use local marks and the matching issuer for each quick pick', async () => {
+  const { byCik, bySymbol } = await loadAsset('filing-marks.json');
+  const files = new Set(await readdir(new URL('../companies/', assets), { recursive: true }));
+  for (const path of new Set([...Object.values(byCik), ...Object.values(bySymbol)])) {
+    assert.match(path, /^\/companies\/[a-z0-9_-]+\/logo\.(svg|png)$/);
+    assert.ok(files.has(marketEditionStoragePath(path.slice('/companies/'.length))), path);
+  }
+  const { issuer } = await loadAsset('palantir-filing-reading.json');
+  for (const { cik, symbol } of [issuer, ...researchCompanies]) {
+    if (bySymbol[symbol]) assert.equal(byCik[cik], bySymbol[symbol], symbol);
+  }
+  const html = await readFile(new URL('../analyzer/index.html', assets), 'utf8');
+  for (const [, symbol, path] of html.matchAll(/data-company="(\w+)"><img src="([^"]+)"/g)) {
+    assert.equal(bySymbol[symbol], path);
+  }
+});
 
 test('the opening film links its selected Palantir pages and findings to the same quarterly filing', async () => {
   const source = await loadAsset('palantir-filing-reading.json');
@@ -20,6 +38,17 @@ test('the opening film links its selected Palantir pages and findings to the sam
     const page = pages.find(page => page.id === finding.pageId);
     assert.ok(page?.rows.some(row => row.id === finding.rowId), finding.label);
     assert.ok(finding.anchor, finding.label);
+  }
+});
+
+test('each filing comparison pairs every value with a distinct reporting period', async () => {
+  const { pages, findings } = await loadAsset('palantir-filing-reading.json');
+  for (const finding of findings) {
+    const page = pages.find(entry => entry.id === finding.pageId);
+    const { values } = page.rows.find(row => row.id === finding.rowId);
+    assert.ok(values.length > 0 && values.every(Number.isFinite), finding.label);
+    assert.equal(page.periodLabels.length, values.length, finding.label);
+    assert.equal(new Set(page.periodLabels).size, values.length, finding.label);
   }
 });
 

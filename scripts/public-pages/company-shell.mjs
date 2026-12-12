@@ -1,7 +1,7 @@
 import shellCopy from '../../dist/assets/portal-copy.json' with { type: 'json' };
 
 const companyPages = new Set(['about', 'arc', 'contact', 'privacy', 'products', 'reviews', 'services', 'studio', 'studio/services', 'support']);
-const atmospherePages = new Set(['contact', 'privacy', 'products', 'reviews', 'services', 'studio', 'support']);
+const atmospherePages = new Set(['about', 'contact', 'privacy', 'products', 'reviews', 'services', 'studio', 'support']);
 const stylesheet = '<link rel="stylesheet" href="/assets/field/company-shell.css">';
 const searchScript = '<script defer src="/assets/field/company-search.js"></script>';
 const atmosphereScript = '<script defer src="/market-edition/assets/space.js?v=nortivo-motion-5"></script>';

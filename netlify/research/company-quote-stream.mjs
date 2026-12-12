@@ -33,9 +33,13 @@ function endStream(state) {
 export function createCompanyQuoteStream({
   clock = Date.now,
   fetcher = fetch,
+  previewOrigin,
   marketSession = usMarketSession,
   timers = { setTimeout, clearTimeout },
 } = {}) {
+  if (previewOrigin && !/^http:\/\/nortivo\.localhost:\d{4,5}$/.test(previewOrigin)) {
+    throw new Error('Expected a local Nortivo preview origin.');
+  }
   const subscribers = new Set();
   const perAddress = new Map();
   const lastTimes = new Map();
@@ -130,7 +134,7 @@ export function createCompanyQuoteStream({
     const url = new URL(request.url);
     const isPreview = context?.deploy?.context === 'deploy-preview' &&
       url.hostname.endsWith('--vermillion-mousse-5e3749.netlify.app');
-    if (!hosts.has(url.hostname) && !isPreview) return new Response(null, { status: 404 });
+    if (previewOrigin ? url.origin !== previewOrigin : !hosts.has(url.hostname) && !isPreview) return new Response(null, { status: 404 });
     if (request.method !== 'GET') return new Response(null, { status: 405, headers: { Allow: 'GET' } });
     const origin = request.headers.get('origin');
     const fetchSite = request.headers.get('sec-fetch-site');

@@ -263,6 +263,7 @@ export async function importAndraEdition(sourceDir, targetDir) {
   publicRoutes.push('/analyzer/');
   const localAssets = ['home-tools-map.webp', 'home-markets.webp',
     'filing-analyzer.css', 'filing-reading-room.css', 'filing-analyzer.js', 'filing-scan-motion.js',
+    'filing-findings.js', 'filing-library.css', 'filing-marks.json', 'filing-drone.webp', 'filing-saucer.webp',
     'palantir-filing-reading.json', 'filing-archive-excerpts.json', 'analyzer-drone.js', 'analyzer-saucer.js'];
   if (useBundledNightTexture) localAssets.push('us-night.jpg');
   if (files.has('assets/tools-map.js')) localAssets.push('tools-map.css');

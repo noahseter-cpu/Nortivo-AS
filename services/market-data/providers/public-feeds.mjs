@@ -60,14 +60,20 @@ function localUtc(value, zone) {
   return null;
 }
 const unescapeIcs = value => plain(value.replace(/\\[nN]/g, ' ').replace(/\\([,;\\])/g, '$1'));
-export function parseBlsCalendar(body, { start = null, end = null, limit = 100 } = {}) {
+export function parseBlsCalendar(body, options) {
+  return parseReleaseCalendar(body, 'bls', 'Bureau of Labor Statistics', 'https://www.bls.gov/schedule/', options);
+}
+export function parseBeaCalendar(body, options) {
+  return parseReleaseCalendar(body, 'bea', 'Bureau of Economic Analysis', 'https://www.bea.gov/news/schedule', options);
+}
+function parseReleaseCalendar(body, provider, agency, schedule, { start = null, end = null, limit = 100 } = {}) {
   limit = boundedLimit(limit, 200);
   if (start) calendarDate(start);
   if (end) calendarDate(end);
   if (start && end && start > end) throw new ApiError('invalid_request', 'start must not be after end.', 400);
-  if (typeof body !== 'string' || body.length > 4_000_000 || !/^BEGIN:VCALENDAR\s*$/mi.test(body) || !/^END:VCALENDAR\s*$/mi.test(body)) invalid('The BLS feed is not a supported iCalendar.');
+  if (typeof body !== 'string' || body.length > 4_000_000 || !/^BEGIN:VCALENDAR\s*$/mi.test(body) || !/^END:VCALENDAR\s*$/mi.test(body)) invalid('The feed is not a supported iCalendar.');
   const unfolded = body.replace(/\r?\n[ \t]/g, ''), blocks = [...unfolded.matchAll(/^BEGIN:VEVENT\r?\n([\s\S]*?)^END:VEVENT\s*$/gmi)];
-  if (!blocks.length) invalid('The BLS calendar contains no readable events.');
+  if (!blocks.length) invalid('The calendar contains no readable events.');
   const byId = new Map(); let valid = 0;
   for (const match of blocks.slice(0, 3000)) {
     const fields = new Map();
@@ -80,16 +86,16 @@ export function parseBlsCalendar(body, { start = null, end = null, limit = 100 }
     const stamp = fields.get('DTSTART'), zone = /(?:^|;)TZID=(?:"([^"]+)"|([^;:]+))/.exec(stamp?.params || ''), parsed = localUtc(stamp?.value, zone?.[1] || zone?.[2] || null);
     // Do not guess a timezone for floating times or fabricate times for all-day entries.
     const title = unescapeIcs(fields.get('SUMMARY')?.value || ''), uid = unescapeIcs(fields.get('UID')?.value || ''), source = fields.get('URL')?.value;
-    const url = source ? sourceLink(source, 'bls.gov') : 'https://www.bls.gov/schedule/';
+    const url = source ? sourceLink(source, provider + '.gov') : schedule;
     if (!parsed || !title || !uid || !url) continue;
     valid++;
     if ((start && parsed.localDate < start) || (end && parsed.localDate > end)) continue;
     const updated = fields.get('LAST-MODIFIED') || fields.get('DTSTAMP'), updatedParsed = updated ? localUtc(updated.value, null)?.time || null : null;
-    const event = { id: `bls:${uid}`, title, time: parsed.time, sourceDate: parsed.localDate, timeZone: parsed.timeZone, source: 'Bureau of Labor Statistics', sourceUrl: url, kind: 'economic_release', country: 'United States', currency: 'USD', estimated: false, status: 'announced', actual: null, consensus: null, previous: null, updatedAt: updatedParsed };
+    const event = { id: `${provider}:${uid}`, title, time: parsed.time, sourceDate: parsed.localDate, timeZone: parsed.timeZone, source: agency, sourceUrl: url, kind: 'economic_release', country: 'United States', currency: 'USD', estimated: false, status: 'announced', actual: null, consensus: null, previous: null, updatedAt: updatedParsed };
     const old = byId.get(event.id);
     if (!old || (updatedParsed || '') >= (old.updatedAt || '')) byId.set(event.id, event);
   }
-  if (!valid) invalid('The BLS calendar contains no valid dated events with supported timezones.');
+  if (!valid) invalid('The calendar contains no valid dated events with supported timezones.');
   return [...byId.values()].sort((a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id)).slice(0, limit);
 }
 

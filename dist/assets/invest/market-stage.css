@@ -1,14 +1,3 @@
-.iv-home.iv-field {
-  --gutter: clamp(20px, 5vw, 72px);
-  --canvas: #08090b;
-  --masthead-height: 84px;
-}
-
-.iv-home.iv-field .iv-header {
-  background: linear-gradient(to bottom, #08090beb, #08090bc4);
-  border-bottom-color: transparent;
-}
-
 .iv-market-opening {
   position: relative;
   isolation: isolate;
@@ -116,7 +105,7 @@
   width: 100%;
   gap: 8px;
   justify-content: space-between;
-  min-height: 40px;
+  min-height: 44px;
   color: var(--dim);
   font-size: .87rem;
   line-height: 1.3;
@@ -148,7 +137,6 @@
   .iv-market-opening::before { background-position: center, center 24%, center 38%; }
 }
 @media (max-width: 800px) {
-  .iv-home.iv-field { --masthead-height: 64px; }
   .iv-invest-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }
 @media (max-width: 600px) {
@@ -158,6 +146,10 @@
   .iv-home .iv-invest-directory h2 { margin-bottom: 7px; }
   .iv-invest-directory a { min-height: 44px; }
 }
+@media (max-width: 360px) {
+  .iv-invest-directory a { gap: 5px; font-size: .82rem; }
+  .iv-invest-directory a::after { margin-inline: 0 4px; }
+}
 @media (min-width: 700px) and (max-height: 520px) {
   .iv-market-stage { padding-block: 12px 0; gap: 18px; }
   .iv-home .iv-market-intro h1 { font-size: clamp(2.4rem, 4.2vw, 3.3rem); }
@@ -165,6 +157,9 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .iv-market-intro { animation: iv-intro-in .55s cubic-bezier(.2,.8,.2,1) both; }
+  .iv-invest-directory a { transition: color .2s ease; }
+  .iv-invest-directory a::after { transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+  .iv-invest-directory a:is(:hover,:focus-visible)::after { transform: translateX(4px) rotate(45deg); }
   .iv-long-arrow { transition: transform .5s cubic-bezier(.2,.8,.2,1); }
   .iv-terminal-go:is(:hover,:focus-visible) .iv-long-arrow { transform: translateX(10px); }
 }

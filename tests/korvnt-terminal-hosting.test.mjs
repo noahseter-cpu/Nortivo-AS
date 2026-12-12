@@ -72,6 +72,12 @@ test('hosting build copies public browser files and runtime only, with unchanged
     for(const name of ['app.mjs','base-path.mjs','workspace-client.mjs','live-refresh.mjs','globe.mjs']){
       const source=await readFile(join(outputDir,name),'utf8');assert.doesNotMatch(source,/(?:from\s*|import\s*\()['"](?:node:|.*server\/)/);
     }
+    for(const path of ['markets.mjs','assets/markets.css','assets/market-readings.json'])assert.ok(paths.includes(path),path);
+    const publicData=JSON.parse(await readFile(join(outputDir,'assets/market-readings.json'),'utf8'));
+    assert.deepEqual(publicData,JSON.parse(await readFile(new URL('../scripts/korvnt-readings.json',import.meta.url),'utf8')));
+    assert.equal(publicData.series.length,8);
+    assert.ok(publicData.series.every(s=>s.length===52&&s.length===publicData.dates.length&&s.every(Number.isFinite)));
+    for(const key of Object.keys(publicData.desks))assert.ok(paths.includes('assets/market-'+key+'.svg'));
     const tile='assets/geography/tiles/3/9/7.jpg';
     assert.deepEqual(await readFile(join(outputDir,tile)),await readFile(new URL('../services/korvnt-terminal/web/'+tile,import.meta.url)));
     assert.match(await readFile(join(outputDir,'styles.css'),'utf8'),/url\(\.\/assets\/manrope-regular.ttf\)/);

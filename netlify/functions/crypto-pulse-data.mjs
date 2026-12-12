@@ -66,7 +66,7 @@ const feeds = new Map([
 
 export const config = { path: '/api/crypto-pulse/*' };
 
-export function createCryptoPulseData({ fetcher = fetch, clock = Date.now, previewOrigin } = {}) {
+export function createCryptoPulseData({ fetcher = fetch, clock = Date.now, previewOrigin, publicData = false } = {}) {
   if (previewOrigin && !/^http:\/\/nortivo\.localhost:[0-9]{4,5}$/.test(previewOrigin)) {
     throw new Error('Crypto data fixtures require a Nortivo loopback origin.');
   }
@@ -91,7 +91,7 @@ export function createCryptoPulseData({ fetcher = fetch, clock = Date.now, previ
       if (value === null) throw new Error('Invalid market data.');
       const response = jsonResponse(200, value, { https });
       if (previewOrigin) {
-        response.headers.set('X-Nortivo-Crypto-Source', 'local-fixture');
+        response.headers.set('X-Nortivo-Crypto-Source', publicData ? 'mempool.space' : 'local-fixture');
       } else {
         const ttl = Math.max(1, feed.ttl - Math.floor(result.cache.ageMs / 1000));
         response.headers.set('Cache-Control', `public, max-age=${ttl}`);

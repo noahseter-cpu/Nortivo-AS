@@ -75,6 +75,9 @@ function createMarketEditionQuoteFeed() {
     if (!movementChanged && Object.is(timestamp, previous) && B.streamed === streamed && B.stale === quote.stale) return true;
     B = { ...quote, streamed };
     renderQuote(movementChanged);
+    if (typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('co-quote', { detail: B }));
+    }
     return true;
   }
 

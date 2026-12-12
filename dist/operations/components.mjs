@@ -31,14 +31,29 @@ export function announceSelectedIncident(event,region,heading,keyboard){
   region.textContent=event.title+' selected. '+titleCase(event.outcome)+'.';
   if(keyboard)heading?.focus({preventScroll:true});
 }
-export function eventSheet(event,asset,source) {
+export function eventSheet(event,asset,source,events=[event],expanded=false) {
   const location=event.source?.location,destination=event.destination?.location;
-  return html`<div class="sheet-tabs">${typeTabs(asset?.type,'sheet-scope')}${iconButton('Close incident details','hide-sheet','close')}</div>
-    <div class="sheet-title"><h1 tabindex="-1">${event.title}</h1><div class="case-id"><span>${event.incidentId||event.id}</span>${badge(event.outcome,true)}</div></div>
-    <div class="sheet-intro"><p>${event.explanation}</p>${event.ticketId?html`<span>Ticket &nbsp; <b>${event.ticketId}</b></span>`:''}</div>
-    <div class="route"><div>${glyph('server')}<span><strong>Observed source <b>${event.source?.ip||'Unknown IP'}</b></strong><small>${location?.label||'Unknown location'}${location?' · approximate':''}</small></span></div>${glyph('arrow')}<div>${glyph('server')}<span><strong>Protected destination</strong><small>${destination?.label||asset?.name||'Unknown location'}</small></span></div></div>
-    <div class="sheet-data">${rows([['Time',clock(event.observedAt)],['Source',source?.name||event.sourceId],['Service',assetLabel(asset)]])}<div class="sheet-links">${[['Evidence','evidence'],['Response history','responses'],['Related systems','related']].map(([label,act])=>html`<button type="button" class="sheet-link" data-act="${act}"><span>${label}</span>${glyph('right')}</button>`)}</div></div>
-    <div class="sheet-actions"><small>IP location is approximate.</small>${action('Open affected system','asset',event.assetId)}${event.ticketId?action('View ticket','ticket',event.ticketId,'button primary'):action('Investigation','investigation','','button primary')}</div>`;
+  const index=events.findIndex(e=>e.id===event.id);
+  const step=(n,label,icon)=>html`<button type="button" class="icon-button" title="${label}" aria-label="${label}" data-act="event" data-id="${events[index+n]?.id}" ${events[index+n]?'':'disabled'}>${glyph(icon)}</button>`;
+  const route=(title,place,detail)=>html`<div><small>${title}</small><strong>${place?.label||'Unknown location'}</strong><span>${detail}</span></div>`;
+  return html`<div class="sheet-top">
+      <span>${glyph('target')} ${event.incidentId||event.id}</span>
+      <div class="pager">${step(-1,'Previous event','left')}<span>${index+1} / ${events.length}</span>${step(1,'Next event','right')}</div>
+      <button class="icon-button grow-sheet" type="button" data-act="expand-incident" aria-expanded="${expanded}" aria-label="${expanded?'Restore map':'Expand incident'}">${glyph('down')}</button>
+      ${iconButton('Close incident details','hide-sheet','close')}
+    </div>
+    <div class="sheet-body">
+      <div class="sheet-title"><h1 tabindex="-1">${event.title}</h1></div>
+      <div class="case-id">${badge(event.outcome,event.outcome==='blocked'||event.outcome==='resolved')}<span><i class="signal" data-level="${event.severity}"></i>${event.severity?titleCase(event.severity)+' severity':'Unrated'}</span><time>${clock(event.observedAt)}</time></div>
+      <p class="sheet-intro">${event.explanation}</p>
+      <div class="route">
+        ${route('Observed source',location,event.source?.ip||'Unknown IP')}${glyph('arrow')}${route('Destination',destination,asset?.name||'Unknown system')}
+      </div>
+      <small class="geo-note">Network locations are approximate.</small>
+      <div class="sheet-data">${rows([['Observed',stamp(event.observedAt).slice(0,10)],['Source',source?.name||event.sourceId],['Service',assetLabel(asset)],...(event.ticketId?[['Ticket',event.ticketId]]:[])])}</div>
+      <div class="sheet-links">${[['Evidence','evidence','book'],['Response history','responses','clock'],['Related systems','related','network']].map(([label,act,icon])=>html`<button type="button" class="sheet-link" data-act="${act}">${glyph(icon)}<span>${label}</span>${glyph('right')}</button>`)}</div>
+    </div>
+    <div class="sheet-actions">${action('Open affected system','asset',event.assetId)}${event.ticketId?action('View ticket','ticket',event.ticketId,'button primary'):action('Investigation','investigation','','button primary')}</div>`;
 }
 export function assetDetails(asset,workspace,can){
   const events=workspace.events.filter(e=>e.assetId===asset.id),findings=asset.findings||[];

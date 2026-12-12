@@ -1,51 +1,25 @@
-# Visual system
+# KORVNT Terminal visual system
 
-The incident globe is the working canvas. One floating navigation rail, one command strip, a broad contextual incident sheet and one bottom dock hold the controls. Inventories and conversations use stable readable surfaces inside the same shell. The supplied European incident-map image guides composition; it is not used as a canvas background.
+The working map, event list and inspector share a selection and time window. The hosted terminal also offers a separate view of the public positioning data. The standalone service keeps the three organization-configured operations modules. See [geography](geography.md) for the basemap and [hosted operations](hosted-operations.md) for the hosted boundary.
 
-These values document `web/styles.css`, `web/components.mjs`, `web/map-view.mjs` and `web/app.mjs`. Release screenshots and measured comparisons belong in [release verification](release-verification.md).
+## Color, type and symbols
 
-## Tokens
+`web/styles.css` uses a black canvas (#06080c), working surface (#090c10), muted separators (#242a32), silver foreground (#f3f6fa) and an ice blue selection (#99daff). The deployment can override the operations accent after validation. Each outcome and severity has a text label. System fonts handle workspace text. The local Plex font distinguishes time, contract readings and identifiers. KORVNT’s core mark, local line icons and public data symbols come from the build. User and provider text goes through the escaping `html` helper.
 
-| CSS token | Implemented value | Use |
-| --- | --- | --- |
-| `--canvas` | `#08090b` | Application background |
-| `--work` | `#131619` | Stable inventory/conversation surface |
-| `--raised` | `#1b1f23` | Raised surface palette token |
-| `--ink` | `#f2f1ed` | Primary text |
-| `--muted` | `#bdc0c1` | Supporting text |
-| `--quiet` | `#979da2` | Secondary palette token |
-| `--accent` | `#f0cb78` | Default stylesheet selection/attention |
-| `--glint` | `#ffe1a3` | Visible keyboard focus |
-| `--rule` | `#373d43` | Internal separators |
-| `--edge` | `rgba(173,186,200,.35)` | Material edge |
-| `--glass` | `rgba(24,28,32,.84)` | Unblurred glass fallback |
-| `--radius` | `15px` | Main floating surfaces |
-| `--control` | `7px` | Inputs and controls |
-| `--gap` | `clamp(10px,.82vw,16px)` | Desktop shell inset |
-| `--rail` | `clamp(220px,15.58vw,270px)` | Desktop navigation width |
-| `--sheet` | `clamp(540px,37.6vw,650px)` | Desktop contextual sheet width |
-| `--dock` | `clamp(104px,12.4vh,134px)` | Desktop dock reservation |
-| `--ease` | `cubic-bezier(.22,1,.36,1)` | Short dialog entry |
+## Local preview
 
-Private workspace configuration replaces `--accent` after validation. The Operations configuration uses `#e8c76a`; the synthetic customer uses `#9bc9eb`. Accents must pass the schema's 4.5:1 contrast check against `#111318`. This validation is a configuration constraint, not a claim that every rendered state has completed an accessibility audit.
-
-`.glass` uses a one-pixel edge and a faint directional highlight. Where supported, it uses `rgba(21,25,29,.80)`, 15px backdrop blur and `.85` saturation. Blur is applied to surfaces, not individual table cells. **Solid working surfaces** sets `data-opaque=true`, using `#1a1d20` and removing backdrop filtering. The system reduced-transparency preference also disables blur. Native dialogs use an opaque `#191c20` surface.
-
-## Typography and symbols
-
-Manrope regular and bold are served locally. Plex uses the local IBM Plex Mono asset for recorded-time and technical details. The base is 14px/1.47 with tabular numerals; paragraphs use 1.55 line height and a 74-character maximum width. Headings use weight 700, 1.17 line height and `-.026em` tracking. H1 scales from 20–28px, H2 from 18–24px and H3 is 16px. Dock metrics scale separately to retain space for recorded activity.
-
-The installed KORVNT core symbol and local icon helpers supply identity and controls. Font and Feather notices live alongside the assets. User and provider text is escaped by the `html` template helper before insertion. Outcome and evidence labels carry written meaning; amber selection is not a substitute for severity text.
+Run `node scripts/build-korvnt-terminal.mjs` at the repository root to package the hosted version in `dist/operations`. Then run `node scripts/preview-master.mjs --fixtures --market-edition --local-operations --port 4822`. Open [the demo](http://korvnt.localhost:4822/operations/?demo=1) on this Mac. The preview reads the editable web source, pinned Cesium runtime and built public data. It only accepts read operations. The preview gate disables sign-in. Production access controls are independent of this flag.
 
 ## Components and behavior
 
 | Component | Source | Responsibility |
 | --- | --- | --- |
-| Navigation rail | `railView`, `.rail` | Product identity, permitted organization selection, three primary sections, Sources and Settings |
+| Navigation rail | `railView`, `.rail` | Product identity, permitted organization selection, permitted modules, recent events with UTC times, sources and settings |
 | Command strip | `commandView`, `.command-region` | Scoped search, asset-type filters, returned inventory counts and reporting window |
-| Data-state badge | `render`, `#data-state` | Distinguishes Demo data, Verification data and Private data |
+| Data-state badge | `render`, `#data-state` | Distinguishes Demo, Verification, Private and Public data |
 | Incident sheet | `eventSheet`, `.incident-sheet` | Selected outcome, case/ticket references, explanation, endpoints, evidence links and available actions |
-| Record dock | `dockView`, `.dock` | Scope-derived metrics, selectable event ribbon, recorded-time range, latest state and ledger access |
+| Record dock | `dockView`, `.dock` | Scope-derived metrics, time ticks for loaded events, recorded-time range, latest state and ledger access |
+| Hedge fund data | `mountMarkets`, `assets/markets.css` | Eight public contracts, comparisons on one axis, 13/26/52 weekly readings and dated links to seven more datasets |
 | Ledger | `ledgerView` | Inspectable events, unknown locations, bounded pagination, comparison and dock controls |
 | Inventory/detail | `assetWorkspace`, `.work-surface`, `.split` | Website/network/API inventory, observed coverage, findings, related systems and permitted registration/checks |
 | Support queue/conversation | `supportWorkspace`, `.queue`, `.messages` | Searchable scoped tickets, linked context, customer replies and distinct internal notes |
@@ -56,22 +30,10 @@ The app keeps organization, selected record, asset focus, time window, replay po
 
 Metrics open supporting records. Source panels show status, coverage, observation time and ingestion time separately. Empty and unknown states use direct text rather than invented safe totals. Read-only demonstration and role restrictions remove unavailable composers and controls; the server independently enforces the boundary.
 
-## Responsive layout
+## Responsive layout and interaction
 
-At desktop sizes, the rail is inset above the dock and the command strip sits to its right. The incident sheet floats above the dock in the lower right; its content can scroll without turning into a permanent narrow column. The globe keeps an oversized Europe/North Atlantic camera composition. Camera and geometry details are documented in [geography](geography.md).
+The globe reserves space for adjacent controls. Closing the inspector expands the map. A navigation drawer replaces the rail at 980 px. At 700 px and below the inspector moves beneath the map and can expand to show the full record. The market chart switches from a side watchlist to a stacked view based on its container width.
 
-| Width/height condition | Implemented adjustment |
-| --- | --- |
-| At most 1400px wide | Hide compact inventory counts and period note; reduce command gaps |
-| At most 1120px wide | 190px rail, 500px sheet and 10px inset; tighter navigation and controls |
-| At most 850px wide | Hide rail behind a menu; 248px navigation drawer; compact command strip and map controls |
-| At most 620px wide | Incident sheet spans the available width above the compact dock, up to 46dvh; stacked inventory/support layout; event ribbon hidden while recorded-time controls remain |
-| At most 650px high and wider than 620px | Reduce dock height and sheet reservation |
+Use Control or Command + K in Operations to search. J and K move between scoped events. The event ledger includes observations with unknown locations. The globe uses local WGS84 imagery with a view-dependent rim light, a static background and CSS endpoint pulses. Labels avoid the map controls and attribution. When 3D rendering is unavailable, the event list still supports selection. System reduced motion and the workspace motion setting stop decorative transitions and pulses.
 
-Tables keep horizontal scrolling where needed. Queue and detail become stacked at the narrow breakpoint. The viewport uses `100dvh`, and inputs and buttons use `touch-action:manipulation`. These CSS provisions require the actual viewport checks recorded in the release evidence.
-
-## Motion and access
-
-Native dialog entry is 180ms, moving 5px while fading from `.85` opacity. It runs only when reduced motion is not requested. `data-still=true` removes animations and transitions. The Settings preference and system reduced-motion setting reach the globe adapter; camera focus lasts 200ms or becomes immediate. The globe does not auto-spin.
-
-Focus uses a two-pixel `--glint` outline with a three-pixel offset. Current navigation, type filters and selected records expose their state through `aria-current` or `aria-pressed`. Search has a keyboard shortcut without taking over text entry. A skip link, native dialogs, labelled controls, semantic tables and the event ledger provide alternatives to pointer-only map work. The no-WebGL path keeps record selection available. Actual keyboard and fallback results must be recorded, not inferred from these implementation choices.
+Market readings come from the same public report snapshot as the homepage. The browser omits credentials when reading that file. Switching back to the map preserves the selected incident. The chart reports net positions as percentages of open interest and changes in percentage points. Neither the dated reports nor the fixed demonstration records are a live feed.

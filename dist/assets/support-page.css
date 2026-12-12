@@ -3678,7 +3678,6 @@ body.nt-site.public-interior[data-page="about"] :is(.about-step,#method .about-p
 body.nt-site.public-interior[data-page="about"] :is(.company-founder-profile .text-link,.company-founder .interior-bio) { color: var(--page-accent); }
 body.nt-site.public-interior[data-page="about"] .company-founder .history-list strong { color: var(--paper); }
 body.nt-site.public-interior[data-page="about"] .about-founder-band :focus-visible { outline-color: var(--page-accent); }
-body.nt-site.public-interior[data-page="about"] .about-primary { background: var(--page-accent); color: var(--ink); }
 body.nt-site.public-interior[data-page="about"] :is(.company-index a,.about-quiet):hover { color: var(--page-accent); }
 
 /* Service directory leads straight to the corresponding section. */
@@ -4624,12 +4623,6 @@ body.nt-site.public-interior.company-atmosphere :is(.systems-service-intro,.syst
   color: #d7d9db;
 }
 
-body.nt-site.public-interior[data-page="about"] .company-hero::before {
-  background:
-    linear-gradient(90deg, #080809 18%, #080809b8 54%, #08080916),
-    linear-gradient(0deg, #080809 3%, #08080900 62%),
-    url('/market-edition/assets/space.webp') center 42% / cover no-repeat;
-}
 
 .nt-site.public-interior[data-page="404"] {
   background:
@@ -4655,10 +4648,7 @@ body.nt-site.public-interior[data-page="about"] .company-hero::before {
 
 @media (max-width: 760px) {
   .company-atmosphere > .space { --far-stars: 720px; --near-stars: 980px; }
-  body.nt-site.public-interior[data-page="about"] .company-hero::before {
-    background-position: center, center, 62% 34%;
   }
-}
 
 .nt-site .nt-header.company-site-header :is(.desktop-nav, .mobile-nav) a {
   position: relative;
@@ -4953,4 +4943,136 @@ html:has(.company-search[open]) { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
+}
+
+/* Continue the sky up to the wordmark until the page scrolls underneath. */
+.nt-site .nt-header.company-site-header {
+  --company-gutter: clamp(20px, 5vw, 72px);
+}
+.nt-site .nt-header.company-site-header .nav-shell .brand:has(.company-symbol) {
+  gap: 12px;
+  letter-spacing: .3em;
+  font-weight: 400;
+}
+.nt-site .nt-header.company-site-header.at-opening:not(:has([aria-expanded=true])) {
+  background-color: transparent;
+  border-bottom-color: transparent;
+}
+.nt-site .nt-header.company-site-header .desktop-nav a {
+  font-weight: 400;
+  letter-spacing: .02em;
+}
+.nt-site .nt-header.company-site-header .desktop-nav a::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 5px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.nt-site .nt-header.company-site-header .desktop-nav a:is(:hover,:focus-visible,[aria-current=page])::after {
+  transform: scaleX(1);
+}
+@media (min-width: 1200px) {
+  .nt-site .nt-header.company-site-header .nav-shell { min-height: 83px; }
+}
+@media (min-width: 961px) and (max-width: 1290px) {
+  .nt-site .nt-header.company-site-header .desktop-nav {
+    gap: clamp(10px, 1.35vw, 18px);
+    margin-inline-start: 0;
+  }
+}
+body.nt-site.public-interior[data-page="about"] .company-hero {
+  background: linear-gradient(180deg, transparent, #08090b);
+}
+body.nt-site.public-interior[data-page="about"] .company-hero::before {
+  background: radial-gradient(ellipse at 75% 43%, #a4b7d315, transparent 42%);
+}
+body.nt-site.public-interior[data-page="about"] .company-hero-image {
+  inset: 4% 5% 6% auto;
+  display: block;
+  width: 38%;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+}
+body.nt-site.public-interior[data-page="about"] .company-hero-image img {
+  object-fit: contain;
+  object-position: center;
+  filter: none;
+}
+body.nt-site.public-interior[data-page="about"] .company-hero-inner {
+  min-height: clamp(410px, 42vw, 650px);
+}
+body.nt-site.public-interior[data-page="about"] #company-title {
+  max-width: 12ch;
+  text-transform: none;
+  color: #e1e4e7;
+  font-weight: 680;
+  line-height: 1.04;
+  letter-spacing: -.05em;
+}
+body.nt-site.public-interior[data-page="about"] #company-title span { display: inline; }
+body.nt-site.public-interior[data-page="about"] .company-hero-inner > p {
+  max-width: min(42ch, 52%);
+  color: #c3c8ce;
+  text-wrap: pretty;
+}
+.nt-site.public-interior :is(.about-opening-actions .about-primary,.studio-intro-actions .button,.product-hero .button) {
+  color: #f2f3f3;
+  border: 1px solid #656d78;
+  background: #1b1e24;
+  font: 550 .76rem/1.4 var(--market-body-font);
+  min-height: 52px;
+  padding-inline: 16px;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.nt-site.public-interior :is(.about-opening-actions .about-primary,.studio-intro-actions .button,.product-hero .button):is(:hover,:focus-visible) {
+  background: #333b46;
+  color: white;
+  border-color: #919aa6;
+}
+@media (max-width: 760px) {
+  .nt-site .nt-header.company-site-header .nav-shell .brand:has(.company-symbol) { gap: 8px; letter-spacing: .2em; }
+  body.nt-site.public-interior[data-page="about"] .company-hero-image {
+    position: relative;
+    inset: auto;
+    width: clamp(142px, 47vw, 226px);
+    aspect-ratio: 1;
+    margin: 8px auto 0;
+  }
+  body.nt-site.public-interior[data-page="about"] .company-hero-inner {
+    min-height: 0;
+    padding-block: 14px 34px;
+    align-items: center;
+    text-align: center;
+  }
+  body.nt-site.public-interior[data-page="about"] .company-hero-inner > p {
+    max-width: 39ch;
+    margin-top: 16px;
+  }
+  body.nt-site.public-interior[data-page="about"] .about-opening-actions { justify-content: center; }
+}
+@media (max-width: 360px) {
+  .nt-site .nt-header.company-site-header { --company-gutter: 12px; }
+  .nt-site .nt-header.company-site-header .nav-shell { gap: 4px; }
+  .nt-site .nt-header.company-site-header .nav-shell .brand:has(.company-symbol) { letter-spacing: .12em; gap: 5px; }
+  .nt-site .nt-header.company-site-header .invest-languages { padding-inline-start: 4px; gap: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nt-site .nt-header.company-site-header,
+  .nt-site.public-interior :is(.about-primary,.studio-intro-actions .button,.product-hero .button) {
+    transition: background-color .24s ease, border-color .24s ease;
+  }
+  .nt-site .nt-header.company-site-header .desktop-nav a::after {
+    transition: transform .24s cubic-bezier(.2,.8,.2,1);
+  }
+  body.nt-site.public-interior[data-page="about"] .company-hero-image img {
+    animation: mark-arrival 1.45s cubic-bezier(.22,1,.36,1) both;
+  }
+  @keyframes mark-arrival {
+    from { opacity: .45; transform: translateY(14px) rotate(-5deg) scale(.96); }
+  }
 }

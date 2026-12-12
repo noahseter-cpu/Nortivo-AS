@@ -75,12 +75,14 @@ export function createFilingAnalyzer({ env = process.env, fetcher = fetch, clock
   if (isPreview && (!/^http:\/\/nortivo\.localhost:\d{4,5}$/.test(previewOrigin) ||
       env.NETLIFY === 'true' || env.CONTEXT === 'production')) throw new Error('Analyzer fixtures require a local review origin.');
   const allowedOrigins = isPreview ? new Set([previewOrigin]) : origins;
+  // A public-data preview supplies a local request budget. Never use a remote store in preview.
+  const offline = isPreview && !reserve;
   const cache = createResearchCache(clock);
   let sharedStore;
   const transport = createTransport({
     store: cache, clock, timeoutMs: 6_000,
     async fetcher(url, options) {
-      if (isPreview) throw new ApiError('requires_configuration', 'This review uses filed snapshots.', 503);
+      if (offline) throw new ApiError('requires_configuration', 'This review uses filed snapshots.', 503);
       let allowed;
       try {
         if (reserve) allowed = await reserve();
@@ -94,7 +96,7 @@ export function createFilingAnalyzer({ env = process.env, fetcher = fetch, clock
       return fetcher(url, options);
     },
   });
-  const sec = createSec({ transport, clock, userAgent: isPreview ? undefined : env.SEC_USER_AGENT });
+  const sec = createSec({ transport, clock, userAgent: offline ? undefined : env.SEC_USER_AGENT });
   const scans = new Map();
   const reply = (status, value, seconds) => publicReply(status, value, seconds, isPreview);
 

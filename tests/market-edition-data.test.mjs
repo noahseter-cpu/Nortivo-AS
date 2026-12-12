@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import marketEditionData, { config, createMarketEditionData } from '../netlify/functions/market-edition-data.mjs';
+import { previewPublicData } from '../scripts/preview-public-data.mjs';
 
 const time = Date.parse('2026-12-02T10:15:00Z');
 const origin = 'https://nortivo.no';
@@ -68,6 +69,26 @@ function tencentRecord(symbol, { time = '2026-12-01 16:00:01', price = '345.87',
   Object.assign(values, { 2: symbol + '.OQ', 3: price, 4: '346.85', 30: time, 31: change, 32: '-0.28' });
   return 'v_us' + symbol + '="' + values.join('~') + '";';
 }
+
+test('opt-in public preview retains Friday quotes over the weekend and keeps provider reads local to the approved origin', async () => {
+  const site = 'http://nortivo.localhost:4786';
+  const clock = () => Date.parse('2026-12-12T12:00:00Z');
+  const requests = [];
+  const { previewFeeds } = previewPublicData({ clock, fetcher: async url => {
+    requests.push(url);
+    return new Response(tencentRecord('AAPL', { time: '2026-12-11 16:00:02' }));
+  } });
+  const handle = createMarketEditionData({ env: {}, clock, previewOrigin: site, previewFeeds });
+  assert.equal((await handle(event('tape'))).statusCode, 404);
+  assert.equal((await handle(event('quote?t=AAPL', { site, headers: { origin } }))).statusCode, 403);
+  const result = json(await handle(event('tape', { site })));
+  assert.equal(result.fixture, undefined);
+  assert.equal(result.quotes[0].source, 'Tencent');
+  assert.equal(result.quotes[0].time, Date.parse('2026-12-11T21:00:02Z') / 1000);
+  assert.equal(result.quotes[0].asOf, '2026-12-12T12:00:00.000Z');
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(requests[0]).hostname, 'qt.gtimg.cn');
+});
 
 test('shares one budgeted tape batch, preserving each provider timestamp and caching only the fresh result', async () => {
   const symbols = ['SPY', 'QQQ', 'NVDA', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'META', 'TSLA'];

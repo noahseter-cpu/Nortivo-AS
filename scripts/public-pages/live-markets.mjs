@@ -1,8 +1,40 @@
 import { LIVE_MARKETS_SYMBOL } from '../../netlify/routing/live-markets-symbol.mjs';
+import { readFileSync } from 'node:fs';
+import { priceChart } from '../korvnt-price-chart.mjs';
 import { korvntHeader, KORVNT_PRESENTATION_VERSION } from './security.mjs';
+import { readKorvntSnapshot } from '../korvnt-monitor.mjs';
 import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
 
 export const LIVE_MARKETS_CONTROLLERS = Object.freeze(['consent', 'site', 'markets', 'connections']);
+
+// Offer a dated, first-party market view while the external widgets are off.
+function positioningPreview() {
+  const { cot } = readKorvntSnapshot('positioning');
+  const names = ['E-mini S&P 500', 'E-mini Nasdaq-100', 'WTI crude oil', 'Gold', 'Euro', 'Bitcoin'];
+  // Align by report date so a missing week never shifts the comparison.
+  const series = names.map(name => {
+    const rows = cot.find(item => item.n === name)?.w || [];
+    return { name, values: new Map(rows.filter(row => Number.isFinite(row[4])).map(row => [row[0], row[4]])) };
+  }).filter(item => item.values.size);
+  if (!series.length) return '';
+  const dates = [...series[0].values.keys()].filter(day => series.every(item => item.values.has(day))).sort().slice(-26);
+  if (dates.length < 2) return '';
+  const date = new Date(dates.at(-1) + 'T00:00:00Z');
+  const iso = date.toISOString().slice(0, 10);
+  const label = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const charts = series.map(({ name, values }) => {
+    const weeks = dates.map(day => values.get(day));
+    const position = weeks.at(-1);
+    return `<figure><figcaption>${name.replace('&', '&amp;')}<b>${position > 0 ? '+' : ''}${position.toFixed(1)}%</b></figcaption>
+      <div class="ks-plot"><canvas data-ks-series="${weeks.join(',')}" aria-hidden="true"></canvas></div></figure>`;
+  });
+  return `<section class="lm-positioning" aria-labelledby="lm-cot-title" data-ks-dates="${dates.join(',')}">
+    <div><h2 id="lm-cot-title">Futures positioning</h2><p>CFTC · <time datetime="${iso}">${label}</time></p></div>
+    <p>Speculators’ net positions as a share of open interest over ${dates.length} weeks.</p>
+    <div class="lm-positioning-charts">${charts.join('')}</div>
+    <a href="/hedge-fund-data/positioning/">Explore all futures positions <span aria-hidden="true">→</span></a>
+  </section>`;
+}
 
 export function archivedLiveMarketsPage(original) {
   const company = 'https://nortivo.no';
@@ -25,15 +57,27 @@ export function archivedLiveMarketsPage(original) {
     .replace('core-symbol.svg" type="image/png"', 'core-symbol.svg" type="image/svg+xml"')
     .replace('</head>', `<link rel="stylesheet" href="${assets}styles.css?v=${KORVNT_PRESENTATION_VERSION}">
 <link rel="stylesheet" href="${assets}type.css">
-<link rel="stylesheet" href="/live-markets/shell.css?v=korvnt-route-1">
+<link rel="stylesheet" href="/live-markets/shell.css?v=korvnt-prices-2">
 <script defer src="${assets}preview.js?v=${KORVNT_PRESENTATION_VERSION}"></script>
 </head>`)
     .replace(/<a class="skip" href="#main">Skip to content<\/a>/, `$&\n${masthead}`)
+    .replace('<section class="lm-sec reveal" aria-labelledby="lm-chart">',
+      '<div id="lm-chart">' + priceChart() + '\n    <section class="lm-sec reveal" aria-labelledby="lm-tv-chart">')
+    .replace('<h2 id="lm-chart">', '<h2 id="lm-tv-chart">')
+    .replace('<section class="lm-sec cx cx-root"', '</div>\n    ' + positioningPreview() + '\n    <section class="lm-sec cx cx-root"')
+    .replace('<a class="brand" href="https://nortivo.no/" aria-label="Nortivo, home">', '<a class="brand" href="/en/" aria-label="KORVNT home">')
+    .replaceAll('src="/assets/brand/nortivo-approved.png"', 'src="/assets/security-core/core-symbol.svg"')
+    .replace('<span class="brand__name">Nortivo</span>', '<span class="brand__name">KORVNT</span>')
+    .replace('Research on US and global markets.', 'Market research and cybersecurity.')
+    .replace('href="https://nortivo.no/contact/">Contact us', 'href="/en/#needs">Contact KORVNT')
     .replace(/<h1 class="page__title">Live Markets<\/h1>/, `<div class="lm-site-heading">$&${search}</div>`)
     .replace(/src="\/market-edition\/assets\/(consent|site|markets|connections)\.js(?:\?[^"]*)?"/g,
-      (_, name) => `src="/live-markets/${name}.js?v=korvnt-route-1"`)
-    .replace(/<p class="tv-ask">[\s\S]*?<\/p>/,
-      '<p class="tv-ask">The quotes and charts on this page are TradingView’s, which may set its own cookies. <button type="button" data-ck-allow="tv">Show them</button></p>');
+      (_, name) => `src="/live-markets/${name}.js?v=korvnt-prices-2"`)
+    .replace("Indices, shares, currencies, commodities, bonds and crypto as they trade, on TradingView's charts.",
+      "Track indices, shares, currencies, commodities, bonds and crypto. Some exchanges report delayed prices.")
+    .replace(/\s*<p class="tv-ask">[\s\S]*?<\/p>/, '')
+    .replace("Live Markets needs JavaScript: its quotes and charts are drawn by TradingView's widgets.",
+      "The daily closing prices are shown above. Interactive charts require JavaScript.");
 }
 
 // The desk keeps the archived UI but sends company search and consent links
@@ -48,11 +92,15 @@ const relocatedSource = {
   ],
   consent: [
     ['b=p.getAttribute("data-base")||""', 'b=p.dataset.companyBase||p.getAttribute("data-base")||""'],
+    // No third-party resource is requested on first visit. Keep the existing
+    // preferences dialog and saved decisions, without an unsolicited banner.
+    ['function x(){i||', 'function x(){if(document.querySelector(".lm-prices"))return;i||'],
   ],
   markets: [
     ['(document.body.getAttribute("data-base")||"")+"companies/go/"',
       '(document.body.dataset.companyBase||document.body.getAttribute("data-base")||"")+"companies/go/"'],
-    ['J(l.chart.symbol,!1)', 'J(requestedLiveMarketsSymbol()||l.chart.symbol,!1)'],
+    ['J(l.chart.symbol,!1)', 'J(requestedLiveMarketsSymbol()||"NASDAQ:AAPL",!1)'],
+    ['window.AndraMarkets={', 'document.addEventListener("korvnt:price",e=>{if(!O()&&' + LIVE_MARKETS_SYMBOL + '.test(e.detail))J(e.detail,!1)}),window.AndraMarkets={'],
     ['function J(t,e){', requestedSymbol + '\nfunction J(t,e){'],
   ],
   connections: [
@@ -67,6 +115,7 @@ export function archivedLiveMarketsController(name, original) {
     if (!source.includes(before)) throw new Error(`The archived Live Markets ${name} controller changed: ${before}`);
     source = source.replace(before, after);
   }
+  if (name === 'markets') return source + '\n' + readFileSync(new URL('../korvnt-price-chart.js', import.meta.url), 'utf8');
   return name === 'connections' ? requestedSymbol + '\n' + source : source;
 }
 

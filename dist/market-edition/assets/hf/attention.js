@@ -22,17 +22,35 @@ const V = () => { const q = flt.q.trim().toLowerCase(); return S.filter(s => (!f
 const rows = () => { const v = V(); return order === "group" ? GROUPS.flatMap(g => v.filter(s => s.g === g)) : order === "day" ? v.sort((a, b) => b.x[ordCur] - a.x[ordCur]) : v.sort((a, b) => a.pk - b.pk); };
 
 function wall() { const cv = $("wall"), wl = $("wl"), tip = $("t1"), d = Math.min(2, devicePixelRatio || 1), w = wl.clientWidth, h = wl.clientHeight; if (!w || !h) return; cv.style.height = h + "px"; if (cv.width !== w * d || cv.height !== h * d) { cv.width = w * d; cv.height = h * d; } const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0);
-  const R = rows(), L = {l: 168, r: 54, t: 46, b: 20}, i0 = N - win, n = win, rh = Math.max(22, (h - L.t - L.b) / Math.max(R.length, 1)), amp = Math.min(rh, 30) * 3.4; $("sp").style.height = Math.max(0, R.length * rh + L.t + L.b - h) + "px"; const sy = wl.scrollTop, X = i => L.l + (i - i0) / (n - 1) * (w - L.l - L.r), yOf = r => L.t + (r + 1) * rh - sy; cv._rh = rh; g.clearRect(0, 0, w, h); const H = x => Math.min(x, flt.cap) / flt.cap * amp * (flt.cap / 4);
-  // months
-  g.font = "400 10px " + F; g.fillStyle = "#69727a"; g.textAlign = "left"; for (let i = i0; i < N; i++) if (DAYS[i].slice(8) === "01") { g.strokeStyle = "rgba(255,255,255,.045)"; g.beginPath(); g.moveTo(X(i) + .5, L.t - 30); g.lineTo(X(i) + .5, h - L.b); g.stroke(); if (win > 120 || true) g.fillText(new Date(DAYS[i] + "T00:00:00Z").toLocaleDateString("en-GB", {month: "short", year: DAYS[i].slice(5, 7) === "01" ? "2-digit" : undefined, timeZone: "UTC"}), X(i) + 4, h - 5); }
+  const R = rows(), L = {l: Math.min(168, Math.round(w * .38)), r: 54, t: 46, b: 20}, i0 = N - win, n = win, rh = Math.max(22, (h - L.t - L.b) / Math.max(R.length, 1)), amp = Math.min(rh, 30) * 3.4; $("sp").style.height = Math.max(0, R.length * rh + L.t + L.b - h) + "px"; const sy = wl.scrollTop, X = i => L.l + (i - i0) / (n - 1) * (w - L.l - L.r), yOf = r => L.t + (r + 1) * rh - sy; cv._rh = rh; g.clearRect(0, 0, w, h); const H = x => Math.min(x, flt.cap) / flt.cap * amp * (flt.cap / 4);
+  // Keep the monthly grid, thinning labels to the actual width of the plot.
+  g.font = "400 10px " + F;
+  g.fillStyle = "#99a2a9";
+  g.textAlign = "left";
+  let nextLabel = L.l;
+  for (let i = i0; i < N; i++) {
+    if (DAYS[i].slice(8) !== "01") continue;
+    const x = X(i);
+    g.strokeStyle = "rgba(255,255,255,.045)";
+    g.beginPath();
+    g.moveTo(x + .5, L.t - 30);
+    g.lineTo(x + .5, h - L.b);
+    g.stroke();
+    if (x < nextLabel) continue;
+    const label = new Date(DAYS[i] + "T00:00:00Z").toLocaleDateString("en-GB", {
+      month: "short", year: DAYS[i].slice(5, 7) === "01" ? "2-digit" : undefined, timeZone: "UTC"
+    });
+    nextLabel = x + g.measureText(label).width + 15;
+    if (nextLabel < w) g.fillText(label, x + 4, h - 5);
+  }
   const hot = cv._hot; g.save(); g.beginPath(); g.rect(0, 34, w, h - L.b - 34); g.clip();
-  if (!R.length) { g.fillStyle = "#8a9196"; g.font = "400 13px " + F; g.textAlign = "center"; g.fillText("No subject matches. Clear the search or pick another group.", w / 2, h / 2); }
+  if (!R.length) { g.fillStyle = "#8a9196"; g.font = "400 13px " + F; g.textAlign = "center"; g.fillText("No matching subjects", w / 2, h / 2); }
   R.forEach((s, r) => { const y0 = yOf(r); if (y0 < 30 || y0 - amp > h) return; const on = s === sel || s.k === hot, dim = (sel || hot) && !on;
     g.beginPath(); g.moveTo(X(i0), y0); for (let i = i0; i < N; i++) g.lineTo(X(i), y0 - H(Math.max(0, s.x[i] - .0)) * .25 - 0); g.lineTo(X(N - 1), y0); g.closePath();
     g.fillStyle = "rgba(7,9,11,.94)"; g.fill();
     const gr = g.createLinearGradient(0, y0 - amp, 0, y0); gr.addColorStop(0, gcol(s.g, dim ? .1 : on ? .55 : .34)); gr.addColorStop(1, gcol(s.g, 0)); g.fillStyle = gr; g.fill();
     g.beginPath(); for (let i = i0; i < N; i++) { const yy = y0 - H(s.x[i]) * .25; i === i0 ? g.moveTo(X(i), yy) : g.lineTo(X(i), yy); } g.strokeStyle = gcol(s.g, dim ? .22 : on ? 1 : .8); g.lineWidth = on ? 1.6 : 1; g.lineJoin = "round"; g.stroke();
-    g.textAlign = "right"; g.textBaseline = "alphabetic"; g.font = (on ? "600 " : "400 ") + "11px " + F; g.fillStyle = dim ? "#4d555b" : on ? "#fff" : "#c3c9ce"; g.fillText(s.n, L.l - 12, y0 - 2);
+    g.textAlign = "right"; g.textBaseline = "alphabetic"; g.font = (on ? "600 " : "400 ") + "11px " + F; g.fillStyle = dim ? "#4d555b" : on ? "#fff" : "#c3c9ce"; g.fillText(s.n, L.l - 12, y0 - 2, L.l - 23);
     const x = s.x[cur]; g.textAlign = "left"; g.font = "400 10.5px " + F; g.fillStyle = dim ? "#4d555b" : x >= 2 ? "#fff" : "#8a9196"; g.fillText(xf(x), w - L.r + 10, y0 - 2);
     if (order === "group") { g.fillStyle = gcol(s.g, .9); g.fillRect(6, y0 - rh + 3, 2, rh - 2); } });
   // group names down the side when ordered by group

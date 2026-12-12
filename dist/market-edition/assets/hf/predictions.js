@@ -15,9 +15,10 @@ const px = p => (p * 100).toFixed(p < .1 || p > .9 ? 1 : 0);
 const chg = (d, unit = "") => d == null ? '<span class="dim">n/a</span>' : Math.abs(d) < .05 ? '<span class="dim">0.0</span>' : `<span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}${unit}</span>`;
 const usd = v => v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? (v / 1e3).toFixed(0) + "K" : String(Math.round(v));
 const date = s => s ? new Date(s).toLocaleDateString("en-GB", {day: "2-digit", month: "short", year: "2-digit", timeZone: "UTC"}) : "n/a";
-let cat = -1, venue = "", q = "", sel = E.find(e => /fed decision in dec/i.test(e.t)) || E[0];
+let cat = -1, venue = "", q = "", sel;
 const view = () => E.filter(e => (cat < 0 || e.c === cat) && (!venue || e.v === venue) && (!q || (e.tk + " " + e.t + " " + e.o.map(o => o.l).join(" ")).toLowerCase().includes(q))).sort((a, b) => b.v24 - a.v24);
 
+sel = view()[0];
 const f0 = new Date(Object.values(D.fetched).sort()[0]);
 document.getElementById("s-age").textContent = f0.toISOString().slice(11, 16) + "Z";
 document.getElementById("s-n").textContent = E.reduce((s, e) => s + e.o.length, 0).toLocaleString("en-US");
@@ -32,15 +33,18 @@ document.getElementById("tape").innerHTML = tape + tape;
 document.getElementById("movers").innerHTML = movers.map((m, i) => `<button class="mv" data-i="${i}"><span class="n">${esc(m.o.l)}<small>${esc(m.e.t)}</small></span><span class="r">${px(m.o.p)}</span><span class="r">${chg(m.o.d)}</span></button>`).join("");
 document.querySelectorAll(".mv").forEach(b => b.onclick = () => pick(movers[+b.dataset.i].e));
 
-// the macro read: one line each, from the most traded matching contract
-const K = [["Fed hikes in Dec", /^fed decision in dec/i, /hike 25|25 bps increase/i], ["Fed holds in Jan", /^fed decision in jan/i, /maintain|no change/i], ["US recession this year", /recession this year/i, null], ["US recession in 2027", /recession in 2027/i, null],
-  ["Unemployment, Nov, lead", /unemployment in november/i, null], ["CPI, Nov, lead", /^cpi in november/i, null], ["S&P at year end, lead", /s&p close price end of 2026/i, null], ["GDP, Q4, lead", /gdp growth in q4/i, null]];
-document.getElementById("kpis").innerHTML = K.map(([name, re, ore], i) => { const e = E.filter(e => re.test(e.t)).sort((a, b) => b.v24 - a.v24)[0]; if (!e) return ""; const o = (ore && e.o.find(o => ore.test(o.l))) || e.lead;
-  return `<button class="kpi" data-id="${esc(e.id)}"><span>${name}${ore ? "" : e.o.length > 1 ? ": " + esc(o.l) : ""}</span><b>${px(o.p)}</b><i>${chg(o.d)}</i></button>`; }).join("");
+// Use the contract's own question and leading outcome so new releases never inherit old dates.
+const macro = view().filter(event => event.c === 0 || event.c === 1).slice(0, 8);
+document.getElementById("kpis").innerHTML = macro.map(event => {
+  const label = esc(event.t + " · " + event.lead.l);
+  return `<button class="kpi" data-id="${esc(event.id)}" title="${label}">
+    <span>${label}</span><b>${px(event.lead.p)}</b><i>${chg(event.lead.d)}</i>
+  </button>`;
+}).join("");
 document.querySelectorAll(".kpi").forEach(b => b.onclick = () => pick(E.find(e => e.id === b.dataset.id)));
 
 function cats() { const el = document.getElementById("cats"); el.innerHTML = `<button aria-pressed="${cat < 0}" data-c="-1">All</button>` + CATS.map((c, i) => `<button aria-pressed="${cat === i}" data-c="${i}">${LONG[i]}</button>`).join("");
-  el.querySelectorAll("button").forEach(b => b.onclick = () => { cat = +b.dataset.c; cats(); blot(); map(); }); }
+  el.querySelectorAll("button").forEach(b => b.onclick = () => { cat = +b.dataset.c; cats(); applyFilters(); }); }
 function blot() { const rows = view(); document.getElementById("b-n").textContent = rows.length + " questions, most traded first";
   document.getElementById("blot").innerHTML = `<div class="bl h"><span>Question</span><span>Leads</span><span class="r">Last</span><span class="r">Day</span><span class="r">Traded</span></div>` + rows.map(e =>
     `<button class="bl${e === sel ? " on" : ""}" data-id="${esc(e.id)}" title="${esc(e.t)}"><span class="tk">${esc(e.t)}</span><span class="nm">${esc(e.lead.l)}</span><span class="r">${px(e.lead.p)}</span><span class="r">${chg(e.lead.d)}</span><span class="r dim">${usd(e.v24)}</span></button>`).join("");
@@ -55,26 +59,55 @@ function squarify(items, x, y, w, h) { const out = []; let rest = items.slice(),
     for (const it of row) { const len = it.v * scale / thick; out.push(w >= h ? {it, x, y: y + off, w: thick, h: len} : {it, x: x + off, y, w: len, h: thick}); off += len; }
     if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; } rest = rest.slice(row.length); total -= sum; }
   return out; }
-function map() { const el = document.getElementById("map"), W = el.clientWidth, H = el.clientHeight; const items = view().slice(0, 42).map(e => ({e, v: Math.max(Math.sqrt(e.v24), 30)}));
-  if (!items.length) { el.innerHTML = ""; return; }
+function map() { const el = document.getElementById("map"), W = el.clientWidth, H = el.clientHeight; const items = view().slice(0, W < 420 ? 12 : 32).map(e => ({e, v: Math.max(Math.sqrt(e.v24), 30)}));
+  if (!items.length) { el.innerHTML = '<p class="hf-empty">No matching markets. Try a different filter.</p>'; return; }
   el.innerHTML = squarify(items, 0, 0, W, H).map(({it, x, y, w, h}) => { const e = it.e, d = e.lead.d ?? 0, k = Math.min(1, Math.abs(d) / 6);
     const bg = Math.abs(d) < .05 ? "linear-gradient(160deg,#181c1f,#111416)" : d > 0 ? `linear-gradient(160deg,rgb(${Math.round(12 + 6 * k)},${Math.round(58 + 78 * k)},${Math.round(42 + 44 * k)}),rgb(8,${Math.round(36 + 46 * k)},${Math.round(27 + 26 * k)}))` : `linear-gradient(160deg,rgb(${Math.round(78 + 104 * k)},${Math.round(26 + 14 * k)},${Math.round(31 + 16 * k)}),rgb(${Math.round(48 + 66 * k)},17,${Math.round(21 + 8 * k)}))`;
-    const big = w > 150 && h > 80, small = w < 62 || h < 34;
-    return `<button class="tile${big ? " big" : ""}${e === sel ? " on" : ""}" data-id="${esc(e.id)}" title="${esc(e.t)}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${bg}"><b>${esc(e.tk)}</b>${small ? "" : `<em>${esc(h > 62 ? e.t : e.lead.l)}</em>`}${h < 30 ? "" : `<i>${px(e.lead.p)} ${d ? (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) : ""}</i>`}</button>`; }).join("");
+    const big = w > 150 && h > 100;
+    const name = w >= 64 && h >= 48 ? `<em>${esc(e.t)}</em>` : "";
+    const change = w >= 94 && d ? " " + (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) : "";
+    const quote = w >= 45 && h >= 28 ? `<i>${px(e.lead.p)}%${change}</i>` : "";
+    const label = esc(e.t + " · " + e.lead.l + " · " + px(e.lead.p) + "%");
+    return `<button class="tile${big ? " big" : ""}${e === sel ? " on" : ""}" data-id="${esc(e.id)}" title="${label}" aria-label="${label}" aria-pressed="${e === sel}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${bg}">${name}${quote}</button>`;
+  }).join("");
   el.querySelectorAll(".tile").forEach(b => b.onclick = () => pick(E.find(e => e.id === b.dataset.id))); }
 function fed() { const rows = E.filter(e => e.v === "Kalshi" && /^fed decision in/i.test(e.t)).sort((a, b) => (a.end || "").localeCompare(b.end || "")).slice(0, 8); if (!rows.length) return "";
   const cols = ["Cut >25bps", "Cut 25bps", "Fed maintains rate", "Hike 25bps", "Hike >25bps"], names = ["Cut, over 25", "Cut 25", "Hold", "Raise 25", "Raise, over 25"];
   return `<div class="ph">The Fed, meeting by meeting <span>Kalshi, probability, %</span></div><div class="fed"><div class="hh"><span>Meeting</span>${names.map(n => `<span>${n}</span>`).join("")}</div>` + rows.map(e => `<div><span>${esc(e.t.replace(/^Fed decision in /i, "").replace("?", ""))}</span>` +
     cols.map(c => { const o = e.o.find(x => x.l === c), p = o ? o.p : null; return `<span style="background:rgba(92,225,255,${p == null ? 0 : (p * .5).toFixed(3)});color:${p != null && p >= .1 ? "#fff" : "var(--ink-3)"}">${p == null ? "n/a" : px(p)}</span>`; }).join("") + `</div>`).join("") + `</div>`; }
-function ticket() { const e = sel, o = e.lead;
+function ticket() {
+  if (!sel) {
+    document.getElementById("ticket").replaceChildren();
+    return;
+  }
+  const e = sel, o = e.lead;
   document.getElementById("ticket").innerHTML = `<div class="tk-h"><div><p class="code">${e.v} &nbsp;&middot;&nbsp; ${LONG[e.c]}</p><h1>${esc(e.t)}</h1>
       <p class="meta"><span>Resolves <b>${date(e.end)}</b></span><span>Traded in 24 h <b>$${usd(e.v24)}</b></span><span>In all <b>$${usd(e.vol)}</b></span><span>Outcomes <b>${e.o.length}</b></span></p></div>
       <div class="px"><b>${px(o.p)}<span>%</span></b><span>${chg(o.d, " pts")}</span><small>${esc(o.l)}</small></div></div>
     <div class="ld h"><span>Outcome</span><span>Implied probability</span><span class="r">Last</span><span class="r">Day</span><span class="r x">24 h, $</span><span class="r x">Total, $</span></div>` +
     e.o.slice(0, 30).map((x, i) => `<div class="ld${i ? "" : " first"}"><span class="l">${esc(x.l)}</span><span class="dp"><i style="width:${x.p * 100}%"></i></span><span class="r">${px(x.p)}</span><span class="r">${chg(x.d)}</span><span class="r dim x">${usd(x.v24)}</span><span class="r dim x">${usd(x.vol)}</span></div>`).join("") + (e.c === 0 ? fed() : ""); }
-function pick(e) { sel = e; blot(); map(); ticket(); document.getElementById("ticket").scrollTop = 0; const r = document.querySelector("#blot .on"); if (r) r.scrollIntoView({block: "nearest"}); }
-document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { venue = b.dataset.v; document.querySelectorAll("[data-v]").forEach(x => x.setAttribute("aria-pressed", x === b)); cats(); blot(); map(); });
-document.getElementById("q").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); blot(); map(); });
+function applyFilters() {
+  const filtered = view();
+  if (!filtered.includes(sel)) sel = filtered[0];
+  blot();
+  map();
+  ticket();
+}
+function pick(e) {
+  sel = e;
+  blot();
+  map();
+  ticket();
+  const detail = document.getElementById("ticket");
+  detail.scrollTop = 0;
+  const list = document.getElementById("blot");
+  const row = list.querySelector(".on");
+  if (!row) return;
+  const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  if (offset < 0 || offset + row.offsetHeight > list.clientHeight) list.scrollTop += offset;
+}
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { venue = b.dataset.v; document.querySelectorAll("[data-v]").forEach(x => x.setAttribute("aria-pressed", x === b)); cats(); applyFilters(); });
+document.getElementById("q").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); applyFilters(); });
 addEventListener("resize", map);
 cats(); blot(); ticket(); requestAnimationFrame(map);
 window.__api = {E, pick};

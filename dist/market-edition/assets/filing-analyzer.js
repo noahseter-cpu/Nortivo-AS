@@ -47,6 +47,7 @@
   let guideForm = '10-K';
   let filingMode;
   let displayedCover;
+  let issuerMarks;
   let rows = [];
   let activeRow = -1;
   let motion = !reducedMotion.matches;
@@ -89,6 +90,7 @@
 
   function announce(text, nextPhase) {
     message.textContent = text;
+    message.classList.toggle('vh', nextPhase === 'Ready');
     if (nextPhase) {
       phase = nextPhase;
       if (!setup.open) find('scan-mark').textContent = nextPhase;
@@ -101,9 +103,40 @@
 
   function syncScanButton() {
     const filing = trackFiling(filingChoice.value);
+    for (const option of examples.querySelectorAll('[data-company]')) {
+      option.setAttribute('aria-pressed', String(option.dataset.company === issuer?.symbol));
+    }
     scan.disabled = !filing;
     find('reading-depth').hidden = filing?.accession !== featuredAccession;
     showCover(filing);
+  }
+
+  // Use only the site's own issuer assets. An older request must never brand a new filing.
+  async function showIssuerMark(company, cover) {
+    const image = find('folio-logo');
+    const text = find('folio-wordmark');
+    image.hidden = true;
+    text.textContent = company ? company.symbol || company.name : 'SEC';
+    text.hidden = false;
+    if (!company) return;
+    issuerMarks ??= fetch('/market-edition/assets/filing-marks.json', { credentials: 'omit' })
+      .then(res => res.ok ? res.json() : null)
+      .catch(() => null);
+    const marks = await issuerMarks;
+    if (!marks || displayedCover !== cover) return;
+    const symbol = String(company.symbol || '').toUpperCase();
+    const cik = String(company.cik).padStart(10, '0');
+    const path = marks.byCik[cik] || marks.bySymbol[symbol];
+    if (typeof path !== 'string' || !/^\/companies\/[a-z0-9_-]+\/logo\.(svg|png)$/.test(path)) return;
+    image.src = path;
+    try {
+      await image.decode();
+      if (displayedCover !== cover || image.getAttribute('src') !== path) return;
+      text.hidden = true;
+      image.hidden = false;
+    } catch {
+      // A text masthead stays visible when artwork is unavailable.
+    }
   }
 
   function showCover(filing) {
@@ -111,6 +144,7 @@
     const key = filing?.accession || type;
     if (key === displayedCover) return;
     displayedCover = key;
+    void showIssuerMark(filing ? issuer : null, key);
     const reference = guide[guideForm];
     const url = filing ? secLink(filing.sourceUrl) : 'https://www.sec.gov/files/' + reference.path;
     const source = find('folio-link');
@@ -129,7 +163,7 @@
     find('folio-form').textContent = type;
     find('folio-title').textContent = filing ? issuer.name : reference.title;
     find('folio-description').textContent = filing
-      ? filing.primaryDocumentDescription || guide[type]?.title || 'Public filing'
+      ? guide[type]?.title || filing.primaryDocumentDescription || 'Public filing'
       : reference.description;
     const filingDate = filing?.filed || filing?.reportDate;
     find('folio-meta-key').textContent = filing ? (filing.filed ? 'Filed' : 'Period ended') : 'Reporting cycle';
@@ -148,14 +182,19 @@
     }
   }
 
-  async function showFilings() {
+  async function showFilings(refresh = false) {
     if (!issuer) return;
     const previousAccession = filingChoice.value;
-    filings = [];
-    filingChoice.disabled = true;
-    filingChoice.replaceChildren();
-    syncScanButton();
-    announce('Looking up filings for ' + issuer.name + '…', 'Loading index');
+    if (!refresh || !filings.length) {
+      filings = [];
+      filingChoice.disabled = true;
+      filingChoice.replaceChildren(new Option('Loading…', ''));
+      syncScanButton();
+      announce('Looking up filings for ' + issuer.name + '…', 'Loading index');
+    } else {
+      syncScanButton();
+      announce('Choose a filing and start the scan.', 'Ready');
+    }
     try {
       const version = ++pendingLibraryAction;
       const bundledFiling = sourceBundle?.issuer.cik === issuer.cik &&
@@ -173,8 +212,10 @@
         filings.unshift(bundledFiling);
       }
       filingMode = data.mode;
+      filingChoice.replaceChildren();
       for (const filing of filings) {
-        const label = [filing.form, filing.filed || filing.reportDate, filing.primaryDocumentDescription]
+        const day = filing.filed || filing.reportDate;
+        const label = [filing.form, day && filingDate(day), filing.primaryDocumentDescription !== filing.form && filing.primaryDocumentDescription]
           .filter(Boolean).join(' · ');
         filingChoice.append(new Option(label, filing.accession));
       }
@@ -192,6 +233,7 @@
 
   function chooseIssuer(selected) {
     issuer = selected;
+    query.value = selected.symbol || selected.name;
     issuerName.textContent = selected.name + (selected.symbol ? ' · ' + selected.symbol : '');
     issuerResults.hidden = true;
     examples.hidden = false;
@@ -317,7 +359,7 @@
       row.focus({ preventScroll: true });
     }
     if (focus || matchMedia('(max-width: 760px)').matches) {
-      paper.scrollIntoView({ block: 'center', behavior: 'instant' });
+      workspace.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
   }
 
@@ -556,7 +598,13 @@
     }
     output.replaceChildren();
     find('citation-status').textContent = '';
-    find('brief-kind').textContent = archived || data.mode === 'archived-document' ? 'Research brief · Archived filing' : 'Research brief · SEC filing';
+    const fromArchive = archived || reading || data.mode === 'archived-document';
+    const provenance = fromArchive ? 'Archive' : 'SEC EDGAR';
+    const filingTitle = find('review-name');
+    filingTitle.replaceChildren(element('span', issuer.name, 'review-issuer'), element('span', [issuer.symbol, filing.form].filter(Boolean).join(' · ')));
+    filingTitle.title = issuer.name;
+    find('review-origin').textContent = [provenance, filing.filed && 'Filed ' + filingDate(filing.filed)].filter(Boolean).join(' · ');
+    find('brief-kind').textContent = fromArchive ? 'Research brief · Archived filing' : 'Research brief · SEC filing';
     briefTitle.textContent = issuer.name;
     find('brief-form').textContent = filing.form;
     find('brief-ticker').textContent = issuer.symbol || '';
@@ -612,6 +660,7 @@
     }
     if (!evidence.length) output.append(element('p', 'No matching text was found. Use the original filing to review its contents.', 'brief-empty'));
     brief.hidden = false;
+    find('open-brief').hidden = !evidence.length;
     readBrief.hidden = false;
   }
 
@@ -686,11 +735,12 @@
       filings = [sourceBundle.filing];
       filingMode = 'reading';
       const filing = sourceBundle.filing;
-      filingChoice.replaceChildren(new Option(filing.form + ' · ' + filing.filed, filing.accession));
+      filingChoice.replaceChildren(new Option(filing.form + ' · ' + filingDate(filing.filed), filing.accession));
       filingChoice.disabled = false;
       filingControl.hidden = false;
       issuerName.textContent = issuer.name + ' · ' + issuer.symbol;
       presentScan(bundledScan(sourceBundle));
+      if (location.hash === '#library') openLibrary();
     } catch {
       if (version !== pendingLibraryAction) return;
       featuredReading = null;
@@ -703,14 +753,18 @@
 
   function openLibrary() {
     if (setup.open) return;
+    guideView.collapse();
     pendingLibraryAction++;
     const inspector = find('scan-inspector');
     if (inspector.open) inspector.close();
     find('site-navigation').open = false;
     setup.hidden = false;
     setup.showModal();
-    if (issuer && filingControl.hidden === false) void showFilings();
+    setup.scrollTop = 0;
+    // Keep the active selection and cover while refreshing its SEC index.
+    if (issuer && !filingControl.hidden) void showFilings(true);
     query.focus({ preventScroll: true });
+    query.select();
     drawSymbols();
   }
 
@@ -719,6 +773,7 @@
     rows[activeRow]?.classList.remove('current');
     index.children[activeRow]?.firstElementChild.removeAttribute('aria-current');
     activeRow = position;
+    guideView.select(position);
     const row = rows[position];
     row.classList.add('current');
     index.children[position].firstElementChild.setAttribute('aria-current', 'true');
@@ -793,7 +848,19 @@
       index.append(item);
     }
     rows = reading || hasContext ? readingRows : [...sheet.children];
-    if (!rows.length && !reading) sheet.append(element('p', 'No matching excerpts were found in this filing.'));
+    guideView.load(evidence, filing, scanner);
+    if (!rows.length && !reading) {
+      const empty = element('p', 'No matching excerpts were found. ', 'no-excerpts');
+      const url = secLink(filing.sourceUrl);
+      if (url) {
+        const original = element('a', 'Read the full filing on SEC EDGAR ↗');
+        original.href = url;
+        original.target = '_blank';
+        original.rel = 'noopener noreferrer';
+        empty.append(original);
+      }
+      sheet.append(empty);
+    }
     find('scan-symbol').textContent = issuer.symbol || filing.form;
     find('scan-title').textContent = issuer.name + ' · ' + filing.form;
     find('finding-count').textContent = String(rows.length).padStart(2, '0');
@@ -826,7 +893,15 @@
   }
 
   function drawCoverVehicle() {
+    const model = find('cover-model');
     const surface = find('folio-vehicle');
+    if (model.dataset.scanner !== scanner) {
+      model.dataset.scanner = scanner;
+      model.hidden = true;
+      surface.hidden = false;
+      model.onload = () => { model.hidden = false; surface.hidden = true; };
+      model.src = find(scanner + '-render').src;
+    }
     const ctx = surface.getContext('2d');
     if (!prepareCanvas(surface, ctx)) return;
     const width = surface.clientWidth;
@@ -855,15 +930,21 @@
   function updateTransport(state) {
     transport.hidden = workspace.hidden || !motion || !rows.length;
     transport.dataset.state = state;
+    guideView.playback(state);
     transport.title = transportLabels[state];
     transport.setAttribute('aria-label', transportLabels[state]);
   }
 
+  const guideView = window.createFilingNavigator({
+    go: position => locateEvidence(position, false),
+    showDetail: expanded => expanded ? flight.hold('details') : flight.release('details'),
+    displayFact, exactFact, excerptText, filingDate, secLink,
+  });
   const flight = window.FilingScanMotion({
     canvas, context, paper, workspace, index, count: find('finding-count'),
     progress: find('scan-progress'), activity: find('scan-activity'), skip: find('scan-skip'),
     prepareCanvas, selectRow: activateRow, getScanner: () => scanner,
-    onPlaybackChange: updateTransport,
+    onPlaybackChange: updateTransport, onProgress: guideView.progress,
   });
 
   function stop() {
@@ -916,6 +997,13 @@
   });
   scan.addEventListener('click', () => { void scanFiling(); });
   transport.addEventListener('click', () => {
+    if (find('detail-toggle').getAttribute('aria-expanded') === 'true') {
+      guideView.collapse();
+      if (flight.active) {
+        flight.release('manual');
+        return;
+      }
+    }
     if (!flight.active) play();
     else if (flight.state === 'playing') flight.hold('manual');
     else flight.release('manual');
@@ -928,12 +1016,15 @@
     stop();
     readBrief.focus({ preventScroll: true });
   });
-  readBrief.addEventListener('click', () => {
+  function openBrief() {
+    guideView.collapse();
     if (find('scan-inspector').open) find('scan-inspector').close();
     stop();
     briefTitle.focus({ preventScroll: true });
     brief.scrollIntoView({ block: 'start', behavior: motion ? 'smooth' : 'instant' });
-  });
+  }
+  readBrief.addEventListener('click', openBrief);
+  find('open-brief').addEventListener('click', openBrief);
   motionButton.addEventListener('click', () => { setMotion(!motion); });
   const inspector = find('scan-inspector');
   const controls = find('reading-controls');
@@ -962,7 +1053,12 @@
   find('open-library').addEventListener('click', openLibrary);
   find('retry-reading').addEventListener('click', openFeaturedReading);
   find('close-setup').addEventListener('click', () => setup.close());
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#library' && !workspace.hidden) openLibrary();
+    else if (setup.open && location.hash !== '#library') setup.close();
+  });
   setup.addEventListener('close', () => {
+    if (location.hash === '#library') history.replaceState(history.state, '', location.pathname + location.search);
     pendingLibraryAction++;
     currentRequest?.abort();
     setup.hidden = true;

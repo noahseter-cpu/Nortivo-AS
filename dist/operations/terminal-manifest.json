@@ -5,8 +5,8 @@
   "files": [
     {
       "path": "app.mjs",
-      "bytes": 43823,
-      "sha256": "9e29ef3f5b6e9928cc99545bc52cd3d311678dbeab2b1906b542188a4e1ad1e0"
+      "bytes": 48664,
+      "sha256": "8a9dd0687634021af3a9b28341c9a5d415bdcd96e43b5b3503d90bec7cf9957b"
     },
     {
       "path": "assets/core-symbol.svg",
@@ -919,6 +919,56 @@
       "sha256": "a13d9b41b0a471ce58f0e46d377fa3cc76615e4632c3b15eb397caadf7a13f0a"
     },
     {
+      "path": "assets/market-attention.svg",
+      "bytes": 427,
+      "sha256": "6ad0fc6a71a4ee18ac4fd6e14b3942a24f5e3823eb5bb253394fd3020ecc013e"
+    },
+    {
+      "path": "assets/market-insiders.svg",
+      "bytes": 424,
+      "sha256": "fee57b997439519a66d14cb6a13b3829f59ac8851cbecd749802734fa0d28351"
+    },
+    {
+      "path": "assets/market-jets.svg",
+      "bytes": 430,
+      "sha256": "f265ccff26161f4ccc0a4ed3834cac01b506478ecf75bb09645ffb380c19e832"
+    },
+    {
+      "path": "assets/market-orbit.svg",
+      "bytes": 460,
+      "sha256": "d266a0740e2a3648c83f5d7cc765e109eec2692512a824d1b247b24720231d2a"
+    },
+    {
+      "path": "assets/market-positioning.svg",
+      "bytes": 443,
+      "sha256": "d1aca7f8f61a2d4aa6515578811cd0bb3ac986e49d533e06ec29afd8a6ddc020"
+    },
+    {
+      "path": "assets/market-power.svg",
+      "bytes": 409,
+      "sha256": "1879350954d6a1648f397dbbb88d46133540e2a5a6eae8efc9bd99c0af916b94"
+    },
+    {
+      "path": "assets/market-predictions.svg",
+      "bytes": 408,
+      "sha256": "076b354a9db339a01cf239bc306c188c5aa46ebee8733e064efc455f88dcdb31"
+    },
+    {
+      "path": "assets/market-readings.json",
+      "bytes": 9610,
+      "sha256": "c0b273e83404ddfb8e51d6cf152df5aef06d528c7aa87e2c94132f5ffd592027"
+    },
+    {
+      "path": "assets/market-ships.svg",
+      "bytes": 432,
+      "sha256": "3b95bdeb1b92590a5d8a6c9a5bdf19298a3f879dd242223242801123c1091631"
+    },
+    {
+      "path": "assets/markets.css",
+      "bytes": 10873,
+      "sha256": "6d94cf614bc9a35cc86bc889a204e66324456e20ce123ac7a425b557ffd855b5"
+    },
+    {
       "path": "base-path.mjs",
       "bytes": 1265,
       "sha256": "fde8c861c384e6d3accd4d2871431367417bce635366137b2dd171b1e3f99a6c"
@@ -930,23 +980,23 @@
     },
     {
       "path": "components.mjs",
-      "bytes": 12498,
-      "sha256": "604bdb9bf86f0bb54da7b977b6da12dcdc81ae747a3c5773225630b1d85676aa"
+      "bytes": 13425,
+      "sha256": "e16bf7a2b3a09ceb8267aa5f25b1800008843b603148ade429eb3e8c9e0f38f6"
     },
     {
       "path": "globe.mjs",
-      "bytes": 22724,
-      "sha256": "c870fb17827d96b817d964ef38efa6dcc94c1cbc3bddc50ca72eb08fa33de433"
+      "bytes": 26704,
+      "sha256": "447fa253fdd24312d0c40c3bf22728c15394ed43a4f3bfda0186dfbc386c4272"
     },
     {
       "path": "icons.mjs",
-      "bytes": 2237,
-      "sha256": "d05872b5b4450c6ad4cd3632e9e7a7d1c5ec42bd10bb02130a3b8d455072b702"
+      "bytes": 2943,
+      "sha256": "4a5862fc0634c5f169610c8d67d1b1c80a1275cbb85f11b2bfc1278691381309"
     },
     {
       "path": "index.html",
-      "bytes": 2281,
-      "sha256": "d4f3a3226e0c5f5f65129243b42a9c85299c5772a9ce52cf802ddec874bb2038"
+      "bytes": 2453,
+      "sha256": "862a489dd8b5d5026f44a3d57f07cb76f01a16610c80be0be9dee90f310089e4"
     },
     {
       "path": "live-refresh.mjs",
@@ -955,13 +1005,18 @@
     },
     {
       "path": "map-view.mjs",
-      "bytes": 8920,
-      "sha256": "7e423528693ed27c87b2a93682bbb1aa8d39b4c712835e76045404612db504f7"
+      "bytes": 10723,
+      "sha256": "f2be8b7af055abc1349e93bab00d1d5a9499afd40a5103e9be571e7e0bc3d0d6"
+    },
+    {
+      "path": "markets.mjs",
+      "bytes": 10495,
+      "sha256": "f298df073df942d9c4dd8d45f50f7a3a4dbfd3979329c813dd90aee5bd63dbd4"
     },
     {
       "path": "styles.css",
-      "bytes": 25270,
-      "sha256": "feb3c5c0d38cb53112d75ab92e133f0f5ef35c0152ee8cc8e5c3bfd41b80073e"
+      "bytes": 32876,
+      "sha256": "7bd4ef5f47c4149eec62a8a01ced7445516d9811771b430f73d422f93f455f22"
     },
     {
       "path": "vendor/cesium/Assets/approximateTerrainHeights.json",

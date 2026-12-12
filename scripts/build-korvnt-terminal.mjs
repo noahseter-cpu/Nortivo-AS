@@ -4,12 +4,13 @@ import {readFile,writeFile,readdir,lstat,mkdir,mkdtemp,rename,rm} from 'node:fs/
 import {dirname,resolve,join,relative,sep,parse} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
+import {datasetSymbol} from './korvnt-dataset-symbols.mjs';
 import {safeBasePath} from '../services/korvnt-terminal/web/base-path.mjs';
 
 const projectRoot=fileURLToPath(new URL('../',import.meta.url));
 const webRoot=join(projectRoot,'services','korvnt-terminal','web');
 const require=createRequire(import.meta.url);
-const webFiles=['index.html','app.mjs','base-path.mjs','cesium-bootstrap.mjs','components.mjs','globe.mjs','icons.mjs','live-refresh.mjs','map-view.mjs','styles.css','workspace-client.mjs'];
+const webFiles=['index.html','app.mjs','base-path.mjs','cesium-bootstrap.mjs','components.mjs','globe.mjs','icons.mjs','live-refresh.mjs','map-view.mjs','markets.mjs','styles.css','workspace-client.mjs'];
 const assetTypes=new Set(['.ttf','.txt','.svg','.jpg','.css','.html','.json']);
 const runtimeTypes=new Set(['.js','.css','.json','.png','.jpg','.jpeg','.gif','.svg','.wasm','.xml','.ktx2','.bin','.glb','.gltf','.woff','.woff2','.ttf','.txt']);
 const marker='korvnt-operations-web';
@@ -75,6 +76,13 @@ export async function buildKorvntTerminal({outputDir=join(projectRoot,'dist','op
     for(const name of await filesUnder(join(webRoot,'assets'))){
       if(!assetTypes.has(extension(name)))throw new Error('Unapproved public asset type: '+name);
       output.set('assets/'+name,await readFile(join(webRoot,'assets',...name.split('/'))));
+    }
+    // The hosted market desk uses the same dated, public snapshot as the homepage.
+    const readings=await readFile(join(projectRoot,'scripts','korvnt-readings.json'));
+    output.set('assets/market-readings.json',readings);
+    for(const key of Object.keys(JSON.parse(readings).desks)){
+      const svg=datasetSymbol(key).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ');
+      output.set('assets/market-'+key+'.svg',Buffer.from(svg));
     }
     output.set('vendor/cesium/Cesium.js',await readFile(join(runtime,'Cesium.js')));
     for(const folder of ['Assets','Workers','ThirdParty','Widgets'])for(const name of await filesUnder(join(runtime,folder))){

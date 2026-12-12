@@ -64,8 +64,14 @@ for (const lang of ['en','nb']) {
     assert.equal(standalone,securityPage(lang));assert.equal(parent,parentSecurityPage(lang));
     assert.ok(standalone.includes(`rel="canonical" href="https://korvnt.no/${lang}/"`));
     assert.ok(parent.includes(`rel="canonical" href="https://nortivo.no/${lang}/security/"`));
-    const heading=lang==='en'?'Market data.<br>Cybersecurity.':'Markedsdata.<br>Cybersikkerhet.';
+    const heading=lang==='en'?'Hedge fund data <span>&amp; cybersecurity</span>':'Hedgefonddata <span>og cybersikkerhet</span>';
     assert.ok(standalone.includes(`id="hero-title">${heading}</h1>`));
+    assert.match(standalone, /<canvas class="ks-surface"/);
+    assert.match(standalone, /data-source="\/api\/korvnt-regions"/);
+    assert.equal(standalone.match(/href="\/hedge-fund-data\/#agent-/g)?.length,8);
+    const rail = standalone.match(/<nav class="ks-rail".*?<\/nav>/s)?.[0] ?? '';
+    assert.deepEqual(Array.from(rail.matchAll(/href="#(\w+)"/g), match => match[1]),
+      ['overview', 'datasets', 'services', 'terminal', 'needs']);
     assert.match(standalone, /<img\b[^>]*class="ks-company-image"[^>]*src="\/assets\/security-core\/korvnt-signal\.webp"/);
     assert.match(standalone, /id="ks-menu"/);
     assert.match(standalone, /id="datasets"[^]*id="services"[^]*id="terminal"[^]*id="needs"/);

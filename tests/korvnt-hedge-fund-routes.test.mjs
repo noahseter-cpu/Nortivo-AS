@@ -31,7 +31,7 @@ test('all data pages and snapshots move to the canonical KORVNT site', () => {
 
 test('KORVNT public datasets and desk use an explicit shared-asset allowlist', () => {
   for (const path of [
-    HEDGE_FUND_ROOT + 'connections.js', HEDGE_FUND_ROOT + 'cx.js', HEDGE_FUND_ROOT + 'shell.css',
+    HEDGE_FUND_ROOT + 'atlas.js', HEDGE_FUND_ROOT + 'connections.js', HEDGE_FUND_ROOT + 'cx.js', HEDGE_FUND_ROOT + 'shell.css',
     '/market-edition/assets/hf/ships.js', '/market-edition/assets/hf/vendor/maplibre-gl.js',
     '/market-edition/assets/search-index.js', HEDGE_FUND_NEWS,
   ]) assert.equal(applicationRoute(korvnt + path, ready).kind, 'pass', path);

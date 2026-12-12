@@ -14,6 +14,7 @@ window.FilingScanMotion = function ({
   selectRow,
   getScanner,
   onPlaybackChange,
+  onProgress,
 }) {
   const green = [32, 192, 114];
   const greenHex = '#20c072';
@@ -90,6 +91,7 @@ window.FilingScanMotion = function ({
     if (lastPercent === rounded || !progress) return;
     lastPercent = rounded;
     progress.value = rounded;
+    onProgress?.(rounded);
   }
 
   function reveal(n) {

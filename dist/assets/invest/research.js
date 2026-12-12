@@ -42,16 +42,19 @@ function initializeQuickFind() {
   const results = dialog.querySelector('[data-quick-results]');
   const status = dialog.querySelector('[data-quick-status]');
   const route = dialog.dataset.researchRoute;
-  const report = document.querySelector('.iv-footer a[href*="/report-2026/"]');
-  const liveMarkets = document.querySelector('a[data-live-markets-link]');
+  const report = document.querySelector('.iv-colophon a[href*="/report-2026/"]');
+  const liveMarkets = document.querySelector('a[href$="/live-markets/"]');
   const sectionLinks = [
     [t('Live Markets', 'Live-markeder'), liveMarkets?.href, 'prices quotes indices crypto kurser indekser krypto'],
     [t('Companies', 'Selskaper'), route + '#companies', 'stocks equities issuer selskap aksjer'],
     [t('Currency reference rates', 'Valutakurser'), route + '#markets', 'currencies forex fx nok usd eur ecb valuta'],
-    [t('Economic calendar', 'Økonomisk kalender'), route + '#calendar', 'bls employment inflation releases jobb inflasjon'],
+    [t('Economic calendar', 'Økonomisk kalender'), route + '#calendar', 'bls bea employment inflation releases jobb inflasjon'],
     [t('Official market releases', 'Offisielle markedsmeldinger'), route + '#news', 'fed news federal reserve central bank nyheter'],
     [t('Sources and coverage', 'Kilder og dekning'), route + '#sources', 'sec edgar ecb bls data'],
     [t('Trading report', 'Handelsrapport'), report?.href, '2026 nortivo results resultat'],
+    [t('Plans and pricing', 'Abonnementer og priser'), `/${language}/pricing/`, 'subscriptions price kostnad abonnement'],
+    [t('My portfolio', 'Min portefølje'), `/${language}/portfolio/`, 'transactions holdings beholdninger'],
+    [t('Invest support', 'Kundestøtte'), `/${language}/support/`, 'contact help hjelp kontakt'],
     ['Terminal Pro', `/${language}/terminal/`, 'charts quotes market charts handel aksjekurs']
   ].filter(([, href]) => href).map(([label, href, terms]) => ({label, href, terms}));
   const issuerLinks = researchCompanies.map(company => ({
@@ -128,7 +131,14 @@ function initializeQuickFind() {
     open();
   });
   dialog.addEventListener('keydown', event => {
-    if (!['ArrowUp', 'ArrowDown'].includes(event.key) || event.isComposing) return;
+    if (event.isComposing) return;
+    // A populated search input otherwise consumes Escape to clear the query.
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
+    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     const links = [...results.querySelectorAll('a')];
     const active = links.indexOf(document.activeElement);
     if (active < 0 && document.activeElement !== input || !links.length) return;

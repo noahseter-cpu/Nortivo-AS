@@ -12,7 +12,8 @@
   --field-accent: #e2e5e6;
   --field-accent-hover: #fff;
   --field-input: #121315;
-  --gutter: clamp(16px, 4vw, 56px);
+  --gutter: clamp(20px, 5vw, 72px);
+  --masthead-height: 84px;
   accent-color: var(--field-accent);
 }
 
@@ -27,8 +28,17 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--canvas);
+  background: #08090b;
   border-color: var(--quiet-line);
+}
+
+.iv-home.iv-field { --canvas: #08090b; }
+[data-invest-masthead-scrolled="false"] .iv-field .iv-header:not(:has(.iv-menu-button[aria-expanded="true"])) {
+  background-color: transparent;
+  border-bottom-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .iv-field .iv-header { transition: background-color .2s ease, border-color .2s ease; }
 }
 
 .iv-field .iv-header-inner { gap: clamp(8px, 1.3vw, 22px); min-height: 64px; }
@@ -45,7 +55,38 @@
 .iv-field .iv-header-action { background: transparent; border-color: var(--line); color: var(--ink); }
 .iv-field .iv-header-action:hover { border-color: var(--field-accent); background: var(--surface); }
 .iv-field .iv-account { border-color: transparent; color: var(--dim); }
-.iv-field .iv-account:hover { border-color: var(--line); }
+.iv-field .iv-account:hover { color: var(--ink); }
+.iv-field .iv-header :is(.iv-nav a,.iv-account,.iv-quick-find, .iv-invest-home) { position: relative; }
+.iv-field .iv-header :is(.iv-nav a,.iv-account,.iv-quick-find,.iv-invest-home)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 6px;
+  height: 1px;
+  background: currentColor;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.iv-field .iv-header :is(.iv-nav a,.iv-account,.iv-quick-find,.iv-invest-home):is(:hover,:focus-visible)::after {
+  transform: scaleX(1);
+}
+.iv-field .iv-header .iv-quick-find:hover { border-color: transparent; }
+.iv-field .iv-quick-find kbd {
+  margin-inline-start: 3px;
+  padding: 1px 5px;
+  border: 1px solid #747b8782;
+  border-radius: 3px;
+  color: var(--dim);
+  font: inherit;
+  line-height: 1.15;
+}
+@media (max-width: 1279px), (pointer: coarse) {
+  .iv-field .iv-quick-find kbd { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .iv-field .iv-header :is(.iv-nav a,.iv-account,.iv-quick-find,.iv-invest-home)::after {
+    transition: transform .24s cubic-bezier(.2,.8,.2,1);
+  }
+}
 .iv-field .iv-menu-button { min-width: 44px; }
 .iv-field .iv-mobile-nav > a { min-height: 44px; }
 .iv-field .iv-mobile-nav > a[aria-current] { color: var(--field-accent); }
@@ -174,13 +215,33 @@
   background: var(--field-input);
   color: var(--ink);
   border-color: var(--line);
+  border-radius: 2px;
   min-height: 44px;
 }
 .iv-field .iv-spec .nwf-intake :is(input, textarea)::placeholder,
 .iv-field .nwf-chat .nwf-field :is(input, textarea)::placeholder { color: var(--dim); opacity: 1; }
 .iv-field .iv-spec .nwf-intake .nwf-primary,
 .iv-field .iv-spec .nwf-chat .nwf-primary,
-.iv-field .nwf-chat .nwf-primary { background: var(--field-accent); border-color: var(--field-accent); color: var(--canvas); }
+.iv-field .nwf-chat .nwf-primary {
+  background: linear-gradient(163deg, #272b31, #111317 64%, #191c21);
+  border: 1px solid #737985;
+  border-radius: 2px;
+  box-shadow: inset 0 1px #f0f4ff21;
+  color: var(--ink);
+  font: 550 .9rem/1.4 var(--font-sans);
+}
+.iv-field :is(.nwf-chat, .nwf-intake) button.nwf-primary:not(:disabled):is(:hover,:focus-visible) {
+  border-color: #b0bac6;
+  background: #282e36;
+}
+.iv-field .nwf-chat { color: var(--ink); }
+.iv-field .nwf-chat .nwf-link { color: var(--dim); font-size: .9rem; }
+.iv-field .nwf-chat :is(.nwf-muted, .nwf-empty, .nwf-byline) { color: var(--dim); }
+.iv-field .nwf-chat .nwf-actions { gap: .5rem; }
+@media (max-width: 390px) {
+  .iv-field .nwf-chat .nwf-actions button { padding-inline: 10px; }
+  .iv-field .nwf-chat .nwf-actions .nwf-link { padding-inline: 6px; }
+}
 .iv-field .iv-spec .nwf-intake .nwf-secondary { color: var(--ink); border-color: var(--line); }
 .iv-field .iv-brief-section p { color: var(--dim); }
 
@@ -260,7 +321,6 @@
   .p-field-pricing .p-price-faq { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 440px) {
-  .iv-site.iv-field { --gutter: 14px; }
   .iv-field .iv-header .iv-brand > span { display: none; }
   .iv-field .iv-tools { column-gap: 5px; }
   .iv-field .iv-menu-button { width: 44px; justify-content: center; }
@@ -281,10 +341,8 @@
 }
 
 /* Nortivo's masthead links the company and the local Invest home separately. */
-.iv-field .iv-header { background: #050606; }
 .iv-field .iv-header .iv-header-inner {
-  width: min(calc(100% - 2 * clamp(20px, 5vw, 72px)), 1440px);
-  min-height: 84px;
+  min-height: var(--masthead-height);
 }
 
 .iv-brand-pair { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
@@ -301,7 +359,7 @@
   text-decoration: none;
 }
 .iv-invest-home::before { display: block; width: 1px; height: 15px; background: var(--quiet-line); content: ''; }
-.iv-field .iv-nav { margin-inline-start: auto; gap: clamp(20px, 3vw, 44px); }
+.iv-field .iv-nav { margin-inline-start: auto; gap: clamp(20px, 2.2vw, 36px); }
 .iv-field .iv-nav a { font-size: .8125rem; letter-spacing: .02em; }
 .iv-field .iv-quick-find { font-size: .82rem; }
 .iv-field .iv-invest-home:hover { color: var(--ink); }
@@ -312,7 +370,7 @@
 .iv-colophon a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 
 @media (max-width: 800px) {
-  .iv-field .iv-header .iv-header-inner { min-height: 64px; }
+  .iv-field.iv-site { --masthead-height: 64px; }
 }
 @media (max-width: 480px) {
   .iv-brand-pair { gap: 8px; }

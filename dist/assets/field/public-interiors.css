@@ -153,7 +153,6 @@ body.nt-site.public-interior[data-page="about"] :is(.about-step,#method .about-p
 body.nt-site.public-interior[data-page="about"] :is(.company-founder-profile .text-link,.company-founder .interior-bio) { color: var(--page-accent); }
 body.nt-site.public-interior[data-page="about"] .company-founder .history-list strong { color: var(--paper); }
 body.nt-site.public-interior[data-page="about"] .about-founder-band :focus-visible { outline-color: var(--page-accent); }
-body.nt-site.public-interior[data-page="about"] .about-primary { background: var(--page-accent); color: var(--ink); }
 body.nt-site.public-interior[data-page="about"] :is(.company-index a,.about-quiet):hover { color: var(--page-accent); }
 
 /* Service directory leads straight to the corresponding section. */

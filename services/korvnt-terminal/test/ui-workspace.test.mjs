@@ -97,3 +97,38 @@ test('offline window, scope and replay changes restore controls to the last succ
     for(const [key,value] of Object.entries(saved))assert.equal(s[key],value);
   }
 });
+
+test('the incident inspector steps through the filtered records and escapes their labels',()=>{
+  const list=ws.events.slice(0,3).map((e,i)=>({...e,title:'<record '+i+'>',severity:'medium'}));
+  const selected=list[1];
+  const rail=String(railView({...state,selected:selected.id},list));
+  assert.match(rail,/&lt;record 1&gt;/);
+  assert.doesNotMatch(rail,/<record/);
+  const inspector=String(eventSheet(selected,undefined,undefined,list));
+  assert.ok(inspector.includes('2 / 3'));
+  assert.ok(inspector.includes('Medium severity'));
+  for(const i of [0,2])assert.ok(inspector.includes('data-act="event" data-id="'+list[i].id+'"'));
+  const single=String(eventSheet(selected));
+  assert.equal(single.match(/data-act="event" data-id="" disabled/g)?.length,2);
+});
+test('replay ticks show each loaded observation within the window, including its endpoints',async()=>{
+  const {timelineTicks}=await import('../web/map-view.mjs');
+  const bounds=state.bounds;
+  const records=[-1,0,0.5,1,1.5].map((n,i)=>({id:i,observedAt:new Date(bounds.from+n*(bounds.to-bounds.from)).toISOString()}));
+  assert.deepEqual(timelineTicks(records,bounds,2),[{x:0,active:false},{x:500,active:true},{x:1000,active:false}]);
+  assert.deepEqual(timelineTicks(records,{from:0,to:0}),[]);
+});
+test('period comparison opens a populated table and offers retry on unavailable records',async()=>{
+  const app=await readFile(new URL('../web/app.mjs',import.meta.url),'utf8');
+  const code=app.slice(app.indexOf('async function comparePeriods('),app.indexOf('function eventDialog('));
+  const view=await import('../web/map-view.mjs'),components=await import('../web/components.mjs');
+  let body;
+  const client={path:v=>v,request:async()=>ws};
+  const compare=vm.runInNewContext(code+'\ncomparePeriods',{...view,...components,s:{...state,panel:'compare'},client,URLSearchParams,dialog:(_title,content)=>{body=String(content);}});
+  await compare();
+  assert.match(body,/Requests blocked/);
+  assert.match(body,/<table>/);
+  client.request=async()=>{throw new Error('Offline');};
+  await compare();
+  assert.match(body,/data-act="compare"/);
+});

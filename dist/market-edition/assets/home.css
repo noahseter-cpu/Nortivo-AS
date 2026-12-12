@@ -119,7 +119,10 @@ body:has([data-home-quotes]) > .ck button { font-size: .8125rem; }
 .home-tape__track, .home-tape__list { display: flex; width: max-content; }
 .home-tape__list { list-style: none; margin: 0; padding: 0; }
 .home-tape__copy { display: none; }
-.home-tape__list li {
+.home-tape__list li { display: flex; }
+.home-tape__list li > a {
+  text-decoration: none;
+  color: inherit;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -131,6 +134,8 @@ body:has([data-home-quotes]) > .ck button { font-size: .8125rem; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.home-tape__list li > a:is(:hover,:focus-visible) { background: #191d22; color: white; }
+.home-tape__list li > a:focus-visible { outline: 1px solid currentColor; outline-offset: -3px; }
 .home-tape__symbol { color: var(--ink); font-weight: 550; }
 .home-tape__change--up { color: #88ddb1; }
 .home-tape__change--down { color: #f69b9b; }
@@ -145,10 +150,9 @@ body:has([data-home-quotes]) > .ck button { font-size: .8125rem; }
   to { transform: translateX(-50%); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .home-tape__view.is-moving:not(:focus-within) { overflow: hidden; }
-  .home-tape__view.is-moving:not(:focus-within) .home-tape__copy { display: flex; }
-  .home-tape__view.is-moving:not(:focus-within) .home-tape__track { animation: home-quote-tape 54s linear infinite; }
-  .home-tape__view:hover .home-tape__track { animation-play-state: paused; }
+  .home-tape__view.is-moving:not(:focus-visible,:has(:focus-visible)) { overflow: hidden; }
+  .home-tape__view.is-moving:not(:focus-visible,:has(:focus-visible)) .home-tape__copy { display: flex; }
+  .home-tape__view.is-moving:not(:focus-visible,:has(:focus-visible)) .home-tape__track { animation: home-quote-tape 54s linear infinite; }
 }
 .home-intro { max-inline-size: 62ch; margin-inline: auto; }
 .nav { gap: clamp(12px, 1.8vw, 32px); }
@@ -439,4 +443,40 @@ html:has(#sheet.open) { overflow-y: hidden; }
   .home-footer-nav a, .home-footer-legal a {
     transition: color 180ms ease-out, text-decoration-color 200ms ease-out;
   }
+}
+
+/* Keep the quote time visible while the prices move past it. */
+.home-tape__status {
+  font-variant-numeric: tabular-nums;
+  color: #c1c6cc;
+  font-size: .75rem;
+}
+.home-tape__toggle {
+  display: grid; flex: none; place-items: center;
+  min-width: 44px; min-height: 44px;
+  color: #d9dfe5; background: none; border: 0; cursor: pointer;
+  margin-right: max(6px, env(safe-area-inset-right, 0px));
+}
+.home-tape__toggle[hidden] { display: none; }
+.home-tape__toggle::before {
+  content: ''; width: 6px; height: 12px;
+  border-inline: 2px solid currentColor; box-sizing: content-box;
+}
+.home-tape__view.is-paused + .home-tape__toggle::before {
+  width: 0; height: 0; border: 7px solid transparent;
+  border-left: 10px solid currentColor; border-right: 0;
+}
+.home-tape__toggle:is(:hover,:focus-visible) { background: #181b20; color: white; }
+.home-tape__toggle:focus-visible { outline: 1px solid; outline-offset: -4px; }
+.home-tape__view { mask-image: linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent); }
+.home-tape__view:focus-visible { mask-image: none; }
+.home-tape__view.is-moving:is(:hover,.is-paused):not(:focus-visible,:has(:focus-visible)) .home-tape__track { animation-play-state: paused; }
+.home-tape__list { font-variant-numeric: tabular-nums; }
+@media (max-width: 650px) {
+  .home-tape__quotes { gap: 4px; }
+  .home-tape__quotes:has(.home-tape__view[hidden]) .home-tape__status { white-space: normal; }
+  body > .home-tape .home-tape__go { gap: 8px; padding-inline: 14px 10px; font-size: .66rem; letter-spacing: .1em; }
+  body > .home-tape .home-tape__go .arr { display: none; }
+  .home-tape__status { font-size: .69rem; }
+  .home-tape__toggle { margin: 0; }
 }

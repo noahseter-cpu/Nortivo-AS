@@ -51,11 +51,12 @@ export function investPage(lang, page) {
   const navlinks = [
     [t('Research','Analyse'),'https://nortivo.no/research-map/'],
     [t('Tools','Verktøy'),'https://nortivo.no/tools-map/'],
-    [t('Portfolio','Portefølje'),portfolio]
+    [t('Portfolio','Portefølje'),portfolio],
+    [t('Plans','Abonnementer'),pricing]
   ].map(([label,href])=>`<a href="${href}">${label}</a>`).join('');
   const openTerminal = t('Open terminal','Åpne terminalen');
   const accountLabel=t('Account','Konto');
-  const searchAccess=researchEntry? `<button hidden class="iv-quick-find" type="button" data-quick-find aria-haspopup="dialog" aria-controls="iv-quick-dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="${t('Search Invest','Søk i Invest')}">${icon('search')}<span>${t('Search','Søk')}</span></button>`:'';
+  const searchAccess=researchEntry? `<button hidden class="iv-quick-find" type="button" data-quick-find aria-haspopup="dialog" aria-controls="iv-quick-dialog" aria-keyshortcuts="Control+K Meta+K /" aria-label="${t('Search Invest','Søk i Invest')}">${icon('search')}<span>${t('Search','Søk')}</span><kbd aria-hidden="true">/</kbd></button>`:'';
   const navigationLabel = t('Explore Nortivo Invest','Utforsk Nortivo Invest');
   const fallbackLinks = `${navlinks}<a href="${account}">${accountLabel}</a>${link(openTerminal,terminal,'primary',null)}`;
   const fallbackNavigation=researchEntry
@@ -185,7 +186,7 @@ export function investPage(lang, page) {
         <h2 id="companies-title">${t('Companies','Selskaper')}</h2>
         <form class="iv-research-search" method="get" action="${research}" role="search" aria-label="${t('Find a company','Finn et selskap')}">
           <label for="research-symbol">${t('Company name or ticker','Selskapsnavn eller ticker')}</label>
-          <div><input type="search" id="research-symbol" name="symbol" maxlength="80" autocomplete="off" spellcheck="false" placeholder="${t('e.g. AAPL or Apple','f.eks. AAPL eller Apple')}" disabled required><button type="submit" disabled>${t('Find company','Finn selskap')}</button></div>
+          <div><input type="search" id="research-symbol" name="symbol" maxlength="80" autocomplete="off" spellcheck="false" placeholder="${t('e.g. AAPL or Apple','f.eks. AAPL eller Apple')}" disabled required><button type="submit" disabled>${icon('search')}<span>${t('Find company','Finn selskap')}</span></button></div>
         </form>
         <p class="iv-research-search-status" role="status" data-research-search-status></p>
         <ul class="iv-research-directory" data-research-directory aria-label="${t('Company directory','Selskapskatalog')}">${researchCompanies.map(({symbol,name,exchange,sourceUrl})=>`<li><a href="${escapeText(sourceUrl)}" data-research-symbol="${symbol}"><span class="iv-research-ticker">${symbol}</span><strong class="iv-research-company-name">${escapeText(name)}</strong><span class="iv-research-exchange">${escapeText(exchange)}</span></a></li>`).join('')}</ul>
@@ -204,7 +205,7 @@ export function investPage(lang, page) {
     <section class="iv-research-sources" id="sources" aria-labelledby="research-sources-title">
       <div><h2 id="research-sources-title">${t('Sources and coverage','Kilder og dekning')}</h2>
       <p>${t('Each panel shows its source and the date of the observation or release. Choose Oslo or New York time in the calendar. Trading data is available in Terminal Pro according to your access and provider coverage.','Hvert panel viser kilden og datoen for observasjonen eller publiseringen. Velg Oslo- eller New York-tid i kalenderen. Handelsdata finnes i Terminal Pro i henhold til tilgang og leverandørdekning.')}</p></div>
-      <nav aria-label="${t('Primary research sources','Primærkilder for analyse')}"><a href="https://www.sec.gov/edgar/search/">SEC EDGAR</a><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">ECB</a><a href="https://www.bls.gov/schedule/">US Bureau of Labor Statistics</a><a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm">Federal Reserve</a></nav>
+      <nav aria-label="${t('Primary research sources','Primærkilder for analyse')}"><a href="https://www.sec.gov/edgar/search/">SEC EDGAR</a><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">ECB</a><a href="https://www.bls.gov/schedule/">US Bureau of Labor Statistics</a><a href="https://www.bea.gov/news/schedule">US Bureau of Economic Analysis</a><a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm">Federal Reserve</a></nav>
     </section>
   </div>`;
   const faq = [
@@ -217,14 +218,14 @@ export function investPage(lang, page) {
   ];
   const faqs = `<section class="iv-section iv-wrap iv-grid" id="questions"><div class="iv-five"><h2>${t('Common questions.','Vanlige spørsmål.')}</h2></div><div class="iv-seven iv-faq">${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
 
-  const homeAssets = '<link rel="stylesheet" href="/assets/invest/workspace-preview.css?v=3"><link rel="stylesheet" href="/assets/invest/home-refinement.css"><script defer src="/assets/invest/home-refinement.js"></script><script type="module" src="/assets/invest/scene-motion.js"></script>';
-  const researchStyles = '<link rel="stylesheet" href="/assets/invest/research.css?v=2">';
-  const researchScript = '<script type="module" src="/assets/invest/research.js"></script>';
-  const fieldStyles = '<link rel="stylesheet" href="/assets/market-edition-type.css"><link rel="stylesheet" href="/assets/invest/field-interiors.css?v=6">';
+  const homeAssets = '<link rel="stylesheet" href="/assets/invest/workspace-preview.css?v=6"><link rel="stylesheet" href="/assets/invest/home-refinement.css?v=2"><script defer src="/assets/invest/home-refinement.js"></script><script type="module" src="/assets/invest/scene-motion.js?v=masthead-2"></script>';
+  const researchStyles = '<link rel="stylesheet" href="/assets/invest/research.css?v=3">';
+  const researchScript = '<script type="module" src="/assets/invest/research.js?v=2"></script>';
+  const fieldStyles = '<link rel="stylesheet" href="/assets/market-edition-type.css"><link rel="stylesheet" href="/assets/invest/field-interiors.css?v=7">';
   const sectionStyles = page==='home'
-    ? '<link rel="stylesheet" href="/assets/invest/market-stage.css?v=6">'
+    ? '<link rel="stylesheet" href="/assets/invest/market-stage.css?v=8">'
     : '<link rel="stylesheet" href="/assets/invest-sections.css?v=4">';
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#08090b"><meta name="description" content="${desc}"><title>${title} — Nortivo Invest</title><link rel="canonical" href="https://invest.nortivo.no${base}${path}"><link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/${path}"><link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/${path}"><link rel="icon" type="image/png" href="${logo}"><link rel="stylesheet" href="/assets/invest/public.css"><link rel="stylesheet" href="/assets/workflows.css">${page==='home'?homeAssets:''}${researchEntry?researchStyles+researchScript:''}${fieldStyles}${sectionStyles}${page==='home'?'':'<link rel="stylesheet" href="/assets/invest/interiors.css?v=6"><script defer src="/assets/invest/interior-motion.js?v=1"></script><script type="module" src="/assets/invest/scene-motion.js"></script>'}<script type="module" src="/assets/invest/public.js"></script>${page==='research'?'':'<script type="module" src="/assets/workflows.js"></script>'}</head><body class="iv-site ${dedicated?'iv-workspace-page':page==='home'?'iv-home':page==='research'?'iv-research-page':'iv-support-page'} iv-field">${header}<main id="main">${page==='home'?hero+directory+workspacePreviewDialog(lang):page==='research'?researchDesk:page==='support'?support+faqs:requestSection}</main>${footer}${quickFind}</body></html>\n`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#08090b"><meta name="description" content="${desc}"><title>${title} — Nortivo Invest</title><link rel="canonical" href="https://invest.nortivo.no${base}${path}"><link rel="alternate" hreflang="en" href="https://invest.nortivo.no/en/${path}"><link rel="alternate" hreflang="nb" href="https://invest.nortivo.no/nb/${path}"><link rel="icon" type="image/png" href="${logo}"><link rel="stylesheet" href="/assets/invest/public.css"><link rel="stylesheet" href="/assets/workflows.css">${page==='home'?homeAssets:''}${researchEntry?researchStyles+researchScript:''}${fieldStyles}${sectionStyles}${page==='home'?'':'<link rel="stylesheet" href="/assets/invest/interiors.css?v=7"><script defer src="/assets/invest/interior-motion.js?v=1"></script><script type="module" src="/assets/invest/scene-motion.js?v=masthead-2"></script>'}<script type="module" src="/assets/invest/public.js"></script>${page==='research'?'':'<script type="module" src="/assets/workflows.js"></script>'}</head><body class="iv-site ${dedicated?'iv-workspace-page':page==='home'?'iv-home':page==='research'?'iv-research-page':'iv-support-page'} iv-field">${header}<main id="main">${page==='home'?hero+directory+workspacePreviewDialog(lang):page==='research'?researchDesk:page==='support'?support+faqs:requestSection}</main>${footer}${quickFind}</body></html>\n`;
 }
 
 

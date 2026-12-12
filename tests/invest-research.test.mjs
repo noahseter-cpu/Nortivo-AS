@@ -72,6 +72,27 @@ test('preview fixtures stay isolated and leave documented fiscal values intact',
   assert.equal(requests, 0);
 });
 
+test('public local research labels the BEA schedule when BLS is unavailable and drops past events', async () => {
+  const handler = createInvestResearch({
+    env: {}, clock, previewPort: 4786,
+    fetcher: async url => {
+      if (new URL(url).host !== 'www.bea.gov') return new Response(null, { status: 403 });
+      return new Response([
+        'BEGIN:VCALENDAR',
+        'BEGIN:VEVENT', 'UID:past', 'DTSTART:20261130T133000Z', 'SUMMARY:Previous report', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:upcoming', 'DTSTART:20261218T133000Z', 'SUMMARY:Upcoming report', 'END:VEVENT',
+        'END:VCALENDAR',
+      ].join('\r\n'));
+    },
+  });
+  const { mode, overview } = JSON.parse((await call(handler, { origin: previewOrigin })).body);
+  assert.equal(mode, 'public');
+  assert.equal(overview.calendar.source, 'Bureau of Economic Analysis');
+  assert.equal(overview.calendar.items.length, 1);
+  assert.equal(overview.calendar.items[0].sourceUrl, 'https://www.bea.gov/news/schedule');
+  assert.equal(overview.calendar.items[0].time, '2026-12-18T13:30:00.000Z');
+});
+
 test('failed feeds do not suppress working sources or produce synthetic public results', async () => {
   let fedCalls = 0;
   const handler = createInvestResearch({

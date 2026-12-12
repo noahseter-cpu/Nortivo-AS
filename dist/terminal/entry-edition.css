@@ -87,7 +87,7 @@
 .terminal-edition .pt-entry-panel::before {
   content: ""; position: absolute; pointer-events: none; z-index: -1;
   --workspace-fade: var(--entry-ink);
-  inset: 0 calc(50% - 50vw);
+  inset: calc(-1 * var(--masthead-height)) calc(50% - 50vw) 0;
   background: var(--workspace-scene);
   background-blend-mode: normal, screen, normal, normal;
 }
@@ -493,6 +493,9 @@
 @media (max-width: 900px) {
   .terminal-edition .pt-entry-panel { grid-template-columns: minmax(0,1fr); gap: 20px; padding-block: 20px 28px; }
 
+  .terminal-edition .pt-entry-panel::before {
+    background-position: center, center 8%, center 38%;
+  }
   .terminal-edition .pt-entry-main { max-width: 60ch; }
   .terminal-edition .pt-entry h1 { margin-block: 8px 14px; }
   .terminal-edition .pt-entry-actions { margin-block-start: 18px; }

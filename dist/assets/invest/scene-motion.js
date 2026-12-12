@@ -165,6 +165,17 @@ function addScene(canvas) {
 }
 
 const body = document.body;
+if (body.matches('.iv-site.iv-field, .p-field-pricing, .p-field-account, .terminal-edition')) {
+  const root = document.documentElement;
+  const syncMasthead = () => {
+    const scrolled = String(window.scrollY > 8);
+    if (root.dataset.investMastheadScrolled !== scrolled) root.dataset.investMastheadScrolled = scrolled;
+  };
+  window.addEventListener('scroll', syncMasthead, { passive: true });
+  window.addEventListener('pageshow', syncMasthead);
+  syncMasthead();
+}
+
 body.querySelectorAll(selector).forEach(addScene);
 new MutationObserver(records => {
   for (const { addedNodes } of records) {

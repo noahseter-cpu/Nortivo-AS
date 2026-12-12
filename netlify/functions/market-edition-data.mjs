@@ -331,7 +331,7 @@ function createRoutes(provider, clock) {
   };
 }
 
-async function readMarketTape(fetcher, clock) {
+export async function readMarketTape(fetcher, clock) {
   const batch = await readTencentQuoteBatch(MARKET_TAPE_SYMBOLS, { fetcher, clock });
   if (!batch.size) throw new ApiError('upstream', 'The price feed did not return any ticker quotes.', 502);
   const quotes = [...batch.values()].map(({ t, price, changePct, time, asOf, source, currency }) => ({
@@ -341,7 +341,7 @@ async function readMarketTape(fetcher, clock) {
 }
 
 export function createMarketEditionData({
-  env = process.env, fetcher = fetch, clock = Date.now, previewOrigin, previewTape, budgetStore,
+  env = process.env, fetcher = fetch, clock = Date.now, previewOrigin, previewTape, previewFeeds, budgetStore,
 } = {}) {
   const port = Number(/^http:\/\/(?:nortivo|korvnt)\.localhost:(\d{4,5})$/.exec(previewOrigin ?? '')?.[1]);
   if (previewOrigin && (!(port >= 1024 && port <= 65535) ||
@@ -393,7 +393,7 @@ export function createMarketEditionData({
     let value = '';
     if (isTape) {
       if (url.search) return fail(400, 'bad_request', 'The price tape does not accept query parameters.');
-      if (previewOrigin) {
+      if (previewOrigin && !previewFeeds?.tape) {
         if (!previewTape) return fail(503, 'config', 'The local price tape fixture is unavailable.');
         return reply(200, { quotes: previewTape, fixture: true });
       }
@@ -427,7 +427,10 @@ export function createMarketEditionData({
         if (inFlight.size >= 32) throw new ApiError('busy', 'The data source is busy.', 429, { retryAfterSeconds: 30 });
         const producer = (async () => {
           let data;
-          if (isTape) {
+          if (previewOrigin && previewFeeds?.[route]) {
+            store.claim('preview-feeds', { second: 6, minute: 60 });
+            data = await previewFeeds[route](value);
+          } else if (isTape) {
             if (!tencentQuote) throw new ApiError('config', 'The price tape is unavailable with the configured provider.', 503);
             await reserveBudget('quote', event.clientIp);
             data = await readMarketTape(fetcher, clock);

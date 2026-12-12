@@ -1,4 +1,4 @@
-import { addCompanyHistoryFigure, addNoteOutline, addOpeningAllocation, correctSimulatorCover, groupDashboardSeries, simulatorWatermark, researchDesign, restoreToolFigures } from './market-edition-research-design.mjs';
+import { addCompanyHistoryFigure, addMarketSection, addNoteOutline, addOpeningAllocation, correctSimulatorCover, groupDashboardSeries, simulatorWatermark, researchDesign, restoreToolFigures } from './market-edition-research-design.mjs';
 import { adaptCompanyNavigation, companyLayout } from './market-edition-company-navigation.mjs';
 import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
 import { organizeMarketHome, styleMarketHomeJourneys } from './market-edition-home-content.mjs';
@@ -163,6 +163,7 @@ export function brandMarketHtml(html, relativePath) {
     .replace(/<meta\b[^>]*\bproperty="og:image:(?:width|height)"[^>]*>\s*/gi, '')
     .replace(/(<meta\b[^>]*\bproperty="og:image:alt"[^>]*\bcontent=")[^"]*(")/gi, '$1Nortivo market research$2')
     .replace(/https:\/\/nortivo\.no\/assets\/andra-horse\.png/g, `${origin}${logo}`)
+    .replaceAll('"/market-edition/assets/andra-horse.png"', JSON.stringify(logo))
     .replace(/,"sameAs":\["https:\/\/www\.linkedin\.com\/company\/andramarkets\/","https:\/\/www\.tiktok\.com\/@andramarkets"\]/g, '')
     .replace(/<ul class="foot__social"[^>]*>[\s\S]*?<\/ul>/gi,
       `<ul class="foot__social" aria-label="Nortivo services"><li>${terminalLink()}</li><li><a href="${support}">Support</a></li></ul>`)
@@ -255,6 +256,8 @@ const interiorLayout = `
 @media (min-width: 900px) {
   .ch nav .ch__list { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); }
   .ch__list li:nth-child(-n+4) a { margin-left: auto; text-align: right; }
+  .ch nav .ch__list:has(li:nth-child(9)) { grid-template-rows: repeat(5, auto); row-gap: clamp(12px, 3vh, 32px); }
+  .ch__list:has(li:nth-child(9)) li:nth-child(5) a { margin-left: auto; text-align: right; }
 }
 .cl-wrap { overflow-x: auto; }
 .cl__table :is(.cl__prior, .cl__actual, .cl__act, .cl__react) { white-space: normal; overflow-wrap: anywhere; }
@@ -319,6 +322,7 @@ export function brandMarketAsset(text, relativePath) {
   if (relativePath === 'assets/tools-atoms.js') output = optimizeToolsAtoms(output);
   if (relativePath === 'assets/tools-map.js') output = stabilizeToolsMapRenderer(output);
   if (relativePath === 'assets/site.js') {
+    output = addMarketSection(output);
     output = output.replace('s.setAttribute("data-href",Ue+o.it.u)', 's.setAttribute("data-href",(document.body.dataset.companyBase||Ue)+o.it.u)');
   }
   if (relativePath === 'assets/consent.js') {

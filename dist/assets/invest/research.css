@@ -446,6 +446,15 @@ html:has(.iv-quick-dialog[open]) { overflow: hidden; }
   font-weight: 700;
 }
 
+.iv-research-search button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 48px;
+  font-size: .9rem;
+  font-weight: 600;
+}
 .iv-research-search button:disabled {
   background: #2d3040;
   color: #b0b4be;
@@ -856,12 +865,14 @@ html:has(.iv-quick-dialog[open]) { overflow: hidden; }
   .iv-company-index { position: static; }
   .iv-company-panel { scroll-margin-top: 15px; }
 
-  .iv-research-search > div {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .iv-research-search button {
-    justify-self: start;
+  .iv-research-search button { padding-inline: 10px; }
+  .iv-research-search button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .iv-research-directory a {

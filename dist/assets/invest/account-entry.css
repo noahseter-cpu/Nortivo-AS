@@ -17,12 +17,18 @@ dialog.pt-terminal-auth {
   color: var(--account-ink);
   font-family: var(--market-body-font, Inter, sans-serif);
 }
+#app:has(> .p-auth-entry) {
+  background:
+    linear-gradient(180deg, transparent 50%, #08090b 85%),
+    linear-gradient(90deg, #08090bdd 0%, #08090b80 37%, #08090b12 70%),
+    url('/market-edition/assets/space.webp') center 38% / cover;
+}
 .product-app .p-shell.p-auth-entry {
   width: 100%;
   max-width: none;
   padding: 0;
-  min-height: calc(100svh - 84px);
-  background: var(--account-background);
+  min-height: calc(100svh - var(--masthead-height, 84px));
+  background: transparent;
 }
 :is(.p-field-account,.terminal-edition) .p-auth-entry::before,
 :is(.p-field-account,.terminal-edition) .p-auth-entry::after { content: none; }
@@ -42,7 +48,7 @@ dialog.pt-terminal-auth {
   padding: clamp(24px, 4.5vh, 68px) var(--auth-gutter) clamp(28px, 5vh, 66px);
   border: 0;
   border-radius: 0;
-  background: var(--account-background);
+  background: transparent;
 }
 .p-auth-scene {
   position: absolute;
@@ -50,9 +56,6 @@ dialog.pt-terminal-auth {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background:
-    linear-gradient(90deg, #08090bf5 0%, #08090b80 37%, #08090b12 70%),
-    url('/market-edition/assets/space.webp') center 38% / cover;
 }
 .p-auth-scene > canvas {
   position: absolute;

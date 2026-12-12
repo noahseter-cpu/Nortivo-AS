@@ -15,6 +15,7 @@
   const emptyTopics = get('empty-topics');
   const more = get('more');
   const retry = get('retry');
+  const refresh = get('refresh-feed');
   const action = get('compose-link');
   const gate = get('compose-gate');
   const gateCopy = get('compose-gate-copy');
@@ -25,6 +26,7 @@
   const accountStatus = get('account-status');
   const moderation = get('moderate');
   const dateFormat = new Intl.DateTimeFormat('en', { dateStyle:'medium' });
+  const timeFormat = new Intl.DateTimeFormat('en-GB', { timeStyle:'short' });
   const errorText = {
     busy:'Too many requests. Wait a moment and try again.',
     missing:'This discussion is no longer available.',
@@ -149,11 +151,13 @@
     status.hidden = !text;
   }
 
-  async function loadPage(append = false) {
+  async function loadPage({ append = false, refreshing = false } = {}) {
     const generation = ++pageGeneration;
     retry.hidden = true;
     more.disabled = true;
-    if (!append) {
+    refresh.hidden = false;
+    refresh.setAttribute('aria-busy', 'true');
+    if (!append && !refreshing) {
       document.querySelector('.fm-room').dataset.view = page;
       emptyTopics.hidden = true;
       entries.replaceChildren();
@@ -163,11 +167,26 @@
     const result = await request({mode:page,...(page === 'thread' ? {thread:threadId} : {}),...(append && cursor ? {before:cursor} : {})});
     if (generation !== pageGeneration) return;
     more.disabled = false;
+    refresh.removeAttribute('aria-busy');
     if (result.error || !Array.isArray(result.entries)) {
-      announce(errorText[result.error] || errorText.unavailable);
+      const message = errorText[result.error] || errorText.unavailable;
+      if (page === 'reports' || result.error === 'missing') {
+        entries.replaceChildren();
+        get('thread').replaceChildren();
+      }
+      emptyTopics.hidden = true;
+      announce(message);
       more.hidden = true;
+      const canResume = append && entries.children.length > 0 && result.error !== 'cursor';
+      retry.textContent = canResume ? 'Retry loading older posts' : 'Try again';
+      retry.dataset.append = String(canResume);
       retry.hidden = false;
       return;
+    }
+    if (refreshing) {
+      entries.replaceChildren();
+      get('thread').replaceChildren();
+      emptyTopics.hidden = true;
     }
     if (!append && result.thread) {
       get('feed-title').textContent = 'Discussion';
@@ -203,7 +222,7 @@
     meta.append(el('span',author));
     const date = new Date(post.postedAt);
     if (Number.isFinite(date.valueOf())) {
-      const time = el('time',dateFormat.format(date));
+      const time = el('time',dateFormat.format(date) + ' · ' + timeFormat.format(date));
       time.dateTime = date.toISOString();
       meta.append(time);
     }
@@ -342,8 +361,11 @@
   });
 
   get('cancel-compose').addEventListener('click',()=>setComposer(false,true));
-  more.addEventListener('click',()=>loadPage(true));
-  retry.addEventListener('click',()=>loadPage());
+  more.addEventListener('click',()=>loadPage({ append: true }));
+  retry.addEventListener('click',()=>loadPage({ append: retry.dataset.append === 'true' }));
+  refresh.addEventListener('click',()=>{
+    if (!refresh.hasAttribute('aria-busy')) loadPage({ refreshing: true });
+  });
   moderation.addEventListener('click',()=>{
     if (!session?.moderator) return;
     page = 'reports';

@@ -13,9 +13,9 @@
 .iv-market-opening > canvas[data-nortivo-sky],
 .terminal-edition .pt-entry-panel > canvas[data-nortivo-sky] {
   position: absolute;
-  inset: 0 0 auto;
+  inset: calc(-1 * var(--masthead-height)) 0 auto;
   width: 100%;
-  height: 100%;
+  height: calc(100% + var(--masthead-height));
   z-index: -1;
   pointer-events: none;
 }
@@ -73,23 +73,121 @@
   from { opacity: .72; transform: translate3d(0,9px,0); }
 }
 
-.iv-preview-dialog{width:min(96vw,1960px);max-width:96vw;max-height:92dvh;padding:0;overflow:hidden;border:1px solid #77787b;border-radius:3px;color:var(--ink,#f2f3f3);background:#111212}
-.iv-preview-dialog::backdrop{background:rgb(0 0 0 / 88%)}
-.iv-dialog-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;padding:4px 18px}
-.iv-dialog-controls{display:flex;align-items:center;gap:18px;margin-left:auto}
-.iv-dialog-zoom{min-height:44px;padding:6px 12px;border:1px solid #747b87;background:transparent;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
-.iv-dialog-zoom[aria-pressed="true"]{background:#f2f1ed;color:#08090b}
-.iv-preview-dialog :is(button,[tabindex]):focus-visible{outline:2px solid #f2f1ed;outline-offset:-3px}
-.iv-dialog-bar h2{font-size:1.05rem;letter-spacing:0}
-.iv-preview-dialog>p{font-size:.85rem;line-height:1.5;padding:0 18px 12px;margin:0}
-.iv-dialog-image{display:flex;align-items:center;justify-content:center;overflow:hidden;max-height:calc(92dvh - 170px);overscroll-behavior:contain;border-top:1px solid var(--line,#353738);background:#08090b}
-.iv-dialog-image img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(92dvh - 170px);object-fit:contain}
-.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image{display:block;height:calc(92dvh - 170px);overflow:auto}
-.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image img{width:auto;max-width:none;max-height:none}
-
-.iv-preview-dialog .iv-dialog-close { min-height: 44px; border: 0; background: transparent; color: inherit; font-size: .875rem; cursor: pointer; }
-.iv-preview-dialog .iv-dialog-zoom { font-size: .875rem; }
-
+.iv-preview-dialog {
+  width: min(96vw,1960px);
+  max-width: 96vw;
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #525961;
+  border-radius: 3px;
+  color: #f2f3f3;
+  background: #0d0f12;
+  font-family: var(--market-body-font, Inter, sans-serif);
+}
+.iv-preview-dialog[open] { display: flex; flex-direction: column; }
+.iv-preview-dialog::backdrop { background: #000e; }
+.iv-preview-dialog .iv-dialog-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 18px;
+}
+.iv-preview-dialog .iv-dialog-bar h2 {
+  margin: 0 auto 0 0;
+  font: 550 1rem/1.3 var(--market-body-font);
+  letter-spacing: -.02em;
+}
+.iv-preview-locator { display: block; width: 76px; height: 42px; flex: none; }
+.iv-preview-dialog[data-zoomed="true"] .iv-preview-locator { cursor: crosshair; touch-action: none; }
+.iv-dialog-controls { display: flex; align-items: center; }
+.iv-preview-dialog .iv-dialog-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  gap: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: 500 .875rem/1.3 var(--market-body-font);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.iv-preview-dialog .iv-dialog-bar [data-preview-step],
+.iv-preview-dialog .iv-dialog-close span { font-size: 1.35rem; font-weight: 350; }
+.iv-preview-dialog .iv-dialog-bar button:disabled { color: #818790; cursor: default; }
+.iv-preview-dialog .iv-dialog-bar button.iv-dialog-zoom {
+  min-width: 8em;
+  border-color: #454a53;
+  background: #171a1e;
+  margin-inline-start: 6px;
+}
+.iv-preview-dialog .iv-dialog-bar button:not(:disabled):is(:hover,:focus-visible) {
+  border-color: #6c7480;
+  background: #24282f;
+  color: white;
+}
+.iv-preview-dialog :is(button,[tabindex]):focus-visible { outline: 2px solid #f2f3f3; outline-offset: -3px; }
+.iv-preview-scale { width: 4.5ch; text-align: center; font: 500 .85rem var(--market-body-font); font-variant-numeric: tabular-nums; }
+.iv-preview-dialog > p {
+  flex: none;
+  order: 1;
+  margin: 0;
+  padding: 10px 18px;
+  font-size: .8rem;
+  line-height: 1.45;
+  color: #b7bec7;
+}
+.iv-dialog-image {
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+  cursor: zoom-in;
+  border-block: 1px solid #383c43;
+  background: #08090b;
+}
+.iv-dialog-image img {
+  display: block;
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: auto;
+  max-width: 100%;
+  max-height: calc(94dvh - 116px);
+  object-fit: contain;
+}
+.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image { overflow: auto; cursor: grab; }
+.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image:active { cursor: grabbing; }
+.iv-preview-dialog[data-zoomed="true"] .iv-dialog-image img { max-width: none; max-height: none; }
+@media (max-width: 675px) {
+  .iv-preview-dialog .iv-dialog-bar { flex-wrap: wrap; gap: 4px 8px; padding: 4px 10px 8px; }
+  .iv-dialog-controls { order: 1; width: 100%; justify-content: center; }
+  .iv-preview-dialog .iv-dialog-bar button.iv-dialog-close { padding-inline: 4px; }
+  .iv-preview-dialog > p { padding: 9px 12px; }
+  .iv-dialog-image img { max-height: calc(94dvh - 199px); }
+}
+@media (max-height: 490px) {
+  .iv-preview-dialog .iv-dialog-bar { flex-wrap: nowrap; gap: 6px; padding: 3px 6px; }
+  .iv-preview-dialog .iv-dialog-bar h2, .iv-preview-dialog > p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .iv-preview-dialog .iv-dialog-controls { width: auto; order: 0; }
+  .iv-preview-dialog .iv-dialog-bar button.iv-dialog-close { margin-left: auto; }
+  .iv-dialog-image img { max-height: calc(94dvh - 58px); }
+}
+@media (max-height: 490px) and (max-width: 435px) {
+  .iv-preview-locator { display: none; }
+  .iv-preview-dialog .iv-dialog-bar button.iv-dialog-zoom { min-width: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .iv-preview-dialog .iv-dialog-bar button { transition: background-color .18s, border-color .18s; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .terminal-edition .pt-entry-panel > canvas[data-nortivo-sky] { visibility: hidden; }

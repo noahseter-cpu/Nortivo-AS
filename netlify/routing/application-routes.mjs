@@ -7,7 +7,7 @@ export const REVIEW_HOSTS=Object.freeze({company:'nortivo.localhost',invest:'inv
 const liveMarketsPage = /^\/(?:(?:en|nb)\/)?live-markets(?:\/index\.html|\/)?$/;
 const liveMarketsAsset = /^\/(?:live-markets\/(?:shell\.css|(?:markets|connections|site|consent)\.js)|market-edition\/assets\/(?:markets\.css|(?:markets-config|search-index)\.js))$/;
 const supported=value=>value==='en'||value==='nb';
-const publicAsset=/^\/(?:favicon\.png|assets\/security-core\/(?:styles\.css|type\.css|core-symbol\.svg|preview\.js|enquiry\.js|terminal-showcase\.jpg|aperture-(?:960|1586)\.jpg|korvnt-signal\.webp|enquiry-process(?:-768)?\.png)|assets\/brand\/(?:korvnt-aperture\.png|nortivo-approved\.png)|assets\/(?:workflow-chat\.js|workflow-client\.js|workflows\.css)|assets\/fonts\/[A-Za-z0-9_-]+\.(?:woff2|ttf))$/;
+const publicAsset=/^\/(?:favicon\.png|assets\/security-core\/(?:styles\.css|type\.css|core-symbol\.svg|preview\.js|regions\.js|distance\.webp|crosswind\.webp|ridge(?:-(?:1500|2400|3300))?\.webp|enquiry\.js|terminal-showcase\.jpg|aperture-(?:960|1586)\.jpg|korvnt-signal\.webp|enquiry-process(?:-768)?\.png)|assets\/brand\/(?:korvnt-aperture\.png|nortivo-approved\.png)|assets\/(?:workflow-chat\.js|workflow-client\.js|workflows\.css)|assets\/fonts\/[A-Za-z0-9_-]+\.(?:woff2|ttf))$/;
 const documents=new Set(['/','/index.html','/en','/en/','/en/index.html','/nb','/nb/','/nb/index.html']);
 const introduction=/^\/(?:en\/|nb\/)?security(?:\/index\.html|\/)?$/;
 const endpoint='/.netlify/functions/korvnt-service';
@@ -45,6 +45,10 @@ export function applicationRoute(input,{preview=false,korvntReady=false,korvntAl
  const data=hedgeFundResource(decoded);
  const onKorvnt=isKorvntHostname(url.hostname);
  const dataReady=preview||korvntReady;
+ if(decoded==='/api/korvnt-regions'){
+  if(surface!=='korvnt'||method!=='GET'||url.pathname!==decoded||url.search||(!preview&&(url.protocol!=='https:'||url.port)))return deny();
+  return dataReady?{kind:'pass',surface}:deny(503);
+ }
  if(liveMarketsPage.test(decoded)){
   if(!read||!preview&&(url.protocol!=='https:'||url.port))return deny();
   if(!dataReady||(!preview&&onKorvnt&&surface!=='korvnt'&&!korvntAliasReady))return deny(503);

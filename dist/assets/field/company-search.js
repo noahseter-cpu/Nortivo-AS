@@ -1,4 +1,12 @@
 (() => {
+  const masthead = document.querySelector('.company-site-header');
+  if (masthead) {
+    const syncMasthead = () => masthead.classList.toggle('at-opening', window.scrollY <= 8);
+    window.addEventListener('scroll', syncMasthead, { passive: true });
+    window.addEventListener('pageshow', syncMasthead);
+    syncMasthead();
+  }
+
   const dialog = document.querySelector('.company-search');
   const trigger = document.querySelector('.company-search-trigger');
   if (!dialog?.showModal || !trigger) return;

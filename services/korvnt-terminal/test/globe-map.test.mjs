@@ -98,3 +98,12 @@ test('the complete 512-pixel four-level local imagery pyramid is present',async(
     }
   }
 });
+
+test('projected endpoint labels avoid the map controls on a small screen',async()=>{
+  const {layoutLabels}=await import('../web/globe.mjs');
+  const blocked={left:0,top:0,right:148,bottom:48};
+  const labels=layoutLabels([{x:72,y:33,w:56,h:16},{x:100,y:111,w:50,h:16},{x:130,y:84,w:125,h:24}],320,184,[blocked]);
+  assert.equal(labels.length,3);
+  assert.ok(labels[0].centerY-8>blocked.bottom);
+  assert.ok(labels[2].left+125<=320);
+});

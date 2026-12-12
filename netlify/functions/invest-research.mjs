@@ -1,5 +1,5 @@
 import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
-import { createPublicFeeds } from '../../services/market-data/providers/public-feeds.mjs';
+import { createPublicFeeds, parseBeaCalendar } from '../../services/market-data/providers/public-feeds.mjs';
 import { createSec } from '../../services/market-data/providers/sec.mjs';
 import { createTransport } from '../../services/market-data/transport.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
@@ -12,6 +12,7 @@ const endpoint = '/.netlify/functions/invest-research';
 const companyBySymbol = new Map(researchCompanies.map(company => [company.symbol, company]));
 const ecbSource = { source: 'ECB statistics', sourceUrl: 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html' };
 const blsSource = { source: 'Bureau of Labor Statistics', sourceUrl: 'https://www.bls.gov/schedule/' };
+const beaSource = { source: 'Bureau of Economic Analysis', sourceUrl: 'https://www.bea.gov/news/schedule' };
 const fedSource = { source: 'Federal Reserve', sourceUrl: 'https://www.federalreserve.gov/newsevents/pressreleases.htm' };
 const fundamentalsLabels = {
   Revenues: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet'],
@@ -113,11 +114,12 @@ function response(statusCode, body, cacheSeconds = 0, staleSeconds = 180) {
 }
 
 export function createInvestResearch({ env = process.env, fetcher = fetch, clock = Date.now, fixture = false, previewPort } = {}) {
-  if (fixture && (!Number.isInteger(previewPort) || previewPort < 1024 || previewPort > 65535 || env.CONTEXT === 'production' || env.NETLIFY === 'true')) {
+  const preview = fixture || previewPort !== undefined;
+  if (preview && (!Number.isInteger(previewPort) || previewPort < 1024 || previewPort > 65535 || env.CONTEXT === 'production' || env.NETLIFY === 'true')) {
     throw new Error('Research fixtures are restricted to the local preview.');
   }
-  const origin = fixture ? 'http://' + REVIEW_HOSTS.invest + ':' + previewPort : 'https://' + APPLICATION_HOSTS.invest;
-  const transport = createTransport({ store: createResearchCache(clock), clock, fetcher, timeoutMs: 3200 });
+  const origin = preview ? 'http://' + REVIEW_HOSTS.invest + ':' + previewPort : 'https://' + APPLICATION_HOSTS.invest;
+  const transport = createTransport({ store: createResearchCache(clock), clock, fetcher, timeoutMs: 4500 });
   const feeds = createPublicFeeds({ transport, clock });
   const sec = createSec({ transport, clock, userAgent: env.SEC_USER_AGENT });
   const pending = new Map();
@@ -140,13 +142,32 @@ export function createInvestResearch({ env = process.env, fetcher = fetch, clock
     }
   }
 
+  async function calendarPanel() {
+    const upcoming = events => events.filter(event => Date.parse(event.time) >= clock()).slice(0, 12);
+    const basis = 'announced_release_schedule';
+    try {
+      const result = await feeds.events({ limit: 24 });
+      return sourcePanel(blsSource, { ...result, data: upcoming(result.data) }, null, basis);
+    } catch (primaryError) {
+      // Some networks cannot reach BLS. Keep the alternative publisher explicit.
+      try {
+        const result = await transport.request({
+          provider: 'bea', url: 'https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics',
+          format: 'text', ttlMs: 3_600_000, maxBytes: 4_000_000,
+        });
+        const start = new Date(clock()).toISOString().slice(0, 10);
+        const data = upcoming(parseBeaCalendar(result.body, { start, limit: 24 }));
+        return panel(beaSource, data, { basis, retrievedAt: result.fetchedAt });
+      } catch {
+        return unavailable(blsSource, primaryError);
+      }
+    }
+  }
+
   async function overview() {
     const [rates, calendar, news] = await Promise.all([
       fxPanels(),
-      feeds.events({ limit: 24 }).then(result => {
-        const data = result.data.filter(event => Date.parse(event.time) >= clock()).slice(0, 12);
-        return sourcePanel(blsSource, { ...result, data }, null, 'announced_release_schedule');
-      }).catch(error => unavailable(blsSource, error)),
+      calendarPanel(),
       feeds.news({ limit: 8 }).then(result => sourcePanel(fedSource, result, result.data[0]?.publishedAt ?? null, 'official_press_releases')).catch(error => unavailable(fedSource, error)),
     ]);
     return { ...rates, calendar, news };

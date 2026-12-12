@@ -31,12 +31,13 @@ function dialog(title,body,key,focus){
   if(!$('panel').open)$('panel').showModal();
   if(focus)$(focus)?.focus();
 }
-$('panel').addEventListener('close',()=>{s.panel='';lookupCounter++;if(modalReturn?.isConnected)modalReturn.focus();modalReturn=null;});
+$('panel').addEventListener('close',()=>{if($('panel').open)return;s.panel='';lookupCounter++;if(modalReturn?.isConnected)modalReturn.focus();modalReturn=null;});
 function stop(){clearTimeout(playTimer);s.playing=false;}
 const refreshScope=()=>JSON.stringify([s.org,s.view,s.type,s.focusAsset]);
-function syncRefresh(){refresh.update({enabled:!s.demo&&Boolean(s.ws&&s.org)&&!$('shell').hidden&&document.visibilityState==='visible',scope:refreshScope()});}
+function syncRefresh(){refresh.update({enabled:!s.demo&&s.view!=='markets'&&Boolean(s.ws&&s.org)&&!$('shell').hidden&&document.visibilityState==='visible',scope:refreshScope()});}
 function renderDataState(){
-  const state=dataState(s),pending=s.pendingRecords;
+  const market=s.view==='markets';
+  const state=market?{label:'Public data',description:'Weekly positioning and dated public market reports.'}:dataState(s),pending=market?null:s.pendingRecords;
   const update=pending?.count?`${pending.partial?'At least ':''}${pending.count} new record${pending.count===1?'':'s'}`:'';
   draw('data-state',html`<span>${state.label}</span>${update?html`<span class="new-records" role="status"> · ${update} · ${action('Latest','latest','','text-btn')}</span>`:''}`);
   $('data-state').title=state.description;
@@ -60,9 +61,10 @@ async function refreshStatus({scope,isCurrent}){
 function resetScope(id){
   snapshotVersion++;detailVersion++;lookupCounter++;stop();refresh.stop();client.switchScope(id,client.csrf);drafts.clear();
   s.loadedQuery=null;
-  Object.assign(s,{org:id,ws:null,selected:'',asset:'',ticket:'',type:'',hours:24,anchor:null,at:null,focusAsset:'',returnMap:null,assetDetail:null,ticketDetail:null,investigation:null,ticketQuery:'',hiddenSheet:false,view:'map',recorded:[],sourceStatus:null,lastCheckedAt:null,connection:null,pendingRecords:null});
+  Object.assign(s,{org:id,ws:null,selected:'',asset:'',ticket:'',type:'',hours:24,anchor:null,at:null,focusAsset:'',returnMap:null,assetDetail:null,ticketDetail:null,investigation:null,ticketQuery:'',hiddenSheet:false,expanded:false,view:'map',recorded:[],recordingScope:null,sourceStatus:null,lastCheckedAt:null,connection:null,pendingRecords:null});
   closePanel();$('rail').classList.remove('open');$('shell').hidden=true;$('gate').hidden=false;
-  for(const id of ['rail','command','data-state','sheet','surface','dock','notice','panel-content','selection-status'])$(id).replaceChildren();
+  for(const id of ['rail','command','data-state','map-summary','map-tools','sheet','surface','dock','notice','panel-content','selection-status'])$(id).replaceChildren();
+  $('globe').style.visibility='hidden';
   globe?.setEvents([],{selectedId:null});lastGlobeEvents='';document.body.classList.remove('reduced-dock');
   document.documentElement.style.removeProperty('--accent');
 }
@@ -70,10 +72,11 @@ function loading(text){$('shell').hidden=true;$('gate').hidden=false;draw('gate'
 function showLogin(message=''){
   refresh.stop();
   $('gate').hidden=false;$('shell').hidden=true;
-  draw('gate',html`<section class="gate-card glass"><div class="gate-brand"><img src="${terminalPath('/assets/core-symbol.svg')}" alt="" width="35" height="40"><strong>KORVNT</strong></div><h1>KORVNT Terminal</h1><p>${terminalBasePath?'Sign in to KORVNT with your existing Nortivo owner account and authenticator code.':'Sign in to your private operations workspace.'}</p><form id="login-form">
+  const localPreview=document.documentElement.dataset.operationsPreview==='readonly';
+  draw('gate',html`<section class="gate-card glass"><div class="gate-brand"><img src="${terminalPath('/assets/core-symbol.svg')}" alt="" width="35" height="40"><strong>KORVNT</strong></div><h1>Terminal access</h1><p>${localPreview?'Local preview. Sign-in is disabled. Explore the read-only demo below.':terminalBasePath?'Sign in to KORVNT with your existing Nortivo owner account and authenticator code.':'Sign in to your private operations workspace.'}</p><form id="login-form"><fieldset ${localPreview?'disabled':''}>
     <label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label>
     <label>Authenticator code <small>${terminalBasePath?'Required for owner access':'Required for privileged accounts'}</small><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" ${terminalBasePath?'required':''}></label>
-    <p class="error" role="status">${message}</p><button type="submit" class="button primary">Sign in</button></form><div class="actions"><a href="${terminalPath('/?demo=1')}">Explore the read-only demonstration</a></div></section>`);
+    <p class="error" role="status">${message}</p><button type="submit" class="button primary">Sign in</button></fieldset></form><div class="actions"><a href="${terminalPath('/?demo=1')}">Explore the demo ${glyph('arrow')}</a></div><div class="gate-note">KORVNT Terminal · Alpha</div></section>`);
 }
 async function sessionOpen(session){
   s.orgs=session.organizations||[];client.csrf=session.csrfToken||'';
@@ -86,7 +89,7 @@ async function switchOrg(org){
   resetScope(org);loading('Loading authorized records…');
   if(restoreView?.actor===s.actor&&restoreView.org===org){
     const r=restoreView;
-    if(['map','assets','tickets'].includes(r.view))s.view=r.view;
+    if(['map','assets','tickets','markets'].includes(r.view))s.view=r.view;
     for(const k of ['selected','asset','ticket','focusAsset'])if(typeof r[k]==='string'&&r[k].length<150)s[k]=r[k];
     if(types.includes(r.type))s.type=r.type;if([6,24,168,720].includes(r.hours))s.hours=r.hours;
     if(Number.isFinite(Date.parse(r.anchor)))s.anchor=r.anchor;
@@ -106,7 +109,7 @@ function loadFailure(error){
 function installGlobe(){
   if(globe)return;
   try{globe=new KorvntGlobe($('globe'),{onSelect:id=>openEvent(id,{keyboard:keyboardInput}),onState:state=>{
-    globeState=state;$('globe').setAttribute('aria-label',state.available?'Interactive incident globe':state.message+' Events remain available in the ledger.');
+    globeState=state;mapSummary();$('globe').setAttribute('aria-label',state.available?'Interactive incident globe':state.message+' Events remain available in the ledger.');
   }});appearance();}catch{globeState={mode:'list',available:false};}
 }
 function reconcile(){
@@ -144,7 +147,11 @@ async function snapshot({append=false}={}){
   s.bounds={from:Date.parse(s.anchor)-s.hours*3600000,to:Date.parse(s.anchor)};
   if(append&&s.ws){const seen=new Set(s.ws.events.map(e=>e.id));ws.events=[...s.ws.events,...ws.events.filter(e=>!seen.has(e.id))];}
   s.ws=ws;s.connection='connected';s.lastCheckedAt=new Date().toISOString();s.sourceStatus=ws.sources;
-  if(!s.at)s.recorded=ws.events.map(e=>({id:e.id,observedAt:e.observedAt}));
+  const recordingScope=JSON.stringify([s.org,s.type,s.focusAsset,s.hours,s.anchor]);
+  if(!s.at||recordingScope!==s.recordingScope){
+    s.recorded=ws.events.map(e=>({id:e.id,observedAt:e.observedAt}));
+    s.recordingScope=recordingScope;
+  }
   if(!moduleEnabled(s,s.view))s.view=['map','assets','tickets'].find(view=>moduleEnabled(s,view))||'map';
   const accent=ws.organization.configuration?.accent;
   if(!s.demo&&/^#[0-9a-f]{6}$/i.test(accent))document.documentElement.style.setProperty('--accent',accent);
@@ -160,31 +167,78 @@ function syncGlobe(){
   if(signature!==lastGlobeEvents){lastGlobeEvents=signature;globe.setEvents(events,{selectedId:s.selected,assetId:s.focusAsset||null,from:s.ws.dataset.from,to:s.ws.dataset.to});}
   else globe.select(s.selected||null);
 }
+// Public, same-origin snapshots never need a workspace token or customer identifier.
+async function showMarketDesk(){
+  const surface=$('surface');
+  if(surface.querySelector('.market-desk'))return;
+  const root=document.createElement('div');
+  root.className='market-desk';
+  root.setAttribute('aria-busy','true');
+  root.textContent='Loading weekly reports…';
+  surface.replaceChildren(root);
+  try{
+    const [{mountMarkets},response]=await Promise.all([
+      import('./markets.mjs'),
+      fetch(terminalPath('/assets/market-readings.json'),{credentials:'omit',referrerPolicy:'no-referrer'})
+    ]);
+    if(!response.ok)throw Error('No market snapshot');
+    const readings=await response.json();
+    if(root.isConnected&&s.view==='markets')mountMarkets(root,readings);
+  }catch{
+    if(root.isConnected)root.innerHTML=String(empty('Market data unavailable','The public snapshot could not be loaded.',action('Try again','reload-markets')));
+  }finally{root.removeAttribute('aria-busy');}
+}
+function mapSummary(){
+  if(!globeState||!s.ws||s.view!=='map')return;
+  const {available,plotted,total,unknown}=globeState;
+  draw('map-summary',html`<span>${glyph('globe')} Incident map</span>
+    <small>${available?plotted+' mapped connection'+(plotted===1?'':'s'):total+' events'}${unknown?' · '+unknown+' unlocated':''}</small>`);
+  document.body.classList.toggle('map-offline',!available);
+}
+function closeNavigation(){
+  $('rail').classList.remove('open');
+  $('mobile-menu').setAttribute('aria-expanded','false');
+}
 function render(){
   if(!s.ws)return;
   history.replaceState({korvntView:Object.fromEntries(['actor','org','view','type','selected','asset','ticket','hours','anchor','at','focusAsset','returnMap'].map(k=>[k,s[k]]))},'');
-  draw('rail',railView(s));draw('command',commandView(s));
+  const map=s.view==='map',events=map?currentEvents():[],event=events.find(e=>e.id===s.selected);
+  const switched=$('shell').dataset.view!==s.view;
+  $('shell').dataset.view=s.view;
+  if(switched){$('surface').replaceChildren();$('surface').scrollTop=0;}
+  const scroll=$('rail').querySelector('.feed')?.scrollTop;
+  draw('rail',railView(s,events));draw('command',commandView(s));
+  const feed=$('rail').querySelector('.feed');
+  if(feed){
+    feed.scrollTop=scroll||0;
+    const item=feed.querySelector('[aria-pressed=true]');
+    if(item)feed.scrollTop=Math.max(item.offsetTop+item.offsetHeight-feed.clientHeight,Math.min(feed.scrollTop,item.offsetTop));
+  }
   renderDataState();
   $('mobile-menu').innerHTML=String(glyph('menu'));
-  const map=s.view==='map',event=selectedEvent();
+  $('map-summary').hidden=!map;
   $('globe').style.visibility=map?'visible':'hidden';$('sheet').hidden=!map||!event||s.hiddenSheet;$('surface').hidden=map;$('dock').hidden=!map;$('map-tools').hidden=!map;
   if(map){
-    if(event&&!s.hiddenSheet)draw('sheet',eventSheet(event,selectedAsset(event),s.ws.sources.find(src=>src.id===event.sourceId)));
-    draw('dock',dockView(s,currentEvents(),event));document.body.classList.toggle('reduced-dock',s.minDock);
+    if(event&&!s.hiddenSheet)draw('sheet',eventSheet(event,selectedAsset(event),s.ws.sources.find(src=>src.id===event.sourceId),events,s.expanded));
+    draw('dock',dockView(s,events,event));document.body.classList.toggle('reduced-dock',s.minDock);
     draw('map-tools',html`${iconButton('Zoom in','zoom-in','plus')}${iconButton('Zoom out','zoom-out','minus')}${iconButton('Reset geographic view','reset-globe','focus')}${iconButton('Open event ledger','ledger','list')}${s.hiddenSheet&&event?action('Incident details','show-sheet','','text-btn'):''}${s.focusAsset?action('Clear system focus','clear-focus','','text-btn'):''}`);
     if(!event&&!s.hiddenSheet){
       $('sheet').hidden=false;
       draw('sheet',html`<div class="sheet-title"><h1>${s.focusAsset?'System focus':'Security incident map'}</h1>${iconButton('Close map summary','hide-sheet','close')}</div>
         ${empty('No recorded events in this scope',s.ws.sources?.some(src=>src.lastObservedAt)?'Try another time range or asset type.':'Connect a verified event source to see observed relationships and evidence.',action('Source configuration','sources'))}`);
     }
-  }else if(s.view==='assets')draw('surface',assetWorkspace(s,can));
+    $('sheet').classList.toggle('expanded',Boolean(event&&s.expanded));
+    mapSummary();
+    document.body.classList.toggle('wide-map',s.hiddenSheet);
+  }else if(s.view==='markets')void showMarketDesk();
+  else if(s.view==='assets')draw('surface',assetWorkspace(s,can));
   else if(s.view==='tickets')draw('surface',supportWorkspace(s,can,drafts.get(draftKey('reply',s.ticket))));
   syncGlobe();syncRefresh();
 }
 async function openSection(view,{preserve=false}={}){
-  if(!Object.hasOwn({assets:1,map:1,tickets:1},view))return;
+  if(!Object.hasOwn({assets:1,map:1,tickets:1,markets:1},view))return;
   if(!moduleEnabled(s,view)){say('This module is disabled for the current deployment.');return;}
-  stop();closePanel();$('rail').classList.remove('open');$('mobile-menu').setAttribute('aria-expanded','false');
+  stop();closePanel();closeNavigation();
   s.view=view;if(!preserve)s.returnMap=null;render();$('workspace').focus({preventScroll:true});
   if(view==='map'){requestAnimationFrame(()=>globe?.resize());return;}
   if(view==='assets'&&s.asset)await loadDetail('assets',s.asset);
@@ -218,7 +272,7 @@ function openEvent(id,{keyboard=false}={}){
   if(!s.ws.events.some(e=>e.id===id))return;
   const started=performance.now();
   if(keyboard)modalReturn=null;
-  closePanel();s.selected=id;s.hiddenSheet=false;s.view='map';s.returnMap=null;render();globe?.resize();announceEvent(keyboard);
+  stop();closeNavigation();closePanel();s.selected=id;s.hiddenSheet=false;s.view='map';s.returnMap=null;render();globe?.resize();announceEvent(keyboard);
   performance.clearMarks('korvnt-incident-selected');performance.mark('korvnt-incident-selected');
   document.documentElement.dataset.lastSelectionMs=(performance.now()-started).toFixed(1);
 }
@@ -235,6 +289,7 @@ function prefsPanel(){
   dialog('Workspace settings',html`${rows([['Organization',s.ws.organization.name],['Access',s.demo?'Read-only demonstration':s.orgs.find(o=>o.id===s.org)?.role],['Dataset',s.ws.dataset.label]])}
   <h3>Appearance</h3><label class="choice"><input id="opaque" type="checkbox" ${prefs.opaque?'checked':''}>Solid working surfaces</label>
   <label class="choice"><input id="still" type="checkbox" ${prefs.still?'checked':''}>Reduce motion</label>
+  <h3>Keyboard shortcuts</h3>${rows([['Search','⌘ K or Ctrl K'],['Next / previous event','J / K'],['Close dialog','Esc']])}
   <h3>Local performance</h3>${rows([['Navigation to workspace ready',document.documentElement.dataset.workspaceLoadMs+' ms'],['Last incident selection',document.documentElement.dataset.lastSelectionMs?document.documentElement.dataset.lastSelectionMs+' ms':'No selection measured'],['Geographic renderer',globeState?.message||'Initializing']])}<p class="fine">Timings cover this browser and the current page. Map imagery can continue loading after the workspace opens.</p>
   <div class="actions">${action('Audit history','audit')}${action('Sources','sources')}${s.demo?html`<a href="${terminalPath('/')}">Private sign-in</a>`:action('Sign out','logout')}</div>`,'settings');
 }
@@ -253,10 +308,17 @@ async function comparePeriods(){
   const params=new URLSearchParams({from:new Date(priorTo-duration).toISOString(),to:new Date(priorTo).toISOString()});
   if(s.type)params.set('type',s.type);if(s.focusAsset)params.set('asset',s.focusAsset);
   dialog('Compare recorded periods',html`<p>Reading the preceding window in the same asset scope…</p>`,'compare');
-  const prior=await client.request(client.path('snapshot?'+params),{slot:'compare'});
+  let prior;
+  try{prior=await client.request(client.path('snapshot?'+params),{slot:'compare'});}
+  catch(error){
+    if(error.name==='AbortError'||s.panel!=='compare'||s.ws!==current)return;
+    if(error.status===401){report(error);return;}
+    dialog('Compare recorded periods',empty('Comparison unavailable','The previous period could not be loaded.',action('Try again','compare')),'compare');
+    return;
+  }
   if(s.panel!=='compare'||s.ws!==current)return;
   const amounts=[['Event records',countEvents(prior),countEvents(current)],
-    ...['blockedRequests','resolvedIncidents','verifiedReturnsByCurrency'].map(k=>[metricNames[k],metricValue(k,prior.metrics),metricValue(k,current.metrics)])];
+    ...['blockedRequests','resolvedIncidents','verifiedReturnsByCurrency'].map(k=>[metricName(s,k),metricValue(k,prior.metrics),metricValue(k,current.metrics)])];
   dialog('Compare recorded periods',html`<p>Previous: ${stamp(prior.dataset.from)} – ${stamp(prior.dataset.to)}.</p><p>Selected: ${stamp(current.dataset.from)} – ${stamp(current.dataset.to)}.</p>
     ${table(['Measure','Previous','Selected'],amounts)}
     <p class="fine">${prior.coverage?.partial||current.coverage?.partial?'One or both record sets have partial coverage. ':''}Missing reports do not establish that no activity occurred. Verified currencies stay separate.</p>
@@ -289,7 +351,7 @@ function searchPanel(){
 }
 async function searchRecords(query){
   const seq=++lookupCounter;
-  const commands=[['assets','Website security'],['map','Security incident map'],['tickets','Client support tickets']].filter(([v,l])=>moduleEnabled(s,v)&&l.toLowerCase().includes(query.toLowerCase()));
+  const commands=[['assets','Website security'],['map','Security incident map'],['tickets','Client support tickets'],['markets','Hedge fund data']].filter(([v,l])=>moduleEnabled(s,v)&&l.toLowerCase().includes(query.toLowerCase()));
   if(!$('search-results'))return;
   draw('search-results',html`<div class="record-list">${commands.map(([k,n])=>action(n,'nav',k,'queue-row'))}</div><p>${query.trim()?'Searching current scope…':'Enter a name, record identifier or IP address.'}</p>`);
   if(!query.trim())return;
@@ -379,12 +441,20 @@ async function play(){
   };await tick();
 }
 const controls={
+  'reload-markets':()=>{$('surface').replaceChildren();return showMarketDesk();},
   close:()=>closePanel(),nav:id=>openSection(id),asset:openAsset,ticket:openTicket,event:openEvent,incident:incidentByRef,return:returnToMap,
   scope:setType,'sheet-scope':t=>setType(t,true),'inventory-type':t=>setType(t,true),'inventory-all':()=>setType(''),
   search:searchPanel,sources:sourcePanel,settings:prefsPanel,ledger,compare:comparePeriods,'scoped-event':openScopedEvent,metric:metricPanel,register:registration,'new-ticket':createTicketForm,
   evidence:()=>eventDialog('evidence'),responses:()=>eventDialog('responses'),related:()=>eventDialog('related'),'asset-related':id=>related(s.ws.assets.find(a=>a.id===id)),
   investigation:()=>investigationPanel(),'open-investigation':id=>investigationPanel(id),audit:auditPanel,
-  'hide-sheet':()=>{s.hiddenSheet=true;render();},'show-sheet':()=>{s.hiddenSheet=false;render();},
+  'expand-incident':()=>{
+    s.expanded=!s.expanded;
+    const button=$('sheet').querySelector('.grow-sheet');
+    $('sheet').classList.toggle('expanded',s.expanded);
+    button.setAttribute('aria-expanded',String(s.expanded));
+    button.setAttribute('aria-label',s.expanded?'Restore map':'Expand incident');
+  },
+  'hide-sheet':()=>{s.hiddenSheet=true;s.expanded=false;render();},'show-sheet':()=>{s.hiddenSheet=false;render();},
   'zoom-in':()=>globe?.zoomIn?.(),'zoom-out':()=>globe?.zoomOut?.(),'reset-globe':()=>globe?.reset(),
   'dock-size':()=>{closePanel();s.minDock=!s.minDock;render();},
   'more-events':async()=>{await snapshot({append:true});ledger();},'metric-more':async id=>{await snapshot({append:true});metricPanel(id);},
@@ -464,8 +534,10 @@ document.addEventListener('click',e=>{
   const trigger=e.target.closest('[data-act]');if(!trigger)return;
   const act=trigger.dataset.act,fn=controls[act];
   const selection=['event','incident','scoped-event','search-result'].includes(act);
+  if(trigger.closest('#rail')&&$('rail').classList.contains('open')){closeNavigation();$('mobile-menu').focus();}
   if(fn)Promise.resolve().then(()=>selection?fn(trigger.dataset.id,{keyboard:e.detail===0}):fn(trigger.dataset.id)).catch(report);
 });
+$('dismiss-nav').addEventListener('click',()=>{closeNavigation();$('mobile-menu').focus();});
 $('mobile-menu').addEventListener('click',()=>{const open=$('rail').classList.toggle('open');$('mobile-menu').setAttribute('aria-expanded',String(open));});
 document.addEventListener('submit',e=>{const form=e.target;if(!form.id)return;e.preventDefault();void submitForm(form);});
 document.addEventListener('input',e=>{
@@ -481,14 +553,28 @@ document.addEventListener('change',e=>{
   if(t.id==='org-select')void switchOrg(t.value);
   if(t.id==='compact-type')void setType(t.value,true).catch(report);
   if(t.id==='time-range'){stop();s.hours=Number(t.value);s.at=null;void snapshot().catch(report);}
-  if(t.id==='recorded-time'){stop();s.at=new Date(Number(t.value)*1000).toISOString();void snapshot().catch(report);}
+  if(t.id==='recorded-time'){
+    stop();s.at=new Date(Number(t.value)*1000).toISOString();
+    const keepFocus=document.activeElement===t;
+    void snapshot().then(()=>{if(keepFocus&&document.activeElement===document.body)$('recorded-time')?.focus({preventScroll:true});}).catch(report);
+  }
   if(t.id==='asset-type')addressField();
   if(t.id==='opaque'||t.id==='still'){prefs[t.id]=t.checked;try{localStorage.setItem('korvnt.appearance.v1',JSON.stringify(prefs));}catch{}appearance();}
 });
 document.addEventListener('keydown',e=>{
   keyboardInput=true;
   if(e.key==='Escape'&&$('rail').classList.contains('open')){$('rail').classList.remove('open');$('mobile-menu').setAttribute('aria-expanded','false');$('mobile-menu').focus();return;}
+  if(e.key==='Escape'&&s.expanded&&!$('panel').open&&s.view==='map'&&$('sheet').querySelector('.grow-sheet')){
+    controls['expand-incident']();return;
+  }
   if(!s.ws||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+  if($('panel').open||s.view==='markets')return;
+  if(s.view==='map'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&['j','k'].includes(e.key)){
+    const events=currentEvents(),index=events.findIndex(item=>item.id===s.selected);
+    const next=events[index+(e.key==='j'?1:-1)];
+    if(next){e.preventDefault();openEvent(next.id,{keyboard:true});}
+    return;
+  }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchPanel();}
 });
 document.addEventListener('pointerdown',()=>{keyboardInput=false;},{capture:true,passive:true});

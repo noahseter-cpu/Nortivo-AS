@@ -58,24 +58,52 @@ export function aboveHorizon(camera,anchor) {
 // Three DOM nodes retain ordinary browser text shaping across scopes. Their
 // anchors use the same projected world positions as the Cesium rings and curve.
 export function placeAnnotations(nodes,anchors,camera,project,viewport) {
-  nodes.forEach((label,i)=>{
+  const {width,height,obstacles=[]}=viewport;
+  const projected=nodes.map((label,i)=>{
     const anchor=anchors?.[i],at=anchor&&aboveHorizon(camera,anchor.horizon)?project(anchor.world):null;
-    const visible=at&&Number.isFinite(at.x)&&Number.isFinite(at.y)&&
-      at.x>=0&&at.x<=viewport.width&&at.y>=0&&at.y<=viewport.height;
+    const visible=at&&Number.isFinite(at.x)&&Number.isFinite(at.y)&&at.x>=0&&at.x<=width&&at.y>=0&&at.y<=height;
     const text=visible?anchor.text:'';
     if(label.textContent!==text)label.textContent=text;
-    const hidden=!visible;
-    if(label.hidden!==hidden)label.hidden=hidden;
-    if(visible){
-      const offset=i===2?15:12,right=Math.round(at.x)+offset;
-      const alternate=Math.round(at.x)-label.offsetWidth-offset;
-      const x=right+label.offsetWidth<=viewport.width-6?right:Math.max(6,alternate);
-      const y=Math.max(label.offsetHeight/2+3,Math.min(viewport.height-label.offsetHeight/2-3,Math.round(at.y)+(i===2?7:-1)));
-      const transform='translate('+x+'px,'+y+'px) translateY(-50%)';
-      if(label.style.transform!==transform)label.style.transform=transform;
-    }
+    if(label.hidden!==!visible)label.hidden=!visible;
+    // Cesium reuses a single Cartesian2 object across projections.
+    return visible?{x:at.x,y:at.y}:null;
   });
+  const boxes=projected.map((at,i)=>at&&({...at,w:nodes[i].offsetWidth,h:nodes[i].offsetHeight}));
+  const positions=layoutLabels(boxes,width,height,obstacles);
+  nodes.forEach((label,i)=>{
+    const at=positions[i],visibility=at?'':'hidden';
+    if(label.style.visibility!==visibility)label.style.visibility=visibility;
+    if(!at)return;
+    const transform='translate('+at.left+'px,'+at.centerY+'px) translateY(-50%)';
+    if(label.style.transform!==transform)label.style.transform=transform;
+  });
+  return projected;
 }
+// Fit the actionable badge first, then place each city on the nearest clear
+// side of its marker. Keep the geometry fixed even if no label will fit.
+export function layoutLabels(boxes,width,height,obstacles=[]){
+  const taken=[...obstacles],positions=boxes.map(()=>null);
+  for(const i of [2,0,1]){
+    const box=boxes[i];
+    if(!box)continue;
+    const {x,y,w,h}=box;
+    const gap=i===2?15:14;
+    const near=Math.max(3,Math.min(height-h-3,y-h/2+(i===2?7:0)));
+    const middle=Math.max(4,Math.min(width-w-4,x-w/2));
+    const candidates=[[x+gap,near],[x-w-gap,near],[middle,y-h-gap],[middle,y+gap],
+      [middle,y-h-gap-6],[middle,y+gap+6]];
+    for(const [left,top] of candidates){
+      const right=left+w,bottom=top+h;
+      if(left<3||top<3||right>width-3||bottom>height-3)continue;
+      if(taken.some(t=>left<t.right+3&&right>t.left-3&&top<t.bottom+3&&bottom>t.top-3))continue;
+      taken.push({left,top,right,bottom});
+      positions[i]={left:Math.round(left),centerY:Math.round(top+h/2)};
+      break;
+    }
+  }
+  return positions;
+}
+
 function direction(place) {
   const p=radians(place.lat), l=radians(place.lon);
   return [Math.cos(p)*Math.cos(l),Math.cos(p)*Math.sin(l),Math.sin(p)];
@@ -117,6 +145,49 @@ function node(tag,text) {
   if(text!=null)el.textContent=text;
   return el;
 }
+// A static sky behind the transparent globe. It does not consume Cesium render
+// frames, cover the terrain or contribute points to the incident layer.
+function nightSky(){
+  const sky=node('canvas');
+  sky.className='night-sky';
+  sky.setAttribute('aria-hidden','true');
+  sky.width=2048;sky.height=1320;
+  const g=sky.getContext('2d');
+  if(!g)return sky;
+  let seed=100;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<2200;i++){
+    const x=rand()*sky.width,y=rand()*sky.height,size=Math.pow(rand(),6);
+    g.globalAlpha=.15+rand()*.56;
+    g.fillStyle=i%6?'#d4e6ff':'#fff7e5';
+    g.beginPath();g.arc(x,y,.57+size*1.4,0,2*Math.PI);g.fill();
+    if(size>.95){
+      const halo=g.createRadialGradient(x,y,0,x,y,16);
+      halo.addColorStop(0,'#d1e7ff');halo.addColorStop(.18,'#8cc6ff54');halo.addColorStop(1,'#8cc6ff00');
+      g.fillStyle=halo;g.fillRect(x-16,y-16,32,32);
+    }
+  }
+  return sky;
+}
+
+// Keep the original night atlas and city lights. The rim is based on the
+// eye-to-surface angle, so it stays on the real horizon at every camera angle.
+const nightMaterial=`
+  czm_material czm_getMaterial(czm_materialInput surface) {
+    czm_material m = czm_getDefaultMaterial(surface);
+    vec3 earth = texture(image, surface.st).rgb;
+    float facing = clamp(dot(normalize(surface.normalEC),normalize(surface.positionToEyeEC)),0.0,1.0);
+    float haze = pow(1.0-facing, 3.0);
+    float rim = pow(1.0-facing, 23.0);
+    float city = smoothstep(0.035,0.23,earth.r-earth.b) * smoothstep(0.2,0.85,earth.r);
+    float land = dot(earth,vec3(0.34,0.53,0.13));
+    vec3 atlas = vec3(0.63,0.84,1.06)*pow(land,1.18)+vec3(0.002,0.015,0.037);
+    m.diffuse = atlas*(1.0-0.28*haze) + vec3(0.12,0.27,0.45)*haze
+        + vec3(0.54,0.83,1.0)*rim + vec3(1.0,0.59,0.22)*city;
+    m.alpha = 1.0;
+    return m;
+  }
+`;
 // Cesium's built WGS84 RectangleGeometry supplies geodetic positions, normals, UVs and
 // horizon clipping. Build local rectangles synchronously; this also works in embedded
 // WebGL browsers where module workers never start. Only public basemap imagery is fetched.
@@ -163,7 +234,8 @@ class LocalEarthSurface {
         // keeps the detailed tile above its low-resolution global parent.
         const geom=C.RectangleGeometry.createGeometry(new C.RectangleGeometry({rectangle,ellipsoid:C.Ellipsoid.WGS84,
           height:z?520:0,granularity:radians(0.8),vertexFormat:C.EllipsoidSurfaceAppearance.VERTEX_FORMAT}));
-        const material=C.Material.fromType('Image',{image});
+        const material=new C.Material({fabric:{type:'KorvntNight',uniforms:{image:C.Material.DefaultImageId},source:nightMaterial},translucent:false});
+        material.uniforms.image=image;
         item.material=material;
         item.primitive=scene.primitives.add(new C.Primitive({geometryInstances:new C.GeometryInstance({geometry:geom}),
           appearance:new C.EllipsoidSurfaceAppearance({material,flat:true,translucent:false,aboveGround:false}),
@@ -198,7 +270,7 @@ export class KorvntGlobe {
     const C=globalThis.Cesium;
     if(!C){this.fallback('The globe renderer is unavailable.');return;}
     const stage=node('div');stage.className='korvnt-geographic-canvas';
-    stage.style.width='100%';stage.style.height='100%';this.container.replaceChildren(stage);
+    stage.style.width='100%';stage.style.height='100%';this.container.replaceChildren(nightSky(),stage);
     try {
       C.buildModuleUrl.setBaseUrl(terminalPath('/vendor/cesium/'));
       C.CreditDisplay.cesiumCredit=new C.Credit('<a href="'+terminalPath('/assets/geography/credits.html')+'">CesiumJS</a>',true);
@@ -209,10 +281,11 @@ export class KorvntGlobe {
         fullscreenButton:false,animation:false,timeline:false,selectionIndicator:false,infoBox:false,
         skyBox:false,scene3DOnly:true,shadows:false,shouldAnimate:false,showRenderLoopErrors:false,
         requestRenderMode:true,maximumRenderTimeChange:Infinity,msaaSamples:1,
-        contextOptions:{webgl:{alpha:false,antialias:true,powerPreference:'low-power'}}
+        contextOptions:{webgl:{alpha:true,antialias:true,powerPreference:'low-power'}}
       });
       const viewer=this.viewer,scene=viewer.scene;
-      scene.backgroundColor=C.Color.fromCssColorString('#080b0d');
+      scene.backgroundColor=C.Color.TRANSPARENT;
+      viewer.resolutionScale=Math.min(1.75,globalThis.devicePixelRatio||1);
       scene.fog.enabled=false;scene.highDynamicRange=false;
       if(scene.skyAtmosphere){scene.skyAtmosphere.saturationShift=-0.85;scene.skyAtmosphere.brightnessShift=-0.55;scene.skyAtmosphere.atmosphereLightIntensity=4.0;}
       const controller=scene.screenSpaceCameraController;
@@ -237,6 +310,8 @@ export class KorvntGlobe {
       for(const item of this.annotations){item.hidden=true;labels.append(item);}
       const badge=this.annotations[2];badge.type='button';
       badge.addEventListener('click',()=>{if(this.selected)this.onSelect(this.selected);});
+      this.halos=[node('i'),node('i')];
+      for(const halo of this.halos){halo.hidden=true;halo.setAttribute('aria-hidden','true');labels.prepend(halo);}
       stage.append(labels);this.projected=new C.Cartesian2();
       this.removeAnnotationFrame=scene.postRender.addEventListener(()=>this.positionLabels());
       this.resizeObserver=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>this.resize());
@@ -248,7 +323,7 @@ export class KorvntGlobe {
     this.resizeObserver?.disconnect();this.resizeObserver=null;
     this.removeError?.();this.removeError=null;
     this.removeHorizon?.();this.removeHorizon=null;
-    this.removeAnnotationFrame?.();this.removeAnnotationFrame=null;this.annotations=null;
+    this.removeAnnotationFrame?.();this.removeAnnotationFrame=null;this.annotations=null;this.halos=null;
     this.surface?.destroy();this.surface=null;
     if(this.viewer&&!this.viewer.isDestroyed()){
       if(this.contextListener)this.viewer.canvas.removeEventListener('webglcontextlost',this.contextListener);
@@ -335,21 +410,31 @@ export class KorvntGlobe {
     if(!this.viewer||!this.annotations)return;
     const group=this.entities.get(this.selected),scene=this.viewer.scene;
     const camera=globalThis.Cesium.Ellipsoid.WGS84.transformPositionToScaledSpace(this.viewer.camera.positionWC,this.cameraScaled);
-    placeAnnotations(this.annotations,group?.active?group.anchors:null,camera,world=>scene.cartesianToCanvasCoordinates(world,this.projected),
-      {width:this.container.clientWidth,height:this.container.clientHeight});
+    const rect=this.container.getBoundingClientRect();
+    const obstacles=[this.container.querySelector('.cesium-viewer-bottom'),document.getElementById('map-tools'),document.getElementById('map-summary')]
+      .filter(el=>el&&!el.hidden).map(el=>{
+        const b=el.getBoundingClientRect();
+        return {left:b.left-rect.left,top:b.top-rect.top,right:b.right-rect.left,bottom:b.bottom-rect.top};
+      });
+    const points=placeAnnotations(this.annotations,group?.active?group.anchors:null,camera,
+      world=>scene.cartesianToCanvasCoordinates(world,this.projected),{width:rect.width,height:rect.height,obstacles});
+    this.halos.forEach((halo,i)=>{
+      const at=points[i];halo.hidden=!at;
+      if(at)halo.style.transform='translate('+Math.round(at.x)+'px,'+Math.round(at.y)+'px)';
+    });
   }
   makeGroup(event,signature) {
     const C=globalThis.Cesium,a=event.source.location,b=event.destination.location;
     const arc=geographicArc(a,b),coords=arc.map(p=>C.Cartesian3.fromDegrees(p.lon,p.lat,p.height));
     const add=options=>{const item=this.viewer.entities.add(options);this.pickIds.set(item,event.id);return item;};
     const color=hex=>C.Color.fromCssColorString(hex);
-    const light=color('#f5f2e8'),halo=color('#101318'),amber=color('#e8c76a');
+    const light=color('#f5f2e8'),halo=color('#101318'),ice=color('#dbf6ff');
     const dash={hypothesis:16,modeled:16,provider_reported:7}[event.evidenceKind];
     const target={};this.pickIds.set(target,event.id);
     const line=this.lines.add({id:target,positions:coords,width:1,material:C.Material.fromType(dash?'PolylineDash':'Color',
       {color:color('#a5afb4').withAlpha(.55),...(dash?{dashLength:dash}:{})})});
     const arrow=this.lines.add({id:target,show:false,positions:coords.slice(16,21),width:8,
-      material:C.Material.fromType('PolylineArrow',{color:amber})});
+      material:C.Material.fromType('PolylineArrow',{color:ice})});
     const source=add({position:coords[0],point:{pixelSize:5,color:halo,outlineColor:light,outlineWidth:1}});
     const dest=add({position:coords.at(-1),point:{pixelSize:5,color:light,outlineColor:halo,outlineWidth:1}});
     const basis={provider_reported:'Provider report',hypothesis:'Hypothesis',modeled:'Modeled'}[event.evidenceKind];
@@ -363,16 +448,16 @@ export class KorvntGlobe {
     return {signature,active:null,items:[source,dest],line,arrow,source,dest,anchors};
   }
   paint(group,active,count) {
-    const C=globalThis.Cesium,col=s=>C.Color.fromCssColorString(s),amber=col('#f1cd74'),quiet=col('#a4aeb5').withAlpha(.61);
+    const C=globalThis.Cesium,col=s=>C.Color.fromCssColorString(s),ice=col('#8fddff'),quiet=col('#a4aeb5').withAlpha(.61);
     group.active=active;group.count=count;group.arrow.show=active;
     group.source.show=true;group.dest.show=true;
     group.source.point.disableDepthTestDistance=active?Infinity:0;group.dest.point.disableDepthTestDistance=active?Infinity:0;
     group.line.width=active?2.8:1+Math.min(1,Math.log2(count)*.25);
-    group.line.material.uniforms.color=active?amber:quiet;
+    group.line.material.uniforms.color=active?ice:quiet;
     group.source.point.pixelSize=active?11:4;group.dest.point.pixelSize=active?12:4;
-    group.source.point.color=active?col('#38301c'):col('#858f97');
-    group.dest.point.color=active?amber:col('#aab2b9');
-    group.source.point.outlineColor=active?amber:col('#32383d');group.dest.point.outlineColor=active?col('#fff0c4'):col('#353b40');
+    group.source.point.color=active?col('#0e3048'):col('#858f97');
+    group.dest.point.color=active?ice:col('#aab2b9');
+    group.source.point.outlineColor=active?ice:col('#32383d');group.dest.point.outlineColor=active?col('#eafaff'):col('#353b40');
     group.source.point.outlineWidth=active?2.5:1;group.dest.point.outlineWidth=active?2:1;
   }
   home() {

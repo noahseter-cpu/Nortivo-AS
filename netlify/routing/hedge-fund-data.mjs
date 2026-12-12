@@ -8,7 +8,7 @@ export const HEDGE_FUND_MODULES = Object.freeze([
 export const HEDGE_FUND_NEWS = '/api/market-edition-data/news';
 
 const modules = new Set(HEDGE_FUND_MODULES);
-const landingAssets = new Set(['cx.js', 'connections.js', 'shell.css']);
+const landingAssets = new Set(['cx.js', 'connections.js', 'shell.css', 'atlas.js']);
 const marketAssets = new Set([
   'site.css', 'site.js', 'theme.css', 'space.js',
   'space.webp', 'space-cloud.webp', 'space-stars-far.webp', 'space-stars-near.webp',

@@ -2,23 +2,39 @@ import {html,glyph,action,iconButton,clock,count,typeTabs,typeName,titleCase,bad
 import {terminalBasePath,terminalPath} from './base-path.mjs';
 export const titles={assets:'Website security',map:'Security incident map',tickets:'Client support tickets'};
 const moduleIds={assets:'website-security',map:'incident-map',tickets:'support-tickets'};
-export const moduleEnabled=(s,view)=>!s.ws?.organization?.configuration?.enabledModules || s.ws.organization.configuration.enabledModules.includes(moduleIds[view]);
-export function railView(s){
+export const moduleEnabled=(s,view)=>view==='markets'?Boolean(terminalBasePath):!s.ws?.organization?.configuration?.enabledModules || s.ws.organization.configuration.enabledModules.includes(moduleIds[view]);
+function recentActivity(events,selected) {
+  const index=events.findIndex(e=>e.id===selected);
+  const start=index<6?0:Math.min(index-2,events.length-6);
+  return html`<section class="activity" aria-label="Recorded activity">
+    <header><span>Events</span><button type="button" data-act="ledger">Ledger ${glyph('proceed')}</button></header>
+    <div class="feed">${events.length?events.slice(start,start+6).map(e=>html`
+      <button type="button" data-act="event" data-id="${e.id}" aria-pressed="${e.id===selected}" title="${e.title} · ${stamp(e.observedAt)}">
+        <span>${e.title}</span><small><i class="signal" data-level="${e.severity}"></i>${titleCase(e.severity)||'Unrated'}<time>${clock(e.observedAt)}</time></small>
+      </button>`):html`<p>No events in this window.</p>`}</div>
+  </section>`;
+}
+
+export function railView(s,events=[]){
   const config=s.ws?.organization?.configuration;
   const logo=terminalPath('/assets/core-symbol.svg');
   const customerBrand=config?.displayName&&config.displayName!=='KORVNT';
-  return html`<div class="brand${customerBrand?' customer-brand':''}"><img src="${logo}" alt="" width="24" height="28"><b>${config?.displayName||'KORVNT'}</b><span>Terminal</span></div>
+  const identity=html`<img src="${logo}" alt="" width="24" height="28"><b>${config?.displayName||'KORVNT'}</b><span>Terminal</span>`;
+  return html`<div class="brand${customerBrand?' customer-brand':''}">${terminalBasePath&&!customerBrand?html`<a href="/" aria-label="KORVNT home">${identity}</a>`:identity}</div>
     <div class="org-select">${s.orgs.length>1?html`<select id="org-select" aria-label="Organization">${s.orgs.map(o=>html`<option value="${o.id}" ${o.id===s.org?'selected':''}>${o.id===s.org?config?.workspaceName||o.name:o.configuration?.workspaceName||o.name}</option>`)}</select>`:config?.workspaceName||s.ws?.organization?.name||s.orgs[0]?.name||'KORVNT Operations'}</div>
-    <nav class="nav-main" aria-label="Primary navigation">${Object.entries(titles).map(([id,title],i)=>html`<button type="button" data-act="nav" data-id="${id}" ${s.view===id?'aria-current=page':''} ${moduleEnabled(s,id)?'':'disabled'}>${glyph(['shield','network','support'][i])}${title}</button>`)}</nav>
+    <nav class="nav-main" aria-label="Primary navigation">${Object.entries(titles).map(([id,title],i)=>html`<button type="button" data-act="nav" data-id="${id}" ${s.view===id?'aria-current=page':''} ${moduleEnabled(s,id)?'':'disabled'}>${glyph(['shield','globe','support'][i])}${title}</button>`)}
+    ${terminalBasePath?html`<button type="button" data-act="nav" data-id="markets" ${s.view==='markets'?'aria-current=page':''}>${glyph('chart')}Hedge fund data</button>`:''}</nav>
+    ${s.view==='map'?recentActivity(events,s.selected):''}
     <nav class="nav-foot" aria-label="Workspace tools">${action('Sources','sources','','','sources')}${action('Settings','settings','','','settings')}</nav>`;
 }
 export function commandView(s){
+  if(s.view==='markets')return html`<div class="desk-head">${glyph('chart')} Hedge fund data <a href="/hedge-fund-data/">Data hub ${glyph('proceed')}</a></div>`;
   const total=type=>s.ws.assets.filter(a=>a.type===type).length;
-  return html`<button type="button" class="search-launch" data-act="search" title="Search this workspace (Ctrl+K)">${glyph('search')}<span>Search incidents, systems, IPs, tickets…</span></button>
+  return html`<button type="button" class="search-launch" data-act="search" title="Search this workspace (Ctrl+K)">${glyph('search')}<span>Search workspace</span><kbd>⌘ K</kbd></button>
     <div class="scope-set"><span>Scope</span>${typeTabs(s.type,'scope')}</div>
-    <select id="compact-type" aria-label="Asset scope"><option value="" ${!s.type?'selected':''}>All assets</option>${Object.keys(typeName).map(t=>html`<option value="${t}" ${s.type===t?'selected':''}>${typeName[t]}s</option>`)}</select>
+    <select id="compact-type" aria-label="Asset scope"><option value="" ${!s.type?'selected':''}>All</option>${Object.keys(typeName).map(t=>html`<option value="${t}" ${s.type===t?'selected':''}>${typeName[t]}s</option>`)}</select>
     <div class="count-group" aria-label="Systems in returned inventory">${Object.keys(typeName).map(t=>html`<span>${typeName[t]}s <b>${total(t)}</b></span>`)}</div>
-    <label class="time-select">${glyph('calendar')}<select id="time-range" aria-label="Reporting window">${[[6,'Last 6 hours'],[24,'Last 24 hours'],[168,'Last 7 days'],[720,'Last 30 days']].map(([h,label])=>html`<option value="${h}" ${s.hours===h?'selected':''}>${label}</option>`)}</select></label>`;
+    <label class="time-select">${glyph('calendar')}<span>Last</span><select id="time-range" aria-label="Reporting window">${[[6,'6 hours'],[24,'24 hours'],[168,'7 days'],[720,'30 days']].map(([h,label])=>html`<option value="${h}" ${s.hours===h?'selected':''}>${label}</option>`)}</select></label>`;
 }
 export function dataState(s){
   if(s.demo)return {label:'Demo data',description:'Isolated demonstration records.'};
@@ -44,17 +60,34 @@ export function metricValue(name,metrics){
   }
   const m=metrics[name];return count(typeof m==='number'?m:m?.value);
 }
+// Fixed-window ticks describe loaded records, including the original positions during replay.
+export function timelineTicks(records,bounds,selected){
+  const span=bounds.to-bounds.from;
+  if(!(span>0))return [];
+  return records.flatMap(e=>{
+    const point=(Date.parse(e.observedAt)-bounds.from)/span;
+    return point>=0&&point<=1?[{x:Math.round(point*1000),active:e.id===selected}]:[];
+  });
+}
 export function dockView(s,events,selected){
   const {metrics={},dataset}=s.ws;
   if(s.minDock)return html`<div class="actions">${action('Expand record dock','dock-size','','text-btn','list')}<span class="quiet">${dataset.label} · ${s.hours}h</span>${s.pendingRecords?.count?action(s.pendingRecords.count+' new · Latest','latest','','text-btn'):''}</div>`;
-  let ribbon=events.slice(0,6);
-  if(selected&&!ribbon.some(e=>e.id===selected.id))ribbon=[selected,...ribbon.slice(0,5)];
   const bounds=s.bounds;
-  return html`<div class="metrics">${Object.keys(metricNames).map(k=>html`<button type="button" class="metric" data-act="metric" data-id="${k}"><small>${metricName(s,k)}</small><b>${metricValue(k,metrics)}</b></button>`)}<span class="period-note">${s.demo?'Demo records':'Scoped records'} · ${s.hours}h</span></div>
-    <div class="replay"><div class="ribbon" aria-label="Event ribbon">${ribbon.length?ribbon.map(e=>html`<button data-act="event" data-id="${e.id}" aria-pressed="${selected?.id===e.id}"><span>${e.id===selected?.id?(e.incidentId||e.id)+'  ':''}${e.title}</span></button>`):html`<small>No recorded events in scope</small>`}</div>
-    <div class="timeline">${iconButton(s.playing?'Pause recorded playback':'Play recorded events','play',s.playing?'pause':'play')}<input id="recorded-time" type="range" aria-label="Recorded time" aria-valuetext="${stamp(s.at||bounds.to)}" min="${Math.ceil(bounds.from/1000)}" max="${Math.floor(bounds.to/1000)}" value="${Math.floor((s.at?Date.parse(s.at):bounds.to)/1000)}" step="1" ${events.length||s.at?'':'disabled'}>${action(s.pendingRecords?.count?s.pendingRecords.count+' new · Latest':'Latest','latest','','text-btn')}</div>
-    <div class="time-caption" id="time-caption">${s.at?'Replay · '+stamp(s.at):'Recorded · '+stamp(bounds.from).slice(5,16)+' – '+stamp(bounds.to).slice(5,16)+' UTC'}</div></div>
-    <div class="dock-options">${iconButton('Open event ledger and dock options','ledger','down')}</div>`;
+  const ticks=timelineTicks(s.recorded||events,bounds,selected?.id);
+  return html`<div class="metrics">${Object.keys(metricNames).map(k=>html`<button type="button" class="metric" data-act="metric" data-id="${k}"><small>${metricName(s,k)}</small><b>${metricValue(k,metrics)}</b></button>`)}</div>
+    <div class="replay">
+      <div class="replay-head"><span>${glyph('activity')} Recorded activity</span><span id="time-caption">${s.at?'Replay · '+stamp(s.at):stamp(bounds.from).slice(5,16)+' – '+stamp(bounds.to).slice(5,16)+' UTC'}</span></div>
+      <div class="timeline">${iconButton(s.playing?'Pause recorded playback':'Play recorded events','play',s.playing?'pause':'play')}
+      <div class="scrub">
+        <svg viewBox="0 0 1000 16" preserveAspectRatio="none" aria-hidden="true">
+          ${ticks.map(t=>html`<path d="M${t.x} 16V${t.active?1:6}" class="${t.active?'active':''}" vector-effect="non-scaling-stroke"/>`)}
+        </svg>
+        <input id="recorded-time" type="range" aria-label="Recorded time" aria-valuetext="${stamp(s.at||bounds.to)}" min="${Math.ceil(bounds.from/1000)}" max="${Math.floor(bounds.to/1000)}" value="${Math.floor((s.at?Date.parse(s.at):bounds.to)/1000)}" step="1" ${events.length||s.at?'':'disabled'}>
+      </div>
+      ${action(s.pendingRecords?.count?s.pendingRecords.count+' new · Latest':'Latest','latest','','text-btn')}</div>
+      <span class="sr-only">${selected?.title||'No event selected'}</span>
+    </div>
+    <div class="dock-options">${iconButton('Compare recorded periods','compare','compare')}${iconButton('Open event ledger and dock options','ledger','list')}</div>`;
 }
 export function ledgerView(s,events){
   return html`<p>${stamp(s.ws.dataset.from)} – ${stamp(s.ws.dataset.to)}. ${s.ws.coverage?.partial?'Partial coverage. ':''}${s.ws.coverage?.note||''}</p>

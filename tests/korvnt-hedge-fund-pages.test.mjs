@@ -25,8 +25,11 @@ test('the local build produces the KORVNT suite with the current dataset bytes',
   await buildKorvntHedgeFundData(work);
 
   const output = path.join(work, suite);
-  assert.deepEqual((await readdir(output)).sort(), ['connections.js', 'cx.js', 'index.html', 'shell.css', ...modules].sort());
+  assert.deepEqual((await readdir(output)).sort(), ['atlas.js', 'connections.js', 'cx.js', 'index.html', 'shell.css', ...modules].sort());
   assert.deepEqual(await readFile(path.join(output, 'shell.css')), await readFile(path.join(dist, suite, 'shell.css')));
+  const atlas = await readFile(path.join(output, 'atlas.js'), 'utf8');
+  assert.equal(atlas, await readFile(path.join(dist, suite, 'atlas.js'), 'utf8'));
+  assert.doesNotThrow(() => new vm.Script(atlas));
   for (const tool of ['', ...modules]) {
     const page = await readFile(path.join(output, tool, 'index.html'), 'utf8');
     const pathname = tool ? `/${suite}/${tool}/` : `/${suite}/`;
@@ -45,7 +48,7 @@ test('the local build produces the KORVNT suite with the current dataset bytes',
     if (tool) {
       assert.match(page, /<h1\b[^>]*>[^<]+<\/h1>/);
       assert.ok(page.includes(`src="/${suite}/${tool}/data.js?`));
-      assert.match(page, /href="\/hedge-fund-data\/" aria-label="Back to Hedge Fund Data"/);
+      assert.ok(page.includes(`href="/hedge-fund-data/#agent-${tool}" aria-label="Back to Hedge Fund Data"`));
       assert.match(page, /src="\/hedge-fund-data\/connections\.js/);
       assert.doesNotMatch(page, /market-edition-compact-brand|class="fn"/);
       assert.deepEqual(await readFile(path.join(output, tool, 'data.js')), await readFile(path.join(source, suite, tool, 'data.js')));
@@ -54,9 +57,18 @@ test('the local build produces the KORVNT suite with the current dataset bytes',
       assert.match(page, /id="row" aria-label="Datasets" tabindex="-1"/);
       assert.match(page, /class="nav__btn" href="\/en\/#services">Cybersecurity<\/a>/);
       assert.match(page, /class="ks-endorsement" href="https:\/\/nortivo\.no\/en\/">A Nortivo company/);
-      assert.match(page, /<header class="hf-intro">[\s\S]*?<\/header>\s*<div class="ls"><canvas id="cv"/);
+      assert.match(page, /<header class="hf-intro">[\s\S]*?<\/header>\s*<section class="hf-atlas"/);
+      assert.match(page, /src="\/hedge-fund-data\/atlas\.js\?v=[0-9a-f]{10}"/);
+      assert.doesNotMatch(page, /assets\/hf\/landing\.js|assets\/space\.js/);
+      for (const control of ['prev', 'next', 'pause', 'scrub', 'choose']) assert.ok(page.includes('id="hf-' + control + '"'));
       assert.match(page, /href="\/live-markets\/">Live Markets<\/a>/);
       for (const tool of modules) assert.ok(page.includes(`class="ls__t" href="/${suite}/${tool}/"`));
+      assert.equal((page.match(/<time datetime=/g) || []).length, modules.length);
+      const ships = await readFile(path.join(output, 'ships', 'data.js'), 'utf8');
+      const { AIS } = JSON.parse(ships.trim().replace(/^window\.HFDATA\s*=\s*/, '').replace(/;$/, ''));
+      const shipCard = page.match(/<a class="ls__t" href="\/hedge-fund-data\/ships\/"[^>]*>[\s\S]*?<\/a>/)[0];
+      assert.ok(shipCard.includes(`<b>${AIS.v.length.toLocaleString('en-US')}</b>`));
+      assert.ok(shipCard.includes(`datetime="${AIS.sampled.slice(0, 10)}"`));
     }
   }
 
@@ -77,4 +89,49 @@ test('tool footer links still reach the market-data legal and privacy notes', as
     assert.match(controller, /href="https:\/\/nortivo\.no\/legal\//);
     assert.match(controller, /href="https:\/\/nortivo\.no\/privacy\//);
   }
+});
+
+test('each agent reads only its own observations, with sampled positions separate from historical crossings', async () => {
+  const page = await readFile(path.join(dist, suite, 'index.html'), 'utf8');
+  const agents = JSON.parse(page.match(/id="hf-landing">([^<]+)<\/script>/)[1]);
+  const data = async tool => JSON.parse((await readFile(path.join(dist, suite, tool, 'data.js'), 'utf8'))
+    .trim().replace(/^window\.HFDATA\s*=\s*/, '').replace(/;$/, ''));
+  assert.deepEqual(agents.map(a => a.tool).sort(), modules);
+  const [positioning, insiders, predictions, power, attention, ships, orbit, jets] = agents;
+  assert.deepEqual(agents.slice(0,4).map(a => a.tool),['positioning','insiders','predictions','power']);
+  assert.match(page, /id="hf-contract" aria-label="Futures contract"/);
+  assert.match(page, /data-plot="net" aria-pressed="true"/);
+  assert.match(page, /data-plot="both" aria-pressed="false"/);
+  assert.equal((page.match(/class="hf-symbol"/g) || []).length, modules.length);
+  const {cot} = await data('positioning');
+  const markets = [positioning,...positioning.alternates];
+  assert.deepEqual(markets.map(m => m.id), ['wti','gold','nasdaq','bitcoin','sp500','copper','euro','yen']);
+  for (const instrument of markets) {
+    const weeks = cot.find(m => m.n === instrument.name).w.slice(-52);
+    assert.equal(weeks.length,52);
+    for (const [column,field] of [[0,'labels'],[1,'long'],[2,'short'],[4,'values'],[5,'open']]) {
+      assert.deepEqual(instrument[field],weeks.map(row => row[column]));
+    }
+  }
+  assert.equal(positioning.long.length, positioning.labels.length);
+  assert.equal(positioning.short.length, positioning.labels.length);
+  assert.equal(positioning.open.length, positioning.labels.length);
+  const counts = a => a.density.filter((_,i) => i%2).reduce((a,b) => a+b,0);
+  const {AIS,PW} = await data('ships');
+  assert.equal(counts(ships), AIS.v.length);
+  assert.equal(ships.date, AIS.sampled);
+  assert.equal(ships.siteDate, PW.dates.at(-1));
+  assert.deepEqual(ships.sites.map(s => s[3]), PW.cp.map(p => p.t.at(-1)));
+  assert.equal(counts(orbit), (await data('orbit')).t.points.length);
+  assert.equal(counts(jets), (await data('jets')).jets.filter(j=>!j[7]).length);
+  assert.equal(jets.values.at(-1), counts(jets));
+  for (const agent of [attention,predictions,positioning,insiders,power]) {
+    assert.equal(agent.labels.length, agent.values.length);
+    assert.ok(agent.values.every(Number.isFinite));
+  }
+  assert.equal(attention.labels.at(-1), (await data('attention')).last);
+  assert.equal(predictions.values[0], Math.max(...(await data('predictions')).ev.map(e=>e.v24)));
+  assert.equal(positioning.labels.at(-1), positioning.date);
+  assert.equal(insiders.labels.at(-1), insiders.date);
+  assert.equal(power.values.at(-1), (await data('power')).hourly.at(-1)[1] / 1000);
 });

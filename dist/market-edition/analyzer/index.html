@@ -10,12 +10,14 @@
   <link rel="canonical" href="https://nortivo.no/analyzer/">
   <link rel="icon" href="/assets/brand/nortivo-approved.png" type="image/png">
   <link rel="stylesheet" href="/market-edition/assets/filing-analyzer.css?v=5">
-  <link rel="stylesheet" href="/market-edition/assets/filing-reading-room.css?v=1">
+  <link rel="stylesheet" href="/market-edition/assets/filing-reading-room.css?v=4">
+  <link rel="stylesheet" href="/market-edition/assets/filing-library.css?v=2">
   <link rel="preload" as="fetch" href="/market-edition/assets/palantir-filing-reading.json" crossorigin>
   <script defer src="/market-edition/assets/analyzer-drone.js"></script>
   <script defer src="/market-edition/assets/analyzer-saucer.js"></script>
-  <script defer src="/market-edition/assets/filing-scan-motion.js?v=1"></script>
-  <script defer src="/market-edition/assets/filing-analyzer.js?v=4"></script>
+  <script defer src="/market-edition/assets/filing-scan-motion.js?v=2"></script>
+  <script defer src="/market-edition/assets/filing-findings.js?v=2"></script>
+  <script defer src="/market-edition/assets/filing-analyzer.js?v=7"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to analyzer</a>
@@ -25,7 +27,7 @@
       <nav aria-label="Nortivo"><a href="/tools-map/">Tools</a><a href="/markets/">Markets</a><a href="/research/">Research</a><a href="https://invest.nortivo.no/en/terminal/">Trading terminal ↗</a></nav>
     </details><span class="head-title">Filing Analyzer</span></div>
     <a class="site-mark" href="/" aria-label="Nortivo home"><img src="/assets/brand/nortivo-approved.png" width="38" height="38" alt=""></a>
-    <div class="head-actions"><button type="button" id="open-library" title="Filing library" class="library-toggle" aria-haspopup="dialog" aria-controls="setup"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5 5"/></svg><span>Filings</span></button>
+    <div class="head-actions"><button type="button" id="open-library" title="Search filings by company, ticker or CIK" aria-label="Search filings" class="library-toggle" aria-haspopup="dialog" aria-controls="setup"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 5 5"/></svg><span>Search<span class="search-scope"> filings</span></span></button>
       <button id="scan-transport" type="button" data-state="playing" aria-label="Pause scan" hidden>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path class="pause-glyph" d="M9 5v14m6-14v14"/><path class="play-glyph" d="M8 5l11 7-11 7z"/><path class="replay-glyph" d="M5 10a7 7 0 1 1 .6 6M5 4v6h6"/></svg>
       </button>
@@ -40,36 +42,42 @@
       <noscript><p>Enable JavaScript to run the scanners.</p></noscript>
     </section>
     <dialog id="setup" class="setup" aria-labelledby="setup-title" hidden>
-      <div class="setup-head"><span>Filing Analyzer</span><button type="button" id="close-setup" aria-label="Close filing library">Close <span aria-hidden="true">×</span></button></div>
+      <header class="setup-head">
+        <span>Filing Analyzer</span>
+        <img src="/assets/brand/nortivo-approved.png" width="38" height="38" alt="Nortivo">
+        <button type="button" id="close-setup" aria-label="Close filing library">Close <kbd>Esc</kbd><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 3l12 12M15 3 3 15"/></svg></button>
+      </header>
       <div class="setup-inner">
         <div class="setup-card">
           <h2 id="setup-title">Filing library</h2>
           <form id="issuer-search">
-            <label for="issuer-query">Find a company</label>
-            <div class="search-row"><input id="issuer-query" type="search" name="q" placeholder="Company, ticker or CIK" maxlength="60" autocomplete="off" spellcheck="false" required><button type="submit" aria-label="Search companies"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/></svg></button></div>
+            <label class="vh" for="issuer-query">Find a company</label>
+            <div class="search-row"><input id="issuer-query" type="search" name="q" placeholder="Search company, ticker or CIK" maxlength="60" autocomplete="off" spellcheck="false" required><button type="submit" aria-label="Search companies"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/></svg></button></div>
           </form>
           <ul id="issuer-results" class="issuer-list" aria-label="Matching companies" hidden></ul>
           <ul id="examples" class="issuer-list" aria-label="Suggested companies">
-            <li><button type="button" data-company="PLTR"><b>PLTR</b><span>Palantir</span></button></li>
-            <li><button type="button" data-company="AAPL"><b>AAPL</b><span>Apple</span></button></li>
-            <li><button type="button" data-company="NVDA"><b>NVDA</b><span>NVIDIA</span></button></li>
-            <li><button type="button" data-company="MSFT"><b>MSFT</b><span>Microsoft</span></button></li>
+            <li><button type="button" data-company="PLTR"><img src="/companies/pltr/logo.svg" alt="" width="20" height="20"><b>PLTR</b><span>Palantir</span></button></li>
+            <li><button type="button" data-company="AAPL"><img src="/companies/aapl/logo.svg" alt="" width="20" height="20"><b>AAPL</b><span>Apple</span></button></li>
+            <li><button type="button" data-company="NVDA"><img src="/companies/nvda/logo.svg" alt="" width="20" height="20"><b>NVDA</b><span>NVIDIA</span></button></li>
+            <li><button type="button" data-company="MSFT"><img src="/companies/msft/logo.svg" alt="" width="20" height="20"><b>MSFT</b><span>Microsoft</span></button></li>
           </ul>
           <div id="filing-control" class="filing-control" hidden>
             <p id="issuer-name"></p>
-            <label for="filing-form">Form</label>
+            <div class="filing-choice-pair">
+              <div><label for="filing-form">Form</label>
             <select id="filing-form">
-              <option value="">All supported forms</option><option value="10-K">10-K · Annual report</option><option value="10-Q">10-Q · Quarterly report</option><option value="8-K">8-K · Current report</option><option value="20-F">20-F · Foreign issuer annual report</option><option value="6-K">6-K · Foreign issuer report</option>
-            </select>
-            <label for="filing-choice">Filing</label><select id="filing-choice" disabled></select>
+              <option value="">All forms</option><option value="10-K">10-K · Annual report</option><option value="10-Q">10-Q · Quarterly report</option><option value="8-K">8-K · Current report</option><option value="20-F">20-F · Foreign issuer annual report</option><option value="6-K">6-K · Foreign issuer report</option>
+            </select></div>
+              <div><label for="filing-choice">Filing</label><select id="filing-choice" disabled></select></div>
+            </div>
           </div>
           <fieldset id="reading-depth" hidden><legend>Reading depth</legend><div class="depth-choices">
-            <label><input type="radio" name="depth" value="quick" checked>Key findings</label>
-            <label><input type="radio" name="depth" value="full">All findings</label>
+            <label><input type="radio" name="depth" value="quick" checked><span>Key findings</span></label>
+            <label><input type="radio" name="depth" value="full"><span>All findings</span></label>
           </div></fieldset>
           <fieldset><legend>Scanner</legend><div class="scanner-choices">
-            <label><input name="scanner" type="radio" value="drone" checked><canvas id="drone-symbol" aria-hidden="true"></canvas><span>Drones</span></label>
-            <label><input name="scanner" type="radio" value="saucer"><canvas id="saucer-symbol" aria-hidden="true"></canvas><span>Saucer</span></label>
+            <label><input name="scanner" type="radio" value="drone" checked><img id="drone-render" src="/market-edition/assets/filing-drone.webp?v=2" width="1320" height="984" alt=""><canvas id="drone-symbol" aria-hidden="true"></canvas><span>Drones</span></label>
+            <label><input name="scanner" type="radio" value="saucer"><img id="saucer-render" src="/market-edition/assets/filing-saucer.webp?v=2" width="1320" height="984" alt=""><canvas id="saucer-symbol" aria-hidden="true"></canvas><span>Saucer</span></label>
           </div></fieldset>
           <button class="go" id="scan-filing" type="button" disabled>Analyze filing <svg class="arr" viewBox="0 0 64 10" aria-hidden="true"><path d="M0 5h62m-5-4 5 4-5 4"/></svg></button>
           <p class="status" id="scan-status" role="status">Choose a company to view its filings.</p>
@@ -87,8 +95,17 @@
           <div class="folio-stage">
             <div class="folio-stack">
               <article class="folio-paper" aria-labelledby="folio-title">
-                <div class="folio-running"><span>SEC EDGAR</span><span id="folio-tag">United States</span></div>
-                <div class="folio-title-block"><p class="folio-form" id="folio-form">10-K</p><h2 id="folio-title">Annual report</h2></div>
+                <div class="folio-masthead" aria-hidden="true">
+                  <img id="folio-logo" alt="" hidden>
+                  <span id="folio-wordmark">SEC EDGAR</span>
+                </div>
+                <div class="folio-title-block">
+                  <div class="folio-identity">
+                    <p class="folio-form" id="folio-form">10-K</p>
+                    <div class="folio-running"><span id="folio-tag">United States</span><span>SEC EDGAR</span></div>
+                  </div>
+                  <h2 id="folio-title">Annual report</h2>
+                </div>
                 <p class="folio-caption" id="folio-description">A yearly account of the business, its risks and its financial results.</p>
                 <dl class="folio-meta">
                   <div><dt id="folio-meta-key">Reporting cycle</dt><dd id="folio-meta-value">Annual</dd></div>
@@ -97,6 +114,7 @@
               </article>
             </div>
             <canvas id="folio-vehicle" aria-hidden="true"></canvas>
+            <img id="cover-model" width="1320" height="984" alt="" hidden>
           </div>
           <div class="folio-foot"><span id="folio-caption">SEC form reference</span><a id="folio-link" href="https://www.sec.gov/files/form10-k.pdf" target="_blank" rel="noopener noreferrer"><span id="folio-link-label">Open SEC form</span> <span aria-hidden="true">↗</span></a></div>
         </aside>
@@ -105,8 +123,12 @@
 
     <section id="workspace" class="workspace" aria-label="Filing scan" hidden>
       <div class="workspace-heading">
-        <h1 id="review-name">Filing Analyzer</h1>
-        <a id="desk-source" target="_blank" rel="noopener noreferrer" hidden>Original filing <span aria-hidden="true">↗</span></a>
+        <div class="filing-identity">
+          <h1 id="review-name"></h1>
+          <p id="review-origin"></p>
+        </div>
+        <a id="desk-source" target="_blank" rel="noopener noreferrer" aria-label="Open the original SEC filing" hidden>SEC <span aria-hidden="true">↗</span></a>
+        <button id="open-brief" type="button" aria-controls="filing-brief" hidden>Read brief <span aria-hidden="true">↓</span></button>
       </div>
       <div id="scan-scene" class="scene">
         <div id="paper-scroll" class="paper-scroll" tabindex="0" aria-label="Source evidence">
@@ -122,6 +144,30 @@
           </article>
         </div>
         <canvas id="scan-canvas" aria-hidden="true"></canvas>
+      </div>
+      <div id="reading-guide" hidden>
+        <nav class="finding-rail" aria-labelledby="rail-heading">
+          <header><h2 id="rail-heading">Findings</h2><span id="rail-total"></span></header>
+          <ol id="reading-list"></ol>
+        </nav>
+        <div class="finding-dock">
+          <button id="detail-toggle" type="button" aria-expanded="false" aria-controls="reading-detail">
+            <span id="guide-index"></span><span id="guide-label"></span>
+            <svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" fill="none" aria-hidden="true"><path d="m2 11 6-6 6 6"/></svg>
+          </button>
+          <div class="finding-step">
+            <button type="button" id="finding-previous" aria-label="Previous finding"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true"><path d="M16 9H2m6-6L2 9l6 6"/></svg></button>
+            <button type="button" id="finding-next" aria-label="Next finding"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true"><path d="M2 9h14m-6-6 6 6-6 6"/></svg></button>
+          </div>
+        </div>
+        <aside id="reading-detail" aria-label="Selected finding">
+          <div class="guide-machine">
+            <img id="guide-vehicle" width="1320" height="984" alt="">
+            <div class="guide-playback"><span id="guide-state"></span><span id="guide-counter"></span></div>
+            <div class="guide-track"><span id="guide-fill"></span></div>
+          </div>
+          <div id="finding-detail"></div>
+        </aside>
       </div>
       <dialog id="scan-inspector" aria-labelledby="inspector-title">
         <div class="inspector-top"><h2 id="inspector-title">Scan controls</h2><button id="close-inspector" type="button" aria-label="Close scan controls">×</button></div>
