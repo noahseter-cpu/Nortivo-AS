@@ -6,6 +6,8 @@ import {sha256} from '../netlify/terminal/security.mjs';
 import {createOwnerGrant} from '../netlify/product/owner.mjs';
 import {createProductHandler} from '../netlify/product/service.mjs';
 import {getProviders} from '../netlify/product/providers.mjs';
+import {createDataProviders,instrument,normalizeCandles,normalizeQuote} from '../netlify/product/providers-data.mjs';
+import {analyzeStock} from '../netlify/product/stock-analysis.mjs';
 
 // Explicit local fixtures. Advancing this clock simulates RTT without waiting or contacting a provider.
 const START=Date.parse('2026-11-18T20:19:44.823Z');
@@ -78,4 +80,73 @@ test('provider contexts without an injected function or fixed time use the advan
   const {quote}=await providers.quotes({instrumentId:'XNAS:AAPL:USD'});
   assert.equal(quote.receivedAt,new Date(START+5000).toISOString());
   assert.equal(quote.sourceTimestamp,f.sourceTimestamp);
+});
+
+const now=Date.parse('2026-05-01T15:04:58Z'), apple=instrument('XNAS:AAPL:USD');
+const listing={symbol:'AAPL',currency:'USD',mic_code:'XNAS'};
+const rights={provider:'twelve',externalDisplay:true,nonDisplay:true,markets:['US'],documentRef:'clock-fixture',
+  delayMinutes:0,cacheSeconds:60,validUntil:'2099-01-01'};
+const quote={...listing,close:'101',timestamp:now/1000,is_market_open:true};
+const candle=datetime=>({datetime,open:'100',high:'102',low:'99',close:'101',volume:'20000'});
+const series=(values,interval='5min')=>({meta:{...listing,interval,exchange_timezone:'America/New_York'},values});
+
+test('HTTP quote and candle prices require scalar numbers or decimal strings',()=>{
+  const read=fields=>normalizeQuote({...quote,...fields},apple,{now,rights});
+  assert.equal(read({close:101,timestamp:String(now/1000)}).executionEligible,true);
+  assert.equal(read({previous_close:['99']}).previousClose,null);
+  for(const fields of [{close:['101']},{close:[101]},{timestamp:[now/1000]},{timestamp:'0x'+(now/1000).toString(16)}])
+    assert.throws(()=>read(fields),{code:'PROVIDER_INVALID_DATA'});
+  for(const field of ['open','high','low','close','volume']){
+    const row=candle('2026-05-01 14:55:00');
+    row[field]=[row[field]];
+    assert.throws(()=>normalizeCandles(series([row]),apple,now),{code:'PROVIDER_INVALID_DATA'});
+  }
+});
+
+test('chart timestamps reject calendar rollover and preserve valid local dates and UTC offsets',()=>{
+  const read=(stamp,interval)=>normalizeCandles(series([candle(stamp)],interval),apple,now)[0];
+  for(const stamp of ['2026-04-31','2026-02-29','2026-03-08 02:30:00','2026-04-30 24:00:00',['2026-04-30']])
+    assert.throws(()=>read(stamp,'1day'),{code:'PROVIDER_INVALID_DATA'});
+  for(const stamp of ['2026-04-31 14:55:00','2026-04-30T24:00:00Z','2026-02-29T10:55:00-04:00',
+    '2026-04-30','2026-05-01T10:55:00+29:00','not-a-time',null])
+    assert.throws(()=>read(stamp,'5min'),{code:'PROVIDER_INVALID_DATA'});
+  assert.equal(read('2024-02-29','1day').time,'2024-02-29T05:00:00.000Z');
+  assert.equal(read('2026-05-01T10:55:00.000-04:00').time,'2026-05-01T14:55:00.000Z');
+});
+
+async function marketFixture(t,values){
+  const db=await createLocalStore(':memory:');t.after(()=>db.close());
+  const env={TWELVE_DATA_API_KEY:'fixture',PRODUCT_PROVIDER_RIGHTS_JSON:JSON.stringify({market:rights})};
+  const fetcher=async url=>{
+    const {pathname,searchParams}=new URL(url);
+    if(searchParams.get('symbol')!=='AAPL')return Response.json({status:'error',code:404});
+    if(pathname==='/quote')return Response.json(quote);
+    assert.equal(pathname,'/time_series');
+    return Response.json(series(values,searchParams.get('interval')));
+  };
+  const providers=createDataProviders(env,fetcher,db.product,()=>now);
+  return {providers,env,store:db.product,user:{id:USER},entitlements:{tier:'pro'},requireFeature:async()=>{},rate:async()=>{},now};
+}
+test('a forming live candle stays visible, but an unfinished or impossible prior bar blocks adviser scenarios',async t=>{
+  for(const change of [{},{complete:false},{datetime:'2026-04-31 14:55:00'}]){
+    const rows=Array.from({length:19},(_,i)=>({
+      ...candle(new Date(Date.parse('2026-05-01T13:30:00Z')+300000*i).toISOString()),
+      close:(100+.02*i+.25*Math.sin(i)).toFixed(3)
+    }));
+    rows.at(-1).complete=false;
+    Object.assign(rows.at(-2),change);
+    const ctx=await marketFixture(t,rows);
+    const {bars,chartStatus}=await ctx.providers.quotes({instrumentId:apple.id,resolution:'5min'});
+    if(change.datetime)assert.equal(chartStatus,'unavailable');
+    else assert.equal(bars.at(-1).complete,false);
+    const assessment=await analyzeStock(ctx,{instrumentId:apple.id,analysis:'intraday',advisor:true,horizon:'30m'});
+    assert.equal(Boolean(assessment.advisor.scenarios),!Object.keys(change).length);
+  }
+});
+test('provisional daily history is excluded from published evidence and cannot conceal a gap',async t=>{
+  const rows=[candle('2026-04-29'),{...candle('2026-04-30'),complete:false}];
+  const ctx=await marketFixture(t,rows);
+  assert.deepEqual((await ctx.providers.history({instrumentId:apple.id})).bars.map(b=>b.sessionDate),['2026-04-29']);
+  const gap=await marketFixture(t,[...rows,candle('2026-05-01')]);
+  await assert.rejects(gap.providers.history({instrumentId:apple.id}),{code:'PROVIDER_INVALID_DATA'});
 });

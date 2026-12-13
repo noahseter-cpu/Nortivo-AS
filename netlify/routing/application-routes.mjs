@@ -1,3 +1,4 @@
+import { isKorvntHostname } from './korvnt-hostname.mjs';
 // The public and operator hosts use the same source tree with separate allowlists.
 import { marketEditionPath, isMarketEditionDocument } from './market-edition.mjs';
 import { LIVE_MARKETS_SYMBOL } from './live-markets-symbol.mjs';
@@ -31,9 +32,7 @@ export function applicationHost(hostname,{preview=false}={}){
  if(hostname===map.company||(!preview&&hostname==='www.nortivo.no')||(preview&&['localhost','127.0.0.1','[::1]'].includes(hostname)))return 'company';
  return Object.keys(map).find(name=>name!=='company'&&hostname===map[name])||null;
 }
-export function isKorvntHostname(hostname){
- return ['korvnt.no','www.korvnt.no','korvnt.nortivo.no','security.nortivo.no','korvnt.localhost','security.localhost'].includes(hostname.toLowerCase().replace(/\.$/,''));
-}
+export { isKorvntHostname };
 export function applicationRoute(input,{preview=false,korvntReady=false,korvntAliasReady=false,language='en',method='GET',marketEdition=false}={}){
  const url=input instanceof URL?input:new URL(input),surface=applicationHost(url.hostname,{preview});
  const deny=(status=404)=>({kind:'deny',status,surface});

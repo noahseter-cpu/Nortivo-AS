@@ -23,6 +23,14 @@ async function setAccount(ctx,patch){const r=await ctx.store.get('accounts',USER
 async function billingMap(ctx){await ctx.store.transact([{ns:'billing_customers',key:'test:customer:cus_fixture',ownerId:USER,expectedVersion:null,value:{userId:USER,mode:'test'}},{ns:'billing_customers',key:`test:${USER}`,ownerId:USER,expectedVersion:null,value:{customerId:'cus_fixture',mode:'test'}}]);}
 const sub=(extra={})=>{const s={id:'sub_fixture',customer:'cus_fixture',livemode:false,metadata:{nortivo_user:USER},status:'active',pending_update:null,cancel_at_period_end:false,latest_invoice:{id:'in_paid',status:'paid',amount_remaining:0},items:{data:[{id:'si_fixture',quantity:1,price:{id:'price_pm',livemode:false,currency:'usd',unit_amount:2000,type:'recurring',recurring:{interval:'month',interval_count:1}},current_period_start:NOW/1000-1000,current_period_end:NOW/1000+86400}]},...extra};if(!extra.latest_invoice){const i=s.items.data[0];s.latest_invoice.lines={has_more:false,data:[{currency:'usd',amount:i.price.unit_amount,parent:{subscription_item_details:{subscription:s.id,subscription_item:i.id}},pricing:{price_details:{price:i.price.id}},period:{start:i.current_period_start,end:i.current_period_end}}]};}return s;};
 
+function proReady() {
+ const ready = {configured:true,permissionsReady:true,reachable:true,freshness:'current'};
+ return {
+  market:{...ready,customerExecutionFeed:true},news:ready,calendar:ready,ai:ready,email:ready,
+  broker:{...ready,purchasable:true},worker:ready,strategy:{supported:true},
+ };
+}
+
 async function billingRequests(t) {
  const {ctx}=await fixture(t),{createTerminalHandler}=await import('../netlify/functions/terminal.mjs');
  await setAccount(ctx,{emailVerified:true});
@@ -215,7 +223,7 @@ test('forged provider customer and subscription owner never grant access',async 
 
 test('Checkout exact price, concurrent tabs and idempotent retries create one session without access',async t=>{
  const {ctx}=await fixture(t);ctx.origin='https://invest.nortivo.no';await setAccount(ctx,{emailVerified:true,locale:'nb',returnPath:'https://evil.test/'});let created=0;const idemSessions=new Map(),sessions=new Map();
- ctx.readiness={...Object.fromEntries(['market','news','calendar','ai','email','broker','worker'].map(k=>[k,{configured:true,permissionsReady:true,reachable:true,freshness:'current',purchasable:k==='broker'}])),strategy:{supported:true}};
+ ctx.readiness=proReady();
  ctx.stripe={prices:{retrieve:async id=>{const entry={price_pm:[2000,'month'],price_py:[19200,'year'],price_tm:[7500,'month'],price_ty:[72000,'year']}[id];return {id,active:true,livemode:false,currency:'usd',unit_amount:entry[0],recurring:{interval:entry[1],interval_count:1},type:'recurring'};}},customers:{create:async()=>({id:'cus_fixture',livemode:false})},subscriptions:{list:async()=>({data:[]})},checkout:{sessions:{create:async(input,options)=>{assert.deepEqual(input.line_items,[{price:'price_py',quantity:1}]);assert.equal(input.allow_promotion_codes,false);assert.equal(input.subscription_data.trial_period_days,undefined);for(const [url,state,path] of [[input.success_url,'pending','/nb/portfolio/'],[input.cancel_url,'canceled','/nb/pricing/']]){const target=new URL(url);assert.equal(target.origin,'https://invest.nortivo.no');assert.equal(target.pathname,path);for(const [key,value] of Object.entries({billing:state,tier:'portfolio',interval:'year',locale:'nb',returnPath:'/nb/portfolio/'}))assert.equal(target.searchParams.get(key),value);}if(!idemSessions.has(options.idempotencyKey)){const s={id:'cs_fixture',url:'https://checkout.stripe.com/fixture',status:'open',expires_at:NOW/1000+86400};created++;idemSessions.set(options.idempotencyKey,s);sessions.set(s.id,s);}return idemSessions.get(options.idempotencyKey);},retrieve:async id=>sessions.get(id)}}};
  const attempts=await Promise.allSettled([handleBilling(ctx,'product-checkout',{requestId:'checkout-concurrent-1',tier:'portfolio',interval:'year'}),handleBilling(ctx,'product-checkout',{requestId:'checkout-concurrent-2',tier:'portfolio',interval:'year'})]);assert.ok(attempts.some(r=>r.status==='fulfilled'));assert.equal(created,1);const retry=await handleBilling(ctx,'product-checkout',{requestId:'checkout-concurrent-1',tier:'portfolio',interval:'year'});assert.ok(retry.url);assert.equal(created,1);assert.equal(deriveEntitlements((await ctx.store.get('accounts',USER)).value,NOW).tier,'none');
 });
@@ -235,7 +243,7 @@ test('canceled customer can resubscribe after a completed historical checkout wi
 
 test('open monthly checkout cannot be returned for an annual or different-tier selection',async t=>{
  const {ctx}=await fixture(t);await setAccount(ctx,{emailVerified:true});await billingMap(ctx);
- ctx.readiness={...Object.fromEntries(['market','news','calendar','ai','email','broker','worker'].map(k=>[k,{configured:true,permissionsReady:true,reachable:true,freshness:'current',purchasable:k==='broker'}])),strategy:{supported:true}};
+ ctx.readiness=proReady();
  await ctx.store.transact([{ns:'billing_checkout',key:`test:${USER}`,ownerId:USER,expectedVersion:null,value:{sessionId:'cs_monthly',idempotencyKey:'monthly-existing',plan:{tier:'portfolio',interval:'month'},expiresAt:NOW+86400000}}]);
  let created=0;
  ctx.stripe={prices:{retrieve:async id=>{const p={price_pm:[2000,'month'],price_py:[19200,'year'],price_tm:[7500,'month'],price_ty:[72000,'year']}[id];return {active:true,livemode:false,currency:'usd',unit_amount:p[0],recurring:{interval:p[1],interval_count:1},type:'recurring'};}},subscriptions:{list:async()=>({data:[],has_more:false})},checkout:{sessions:{retrieve:async()=>({id:'cs_monthly',status:'open',expires_at:NOW/1000+86400,url:'https://checkout.stripe.com/monthly-fixture'}),create:async()=>{created++;throw Error('No second checkout permitted');}}}};
@@ -262,8 +270,8 @@ test('canceled Stripe status cannot create a second charge while purchased acces
 
 test('upgrade uses replacement item and pending payment; downgrade is scheduled at actual renewal',async t=>{
  const {ctx}=await fixture(t);await setAccount(ctx,{emailVerified:true});await billingMap(ctx);let current=sub(),updated;
- ctx.readiness={...Object.fromEntries(['market','news','calendar','ai','email','broker','worker'].map(k=>[k,{configured:true,permissionsReady:true,reachable:true,freshness:'current',purchasable:k==='broker'}])),strategy:{supported:true}};
- ctx.stripe={prices:{retrieve:async id=>{const p={price_pm:[2000,'month'],price_py:[19200,'year'],price_tm:[7500,'month'],price_ty:[72000,'year']}[id];return {active:true,livemode:false,currency:'usd',unit_amount:p[0],recurring:{interval:p[1],interval_count:1},type:'recurring'};}},subscriptions:{retrieve:async()=>structuredClone(current),update:async(id,input)=>{updated=input;return sub({pending_update:{expires_at:NOW/1000+900},latest_invoice:{status:'open',amount_remaining:2000,hosted_invoice_url:'https://invoice.stripe.com/fixture'}});}},invoices:{createPreview:async()=>({amount_due:2000})},subscriptionSchedules:{create:async()=>({id:'sub_sched_fixture',current_phase:{start_date:NOW/1000-1000}}),update:async(id,input)=>{updated=input;return {id};}}};
+ ctx.readiness=proReady();
+ ctx.stripe={prices:{retrieve:async id=>{const p={price_pm:[2000,'month'],price_py:[19200,'year'],price_tm:[7500,'month'],price_ty:[72000,'year']}[id];return {active:true,livemode:false,currency:'usd',unit_amount:p[0],recurring:{interval:p[1],interval_count:1},type:'recurring'};}},subscriptions:{retrieve:async()=>structuredClone(current),update:async(id,input)=>{updated=input;current=sub({pending_update:{expires_at:NOW/1000+900},latest_invoice:{status:'open',amount_remaining:2000,hosted_invoice_url:'https://invoice.stripe.com/fixture'}});return structuredClone(current);}},invoices:{createPreview:async()=>({amount_due:2000})},subscriptionSchedules:{create:async()=>({id:'sub_sched_fixture',current_phase:{start_date:NOW/1000-1000}}),update:async(id,input)=>{updated=input;return {id};}}};
  await reconcileSubscription(ctx,ctx.stripe,current);const preview=await handleBilling(ctx,'product-change-preview',{tier:'pro',interval:'month'});assert.equal(preview.amountDue,2000);assert.deepEqual(preview.futureRecurring,{amountMinor:7500,currency:'USD',interval:'month',intervalCount:1});const changed=await handleBilling(ctx,'product-change',{requestId:'paid-upgrade-pending-1',tier:'pro',interval:'month',previewId:preview.previewId});assert.deepEqual(updated.items,[{id:'si_fixture',price:'price_tm'}]);assert.equal(updated.payment_behavior,'pending_if_incomplete');assert.equal(updated.proration_behavior,'always_invoice');assert.equal(changed.paymentRequired,true);assert.equal(changed.billing.tier,'portfolio');
  current=sub({items:{data:[{id:'si_fixture',quantity:1,price:{id:'price_tm',livemode:false,currency:'usd',unit_amount:7500,type:'recurring',recurring:{interval:'month',interval_count:1}},current_period_start:NOW/1000-1000,current_period_end:NOW/1000+86400}]}});ctx.now=NOW+1;await reconcileSubscription(ctx,ctx.stripe,current);const down=await handleBilling(ctx,'product-change-preview',{tier:'portfolio',interval:'year'});assert.equal(down.immediate,false);assert.deepEqual(down.futureRecurring,{amountMinor:19200,currency:'USD',interval:'year',intervalCount:1});const scheduled=await handleBilling(ctx,'product-change',{requestId:'scheduled-downgrade-1',tier:'portfolio',interval:'year',previewId:down.previewId});assert.equal(scheduled.effectiveAt,NOW+86400000);assert.equal(updated.end_behavior,'release');assert.equal(updated.phases[0].items[0].price,'price_tm');assert.equal(updated.phases[1].items[0].price,'price_py');assert.equal((await ctx.store.get('accounts',USER)).value.billing.tier,'pro');assert.equal((await ctx.store.get('accounts',USER)).value.billing.changePending.kind,'scheduled');
 });
@@ -284,8 +292,27 @@ test('product main route preserves existing account/history, enforces actual CSR
 
 test('lost Stripe change responses resume the same persisted upgrade/schedule intent and do not duplicate billing',async t=>{
  const {ctx}=await fixture(t);await setAccount(ctx,{emailVerified:true});await billingMap(ctx);let current=sub(),updateCalls=0,scheduleCreates=0,phaseCalls=0,failUpgrade=true,failPhase=true;const idem=new Map();
- ctx.readiness={...Object.fromEntries(['market','news','calendar','ai','email','broker','worker'].map(k=>[k,{configured:true,permissionsReady:true,reachable:true,freshness:'current',purchasable:k==='broker'}])),strategy:{supported:true}};
+ ctx.readiness=proReady();
  ctx.stripe={prices:{retrieve:async id=>{const p={price_pm:[2000,'month'],price_py:[19200,'year'],price_tm:[7500,'month'],price_ty:[72000,'year']}[id];return {active:true,livemode:false,currency:'usd',unit_amount:p[0],recurring:{interval:p[1],interval_count:1},type:'recurring'};}},subscriptions:{retrieve:async()=>structuredClone(current),update:async(id,input,options)=>{if(!idem.has(options.idempotencyKey)){updateCalls++;current=sub({pending_update:{expires_at:NOW/1000+900},latest_invoice:{status:'open',amount_remaining:2000}});idem.set(options.idempotencyKey,structuredClone(current));}if(failUpgrade){failUpgrade=false;throw new Error('Fixture lost upgrade response');}return idem.get(options.idempotencyKey);}},invoices:{createPreview:async()=>({amount_due:2000})},subscriptionSchedules:{create:async(input,options)=>{if(!idem.has(options.idempotencyKey)){scheduleCreates++;const schedule={id:'sub_sched_retry_fixture',current_phase:{start_date:NOW/1000-1000}};idem.set(options.idempotencyKey,schedule);current.schedule=schedule.id;}return idem.get(options.idempotencyKey);},update:async(id,input,options)=>{if(!idem.has(options.idempotencyKey)){phaseCalls++;idem.set(options.idempotencyKey,{id});}if(failPhase){failPhase=false;throw new Error('Fixture lost schedule phases response');}return idem.get(options.idempotencyKey);}}};
  await reconcileSubscription(ctx,ctx.stripe,current);let preview=await handleBilling(ctx,'product-change-preview',{tier:'pro',interval:'month'});const upgrade={requestId:'retry-upgrade-lost-response',tier:'pro',interval:'month',previewId:preview.previewId};await assert.rejects(()=>handleBilling(ctx,'product-change',upgrade),/Fixture lost/);const after=await handleBilling(ctx,'product-change',upgrade);assert.equal(after.billing.tier,'portfolio');assert.equal(after.paymentRequired,true);assert.equal(updateCalls,1);
  current=sub({items:{data:[{id:'si_fixture',quantity:1,price:{id:'price_tm',livemode:false,currency:'usd',unit_amount:7500,type:'recurring',recurring:{interval:'month',interval_count:1}},current_period_start:NOW/1000-1000,current_period_end:NOW/1000+86400}]}});ctx.now++;await reconcileSubscription(ctx,ctx.stripe,current);preview=await handleBilling(ctx,'product-change-preview',{tier:'portfolio',interval:'year'});const downgrade={requestId:'retry-downgrade-lost-response',tier:'portfolio',interval:'year',previewId:preview.previewId};await assert.rejects(()=>handleBilling(ctx,'product-change',downgrade),/Fixture lost/);assert.ok(current.schedule);const done=await handleBilling(ctx,'product-change',downgrade);assert.equal(done.scheduled,true);assert.equal(scheduleCreates,1);assert.equal(phaseCalls,1);assert.equal((await ctx.store.get('accounts',USER)).value.billing.tier,'pro');
+});
+
+test('A login with a selected plan keeps the selection and concurrent account updates',async t=>{
+ const {ctx}=await fixture(t);
+ const transact=ctx.store.transact;
+ let injected=false;
+ ctx.store.transact=async changes=>{
+  if(!injected&&changes.some(c=>c.ns==='accounts'&&c.value.selectedPlan)){
+   injected=true;
+   const row=await ctx.store.get('accounts',USER);
+   await transact([{ns:'accounts',key:USER,ownerId:USER,expectedVersion:row.version,value:{...row.value,portfolioRevision:8}}]);
+  }
+  return transact(changes);
+ };
+ await handlePublicAuth({...ctx,user:null},'login',{email:ctx.user.email,password:'a-valid-long-password',tier:'pro',interval:'year',locale:'nb'},async user=>user);
+ const account=(await ctx.store.get('accounts',USER)).value;
+ assert.equal(account.portfolioRevision,8);
+ assert.deepEqual(account.selectedPlan,{tier:'pro',interval:'year'});
+ assert.equal(account.returnPath,'/nb/terminal/');
 });

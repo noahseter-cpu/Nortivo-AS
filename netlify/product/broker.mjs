@@ -51,15 +51,31 @@ export function decryptBrokerToken(value, ownerId, connectionId, env, mode = 'pa
 }
 export function brokerConfigured(env) { return Boolean(env.ALPACA_OAUTH_CLIENT_ID && env.ALPACA_OAUTH_CLIENT_SECRET && env.ALPACA_OAUTH_REDIRECT_URI && env.PRODUCT_BROKER_TOKEN_KEY); }
 export function brokerPaperApproved(env) { return env.PRODUCT_ALPACA_PAPER_COMMERCIAL_APPROVAL === 'true' && typeof env.PRODUCT_ALPACA_APPROVAL_REFERENCE === 'string' && env.PRODUCT_ALPACA_APPROVAL_REFERENCE.length >= 8; }
-export function publicConnection(value) { return { id: value.id, provider: 'Alpaca', mode: value.mode, accountLabel: value.accountLabel, status: value.status, authorized: value.status === 'connected', connectedAt: value.connectedAt, lastSyncAt: value.lastSyncAt || null, automationEnabled: value.automationEnabled === true, risk: value.risk || null, positions: value.positions || [], balances: value.balances || null, orders: value.orders || [], stoppedReason: value.stoppedReason || null, manageUrl: BROKER_MANAGEMENT_URL }; }
+export function publicConnection(value) { return { id: value.id, provider: 'Alpaca', mode: value.mode, accountLabel: value.accountLabel, status: value.status, authorized: value.status === 'connected', connectedAt: value.connectedAt, lastSyncAt: value.lastSyncAt || null, automationEnabled: value.automationEnabled === true, automationRevision: value.automationRevision ?? 0, risk: value.risk || null, positions: value.positions || [], balances: value.balances || null, orders: value.orders || [], stoppedReason: value.stoppedReason || null, manageUrl: BROKER_MANAGEMENT_URL }; }
 export function publicBrokerPosition(position, mode) {
   const venue = brokerVenue(position.exchange), identified = venue && /^[A-Z][A-Z0-9.-]{0,14}$/.test(position.symbol || '') && (!position.asset_class || position.asset_class === 'us_equity');
   return { symbol: position.symbol, assetId: position.asset_id, instrumentId: identified ? `${venue}:${position.symbol}:USD` : null, venue: identified ? venue : null, quantity: position.qty, marketValue: position.market_value, averageEntryPrice: position.avg_entry_price, currency: 'USD', source: `Alpaca ${mode}`, origin: 'broker_synchronized' };
 }
+async function recordBrokerHealth(ctx, mode) {
+  // A paper sync proves reachability only. Keep the separate live check and
+  // its original deadline for this application, even if paper traffic is busy.
+  try {
+    const at = ctx.clock?.() ?? ctx.now;
+    const appClientId = ctx.env.ALPACA_OAUTH_CLIENT_ID;
+    await updateRecord(ctx.store, 'provider_health', 'broker', SYSTEM_OWNER, previous => {
+      const current = previous?.appClientId === appClientId ? previous : null;
+      const verifiedLive = current?.verifiedMode === 'live' ? current.lastSuccessAt : current?.lastLiveSuccessAt;
+      const lastLiveSuccessAt = mode === 'live' ? at : verifiedLive ?? null;
+      if (current?.lastSuccessAt > at) return current;
+      return { provider:'Alpaca', appClientId, reachable:true, lastSuccessAt:at, verifiedMode:mode, lastLiveSuccessAt };
+    });
+  } catch { /* A failed status write cannot undo a committed broker link or refresh. */ }
+}
+
 export async function getBrokerStatus(ctx) {
   const rows = await listAllRecords(ctx.store, 'broker_connections', { ownerId: ctx.user.id, prefix: `${ctx.user.id}:` });
   const release = await liveRelease(ctx);
-  return { connections: rows.map(row => publicConnection(row.value)), liveReleaseEnabled: release.enabled, supportedModes: release.enabled ? ['paper', 'live'] : ['paper'], eligibility: 'Alpaca account eligibility and Nortivo commercial approval must be confirmed for each target country. Norwegian live availability is unverified until signed approval evidence exists.', manageUrl: BROKER_MANAGEMENT_URL };
+  return { connections: rows.map(row => publicConnection(row.value)), liveReleaseEnabled: release.enabled, ...(release.enabled ? { liveReleaseExpiresAt: release.expiresAt } : {}), supportedModes: release.enabled ? ['paper', 'live'] : ['paper'], eligibility: 'Alpaca account eligibility and Nortivo commercial approval must be confirmed for each target country. Norwegian live availability is unverified until signed approval evidence exists.', manageUrl: BROKER_MANAGEMENT_URL };
 }
 export async function connectBroker(ctx, body) {
   requestId(body.requestId); await ctx.requireFeature('broker.connect'); await ctx.requireStepUp('broker');
@@ -86,12 +102,25 @@ export function createBrokerClient(env, fetcher = fetch) {
   return async function request(connection, route, options = {}) {
     if (!['paper', 'live'].includes(connection.mode)) fail('INVALID_BROKER_MODE', 'The broker account mode is invalid.', 403);
     // Live risk-increasing POST requires independently verified evidence each time. Read/cancel safety survives release suspension.
+    let approval;
     if (connection.mode === 'live' && options.method === 'POST' && !options.verifiedRiskReduction) {
       if (!options.releaseContext) fail('LIVE_RELEASE_BLOCKED', 'Live submission requires the verified release context.', 403);
-      await requireLiveRelease(options.releaseContext, connection, { automation: options.automated === true });
+      approval = await requireLiveRelease(options.releaseContext, connection, { automation: options.automated === true });
     }
     const token = options.rawToken || decryptBrokerToken(connection.token, connection.ownerId, connection.id, env, connection.mode);
     if (token.expiresAt && token.expiresAt <= Date.now()) fail('BROKER_AUTHORIZATION_REQUIRED', 'Broker authorization expired. Connect again.', 403);
+    // Live approval may have waited on storage. Run the final order checks
+    // after that wait, outside the ambiguous transport error handler.
+    if (options.beforeSend) await options.beforeSend();
+    // A slow final account/lease read can outlive the earlier evidence.
+    // No transport was attempted when either deadline fails here.
+    if (approval) {
+      const now = options.releaseContext.clock?.() ?? Date.now();
+      if (!Number.isSafeInteger(now) || now >= approval.expiresAt)
+        fail('LIVE_RELEASE_BLOCKED', 'The approved live transmission window expired during confirmation.', 403);
+    }
+    if (token.expiresAt && token.expiresAt <= Date.now()) fail('BROKER_AUTHORIZATION_REQUIRED', 'Broker authorization expired. Connect again.', 403);
+    options.onTransmit?.();
     let response;
     try { response = await fetcher(`${connection.mode === 'paper' ? 'https://paper-api.alpaca.markets' : 'https://api.alpaca.markets'}/v2/${route}`, { method: options.method || 'GET', headers: { Authorization: `Bearer ${token.accessToken}`, Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}) }, ...(options.body ? { body: JSON.stringify(options.body) } : {}), signal: AbortSignal.timeout(10000), redirect: 'error' }); }
     catch { fail(options.method === 'POST' ? 'BROKER_OUTCOME_UNKNOWN' : 'BROKER_UNAVAILABLE', 'The broker did not confirm this request. Manage your account directly if needed.', 503); }
@@ -99,7 +128,8 @@ export function createBrokerClient(env, fetcher = fetch) {
     if (response.status === 401 || response.status === 403) fail('BROKER_AUTHORIZATION_REQUIRED', 'The broker rejected authorization. Connect again or manage the account directly.', 403);
     if (!response.ok) fail(response.status === 422 ? 'BROKER_ORDER_REJECTED' : options.method === 'POST' && response.status >= 500 ? 'BROKER_OUTCOME_UNKNOWN' : 'BROKER_UNAVAILABLE', 'The broker did not accept this request.', response.status === 422 ? 422 : 503);
     if (response.status === 204) return { accepted: true };
-    return readJsonResponse(response);
+    try { return await readJsonResponse(response); }
+    catch { fail(options.method === 'POST' ? 'BROKER_OUTCOME_UNKNOWN' : 'BROKER_UNAVAILABLE', 'The broker response could not be read.', 502); }
   };
 }
 export async function handleBrokerCallback(ctx, params) {
@@ -133,10 +163,10 @@ export async function handleBrokerCallback(ctx, params) {
   const bindingKey = `binding:${value.mode}:${account.id}`, binding = await ctx.store.get('broker_connections', bindingKey);
   if (binding && binding.ownerId !== row.ownerId) fail('BROKER_ACCOUNT_ALREADY_BOUND', 'This brokerage account is already linked to another Nortivo account.', 409);
   const previous = binding ? await owned(ctx.store, 'broker_connections', `${row.ownerId}:${binding.value.connectionId}`, row.ownerId) : null;
-  if (previous) value = { ...previous.value, ...value, id: previous.value.id, token: encryptBrokerToken(tokenData, row.ownerId, previous.value.id, ctx.env, value.mode), liveConsent: null, automationEnabled: false, stoppedReason: 'Reconnected. Review and authorize automation again; existing intents will reconcile against this same account.' };
+  if (previous) value = { ...previous.value, ...value, id: previous.value.id, connectionRevision: (previous.value.connectionRevision ?? 0) + 1, token: encryptBrokerToken(tokenData, row.ownerId, previous.value.id, ctx.env, value.mode), liveConsent: null, syncRevision: null, automationEnabled: false, automationRevision: (previous.value.automationRevision ?? 0) + 1, stoppedReason: 'Reconnected. Review and authorize automation again; existing intents will reconcile against this same account.' };
   const result = await ctx.store.transact([change('broker_connections', `${row.ownerId}:${value.id}`, row.ownerId, previous, value), change('broker_connections', bindingKey, row.ownerId, binding, { ownerId: row.ownerId, connectionId: value.id, mode: value.mode })]);
   if (result.status !== 'applied') fail('BROKER_CONNECTION_CONFLICT', 'The brokerage account was updated concurrently. Start again.', 409);
-  await updateRecord(ctx.store, 'provider_health', 'broker', SYSTEM_OWNER, current => ({ ...current, provider: 'Alpaca', reachable: true, lastSuccessAt: ctx.now, verifiedMode: value.mode, appClientId: ctx.env.ALPACA_OAUTH_CLIENT_ID }));
+  await recordBrokerHealth(ctx, value.mode);
   return brokerCallbackRedirect(ctx, returnPath);
   } catch {
     // Only a nonce/session-verified, consumed flow reaches here. No provider text or code
@@ -145,34 +175,117 @@ export async function handleBrokerCallback(ctx, params) {
   }
 }
 export async function syncBroker(ctx, connectionId) {
-  const row = await owned(ctx.store, 'broker_connections', `${ctx.user.id}:${connectionId}`, ctx.user.id), broker = createBrokerClient(ctx.env, ctx.fetcher);
-  if (row.value.status !== 'connected') fail('BROKER_AUTHORIZATION_REQUIRED', 'Connect this brokerage account again.', 403);
+  const owner = ctx.user.id, key = `${owner}:${connectionId}`;
+  const broker = createBrokerClient(ctx.env, ctx.fetcher);
+  // Reserve an ordered revision before the concurrent reads. Two requests
+  // can start within the same millisecond and finish in the opposite order.
+  const connection = await updateRecord(ctx.store, 'broker_connections', key, owner, (current, row) => {
+    if (!current) fail('NOT_FOUND', 'This broker connection is unavailable.', 404);
+    if (current.status !== 'connected') fail('BROKER_AUTHORIZATION_REQUIRED', 'Connect this brokerage account again.', 403);
+    if (current.lastSyncAt > ctx.now) fail('CONCURRENT_UPDATE', 'A newer account refresh has already completed.', 409);
+    return { ...current, syncRevision: row.version + 1 };
+  });
+  function commitRefresh(fields) {
+    return updateRecord(ctx.store, 'broker_connections', key, owner, current => {
+      if (current?.status !== 'connected' || current.syncRevision !== connection.syncRevision ||
+          current.accountId !== connection.accountId || current.mode !== connection.mode ||
+          current.token?.iv !== connection.token?.iv)
+        fail('CONCURRENT_UPDATE', 'A newer broker connection or account refresh superseded this request.', 409);
+      return { ...current, ...fields };
+    });
+  }
   try {
-    const [account, positions, orders] = await Promise.all([broker(row.value, 'account'), broker(row.value, 'positions'), broker(row.value, 'orders?status=open&limit=500&nested=true')]);
-    if (account.id !== row.value.accountId || account.currency !== 'USD' || !Array.isArray(positions) || !Array.isArray(orders)) fail('BROKER_ACCOUNT_MISMATCH', 'The broker account and USD currency could not be verified.', 403);
+    const [account, positions, orders] = await Promise.all([broker(connection, 'account'), broker(connection, 'positions'), broker(connection, 'orders?status=open&limit=500&nested=true')]);
+    if (!account?.id || account.id !== connection.accountId || account.currency !== 'USD' || !Array.isArray(positions) || !Array.isArray(orders)) fail('BROKER_ACCOUNT_MISMATCH', 'The broker account and USD currency could not be verified.', 403);
+    if (positions.some(p => !p || typeof p.symbol !== 'string' || !p.symbol.trim()) ||
+        orders.some(o => !o || typeof o !== 'object' || (o.legs != null && (!Array.isArray(o.legs) || o.legs.some(leg => !leg || typeof leg !== 'object')))))
+      fail('BROKER_SNAPSHOT_INVALID', 'The broker returned incomplete position or order details.', 502);
     if (orders.length >= 500) fail('BROKER_ORDER_SNAPSHOT_INCOMPLETE', 'The broker returned the maximum open-order page. A complete account snapshot is unavailable; manage the account directly at Alpaca.', 409);
-    const value = await updateRecord(ctx.store, 'broker_connections', `${ctx.user.id}:${connectionId}`, ctx.user.id, current => ({ ...current, lastSyncAt: ctx.now, accountStatus: account.status, tradingBlocked: account.trading_blocked || account.account_blocked, balances: { currency: account.currency, cash: account.cash, equity: account.equity, buyingPower: account.buying_power, lastEquity: account.last_equity }, positions: positions.map(p => publicBrokerPosition(p, current.mode)), orders: orders.map(o => ({ id: o.id, clientOrderId: o.client_order_id, symbol: o.symbol, side: o.side, quantity: o.qty, filledQuantity: o.filled_qty, status: o.status, orderClass: o.order_class, type: o.type, updatedAt: o.updated_at, legs: (o.legs || []).map(x => ({ id: x.id, symbol: x.symbol, side: x.side, type: x.type, status: x.status })) })) }));
-    await updateRecord(ctx.store, 'provider_health', 'broker', SYSTEM_OWNER, current => ({ ...current, provider: 'Alpaca', reachable: true, lastSuccessAt: ctx.now, verifiedMode: value.mode, appClientId: ctx.env.ALPACA_OAUTH_CLIENT_ID }));
+    const value = await commitRefresh({
+      lastSyncAt: ctx.now, accountStatus: account.status, tradingBlocked: account.trading_blocked || account.account_blocked,
+      balances: { currency: account.currency, cash: account.cash, equity: account.equity,
+        buyingPower: account.buying_power, lastEquity: account.last_equity },
+      positions: positions.map(p => publicBrokerPosition(p, connection.mode)),
+      orders: orders.map(o => ({
+        id: o.id, clientOrderId: o.client_order_id, symbol: o.symbol, side: o.side, quantity: o.qty,
+        filledQuantity: o.filled_qty, status: o.status, orderClass: o.order_class, type: o.type,
+        updatedAt: o.updated_at, legs: (o.legs || []).map(x => ({
+          id: x.id, symbol: x.symbol, side: x.side, type: x.type, status: x.status,
+        })),
+      })),
+    });
+    await recordBrokerHealth(ctx, value.mode);
     return publicConnection(value);
-  } catch (error) { if (error.code === 'BROKER_AUTHORIZATION_REQUIRED') await updateRecord(ctx.store, 'broker_connections', `${ctx.user.id}:${connectionId}`, ctx.user.id, current => ({ ...current, status: 'authorization_required', automationEnabled: false, stoppedReason: 'Broker authorization was revoked or expired.' })); throw error; }
+  } catch (error) {
+    if (error.code === 'BROKER_AUTHORIZATION_REQUIRED') {
+      await commitRefresh({ status: 'authorization_required', automationEnabled: false,
+        stoppedReason: 'Broker authorization was revoked or expired.' });
+    }
+    throw error;
+  }
 }
 export async function brokerControl(ctx, action, body) {
   requestId(body.requestId);
   const key = `${ctx.user.id}:${body.connectionId}`, row = await owned(ctx.store, 'broker_connections', key, ctx.user.id);
-  if (action === 'product-broker-stop') {
-    const value = await updateRecord(ctx.store, 'broker_connections', key, ctx.user.id, current => ({ ...current, automationEnabled: false, stoppedAt: ctx.now, stoppedReason: 'Stopped by account owner. Existing broker orders, including protective stops, remain active.' }));
-    return { connection: publicConnection(value), existingOrders: 'preserved', manageUrl: BROKER_MANAGEMENT_URL };
-  }
-  await ctx.requireStepUp('broker');
-  if (action === 'product-broker-disconnect') {
-    const value = await updateRecord(ctx.store, 'broker_connections', key, ctx.user.id, current => ({ ...current, automationEnabled: false, status: 'disconnected', token: null, disconnectedAt: ctx.now, stoppedReason: 'Disconnected. Existing broker orders remain at the broker.' }));
-    return { connection: publicConnection(value), revokeAtBroker: BROKER_MANAGEMENT_URL, message: 'Stored access was erased. Revoke the application in Alpaca to revoke the grant. Existing orders remain at the broker.' };
+  if (action !== 'product-broker-stop') await ctx.requireStepUp('broker');
+  if (action === 'product-broker-stop' || action === 'product-broker-disconnect') {
+    const disconnect = action === 'product-broker-disconnect';
+    const receiptKey = ctx.user.id + ':' + action + ':' + body.requestId;
+    const digest = commandDigest({ action, connectionId: body.connectionId });
+    // A delayed retry must not undo a later grant, even if two tabs made
+    // the original request concurrently. Never retain a token in a receipt.
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const receipt = await ctx.store.get('receipts', receiptKey);
+      if (receipt) {
+        if (receipt.ownerId !== ctx.user.id || receipt.value.digest !== digest)
+          fail('IDEMPOTENCY_CONFLICT', 'This request ID belongs to another broker action.', 409);
+        const latest = await owned(ctx.store, 'broker_connections', key, ctx.user.id);
+        return { connection: publicConnection(latest.value), replayed: true, existingOrders: 'preserved', manageUrl: BROKER_MANAGEMENT_URL };
+      }
+      const current = attempt ? await owned(ctx.store, 'broker_connections', key, ctx.user.id) : row;
+      const value = { ...current.value, automationEnabled: false, automationRevision: (current.value.automationRevision ?? 0) + 1,
+        ...(disconnect ? { status: 'disconnected', token: null, disconnectedAt: ctx.now, connectionRevision: (current.value.connectionRevision ?? 0) + 1,
+          stoppedReason: 'Disconnected. Existing broker orders remain at the broker.' }
+        : { stoppedAt: ctx.now, stoppedReason: 'Stopped by account owner. Existing broker orders, including protective stops, remain active.' }) };
+      if ((await ctx.store.transact([
+        change('broker_connections', key, ctx.user.id, current, value, current.expiresAt),
+        change('receipts', receiptKey, ctx.user.id, null, { digest, recordedAt: ctx.now }),
+      ])).status !== 'applied') continue;
+      return { connection: publicConnection(value), manageUrl: BROKER_MANAGEMENT_URL,
+        ...(disconnect ? { revokeAtBroker: BROKER_MANAGEMENT_URL, message: 'Stored access was erased. Revoke the application in Alpaca to revoke the grant. Existing orders remain at the broker.' }
+          : { existingOrders: 'preserved' }) };
+    }
+    fail('CONCURRENT_UPDATE', 'The broker account is busy. Retry with the same request ID.', 409);
   }
   if (action === 'product-broker-consent') {
     await ctx.requireFeature(body.automationEnabled === true ? 'automation.run' : 'broker.connect'); await ctx.requireStepUp('execution');
+    const receiptKey = `${ctx.user.id}:broker-consent:${body.requestId}`;
+    const digest = commandDigest(body);
+    // A retry acknowledges the original decision. Read the account again so
+    // a later Stop or replacement approval is reflected in the response.
+    async function replayConsent() {
+      const receipt = await ctx.store.get('receipts', receiptKey);
+      if (!receipt) return null;
+      if (receipt.ownerId !== ctx.user.id || receipt.value.digest !== digest)
+        fail('IDEMPOTENCY_CONFLICT', 'This request ID already belongs to another approval.', 409);
+      const current = await owned(ctx.store, 'broker_connections', key, ctx.user.id);
+      return { connection: publicConnection(current.value), mode: current.value.mode, replayed: true };
+    }
+    const replay = await replayConsent();
+    if (replay) return replay;
+    // Older stored approvals have a request ID but no durable receipt.
+    if (row.value.consent?.requestId === body.requestId ||
+        (body.expectedAutomationRevision !== undefined && body.expectedAutomationRevision !== (row.value.automationRevision ?? 0)))
+      fail('CONSENT_CONFLICT', 'The account changed. Review the current settings and confirm again.', 409);
     const r = body.risk;
     if (!r || !['maxOrderNotional', 'maxPositionNotional', 'maxDailyLoss'].every(k => /^\d{1,7}(?:\.\d{1,2})?$/.test(String(r[k])) && Number(r[k]) > 0) || !Number.isInteger(r.maxOrdersPerDay) || r.maxOrdersPerDay < 1 || r.maxOrdersPerDay > 100) fail('INVALID_RISK_LIMITS', 'Set positive position, order, daily-loss and frequency limits.', 400);
+    if (body.automationEnabled === true && (!Number.isSafeInteger(body.strategyVersion) || body.strategyVersion < 1)) {
+      fail('STRATEGY_VERSION_REQUIRED', 'Select and review a strategy version before enabling automation.', 400);
+    }
     const strategy = body.automationEnabled === true ? await owned(ctx.store, 'strategies', `${ctx.user.id}:${body.strategyId}`, ctx.user.id) : null;
+    if (strategy && strategy.value.version !== body.strategyVersion) {
+      fail('STRATEGY_VERSION_CHANGED', 'The strategy changed. Review its latest version before enabling automation.', 409);
+    }
     if (strategy && (strategy.value.enabled !== true || strategy.value.mode !== row.value.mode || strategy.value.connectionId !== body.connectionId)) fail('STRATEGY_NOT_READY', 'Choose a saved, enabled strategy for this account and mode.', 400);
     if (row.value.status !== 'connected') fail('BROKER_AUTHORIZATION_REQUIRED', 'Connect the paper account first.', 403);
     const liveConsent = row.value.mode === 'live' ? { acceptedAt: ctx.now, accountId: row.value.accountId, requestId: body.requestId } : null;
@@ -180,7 +293,24 @@ export async function brokerControl(ctx, action, body) {
       if (body.liveConsentConfirmed !== true) fail('LIVE_CONSENT_REQUIRED', 'Confirm that this enables transmission to the selected real-money brokerage account.', 400);
       await requireLiveRelease(ctx, { ...row.value, liveConsent }, { automation: body.automationEnabled === true });
     }
-    const value = await updateRecord(ctx.store, 'broker_connections', key, ctx.user.id, current => ({ ...current, risk: r, automationEnabled: body.automationEnabled === true, strategyId: strategy?.value.id || null, strategyVersion: strategy?.value.version || null, liveConsent, consent: { acceptedAt: ctx.now, requestId: body.requestId, digest: commandDigest({ risk: r, strategyId: strategy?.value.id || null, version: strategy?.value.version || null }) }, stoppedReason: null }));
+    const value = {
+      ...row.value, risk: r, automationEnabled: body.automationEnabled === true,
+      automationRevision: (row.value.automationRevision ?? 0) + 1,
+      strategyId: strategy?.value.id || null, strategyVersion: strategy?.value.version || null, liveConsent,
+      consent: { acceptedAt: ctx.now, requestId: body.requestId, digest },
+      stoppedReason: null,
+    };
+    const changes = [
+      change('broker_connections', key, ctx.user.id, row, value, row.expiresAt),
+      change('receipts', receiptKey, ctx.user.id, null, { digest, recordedAt: ctx.now }),
+    ];
+    // Fence both reviewed versions and the request receipt in one transaction.
+    if (strategy) changes.push(change('strategies', strategy.key, ctx.user.id, strategy, strategy.value, strategy.expiresAt));
+    if ((await ctx.store.transact(changes)).status !== 'applied') {
+      const concurrent = await replayConsent();
+      if (concurrent) return concurrent;
+      fail('CONSENT_CONFLICT', 'The account or strategy changed. Review both before enabling automation.', 409);
+    }
     return { connection: publicConnection(value), mode: row.value.mode };
   }
   fail('UNKNOWN_ACTION', 'This broker action is unavailable.', 404);

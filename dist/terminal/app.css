@@ -306,30 +306,32 @@ dialog::backdrop{background:#000b}
 
 /* Market edition. The ledger and market data share the archive's flat rules. */
 body:has(#app > .pt-terminal-shell:not(.pt-entry-shell)) {
-  --app-bg: #0a0a0c;
-  --app-surface: #101014;
-  --app-raised: #17171e;
-  --app-hover: #1e1e26;
-  --app-selected: #231f2f;
-  --app-border: #292930;
-  --app-border-strong: #666272;
-  --app-control-border: #42414d;
-  --app-grid: #23232b;
-  --app-text: #f0eef5;
-  --app-muted: #b3afc0;
-  --app-subtle: #a29dac;
-  --app-ivory: #d5ccff;
-  --app-on-ivory: #16121e;
+  --app-bg: #08090a;
+  --app-surface: #0f1011;
+  --app-raised: #18191b;
+  --app-hover: #202123;
+  --app-selected: #262729;
+  --app-border: #2b2d2f;
+  --app-border-strong: #65686c;
+  --app-control-border: #64676b;
+  --app-grid: #26282a;
+  --app-text: #f4f5f6;
+  --app-muted: #b9bdc0;
+  --app-subtle: #a1a6aa;
+  --app-ivory: #f2f3f4;
+  --app-on-ivory: #101112;
+  --app-focus: #e6eaed;
+  --desk-glass: linear-gradient(155deg,#ffffff1f 0%,#ffffff07 56%,#ffffff0c 100%);
+  --desk-rim: inset 0 1px #ffffff26,inset 0 0 0 1px #ffffff17,0 3px 8px #0003;
   --app-positive: #7cceb4;
   --app-negative: #ee969e;
   --app-warning: #e5c78c;
   --app-positive-surface: #142721;
   --app-negative-surface: #2c1a21;
   --app-warning-surface: #2b2318;
-  --app-focus: #d5ccff;
   --app-font: var(--market-body-font, Inter, sans-serif);
-  --chart-ema-fast: #e7e0fc;
-  --chart-ema-slow: #a69cdb;
+  --chart-ema-fast: #eceeef;
+  --chart-ema-slow: #94b6ca;
   --chart-vwap: #d7b588;
   --workspace-heading: var(--market-display-font, 'Schibsted Grotesk', sans-serif);
 }

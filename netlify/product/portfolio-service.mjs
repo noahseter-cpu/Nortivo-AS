@@ -12,12 +12,15 @@ async function getOwned(ctx, id) {
   return row;
 }
 
-export async function portfolioSummary(ctx, state, { fetchPrices = true } = {}) {
+const clockNow = ctx => ctx.clock?.() ?? ctx.now;
+
+async function readPrices(ctx, state, { fetchPrices = true } = {}) {
   const quotes = {}, fx = {}, failures = [];
   const providers = ctx.providers;
   // Bounded data requests; manual valuations still work when no commercial feed
   // exists. Provider errors remain visible and never become invented prices.
-  const instruments = [...calculateLedger(state).holdings.values()].filter(holding => holding.quantity > 0n).map(holding => holding.instrument).slice(0, 100);
+  const ledger = calculateLedger(state);
+  const instruments = [...ledger.holdings.values()].filter(holding => holding.quantity > 0n).map(holding => holding.instrument).slice(0, 100);
   if (fetchPrices && providers?.market?.quote) {
     for (let start = 0; start < instruments.length; start += 5) {
       await Promise.all(instruments.slice(start, start + 5).filter(item => item.assetType !== 'manual').map(async instrument => {
@@ -26,19 +29,32 @@ export async function portfolioSummary(ctx, state, { fetchPrices = true } = {}) 
       }));
     }
   }
-  const currencies = new Set([...instruments.map(item => item.currency), ...state.transactions.map(txn => txn.currency)]);
+  // Include corrections and voids when choosing the required FX pairs.
+  const currencies = new Set(instruments.map(item => item.currency));
+  for (const [cur, balance] of ledger.cash) if (balance !== 0n) currencies.add(cur);
   if (fetchPrices && providers?.market?.fx) await Promise.all([...currencies].filter(cur => cur !== state.displayCurrency).map(async cur => {
     try { const result = await providers.market.fx(cur, state.displayCurrency); if (result?.rate) fx[`${cur}/${state.displayCurrency}`] = result; }
     catch (error) { failures.push({ pair: `${cur}/${state.displayCurrency}`, code: error.code || 'PROVIDER_UNAVAILABLE' }); }
   }));
-  return { ...summarizePortfolio(state, { quotes, fx, now: ctx.now }), feedErrors: failures };
+  return { quotes, fx, feedErrors: failures };
+}
+
+function valueAt(state, prices, now) {
+  return { ...summarizePortfolio(state, { ...prices, now }), feedErrors: prices.feedErrors };
+}
+
+export async function portfolioSummary(ctx, state, options = {}) {
+  const prices = await readPrices(ctx, state, options);
+  return valueAt(state, prices, clockNow(ctx));
 }
 
 export async function listPortfolios(ctx, options = {}) {
   const rows = await ctx.store.list('portfolios', { ownerId: ctx.user.id, limit: 100 });
-  const summaries = [];
-  for (const row of rows) summaries.push(await portfolioSummary(ctx, row.value, options));
-  return summaries;
+  // A slow final portfolio can age the first one's prices past their deadline.
+  const prices = [];
+  for (const row of rows) prices.push(await readPrices(ctx, row.value, options));
+  const now = clockNow(ctx);
+  return rows.map((row, index) => valueAt(row.value, prices[index], now));
 }
 
 async function mayReadMarket(ctx) {
@@ -73,21 +89,27 @@ export async function handlePortfolio(ctx, action, body = null, params = {}) {
     await ctx.requireFeature('portfolio.write');
     let state, row = null, accountLock = null;
     if (command.type === 'portfolio_create') {
-      const count = await ctx.store.list('portfolios', { ownerId: ctx.user.id, limit: 100 });
-      if (count.length >= 20) fail('PORTFOLIO_LIMIT', 'You can keep up to 20 portfolios. Existing records remain available.', 409);
+      // The version used by the write must predate the observed count.
       accountLock = await ctx.store.get('accounts', ctx.user.id);
       if (!accountLock || accountLock.ownerId !== ctx.user.id) fail('ACCOUNT_UNAVAILABLE', 'Reload your account before creating a portfolio.', 409);
+      const count = await ctx.store.list('portfolios', { ownerId: ctx.user.id, limit: 20 });
+      if (count.length >= 20) {
+        // A parallel submission of this same command may have taken slot 20.
+        if (await ctx.store.get('receipts', receiptKey)) continue;
+        fail('PORTFOLIO_LIMIT', 'You can keep up to 20 portfolios. Existing records remain available.', 409);
+      }
       state = createPortfolio(command, { now: ctx.now });
     } else {
       row = await getOwned(ctx, command.portfolioId);
       state = applyPortfolioCommand(row.value, command, { now: ctx.now });
       if (Object.keys(state.instruments).length > 100) fail('HOLDINGS_LIMIT', 'A portfolio supports 100 identified instruments. Use another portfolio for additional holdings.', 409);
     }
-    const summary = await portfolioSummary(ctx, state);
+    const prices = await readPrices(ctx, state), observedAt = clockNow(ctx);
+    const summary = valueAt(state, prices, observedAt);
     // These are observed snapshots at actual recording time. Backdated ledger
     // changes never fabricate or rewrite historic market valuations.
     if (command.type !== 'portfolio_create' && summary.valuationStatus === 'complete') {
-      state.history.push({ asOf: new Date(ctx.now).toISOString(), totalValue: summary.totalValue, currency: state.displayCurrency,
+      state.history.push({ asOf: new Date(observedAt).toISOString(), totalValue: summary.totalValue, currency: state.displayCurrency,
         source: 'recorded_snapshot', ledgerRevision: state.transactions.length + state.amendments.length,
         conversions: summary.conversions, note: 'Observed valuation; not a cash-flow-adjusted investment return.' });
       summary.history = state.history;
@@ -97,7 +119,10 @@ export async function handlePortfolio(ctx, action, body = null, params = {}) {
       { ns: 'portfolios', key: keyFor(ctx.user.id, state.id), ownerId: ctx.user.id, expectedVersion: row?.version ?? null, value: state },
       { ns: 'receipts', key: receiptKey, ownerId: ctx.user.id, expectedVersion: null, value: { digest, portfolioId: state.id, commandType: command.type, recordedAt: ctx.now } },
     ]);
-    if (result.status === 'applied') return { portfolio: state, summary, replayed: false };
+    if (result.status === 'applied') {
+      const deliveredAt = clockNow(ctx);
+      return { portfolio: state, summary: deliveredAt === observedAt ? summary : valueAt(state, prices, deliveredAt), replayed: false };
+    }
   }
   fail('CONCURRENT_UPDATE', 'Another action changed this portfolio. Retry with the same request ID.', 409);
 }

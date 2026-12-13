@@ -13,7 +13,7 @@ function harness(fetcher){
   const timers=new Map();let sequence=0;const requests=[];
   const context=vm.createContext({...core,esc:core.escapeHtml,MarketChart:class{},URL,URLSearchParams,Intl,Set,Map,Date,AbortController,
     location:{origin:'https://invest.nortivo.no',pathname:'/en/terminal/',search:''},
-    sessionStorage:{getItem:()=>null},document:{querySelector:()=>null},
+    sessionStorage:{getItem:()=>null},document:{querySelector:()=>null},crypto:{randomUUID:()=>'fixture-request'},
     setTimeout:(callback,delay)=>{const id=++sequence;timers.set(id,{callback,delay});return id;},clearTimeout:id=>timers.delete(id),
     fetch:(url,options)=>{requests.push({url:new URL(url),options});return fetcher(new URL(url),options);}});
   vm.runInContext(source,context);
@@ -40,11 +40,64 @@ test('fast optional feed reads preserve their exact data and clear the deadline'
   assert.equal(h.timers.size,0);assert.equal(h.requests[0].options.signal.aborted,false);
 });
 
-test('ordinary reads, authentication, history, backtests and all mutations receive no optional deadline',async()=>{
-  for(const [action,method] of [['session','GET'],['product','GET'],['product-quotes','GET'],['product-portfolio','GET'],['login','POST'],['product-backtest','POST'],['product-scan','POST'],['product-news','POST'],['product-calendar','POST'],['product-broker-order','POST']]){
+test('ordinary reads, authentication, history, backtests and non-adviser mutations receive no optional deadline',async()=>{
+  for(const [action,method] of [['session','GET'],['product','GET'],['product-quotes','GET'],['product-portfolio','GET'],['login','POST'],['product-backtest','POST'],['product-scan','POST'],['product-news','POST'],['product-calendar','POST'],['product-broker-order','POST'],['product-ai','POST'],['product-stock-analysis','POST']]){
     const reply=deferred(),h=harness(()=>reply.promise);const pending=h.run(`api('${action}',{method:'${method}',${method==='POST'?"body:{requestId:'fixture-request'}":''}})`);
     assert.equal(h.timers.size,0,action);assert.equal('signal' in h.requests[0].options,false,action);
     reply.resolve(response({ok:true}));assert.deepEqual(await pending,{ok:true});
+  }
+});
+
+for(const [action,ms,code] of [
+  ['product-stock-analysis',20000,'ADVISER_CHECK_TIMEOUT'],
+  ['product-ai',40000,'ADVISER_AI_TIMEOUT']
+]){
+  for(const stage of ['transport','body'])test(`${action} adviser deadline aborts a stalled ${stage} exactly once without retrying`,async()=>{
+    const blocked=deferred();
+    const h=harness(()=>stage==='transport'?blocked.promise:{ok:true,json:()=>blocked.promise});
+    const pending=h.run(`post('${action}',{advisor:true})`);
+    await flush();
+    assert.deepEqual([...h.timers.values()].map(t=>t.delay),[ms]);
+    assert.equal(h.requests[0].options.signal.aborted,false);
+    h.expire();
+    await assert.rejects(pending,e=>e.code===code);
+    assert.equal(h.requests[0].options.signal.aborted,true);
+    assert.equal(h.timers.size,0);
+    blocked.resolve(stage==='transport'?response({ok:true}):{ok:true});
+    await flush();
+    assert.equal(h.requests.length,1);
+    const message=h.run(`errorText({code:'${code}'})`);
+    assert.match(message,new RegExp(ms/1000+' seconds'));
+    if(action==='product-ai')assert.match(message,/may count toward your allowance/);
+  });
+  test(`${action} adviser check preserves fast responses and clears its deadline`,async()=>{
+    const data={ok:true},h=harness(()=>response(data));
+    assert.equal(await h.run(`post('${action}',{advisor:true})`),data);
+    assert.equal(h.timers.size,0);
+    assert.equal(h.requests[0].options.signal.aborted,false);
+  });
+}
+
+test('adviser deadlines require a designated POST action and an explicit boolean flag',async()=>{
+  for(const args of ["'product-ai',{method:'GET',body:{advisor:true}}","'product-stock-analysis',{method:'POST',body:{advisor:'true'}}","'product-ai',{method:'POST',body:{advisor:false}}","'product-backtest',{method:'POST',body:{advisor:true}}"]){
+    const h=harness(()=>response({ok:true}));
+    const pending=h.run(`api(${args})`);
+    assert.equal(h.timers.size,0);
+    assert.equal('signal' in h.requests[0].options,false);
+    await pending;
+  }
+});
+
+test('adviser errors are localized, and backend failures do not become browser timeouts',async()=>{
+  const h=harness(()=>({ok:false,status:503,json:async()=>({error:{code:'ADVISER_DATA_TIMEOUT'}})}));
+  await assert.rejects(h.run("post('product-ai',{advisor:true})"),e=>e.code==='ADVISER_DATA_TIMEOUT'&&e.status===503);
+  assert.equal(h.timers.size,0);
+  for(const code of ['ADVISER_CHECK_TIMEOUT','ADVISER_AI_TIMEOUT','ADVISER_DATA_TIMEOUT','AI_WINDOW_CONFLICT','AI_PROVIDER_UNAVAILABLE','ANALYSIS_BLOCKED']){
+    const en=h.run(`locale='en';errorText({code:'${code}'})`);
+    const nb=h.run(`locale='nb';errorText({code:'${code}'})`);
+    assert.notEqual(en,nb);
+    for(const message of [en,nb])assert.ok(message&&!message.includes(code));
+    if(code==='ADVISER_AI_TIMEOUT')assert.match(nb,/kvoten/);
   }
 });
 

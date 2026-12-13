@@ -4,20 +4,46 @@ import { token,sha256,fail,commandDigest } from '../terminal/security.mjs';
 import { createInitialState } from '../terminal/engine.mjs';
 import { validatedJourney } from './plans.mjs';
 import { consumeMfa } from './mfa.mjs';
+import { providerEvidenceScope, updateRecord, SYSTEM_OWNER } from './providers-core.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RESET_LINK_TTL = 30 * 60_000;
 const RESET_RESEND_INTERVAL = 2 * 60_000;
 export const emailReady=env=>Boolean(env.RESEND_API_KEY&&(env.AUTH_FROM_EMAIL||env.SUPPORT_FROM_EMAIL));
 export async function ensureAccount(ctx) {let r=await ctx.store.get('accounts',ctx.user.id);if(!r){const value={emailVerified:false,createdAt:ctx.user.created_at,selectedPlan:null,locale:'en',returnPath:'/en/portfolio/',billing:{status:'none',paidUntil:null}};await ctx.store.transact([{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:null,value}]);r=await ctx.store.get('accounts',ctx.user.id);}if(r?.ownerId!==ctx.user.id)fail('RECORD_OWNER','Account ownership could not be verified.',403);if(r.value.disabled || ctx.user.disabled || (ctx.user.expires_at != null && (!Number.isSafeInteger(Number(ctx.user.expires_at)) || Number(ctx.user.expires_at) <= ctx.now)))fail('AUTH_REQUIRED','This account is unavailable.',401);return r;}
+export function emailReadiness(env, state, now) {
+  const configured = emailReady(env);
+  const checked = configured && state?.dataScope === providerEvidenceScope(env, 'email')
+    && Number.isSafeInteger(state.checkedAt) && state.checkedAt > 0 && state.checkedAt <= now;
+  const reachable = checked && typeof state.reachable === 'boolean' ? state.reachable : null;
+  return { configured, permissionsReady: configured, reachable,
+    freshness: reachable === true ? 'current' : 'unavailable',
+    reason: !configured ? 'Email delivery is not configured.' : reachable === null ? 'Delivery awaits verification.'
+      : reachable ? 'The provider accepted an account email.' : 'The last provider check failed.' };
+}
+
+async function recordMailHealth(ctx, dataScope, reachable) {
+  if (dataScope !== providerEvidenceScope(ctx.env, 'email')) return;
+  try {
+    const checkedAt = ctx.clock?.() ?? ctx.now;
+    await updateRecord(ctx.store, 'provider_health', 'email', SYSTEM_OWNER, current =>
+      current?.checkedAt > checkedAt ? current : { dataScope, reachable, checkedAt });
+  } catch { /* Telemetry must never change the result of an email already sent. */ }
+}
+
 export async function deliver(ctx,to,raw,purpose,locale) {
  const nb=locale==='nb',url=`${ctx.origin}/${nb?'nb':'en'}/portfolio/#${purpose==='verify'?'verify':'reset'}=${encodeURIComponent(raw)}`;
  const subject=purpose==='verify'?(nb?'Bekreft e-postadressen din':'Verify your email address'):(nb?'Tilbakestill passordet ditt':'Reset your password');
  const text=`${subject}\n\n${url}\n\n${nb?'Lenken er personlig og kan brukes én gang. Hvis du ikke ba om dette, kan du ignorere meldingen.':'This personal link can be used once. If you did not request this, ignore this message.'}`;
  if(ctx.testEmail&&ctx.env.PRODUCT_TEST_MODE==='true')return ctx.testEmail({to,subject,text,url,purpose});
  if(!emailReady(ctx.env))fail('EMAIL_NOT_CONFIGURED','Account email delivery is not configured.',503);
- let r;try {r=await ctx.fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:`Bearer ${ctx.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`auth/${sha256(raw)}`},body:JSON.stringify({from:ctx.env.AUTH_FROM_EMAIL||ctx.env.SUPPORT_FROM_EMAIL,to:[to],subject,text,html:`<p>${esc(subject)}</p><p><a href="${esc(url)}">${esc(subject)}</a></p><p>${esc(text.split('\n\n').at(-1))}</p>`})});const data=await r.json();if(!r.ok||typeof data.id!=='string')throw new Error();}
- catch {fail('EMAIL_DELIVERY_FAILED','The email could not be delivered. Try sending a new link.',503);}
- const health=await ctx.store.get('provider_health','email');await ctx.store.transact([{ns:'provider_health',key:'email',ownerId:'00000000-0000-4000-8000-000000000001',expectedVersion:health?.version??null,value:{reachable:true,checkedAt:ctx.now}}]);
+ const dataScope=providerEvidenceScope(ctx.env,'email');
+ let r;try {r=await ctx.fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:`Bearer ${ctx.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`auth/${sha256(raw)}`},body:JSON.stringify({from:ctx.env.AUTH_FROM_EMAIL||ctx.env.SUPPORT_FROM_EMAIL,to:[to],subject,text,html:`<p>${esc(subject)}</p><p><a href="${esc(url)}">${esc(subject)}</a></p><p>${esc(text.split('\n\n').at(-1))}</p>`})});const data=await r.json();if(!r.ok||typeof data?.id!=='string'||!data.id.trim())throw new Error();}
+ catch {
+   // A recipient validation error is not evidence of a provider-wide outage.
+   if (!r || r.ok || [401,403,408,429].includes(r.status) || r.status >= 500) await recordMailHealth(ctx,dataScope,false);
+   fail('EMAIL_DELIVERY_FAILED','The email could not be delivered. Try sending a new link.',503);
+ }
+ await recordMailHealth(ctx,dataScope,true);
 }
 export async function sendToken(ctx,purpose,user,account) {
  const current=await ensureAccount({...ctx,user}),previousToken=current.value.authTokens?.[purpose];
@@ -34,6 +60,19 @@ export async function sendToken(ctx,purpose,user,account) {
 const generic={ok:true,message:'If an eligible account exists, a personal link will be emailed. Check your inbox.'};
 const registrationReply={ok:true,message:'If registration can be completed, a verification link will be emailed. Then sign in to continue.'};
 async function recordDeliveryFailure(ctx,purpose){try{await ctx.store.transact([{ns:'audit',key:`${ctx.user.id}:email-failed:${crypto.randomUUID()}`,ownerId:ctx.user.id,expectedVersion:null,value:{kind:'account_email_delivery_unconfirmed',purpose,createdAt:ctx.now}}]);}catch{/* Account existence must not be revealed by recovery diagnostics. */}}
+async function rememberLoginPlan(ctx,user,record,journey){
+ const previous=record.value;
+ for(let attempt=0;attempt<3;attempt++){
+  const {value,version}=record;
+  // Merge unrelated billing or portfolio updates, never overwrite a newer selection.
+  if(value.selectedPlan?.tier!==previous.selectedPlan?.tier||value.selectedPlan?.interval!==previous.selectedPlan?.interval||
+     value.locale!==previous.locale||value.returnPath!==previous.returnPath)break;
+  const result=await ctx.store.transact([{ns:'accounts',key:user.id,ownerId:user.id,expectedVersion:version,value:{...value,...journey}}]);
+  if(result.status==='applied')return;
+  record=await ensureAccount({...ctx,user});
+ }
+ fail('ACCOUNT_CONFLICT','Your account changed. Confirm the selected plan and try again.',409);
+}
 export async function handlePublicAuth(ctx,action,body,issue) {
  if(action==='signup'||action==='login'){
   const {email,password,name}=credentials(body);await ctx.rate('auth-account-connection',`${email}:${ctx.ip}`,8,900000);const found=await ctx.legacyStore.findUserByEmail(email);
@@ -41,7 +80,7 @@ export async function handlePublicAuth(ctx,action,body,issue) {
    if(!await verifyPassword(password,found?.password_hash))fail('LOGIN_FAILED','Email or password was not accepted.',401);
    const r=await ensureAccount({...ctx,user:found});
    const mfa=await ctx.store.get('mfa',found.id);if(mfa?.value.enabled)await consumeMfa({...ctx,user:found,sessionHash:null},body);
-   if(body.tier){const journey=validatedJourney(body);await ctx.store.transact([{ns:'accounts',key:found.id,ownerId:found.id,expectedVersion:r.version,value:{...r.value,...journey}}]);}
+   if(body.tier)await rememberLoginPlan(ctx,found,r,validatedJourney(body));
    return issue(found);
   }
   if(!emailReady(ctx.env)&&!(ctx.testEmail&&ctx.env.PRODUCT_TEST_MODE==='true'))fail('EMAIL_NOT_CONFIGURED','Account registration will open when verification email is available.',503);

@@ -1,6 +1,6 @@
-import { fail, commandDigest } from '../terminal/security.mjs';
-import { createDataProviders, instrument } from './providers-data.mjs';
-import { rightsFor, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords } from './providers-core.mjs';
+import { fail, commandDigest, isLocalRuntime } from '../terminal/security.mjs';
+import { createDataProviders, instrument, HISTORY_CONTRACT, QUOTE_CONTRACT, NEWS_CONTRACT, CALENDAR_CONTRACT } from './providers-data.mjs';
+import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords } from './providers-core.mjs';
 import { liveRelease } from './broker-release.mjs';
 import { getAiUsage, explainAi, AI_MODELS } from './ai.mjs';
 import { getBrokerStatus, connectBroker, brokerControl, syncBroker, brokerConfigured, brokerPaperApproved } from './broker.mjs';
@@ -10,14 +10,14 @@ import { deriveEntitlements } from './entitlements.mjs';
 import { isOwnerContext } from './owner.mjs';
 import { createNortivoDataProviders } from './providers-nortivo.mjs';
 
-export function createProductProviders(env = process.env, fetcher = fetch, store) {
-  const data = createDataProviders(env, fetcher, store);
+export function createProductProviders(env = process.env, fetcher = fetch, store, clock = Date.now) {
+  const data = createDataProviders(env, fetcher, store, clock);
   return { ...data, market: { quote: input => data.quotes({ instrumentId: typeof input === 'string' ? input : input.id }), fx: data.fx }, quote: input => data.quotes({ instrumentId: typeof input === 'string' ? input : input.id }) };
 }
 export function usesOwnerMarket(ctx) { return isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo'; }
 const ownerProviderBases = new WeakMap();
 export function getProviders(ctx) {
-  const base = ownerProviderBases.get(ctx.providers) || ctx.providers || createProductProviders(ctx.env, ctx.fetcher, ctx.store);
+  const base = ownerProviderBases.get(ctx.providers) || ctx.providers || createProductProviders(ctx.env, ctx.fetcher, ctx.store, ctx.clock);
   if (!usesOwnerMarket(ctx)) return base;
   const market = createNortivoDataProviders({ env: ctx.env, fetcher: ctx.fetcher, store: ctx.store, clock: typeof ctx.clock === 'function' ? ctx.clock : () => Number.isFinite(ctx.now) ? ctx.now : Date.now() });
   const providers = { ...base, ...market, market: { quote: input => market.quotes({ instrumentId: typeof input === 'string' ? input : input.id }), fx: market.fx }, quote: input => market.quotes({ instrumentId: typeof input === 'string' ? input : input.id }) };
@@ -29,42 +29,79 @@ async function mutateAccount(ctx, action, body, transform) {
   for (let attempt = 0; attempt < 12; attempt++) {
     const receipt = await ctx.store.get('receipts', key);
     if (receipt) { if (receipt.ownerId !== ctx.user.id || receipt.value.digest !== digest) fail('IDEMPOTENCY_CONFLICT', 'That request ID was already used for another account action.', 409); return receipt.value.result; }
-    const account = await owned(ctx.store, 'accounts', ctx.user.id, ctx.user.id), { value, result } = transform(account.value);
+    const account = await owned(ctx.store, 'accounts', ctx.user.id, ctx.user.id), { value, result } = await transform(account.value);
     const commit = await ctx.store.transact([change('accounts', ctx.user.id, ctx.user.id, account, value), change('receipts', key, ctx.user.id, null, { digest, result, createdAt: ctx.now })]);
     if (commit.status === 'applied') return result;
   }
   fail('CONCURRENT_UPDATE', 'The account changed. Retry with the same request ID.', 409);
 }
+// Persisted evidence can come from another process. A future timestamp cannot
+// establish that a provider or worker completed a check in this window.
+function evidenceAge(now, at) {
+  return Number.isSafeInteger(at) && at > 0 && at <= now ? now - at : Infinity;
+}
 export async function getIntegrationReadiness(ctx, { brokerStatus } = {}) {
-  const env = ctx.env || {}, store = ctx.store, now = ctx.now || Date.now(), entitlements = ctx.entitlements || deriveEntitlements(ctx.account || {}, now), features = entitlements.features || [];
+  const env = ctx.env || {}, store = ctx.store, startedAt = ctx.now ?? Date.now(), entitlements = ctx.entitlements || deriveEntitlements(ctx.account || {}, startedAt), features = entitlements.features || [];
   const ownerMarket = usesOwnerMarket(ctx), ownerConfigured = Boolean(env.APCA_API_KEY_ID && env.APCA_API_SECRET_KEY);
   const config = { market: [ownerMarket ? 'alpaca' : 'twelve', ownerMarket ? ownerConfigured : Boolean(env.TWELVE_DATA_API_KEY), 'market.read'], news: ['finnhub', Boolean(env.FINNHUB_API_KEY), 'news.read'], calendar: ['tradingeconomics', Boolean(env.TRADING_ECONOMICS_API_KEY), 'calendar.read'] };
   // Independent evidence reads share no locks or authority. Read them together,
   // and use the same market evidence for quotes and daily-history readiness.
   const healthKeys = [ownerMarket ? 'owner_market' : 'market', 'news', 'calendar', 'ai', 'broker'];
   const connectionsPromise = ctx.user?.id && store ? Promise.resolve(brokerStatus ?? getBrokerStatus(ctx)) : Promise.resolve({ connections: [] });
-  const releasePromise = ctx.user?.id && store ? connectionsPromise.then(value => ({ enabled: value.liveReleaseEnabled })) : store ? liveRelease(ctx) : Promise.resolve({ enabled: false });
+  const releasePromise = ctx.user?.id && store ? connectionsPromise.then(value => ({ enabled: value.liveReleaseEnabled, expiresAt: value.liveReleaseExpiresAt })) : store ? liveRelease(ctx) : Promise.resolve({ enabled: false });
   const [healthRows, heartbeatRow, connections, release] = await Promise.all([
     Promise.all(healthKeys.map(key => store ? store.get('provider_health', key) : null)),
     store ? store.get('worker_health', 'executor') : null, connectionsPromise, releasePromise,
   ]);
+  const now = ctx.clock?.() ?? startedAt;
   const states = Object.fromEntries(['market', 'news', 'calendar', 'ai', 'broker'].map((name, index) => [name, healthRows[index]?.value || null]));
+  const marketScope = providerEvidenceScope(env, ownerMarket ? 'alpaca' : 'twelve');
   const result = {};
   for (const [name, [provider, configured, feature]] of Object.entries(config)) {
     const rights = name === 'market' && ownerMarket ? { ready: ownerConfigured, nonDisplay: ownerConfigured, coverage: 'IEX single-venue data; private owner access, not consolidated US prices or public redistribution.' } : rightsFor(env, name, provider), state = states[name];
     const lastDataSuccess = name === 'market' ? state?.quoteSuccessAt : state?.lastSuccessAt;
-    const currentEvidence = lastDataSuccess && now - lastDataSuccess < (name === 'market' ? 15 * 60000 : 60 * 60000);
-    const reachable = configured && rights.ready && state?.provider === provider ? state.reachable ?? null : null;
+    const currentEvidence = evidenceAge(now, lastDataSuccess) < (name === 'market' ? 15 * 60000 : 60 * 60000);
+    const scopeMatches = name === 'market'
+      ? marketScope && state?.quoteScope === marketScope
+      : state?.dataContract === (name === 'news' ? NEWS_CONTRACT : CALENDAR_CONTRACT)
+        && state.dataScope && state.dataScope === providerEvidenceScope(env, provider);
+    const reachable = configured && rights.ready && state?.provider === provider && (scopeMatches || state.reachable === false)
+      ? state.reachable ?? null : null;
     result[name] = { provider: provider === 'alpaca' ? 'Nortivo Data / Alpaca IEX' : provider === 'twelve' ? 'Twelve Data' : provider === 'finnhub' ? 'Finnhub' : 'Trading Economics', configured, permissionsReady: rights.ready, reachable, freshness: reachable === true ? currentEvidence ? state.freshness || 'current' : 'stale' : 'unavailable', planIncluded: features.includes(feature), connected: reachable === true, authorized: rights.ready, lastSuccessAt: state?.lastSuccessAt || null, reason: !configured ? 'Service setup is pending.' : !rights.ready ? 'Commercial permissions are pending.' : reachable === null ? 'The authenticated provider connection has not been verified.' : reachable === false ? 'The data service is temporarily unavailable.' : !currentEvidence ? 'The last successful provider check is stale.' : ownerMarket && name === 'market' ? 'Authenticated private IEX data was received for the owner.' : 'Authenticated provider data was received.', coverage: rights.coverage, sourceUrl: name === 'market' ? ownerMarket ? 'https://alpaca.markets' : 'https://twelvedata.com' : name === 'news' ? 'https://finnhub.io' : 'https://tradingeconomics.com', ...(name === 'market' && ownerMarket ? { privateOwnerUse: true, publicRedistribution: false } : {}) };
+    if (name === 'market') {
+      // Checkout checks feed capability even outside trading hours. Actual
+      // dispatch still requires an open session and a current executable quote.
+      result.market.customerExecutionFeed = !ownerMarket && reachable === true && currentEvidence
+        && rights.nonDisplay === true && rights.delayMinutes === 0
+        && state.quoteContract === QUOTE_CONTRACT && ['current', 'market_closed'].includes(state.quoteFreshness);
+    }
   }
-  const aiState = states.ai, aiConfigured = Boolean(env.OPENAI_API_KEY && AI_MODELS[env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna']);
-  const researchState = states.market, researchRights = ownerMarket ? { nonDisplay: ownerConfigured } : rightsFor(env, 'market', 'twelve'), researchVerified = Boolean(researchState?.historySuccessAt && now - researchState.historySuccessAt < 86400000 && researchState.historyBars >= 52 && researchState.provider === (ownerMarket ? 'alpaca' : 'twelve'));
+  const aiScope = providerEvidenceScope(env, 'openai');
+  const aiConfigured = Boolean(aiScope && Object.hasOwn(AI_MODELS, env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna'));
+  const aiState = aiConfigured && states.ai?.dataScope === aiScope ? states.ai : null;
+  const aiCurrent = aiState?.reachable === true && evidenceAge(now, aiState.lastSuccessAt) < 86400000;
+  const researchState = marketScope && states.market?.historyScope === marketScope ? states.market : null;
+  const researchRights = ownerMarket ? { nonDisplay: ownerConfigured, delayMinutes: 0 } : rightsFor(env, 'market', 'twelve');
+  const researchVerified = evidenceAge(now, researchState?.historySuccessAt) < 86400000
+    && Number.isSafeInteger(researchState.historyBars) && researchState.historyBars >= 52
+    && Number.isSafeInteger(researchState.historyPublishedBars) && researchState.historyPublishedBars >= 52
+    && researchState.historyPublishedBars <= researchState.historyBars
+    && typeof researchState.historyPublishedSession === 'string'
+    && researchState.historyPublishedSession === publishedSession(now, researchRights.delayMinutes)
+    && researchState.provider === (ownerMarket ? 'alpaca' : 'twelve')
+    && (ownerMarket || researchState.historyContract === HISTORY_CONTRACT);
   result.strategy = { implemented: true, supported: researchRights.nonDisplay && researchVerified, configured: ownerMarket ? ownerConfigured : Boolean(env.TWELVE_DATA_API_KEY), permissionsReady: researchRights.nonDisplay, reachable: researchState?.reachable ?? null, freshness: researchVerified ? 'current' : 'unavailable', planIncluded: features.includes('strategy.write'), definitions: ['daily_sma_crossover', 'next_daily_open_backtest', 'bounded_20_50_sma_scan'], historyBars: researchState?.historyBars || 0, reason: !researchRights.nonDisplay ? 'Licensed non-display history permission is pending.' : !researchVerified ? 'The provider has not supplied sufficient verified daily history.' : ownerMarket ? 'Private IEX daily history is available for owner research; single-venue volume limitations apply.' : 'Supported daily SMA research tools have verified licensed history.' };
-  result.ai = { provider: 'OpenAI', model: env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna', configured: aiConfigured, permissionsReady: aiConfigured, reachable: aiConfigured ? aiState?.reachable ?? null : null, freshness: aiState?.reachable && now - aiState.lastSuccessAt < 86400000 ? 'current' : 'unavailable', planIncluded: features.includes('ai.basic'), connected: Boolean(aiState?.reachable), authorized: aiConfigured, reason: !aiConfigured ? 'AI explanations await server configuration.' : !aiState?.reachable ? 'The AI provider has not completed an authenticated explanation.' : 'The provider completed an authenticated explanation.' };
+  result.ai = { provider: 'OpenAI', model: env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna', configured: aiConfigured, permissionsReady: aiConfigured, reachable: aiCurrent ? true : aiState?.reachable === false ? false : null, freshness: aiCurrent ? 'current' : 'unavailable', planIncluded: features.includes('ai.basic'), connected: aiCurrent, authorized: aiConfigured, reason: !aiConfigured ? 'AI explanations await server configuration.' : !aiCurrent ? 'The configured model needs a recent authenticated explanation.' : 'The provider completed an authenticated explanation.' };
   const connected = connections.connections.some(x => x.authorized), configured = brokerConfigured(env), approved = brokerPaperApproved(env);
-  const brokerHealth = states.broker, brokerReachable = brokerHealth?.appClientId === env.ALPACA_OAUTH_CLIENT_ID && brokerHealth?.reachable === true && now - brokerHealth.lastSuccessAt < 86400000;
-  result.broker = { provider: 'Alpaca', configured, permissionsReady: approved, reachable: brokerHealth ? brokerReachable : null, freshness: brokerReachable ? 'current' : 'unavailable', purchasable: release.enabled && brokerReachable && brokerHealth.verifiedMode === 'live', planIncluded: features.includes('broker.connect'), connected, authorized: connected, liveReleaseEnabled: release.enabled, mode: release.enabled ? 'paper_or_live' : 'paper', reason: connected ? release.enabled ? 'Broker account authorized.' : 'Paper account authorized; live release is pending.' : !configured || !approved ? 'Approved brokerage setup is pending.' : 'Connect your eligible Alpaca account.', manageUrl: 'https://app.alpaca.markets/' };
-  const heartbeat = heartbeatRow?.value, alive = Boolean(heartbeat && now - heartbeat.lastHeartbeatAt <= 45000 && heartbeat.status !== 'stopped'), completed = Boolean(heartbeat?.lastCompletedAt && now - heartbeat.lastCompletedAt < 90000), workerReady = alive && completed && heartbeat.status === 'running';
+  const brokerHealth = states.broker, brokerReachable = brokerHealth?.appClientId === env.ALPACA_OAUTH_CLIENT_ID && brokerHealth?.reachable === true && evidenceAge(now, brokerHealth.lastSuccessAt) < 86400000;
+  const liveEnabled = release.enabled === true && (release.expiresAt === undefined || release.expiresAt > now);
+  const liveAt = brokerHealth?.verifiedMode === 'live' ? brokerHealth.lastSuccessAt : brokerHealth?.lastLiveSuccessAt;
+  const liveVerified = brokerReachable && evidenceAge(now, liveAt) < 86400000;
+  result.broker = { provider: 'Alpaca', configured, permissionsReady: approved, reachable: brokerHealth ? brokerReachable : null, freshness: brokerReachable ? 'current' : 'unavailable', purchasable: liveEnabled && approved && configured && liveVerified, planIncluded: features.includes('broker.connect'), connected, authorized: connected, liveReleaseEnabled: liveEnabled, mode: liveEnabled ? 'paper_or_live' : 'paper', reason: connected ? liveEnabled ? 'Broker account authorized.' : 'Paper account authorized; live release is pending.' : !configured || !approved ? 'Approved brokerage setup is pending.' : 'Connect your eligible Alpaca account.', manageUrl: 'https://app.alpaca.markets/' };
+  const heartbeat = heartbeatRow?.value;
+  const alive = evidenceAge(now, heartbeat?.lastHeartbeatAt) <= 45000 && heartbeat.status !== 'stopped';
+  const completed = evidenceAge(now, heartbeat?.lastCompletedAt) < 90000 && heartbeat.lastCompletedAt <= heartbeat.lastHeartbeatAt;
+  const workerReady = alive && completed && heartbeat.status === 'running';
   result.worker = { configured: Boolean(heartbeat), permissionsReady: true, reachable: heartbeat ? alive : null, freshness: workerReady ? 'current' : 'unavailable', planIncluded: features.includes('automation.run'), connected: workerReady, authorized: true, lastHeartbeatAt: heartbeat?.lastHeartbeatAt || null, lastCompletedAt: heartbeat?.lastCompletedAt || null, reason: workerReady ? 'The persistent worker is running and completed a recent cycle.' : alive ? 'The worker is alive but has not completed a healthy recent cycle.' : 'The background worker is not currently verified.' };
   return result;
 }
@@ -87,34 +124,84 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
     if (!body) return envelope(ctx.account?.reminders || []);
     requestId(body.requestId);
     if (!['add', 'remove'].includes(body.type) || typeof body.eventId !== 'string') fail('INVALID_REMINDER', 'Choose a calendar event and add or remove its reminder.', 400);
-    let reminder;
-    if (body.type === 'add') {
-      await ctx.requireFeature('calendar.read');
-      const leadMinutes = body.leadMinutes ?? 5;
-      if (![0, 5, 15, 60].includes(leadMinutes)) fail('INVALID_REMINDER', 'Choose 0, 5, 15 or 60 minutes before release.', 400);
-      const data = await providers.calendar(), event = data.events.find(x => x.id === body.eventId);
-      if (!event || Date.parse(event.time) <= ctx.now) fail('EVENT_UNAVAILABLE', 'Choose an upcoming event from the current licensed calendar.', 409);
-      reminder = { eventId: event.id, eventTime: event.time, title: event.title, remindAt: Date.parse(event.time) - leadMinutes * 60000, leadMinutes, estimatedTime: event.estimatedTime, channel: 'in_app', requiresOpenTab: true, lastProviderUpdateAt: data.asOf, createdAt: ctx.now };
-    }
-    return mutateAccount(ctx, action, body, current => {
+    if (body.type === 'add') await ctx.requireFeature('calendar.read');
+    // A committed receipt must be replayable without another provider call.
+    // Reuse the same calendar on CAS retries, but always recheck the clock.
+    let calendar;
+    return mutateAccount(ctx, action, body, async current => {
+      let reminder;
+      if (body.type === 'add') {
+        const leadMinutes = body.leadMinutes ?? 5;
+        if (![0, 5, 15, 60].includes(leadMinutes)) fail('INVALID_REMINDER', 'Choose 0, 5, 15 or 60 minutes before release.', 400);
+        calendar ??= await providers.calendar();
+        const event = calendar.events.find(x => x.id === body.eventId);
+        const time = Date.parse(event?.time), now = ctx.clock?.() ?? ctx.now;
+        if (!Number.isFinite(time) || time <= now) fail('EVENT_UNAVAILABLE', 'Choose an upcoming event from the current licensed calendar.', 409);
+        reminder = { eventId: event.id, eventTime: event.time, title: event.title, remindAt: time - leadMinutes * 60000, leadMinutes, estimatedTime: event.estimatedTime, channel: 'in_app', requiresOpenTab: true, lastProviderUpdateAt: calendar.asOf, createdAt: now };
+      }
       const reminders = (current.reminders || []).filter(x => x.eventId !== body.eventId); if (reminder) reminders.push(reminder);
       if (reminders.length > 100) fail('REMINDER_LIMIT', 'Up to 100 in-app event reminders can be saved.', 409);
       return { value: { ...current, reminders }, result: envelope(reminders) };
     });
   }
   if (action === 'product-catalog') { await ctx.requireFeature('market.read'); return providers.catalog(params); }
-  if (action === 'product-quotes') { await ctx.requireFeature('market.read'); return providers.quotes(params); }
+  if (action === 'product-quotes') {
+    await ctx.requireFeature('market.read');
+    // Loopback-only, display-only. Keep chart history out of adviser and execution providers.
+    if (isLocalRuntime(ctx.env) && ctx.env.PRODUCT_STREAM_FIXTURE === 'true' &&
+        ctx.env.PRODUCT_LOCAL_TENCENT === 'true' && /^http:\/\/127\.0\.0\.1:\d+$/.test(ctx.origin) &&
+        ctx.legacyStore?.kind === 'local-sqlite') {
+      if (ctx.entitlements?.tier !== 'pro' || ctx.account?.disabled || ctx.account?.deletionRequest)
+        fail('STREAM_DISABLED','Streaming is unavailable for this account.',403);
+      const {id} = instrument(params.instrumentId);
+      if (params.resolution && !['1min','5min','15min','30min','1h','1day'].includes(params.resolution))
+        fail('INVALID_TIMEFRAME','Choose a supported chart interval.',400);
+      const chart = params.resolution ? await ctx.env.localChartHistory?.(id,params.resolution) : null;
+      // Re-read after history I/O. A newer observation may already be on the socket.
+      const quote = ctx.env.localTencentSnapshot?.(id) ?? null;
+      return {quote:quote ? {...quote,streamed:true} : null,source:'Tencent',executionEligible:false,
+        bars:chart?.bars ?? [],streamOnly:!chart?.bars?.length,
+        ...(chart ? {history:chart.history,barsFetchedAt:chart.barsFetchedAt} : {})};
+    }
+    return providers.quotes(params);
+  }
   if (action === 'product-news') { await ctx.requireFeature('news.read'); return providers.news(params); }
   if (action === 'product-calendar') {
     await ctx.requireFeature('calendar.read'); const data = await providers.calendar(params);
-    if (ctx.account?.reminders?.length) await updateRecord(ctx.store, 'accounts', ctx.user.id, ctx.user.id, current => ({ ...current, reminders: (current.reminders || []).map(reminder => { const event = data.events.find(x => x.id === reminder.eventId); return event ? { ...reminder, eventTime: event.time, remindAt: Date.parse(event.time) - reminder.leadMinutes * 60000, estimatedTime: event.estimatedTime, lastProviderUpdateAt: data.asOf } : reminder; }) }));
+    const observed = Date.parse(data.asOf);
+    if (ctx.account?.reminders?.length && Number.isFinite(observed)) {
+      await updateRecord(ctx.store, 'accounts', ctx.user.id, ctx.user.id, current => ({
+        ...current, reminders: (current.reminders || []).map(reminder => {
+          const event = data.events.find(x => x.id === reminder.eventId);
+          const time = Date.parse(event?.time);
+          if (!Number.isFinite(time) || Date.parse(reminder.lastProviderUpdateAt) > observed) return reminder;
+          return { ...reminder, eventTime: event.time, remindAt: time - reminder.leadMinutes * 60000,
+            estimatedTime: event.estimatedTime, lastProviderUpdateAt: data.asOf };
+        })
+      }));
+    }
     return data;
+  }
+  if (action === 'product-market-watch'){
+    const {marketWatch}=await import('./market-watch.mjs');
+    return marketWatch(ctx,body,providers);
+  }
+  if (action === 'product-stock-analysis'){
+    const {analyzeStock}=await import('./stock-analysis.mjs');
+    return analyzeStock(ctx,body,providers);
+  }
+  if (action === 'product-crypto'){
+    const {cryptoAction}=await import('./crypto-paper.mjs');
+    return cryptoAction(ctx,body);
   }
   if (action === 'product-ai-usage') return getAiUsage(ctx, deriveEntitlements(ctx.account, ctx.now).tier);
   if (action === 'product-ai') return explainAi(ctx, body, providers);
   if (action === 'product-broker-status') return getBrokerStatus(ctx);
   if (action === 'product-broker-connect') return connectBroker(ctx, body);
   if (action === 'product-broker-sync') return { connection: await syncBroker(ctx, body.connectionId) };
+  // Web forms must name the exact approval revision they displayed.
+  if (action === 'product-broker-consent' && (!Number.isSafeInteger(body.expectedAutomationRevision) || body.expectedAutomationRevision < 0))
+    fail('CONSENT_CONFLICT', 'Refresh the broker settings and review the current account before confirming.', 409);
   if (['product-broker-consent', 'product-broker-stop', 'product-broker-disconnect'].includes(action)) return brokerControl(ctx, action, body);
   if (action === 'product-broker-order') return enqueueOrder(ctx, body);
   if (action === 'product-broker-orders') return listOrders(ctx, params);
@@ -128,17 +215,36 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
     if (!isOwnerContext(ctx) && !(ctx.env.PRODUCT_ADMIN_USER_IDS || '').split(',').map(id=>id.trim()).includes(ctx.user.id)) fail('ADMIN_REQUIRED', 'Only the owner can verify configured integrations.', 403);
     requestId(body.requestId);
     if (!Array.isArray(body.services) || !body.services.length || body.services.length > 8 || body.services.some(x => !['market', 'strategy', 'news', 'calendar', 'ai', 'broker', 'broker_oauth_paper', 'broker_oauth_live'].includes(x)) || new Set(body.services).size !== body.services.length) fail('INVALID_PROBE', 'Choose the supported services to verify.', 400);
+    // An operator with a private IEX feed can independently verify the feed
+    // sold to customers. Keep this opt-in check separate from AI and brokerage.
+    const customer = body.audience === 'customer';
+    if (body.audience !== undefined && (!customer || body.services.some(name => !['market','strategy','news','calendar'].includes(name)))) {
+      fail('INVALID_PROBE', 'Choose customer data services only for a customer feed check.', 400);
+    }
+    const target = customer ? { ...ctx, env: { ...ctx.env, PRODUCT_OWNER_MARKET_PROVIDER: 'disabled' } } : ctx;
+    const dataProviders = customer ? createProductProviders(target.env, target.fetcher, target.store, target.clock) : providers;
     const results = {};
     for (const service of body.services) {
       try {
-        if (service === 'market') { const data = await providers.quotes({ instrumentId: body.instrumentId || 'XNAS:AAPL:USD' }); results.market = { success: true, quote: data.quote }; }
-        if (service === 'strategy') { const data = await providers.history({ instrumentId: body.instrumentId || 'XNAS:AAPL:USD' }); results.strategy = { success: data.bars.length >= 52, barCount: data.bars.length, definition: 'Daily SMA crossover/backtest/bounded scan', source: data.source }; }
-        if (service === 'news') { const data = await providers.news({ symbol: 'AAPL' }); results.news = { success: true, itemCount: data.items.length, asOf: data.asOf }; }
-        if (service === 'calendar') { const data = await providers.calendar(); results.calendar = { success: true, eventCount: data.events.length, asOf: data.asOf }; }
+        if (service === 'market') { const data = await dataProviders.quotes({ instrumentId: body.instrumentId || 'XNAS:AAPL:USD' }); results.market = { success: true, quote: data.quote }; }
+        if (service === 'strategy') {
+          const data = await dataProviders.history({ instrumentId: body.instrumentId || 'XNAS:AAPL:USD' });
+          // Another symbol may have verified the shared feed. Check the actual
+          // series returned by this probe too, including cached archive reads.
+          const now = target.clock?.() ?? target.now, owner = usesOwnerMarket(target);
+          const delay = owner ? 0 : rightsFor(target.env, 'market', 'twelve').delayMinutes;
+          const evidence = dailyEvidence(data.bars, owner ? now : Date.parse(data.barsFetchedAt), delay);
+          const success = evidence.historyPublishedBars >= 52 && evidence.historyPublishedSession === publishedSession(now, delay);
+          results.strategy = { success, barCount: data.bars.length, definition: 'Daily SMA crossover/backtest/bounded scan', source: data.source };
+        }
+        if (service === 'news') { const data = await dataProviders.news({ symbol: 'AAPL' }); results.news = { success: true, itemCount: data.items.length, asOf: data.asOf }; }
+        if (service === 'calendar') { const data = await dataProviders.calendar(); results.calendar = { success: true, eventCount: data.events.length, asOf: data.asOf }; }
         if (service === 'ai') {
           // Operator checks spend their own bounded Pro-sized quota; no subscription or customer entitlement is granted.
           const result = await explainAi({ ...ctx, entitlements: { tier: 'pro' }, requireFeature: async () => {} }, { requestId: `probe-${body.requestId}`, kind: 'basic', question: 'Briefly explain what portfolio diversification means, without current market data.' }, providers);
-          results.ai = { success: true, model: result.model, usage: result.usage, note: isOwnerContext(ctx) ? 'Owner access has no monthly Nortivo AI quota; actual provider charges and technical limits still apply.' : 'One actual request charged against the operator monthly 200-request/2.2M-token verification allowance.' };
+          results.ai = { success: true, model: result.model, usage: result.usage, replayed: !!result.replayed, note: result.replayed
+            ? 'Reused the previous result. No new request was sent. Check readiness for the current configuration.'
+            : isOwnerContext(ctx) ? 'Owner access has no monthly Nortivo AI quota; actual provider charges and technical limits still apply.' : 'One actual request charged against the operator monthly 200-request/2.2M-token verification allowance.' };
         }
         if (service === 'broker') {
           const status = await getBrokerStatus(ctx), selected = status.connections.find(c => c.id === body.connectionId);
@@ -149,7 +255,12 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
         if (service === 'broker_oauth_live') results.broker_oauth_live = await connectBroker({ ...ctx, brokerOperatorBootstrap: true, requireFeature: async () => {} }, { requestId: body.requestId, mode: 'live' });
       } catch (error) { results[service] = { success: false, code: error.code || 'PROBE_FAILED', message: error.code ? error.message : 'The service could not be verified.' }; }
     }
-    return { results, readiness: await getIntegrationReadiness(ctx), verification: 'Only successful authenticated upstream responses establish provider reachability; this action never transmits an order.' };
+    // Compare provider timestamps against the end of the probe, after the I/O.
+    const checked = { ...target, now: target.clock?.() ?? target.now };
+    const readiness = await getIntegrationReadiness(checked);
+    if (results.ai?.success && (!readiness.ai.connected || results.ai.model !== readiness.ai.model)) results.ai.success = false;
+    if (results.strategy?.success && !readiness.strategy.supported) results.strategy.success = false;
+    return { results, readiness, verification: 'Only successful authenticated upstream responses establish provider reachability; this action never transmits an order.' };
   }
   fail('UNKNOWN_ACTION', 'This product action is unavailable.', 404);
 }

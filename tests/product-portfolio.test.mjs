@@ -235,3 +235,162 @@ test('concurrent creation cannot bypass the portfolio count bound', async () => 
   const list = await handlePortfolio(ctx, 'product-portfolio');
   assert.equal(list.portfolios.length, 20);
 });
+
+test('a reverse split excludes obsolete provider and manual marks until corrected or voided', () => {
+  const priceDate = '2026-11-16T19:00:00Z';
+  let state = apply(opening(initial()), { type: 'valuation_set', instrumentId: instrument.id, price: '100', currency: 'USD', asOf: priceDate });
+  state = tx(state, 'split', { instrumentId: instrument.id, ratio: '0.5' });
+  const transactionId = state.transactions.at(-1).id;
+  const old = quote('99');
+  Object.assign(old[instrument.id], { freshness: 'market_closed', asOf: priceDate });
+  assert.equal(summary(state, { quotes: old }).totalValue, null);
+  assert.equal(summary(state, { quotes: quote('200') }).totalValue, '1000');
+  const moved = apply(state, { type: 'transaction_correct', transactionId,
+    replacement: { instrumentId: instrument.id, ratio: '0.5', date: '2026-11-15' } });
+  assert.equal(summary(moved).totalValue, '500');
+  assert.equal(summary(apply(state, { type: 'transaction_void', transactionId })).totalValue, '1000');
+});
+
+test('old listing conflicts and contradictory feed symbols cannot produce prices', () => {
+  const state = opening(initial());
+  const quotes = quote();
+  quotes[instrument.id].venue = 'XNYS';
+  assert.equal(summary(state, { quotes }).totalValue, null);
+  error(() => apply(initial(), { type: 'opening_position', instrument, instrumentId: 'XNAS:MSFT:USD', quantity: '1' }), 'INSTRUMENT_CONFLICT');
+  const legacy = structuredClone(state);
+  legacy.transactions[0].instrument.symbol = 'MSFT';
+  const value = summary(legacy, { quotes: quote() });
+  assert.equal(value.valuationStatus, 'unavailable');
+  assert.ok(value.warnings.some(text => text.includes('conflicting listing')));
+});
+
+test('quote age respects current, owner IEX, delayed and closed-market deadlines', () => {
+  const state = opening(initial());
+  for (const [fields, time] of [
+    [{}, 15000], [{ privateOwnerUse: true, feed: 'IEX' }, 120000],
+    [{ freshness: 'delayed', delayMinutes: 15 }, 17 * 60000],
+    [{ freshness: 'market_closed' }, 4 * 86400000],
+  ]) {
+    const price = age => summary(state, { quotes: { [instrument.id]: {
+      ...quote()[instrument.id], ...fields, asOf: new Date(now - age).toISOString(),
+    } } }).totalValue;
+    assert.equal(price(time), '1200');
+    assert.equal(price(time + 1), null);
+    assert.equal(price(-1), null);
+  }
+});
+
+test('portfolio list rechecks the first quote when a later portfolio is slow', async () => {
+  const ctx = context();
+  for (const n of [1, 2]) {
+    const { portfolio } = await handlePortfolio(ctx, 'product-portfolio', {
+      requestId: 'setup-create-' + n, command: { type: 'portfolio_create', name: 'Portfolio ' + n },
+    });
+    await handlePortfolio(ctx, 'product-portfolio', {
+      requestId: 'setup-position-' + n, command: { type: 'opening_position', portfolioId: portfolio.id, instrument, quantity: '1' },
+    });
+  }
+  let wall = now, calls = 0;
+  ctx.clock = () => wall;
+  ctx.providers = { market: { quote: async () => {
+    if (++calls === 2) wall += 16000;
+    return { quote: { ...quote()[instrument.id], asOf: new Date(wall).toISOString() } };
+  } } };
+  const list = await handlePortfolio(ctx, 'product-portfolio');
+  assert.deepEqual(list.portfolios.map(p => p.totalValue), [null, '120']);
+  assert.equal(calls, 2);
+});
+
+test('cash corrections fetch the amended FX pair and reject mismatched or future rates', async () => {
+  const ctx = context(), pairs = [];
+  const run = (id, command) => handlePortfolio(ctx, 'product-portfolio', { requestId: 'cash-amend-' + id, command });
+  const { portfolio: { id: portfolioId } } = await run(1, { type: 'portfolio_create', name: 'Cash' });
+  const deposit = { kind: 'deposit', currency: 'EUR', amount: '100', date: '2026-11-17' };
+  const { portfolio } = await run(2, { type: 'transaction_add', portfolioId, ...deposit });
+  const rate = { from: 'NOK', to: 'USD', asOf: new Date(now).toISOString(), rate: '0.1', freshness: 'current' };
+  ctx.providers = { market: { fx: async (from, to) => { pairs.push([from, to]); return rate; } } };
+  const corrected = await run(3, { type: 'transaction_correct', portfolioId,
+    transactionId: portfolio.transactions[0].id, replacement: { ...deposit, currency: 'NOK' } });
+  assert.deepEqual(pairs, [['NOK', 'USD']]);
+  assert.equal(corrected.summary.totalValue, '10');
+  for (const change of [{ from: 'EUR' }, { to: 'EUR' }, { asOf: new Date(now + 1).toISOString() }])
+    assert.equal(summary(corrected.portfolio, { fx: { 'NOK/USD': { ...rate, ...change } } }).totalValue, null);
+});
+
+test('a delayed save preserves its observed snapshot but rechecks delivery freshness', async () => {
+  const ctx = context();
+  const { portfolio } = await handlePortfolio(ctx, 'product-portfolio', {
+    requestId: 'create-observation', command: { type: 'portfolio_create', name: 'Timed' },
+  });
+  let wall = now, calls = 0;
+  ctx.clock = () => wall;
+  ctx.providers = { market: { quote: async () => {
+    calls++;
+    wall += 1000;
+    return { quote: quote()[instrument.id] };
+  } } };
+  const transact = ctx.store.transact;
+  ctx.store.transact = async changes => { wall += 16000; return transact(changes); };
+  const result = await handlePortfolio(ctx, 'product-portfolio', {
+    requestId: 'observe-at-response', command: { type: 'opening_position', instrument, quantity: '1', portfolioId: portfolio.id },
+  });
+  assert.equal(result.summary.valuationStatus, 'unavailable');
+  assert.equal(result.portfolio.history[0].asOf, new Date(now + 1000).toISOString());
+  assert.equal(result.portfolio.history[0].totalValue, '120');
+  assert.equal(calls, 1);
+});
+
+test('duplicate submissions for the final portfolio slot replay the accepted result', async () => {
+  const ctx = context();
+  const run = id => handlePortfolio(ctx, 'product-portfolio', {
+    requestId: 'twentieth-slot-' + id, command: { type: 'portfolio_create', name: 'Slot ' + id },
+  });
+  for (let n = 1; n < 20; n++) await run(n);
+  const list = ctx.store.list;
+  let same;
+  ctx.store.list = async (...args) => {
+    ctx.store.list = list;
+    same = await run(20);
+    return list(...args);
+  };
+  const result = await run(20);
+  assert.equal(result.replayed, true);
+  assert.equal(result.portfolio.id, same.portfolio.id);
+  assert.equal((await handlePortfolio(ctx, 'product-portfolio')).portfolios.length, 20);
+});
+
+test('Ledger notes accept multiline text from the transaction form and preserve it through a correction',()=>{
+ const state=tx(initial(),'deposit',{currency:'USD',amount:'150',notes:'Line one\r\nLine two'});
+ assert.equal(state.transactions[0].notes,'Line one\nLine two');
+ const corrected=apply(state,{type:'transaction_correct',transactionId:state.transactions[0].id,
+  replacement:{amount:'100',currency:'USD',date:'2026-11-17',notes:'Updated\nvalue'}});
+ assert.equal(effectiveTransactions(corrected)[0].notes,'Updated\nvalue');
+ error(()=>tx(initial(),'deposit',{currency:'USD',amount:'1',notes:'bad\u0000text'}),'INVALID_PORTFOLIO');
+});
+
+test('Manual instrument names support the entire 160 character form limit',()=>{
+ const add=name=>apply(initial(),{type:'opening_position',instrument:{...manual,name},quantity:'1',unitCost:'1'});
+ assert.equal(add('A'.repeat(160)).transactions[0].instrument.name.length,160);
+ error(()=>add('A'.repeat(161)),'INVALID_PORTFOLIO');
+});
+
+test('A fully closed and withdrawn foreign holding no longer requires FX for zero value',()=>{
+ let state=apply(initial(),{type:'opening_position',instrument:manual,quantity:'1',unitCost:'10'});
+ state=apply(state,{type:'valuation_set',instrumentId:manual.id,price:'15',currency:'EUR',asOf:'2026-11-01T00:00:00Z'});
+ state=tx(state,'sell',{instrumentId:manual.id,quantity:'1',unitPrice:'15'});
+ state=tx(state,'withdrawal',{amount:'15',currency:'EUR'});
+ const result=summary(state);
+ assert.equal(result.totalValue,'0');
+ assert.deepEqual(result.missingFx,[]);
+ assert.equal(result.holdings[0].displayValue,'0');
+});
+
+test('A reopened position does not use a manual mark from the previous position',()=>{
+ let state=apply(opening(initial(),'1','10'),{type:'valuation_set',instrumentId:instrument.id,price:'12',currency:'USD',asOf:'2026-11-01T00:00:00Z'});
+ state=tx(state,'sell',{instrumentId:instrument.id,quantity:'1',unitPrice:'20'});
+ state=tx(state,'buy',{instrumentId:instrument.id,quantity:'1',unitPrice:'19',date:'2026-11-18'});
+ assert.equal(summary(state).totalValue,null);
+ assert.equal(summary(state).knownValue,'1');
+ assert.equal(summary(state,{quotes:quote('21')}).totalValue,'22');
+ assert.equal(summary(apply(state,{type:'valuation_set',instrumentId:instrument.id,price:'20',currency:'USD',asOf:'2026-11-18T11:00:00Z'})).totalValue,'21');
+});

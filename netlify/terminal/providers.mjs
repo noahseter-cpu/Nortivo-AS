@@ -24,18 +24,28 @@ function safeUrl(value) {
 const epoch = value => Number.isSafeInteger(value) && value > 946684800 && value < 4102444800 ? new Date(value * 1000).toISOString() : null;
 const minor = value => typeof value === 'number' && Number.isFinite(value) && value > 0 && Number.isSafeInteger(Math.round(value * 100)) ? Math.round(value * 100) : null;
 export function normalizeNews(input, { symbol = '', category = '', now = Date.now() } = {}) {
+  if (!Array.isArray(input)) fail('PROVIDER_INVALID_DATA','The news provider returned an invalid feed.',502);
+  // Providers may send multiple editions at one URL in either order. Select
+  // the latest usable edition before deduplicating the URL or syndicated title.
+  const newest = input.slice(0,500).filter(item => epoch(item?.datetime) && item.datetime*1000 <= now)
+    .sort((a,b) => b.datetime-a.datetime);
   const seen = new Set();
-  return (Array.isArray(input) ? input : []).slice(0,500).flatMap(item => {
+  const items = newest.flatMap(item => {
     const url = safeUrl(item.url), publishedAt = epoch(item.datetime), title = cleanText(item.headline, 260), source = cleanText(item.source,100);
-    if (!url || !publishedAt || Date.parse(publishedAt) > now + 60_000 || !title || !source) return [];
+    if (!url || !title || !source) return [];
     const canonical = new URL(url); canonical.hash = '';
     for (const key of [...canonical.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(key)) canonical.searchParams.delete(key);
-    const keys = [`url:${canonical.href}`,`title:${source.toLowerCase()}|${title.toLowerCase()}|${publishedAt.slice(0,10)}`];
-    if (keys.some(key => seen.has(key))) return [];
-    keys.forEach(key => seen.add(key));
+    const urlKey = `url:${canonical.href}`, titleKey = `title:${source.toLowerCase()}|${title.toLowerCase()}|${publishedAt.slice(0,10)}`;
+    if (seen.has(urlKey)) return [];
+    seen.add(urlKey); // Even if syndicated elsewhere, this edition supersedes older ones.
+    if (seen.has(titleKey)) return [];
+    seen.add(titleKey);
     const related = (typeof item.related === 'string' ? item.related : symbol).split(',').map(value => value.trim()).filter(value => /^[A-Z][A-Z0-9.-]{0,14}$/.test(value)).slice(0,20);
     return [{ id:`finnhub-${sha256(url).slice(0,20)}`,title,summary:cleanText(item.summary,1800),summaryKind:'provider',machineGenerated:false,source,url,publishedAt,symbols:related,category:cleanText(item.category || category,40),sentiment:null,impact:null,association:'Publication time is a temporal reference, not evidence of price causation.' }];
-  }).sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0,100);
+  });
+  // Only a genuinely empty feed is evidence that nothing was reported.
+  if (input.length && !items.length) fail('PROVIDER_INVALID_DATA','The news feed contained no usable articles.',502);
+  return items.slice(0,100);
 }
 export function normalizeCalendar(input, now = Date.now()) {
   const seen = new Set();
@@ -68,7 +78,7 @@ export function normalizeBars(input, now = Date.now()) {
 }
 export function createProviderAdapters(env = process.env, fetcher = fetch) {
   const cache = new Map();
-  async function request(capability, route, params, now, ttl) {
+  async function request(capability, route, params, now, ttl, normalize) {
     if (!integrationStatus(env)[capability]?.available) fail('INTEGRATION_NOT_CONFIGURED', `${capability === 'market' ? 'Market data' : capability[0].toUpperCase()+capability.slice(1)} is not configured for commercial display. Sample replay remains a separate selectable mode.`, 503);
     const query = new URLSearchParams(params).toString();
     const key = `${route}?${query}`;
@@ -88,6 +98,7 @@ export function createProviderAdapters(env = process.env, fetcher = fetch) {
       const text = Buffer.concat(chunks).toString('utf8');
       data = JSON.parse(text);
       if (data?.error) fail('PROVIDER_UNAVAILABLE','The configured provider did not supply usable data. No sample data was substituted.',503);
+      if (normalize) data = normalize(data);
     } catch (error) {
       if (error?.code?.startsWith('PROVIDER_')) throw error;
       fail('PROVIDER_UNAVAILABLE','The configured provider could not be reached. No sample data was substituted.',503);
@@ -108,8 +119,9 @@ export function createProviderAdapters(env = process.env, fetcher = fetch) {
       const category = params.category || 'general';
       if (!['general','forex','crypto','merger'].includes(category)) fail('INVALID_CATEGORY','Select a supported news category.',400);
       const today = new Date(now).toISOString().slice(0,10), from = new Date(now - 7*86400_000).toISOString().slice(0,10);
-      const data = await request('news', symbol ? 'company-news' : 'news', symbol ? {symbol,from,to:today} : {category},now,300_000);
-      return { mode:'provider',source:'Finnhub',fetchedAt:data.fetchedAt,items:normalizeNews(data.payload,{symbol,category,now}) };
+      const data = await request('news', symbol ? 'company-news' : 'news', symbol ? {symbol,from,to:today} : {category},now,300_000,
+        input => normalizeNews(input,{symbol,category,now}));
+      return { mode:'provider',source:'Finnhub',fetchedAt:data.fetchedAt,items:data.payload };
     },
     async calendar(params, now) {
       const from = new Date(now).toISOString().slice(0,10), to = new Date(now + 7*86400_000).toISOString().slice(0,10);

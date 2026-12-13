@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: starter
     region: frankfurt
-    buildCommand: node --check scripts/run-product-worker.mjs
+    buildCommand: npm ci --omit=dev --ignore-scripts && node --check scripts/run-product-worker.mjs && node services/terminal-pro/check-worker.mjs
     startCommand: node scripts/run-product-worker.mjs
     autoDeployTrigger: off
     envVars:

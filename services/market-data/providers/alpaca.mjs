@@ -2,6 +2,7 @@ import { ApiError } from '../core.mjs';
 
 const ORIGIN = 'https://data.alpaca.markets';
 const FEED = 'iex';
+export const IEX_TRADE_MAX_AGE_MS = 120_000;
 const INTERVALS = Object.freeze({
   '1m': { timeframe: '1Min', ms: 60_000 },
   '5m': { timeframe: '5Min', ms: 300_000 },
@@ -98,7 +99,7 @@ export function createAlpaca({ transport, clock = Date.now, apiKey, apiSecret, c
         venue: 'IEX', listingVenue: null, tradeSize,
         tradeId: typeof row.i === 'number' && Number.isSafeInteger(row.i) || typeof row.i === 'string' ? String(row.i) : null,
       };
-      return { data, meta: provenance(result, { asOf, ageMs, freshness: result.cache?.stale || ageMs > 120_000 ? 'stale' : 'live', marketState: 'unknown', priceType: 'last_trade', bidAskAvailable: false }) };
+      return { data, meta: provenance(result, { asOf, ageMs, freshness: result.cache?.stale || Date.parse(asOf) > now || ageMs > IEX_TRADE_MAX_AGE_MS ? 'stale' : 'live', marketState: 'unknown', priceType: 'last_trade', bidAskAvailable: false }) };
     },
 
     async bars({ symbol, interval = '1m', limit = 100, start = null, end = null, adjustment = 'raw', pageToken = null } = {}) {

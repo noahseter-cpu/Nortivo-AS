@@ -1,7 +1,7 @@
-import { createAlpaca } from '../../services/market-data/providers/alpaca.mjs';
+import { createAlpaca, IEX_TRADE_MAX_AGE_MS } from '../../services/market-data/providers/alpaca.mjs';
 import { ApiError } from '../../services/market-data/core.mjs';
-import { fail, sha256, TerminalError } from '../terminal/security.mjs';
-import { createProviderTransport, clean, decimal, SYSTEM_OWNER, updateRecord } from './providers-core.mjs';
+import { fail, TerminalError } from '../terminal/security.mjs';
+import { createProviderTransport, clean, decimal, providerEvidenceScope, dailyEvidence } from './providers-core.mjs';
 import { instrument, brokerVenue, VENUES } from './providers-data.mjs';
 
 const SOURCE = 'Nortivo Data · Alpaca IEX (single venue)';
@@ -60,7 +60,11 @@ export function createNortivoDataProviders({ env, fetcher = fetch, store, clock 
   if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 200) fail('INTEGRATION_NOT_CONFIGURED', 'The private Alpaca allowance must be between 1 and 200 requests per minute.', 503);
   const transport = createProviderTransport({ env: { ...env, PRODUCT_ALPACA_CREDITS_PER_MINUTE: String(requestedLimit) }, fetcher, store, clock });
   if (!metadataCaches.has(fetcher)) metadataCaches.set(fetcher, { entries: new Map(), pending: new Map(), bytes: 0 });
-  const metadata = metadataCaches.get(fetcher), credentialScope = sha256(JSON.stringify([env.APCA_API_KEY_ID || '', env.APCA_API_SECRET_KEY || '', 'iex', 'us_equity', 'USD']));
+  const metadata = metadataCaches.get(fetcher), credentialScope = providerEvidenceScope(env, 'alpaca');
+  function checkScope() {
+    if (credentialScope !== providerEvidenceScope(env, 'alpaca'))
+      fail('INTEGRATION_NOT_CONFIGURED', 'The private feed configuration changed. Request fresh market data.', 503);
+  }
   function dropMetadata(key) { const row = metadata.entries.get(key); if (row) { metadata.bytes -= row.bytes; metadata.entries.delete(key); } }
   async function publicMetadata(address, load) {
     const key = credentialScope + ':' + address, now = clock();
@@ -86,6 +90,7 @@ export function createNortivoDataProviders({ env, fetcher = fetch, store, clock 
     return { 'APCA-API-KEY-ID': env.APCA_API_KEY_ID, 'APCA-API-SECRET-KEY': env.APCA_API_SECRET_KEY };
   };
   async function request({ url, headers, maxBytes = 4_000_000 }) {
+    checkScope();
     const target = new URL(url);
     const metadata = target.origin === 'https://paper-api.alpaca.markets' && /^\/v2\/assets(?:\/[A-Z0-9.%_-]+)?$/.test(target.pathname);
     const market = target.origin === 'https://data.alpaca.markets' && /^\/v2\/stocks\/[A-Z0-9.%_-]+\/(?:trades\/latest|bars)$/.test(target.pathname) && target.searchParams.get('feed') === 'iex';
@@ -110,11 +115,14 @@ export function createNortivoDataProviders({ env, fetcher = fetch, store, clock 
     return { ...selected, ...asset };
   }
   async function evidence(update) {
-    await updateRecord(store, 'provider_health', 'owner_market', SYSTEM_OWNER, current => ({ ...current, provider: 'alpaca', reachable: true, privateOwnerUse: true, coverage: COVERAGE, lastSuccessAt: clock(), lastAttemptAt: clock(), failures: 0, retryAt: 0, ...update }));
+    checkScope();
+    // Share the transport's atomic cooldown check with concurrent failures.
+    await transport.health('owner_market', { provider: 'alpaca', reachable: true, privateOwnerUse: true, coverage: COVERAGE, lastSuccessAt: clock(), lastAttemptAt: clock(), failures: 0, retryAt: 0, ...update });
+    checkScope();
   }
   async function run(action) {
     try { return await action(); } catch (error) {
-      if (error instanceof ApiError && error.status >= 500) await updateRecord(store, 'provider_health', 'owner_market', SYSTEM_OWNER, current => ({ ...current, provider: 'alpaca', reachable: false, lastAttemptAt: clock(), freshness: 'unavailable', errorCode: 'PROVIDER_INVALID_DATA' }));
+      if (error instanceof ApiError && error.status >= 500) await transport.health('owner_market', { provider: 'alpaca', reachable: false, lastAttemptAt: clock(), retryAt: 0, freshness: 'unavailable', errorCode: 'PROVIDER_INVALID_DATA' });
       return providerError(error);
     }
   }
@@ -143,23 +151,29 @@ export function createNortivoDataProviders({ env, fetcher = fetch, store, clock 
         const settled = await Promise.allSettled(calls), rejected = settled.find(result => result.status === 'rejected');
         if (rejected) throw rejected.reason;
         const result = settled[0].value;
-        const freshness = result.meta.freshness === 'live' ? 'current' : 'stale';
+        const freshnessAt = now => {
+          const age = now - Date.parse(result.data.asOf);
+          return result.meta.freshness === 'live' && age >= 0 && age <= IEX_TRADE_MAX_AGE_MS ? 'current' : 'stale';
+        };
+        const freshness = freshnessAt(clock());
         const quote = { instrumentId: selected.id, symbol: selected.symbol, venue: selected.venue, currency: 'USD', price: price(result.data.price), previousClose: null, asOf: result.data.asOf, sourceTimestamp: result.data.sourceTimestamp, receivedAt: result.data.receivedAt, freshness, delayMinutes: 0, source: SOURCE, sourceUrl: 'https://alpaca.markets', coverage: COVERAGE, feed: 'IEX', feedVenue: 'IEX', marketOpen: null, executionEligible: false, privateOwnerUse: true };
-        await evidence({ quoteSuccessAt: clock(), quoteFreshness: freshness, freshness });
+        await evidence({ quoteScope: credentialScope, quoteSuccessAt: clock(), quoteFreshness: freshness, freshness });
         const output = { quote, bars: [], source: SOURCE, coverage: COVERAGE, feed: 'IEX', privateOwnerUse: true };
         if (params.resolution) {
           const interval = RESOLUTIONS[params.resolution], candles = settled[1].value;
           output.bars = normalizedBars(candles, interval);
           output.adjustment = 'Raw IEX OHLCV; not consolidated volume. Incomplete candles are marked.';
         }
+        quote.freshness = freshnessAt(clock());
         return output;
       });
     },
     async history(params = {}) {
       return run(async () => {
-        const selected = await verifyInstrument(params.instrumentId), result = await adapter.bars({ symbol: selected.symbol, interval: '1d', limit: 1000, adjustment: 'all' });
+        const selected = await verifyInstrument(params.instrumentId), capturedAt = clock();
+        const result = await adapter.bars({ symbol: selected.symbol, interval: '1d', limit: 1000, adjustment: 'all' });
         const bars = normalizedBars(result, '1d').filter(bar => bar.complete);
-        await evidence({ historySuccessAt: clock(), historyBars: bars.length, historyInstrumentId: selected.id });
+        await evidence({ historyScope: credentialScope, historySuccessAt: clock(), historyInstrumentId: selected.id, ...dailyEvidence(bars, capturedAt, 0) });
         return { bars, source: SOURCE, sourceUrl: 'https://alpaca.markets', instrumentId: selected.id, historyType: 'adjusted_daily', adjustment: 'Alpaca all corporate-action adjusted daily IEX bars; not execution prices.', coverage: COVERAGE, volumeScope: 'IEX only', privateOwnerUse: true, nextPageToken: result.meta.nextPageToken, historyScope: 'Most recent available page, at most 1000 bars; no claim of complete or survivorship-free history.' };
       });
     },

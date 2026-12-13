@@ -1,0 +1,20 @@
+# Separate, manually provisioned WebSocket service. Configure an approved
+# upstream in the private environment before enabling API grants.
+services:
+  - type: web
+    name: nortivo-terminal-quotes
+    runtime: node
+    plan: starter
+    region: frankfurt
+    numInstances: 1
+    buildCommand: npm ci --omit=dev --ignore-scripts && node --check services/terminal-pro/quote-server.mjs
+    startCommand: npm run terminal:stream
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: PRODUCT_QUOTE_STREAM_SECRET
+        sync: false
+      - key: PRODUCT_STREAM_MAX_SYMBOLS
+        value: "8"

@@ -49,12 +49,13 @@ test('instrument catalog filters unsupported currencies/assets and preserves ven
   assert.deepEqual(normalizeCatalog(data).map(x => x.id), ['XNAS:ABC:USD', 'XNYS:ABC:USD']);
 });
 test('quote freshness distinguishes delay, stale and market closed; exact venue is checked', () => {
-  const p = { symbol: 'AAPL', currency: 'USD', mic_code: 'XNAS', close: '100.1234', timestamp: Math.floor(NOW / 1000), is_market_open: true }, i = { id: 'XNAS:AAPL:USD', symbol: 'AAPL', venue: 'XNAS' }, rights = { delayMinutes: 0, nonDisplay: true };
-  assert.equal(normalizeQuote(p, i, { now: NOW, rights }).freshness, 'current');
-  assert.equal(normalizeQuote({ ...p, timestamp: Math.floor((NOW - 300000) / 1000) }, i, { now: NOW, rights }).freshness, 'stale');
-  assert.equal(normalizeQuote({ ...p, is_market_open: false }, i, { now: NOW, rights }).freshness, 'market_closed');
-  assert.equal(normalizeQuote(p, i, { now: NOW, rights: { ...rights, delayMinutes: 15 } }).freshness, 'delayed');
-  assert.throws(() => normalizeQuote({ ...p, mic_code: 'XNYS' }, i, { now: NOW, rights }), { code: 'PROVIDER_INVALID_DATA' });
+  const openTime=Date.parse('2026-12-11T17:00:00Z');
+  const p = { symbol: 'AAPL', currency: 'USD', mic_code: 'XNAS', close: '100.1234', timestamp: Math.floor(openTime / 1000), is_market_open: true }, i = { id: 'XNAS:AAPL:USD', symbol: 'AAPL', venue: 'XNAS' }, rights = { delayMinutes: 0, nonDisplay: true };
+  assert.equal(normalizeQuote(p, i, { now: openTime, rights }).freshness, 'current');
+  assert.equal(normalizeQuote({ ...p, timestamp: Math.floor((openTime - 300000) / 1000) }, i, { now: openTime, rights }).freshness, 'stale');
+  assert.equal(normalizeQuote({ ...p, is_market_open: false }, i, { now: openTime, rights }).freshness, 'market_closed');
+  assert.equal(normalizeQuote(p, i, { now: openTime, rights: { ...rights, delayMinutes: 15 } }).freshness, 'delayed');
+  assert.throws(() => normalizeQuote({ ...p, mic_code: 'XNYS' }, i, { now: openTime, rights }), { code: 'PROVIDER_INVALID_DATA' });
 });
 test('cache hits spend no upstream credits; actual HTTP failures consume credits and enforce backoff', async t => {
   const ctx = await fixture(t); let calls = 0;
@@ -267,7 +268,7 @@ test('risk rejects stale inputs and open-market uncertainty, allows verified red
   assert.throws(() => validateRisk({ ...inputs, quote: quote(NOW - 300000) }), { code: 'STALE_DATA' });
   assert.throws(() => validateRisk({ ...inputs, clock: { is_open: false } }), { code: 'MARKET_CLOSED' });
   assert.equal(validateRisk({ ...inputs, intent: { ...intent(), side: 'sell', reduceOnly: true }, quote: {}, positions: [{ symbol: 'AAPL', qty: '2' }] }).reduceOnly, true);
-  assert.throws(() => validateRisk({ ...inputs, intent: { ...intent(), side: 'sell', reduceOnly: true }, quote: {}, positions: [{ symbol: 'AAPL', qty: '2' }], openOrders: [{ symbol: 'AAPL', side: 'sell', qty: '2', filled_qty: '0', type: 'stop' }] }), { code: 'RISK_REDUCTION_UNVERIFIED' });
+  assert.throws(() => validateRisk({ ...inputs, intent: { ...intent(), side: 'sell', reduceOnly: true }, quote: {}, positions: [{ symbol: 'AAPL', qty: '2' }], openOrders: [{ id: 'open-order-001', symbol: 'AAPL', side: 'sell', qty: '2', filled_qty: '0', type: 'stop' }] }), { code: 'RISK_REDUCTION_UNVERIFIED' });
 });
 test('idempotent queued order cannot change account payload or cross owner boundary', async t => {
   const ctx = await fixture(t); await put(ctx, 'broker_connections', `${USER}:conn-test`, connection(ctx));
@@ -311,14 +312,14 @@ test('backtest applies next-bar execution and costs; forming daily bar cannot cr
 });
 test('risk includes outstanding same-symbol buys and missing broker-visible reservations', async t => {
   const ctx = await fixture(t), c = connection(ctx); c.risk.maxPositionNotional = '1000';
-  const inputs = { intent: { ...intent(), quantity: '6' }, connection: c, quote: quote(), account: account(), positions: [], openOrders: [{ client_order_id: 'prior', symbol: 'AAPL', side: 'buy', qty: '6', filled_qty: '0', limit_price: '100' }], recentIntents: [], clock: { is_open: true, timestamp: new Date(NOW).toISOString() }, now: NOW };
+  const inputs = { intent: { ...intent(), quantity: '6' }, connection: c, quote: quote(), account: account(), positions: [], openOrders: [{ id: 'open-order-001', client_order_id: 'prior', symbol: 'AAPL', side: 'buy', qty: '6', filled_qty: '0', limit_price: '100' }], recentIntents: [], clock: { is_open: true, timestamp: new Date(NOW).toISOString() }, now: NOW };
   assert.throws(() => validateRisk(inputs), { code: 'POSITION_LIMIT' });
   const accepted = { ...intent(), id: 'prior', clientOrderId: 'prior', quantity: '6', status: 'accepted' };
   assert.throws(() => validateRisk({ ...inputs, openOrders: [], recentIntents: [accepted] }), { code: 'POSITION_LIMIT' });
   assert.throws(() => validateRisk({ ...inputs, openOrders: [], recentIntents: [{ ...accepted, symbol: 'MSFT' }] }), { code: 'EXECUTION_UNRESOLVED' });
   // An unrelated open market buy is already reserved in the broker's available buying power;
   // the AAPL quote is never used to value it a second time.
-  assert.throws(() => validateRisk({ ...inputs, openOrders: [{ symbol: 'MSFT', side: 'buy', qty: '10000', filled_qty: '0' }], account: { ...account(), buying_power: '100' } }), { code: 'BUYING_POWER' });
+  assert.throws(() => validateRisk({ ...inputs, openOrders: [{ id: 'open-order-001', symbol: 'MSFT', side: 'buy', qty: '10000', filled_qty: '0' }], account: { ...account(), buying_power: '100' } }), { code: 'BUYING_POWER' });
   assert.throws(() => validateRisk({ ...inputs, quote: { ...quote(), asOf: 'invalid' } }), { code: 'STALE_DATA' });
   assert.throws(() => validateRisk({ ...inputs, quote: quote(NOW + 120000) }), { code: 'STALE_DATA' });
 });
@@ -418,8 +419,8 @@ test('new risk fences unresolved work only for the selected broker account and m
 });
 test('invalid outstanding sell quantities cannot inflate reducible long quantity', async t => {
   const ctx = await fixture(t), inputs = { intent: { ...intent(), side: 'sell', reduceOnly: true }, connection: connection(ctx), quote: {}, account: account(), positions: [{ symbol: 'AAPL', qty: '2' }], recentIntents: [], clock: { is_open: true, timestamp: new Date(NOW).toISOString() }, now: NOW };
-  for (const malformed of [{ qty: '-1', filled_qty: '0' }, { qty: '0', filled_qty: '0' }, { qty: '1', filled_qty: '2' }, { qty: '1', filled_qty: '-1' }, { qty: '1' }, { filled_qty: '0' }]) assert.throws(() => validateRisk({ ...inputs, openOrders: [{ symbol: 'AAPL', side: 'sell', ...malformed }] }), { code: 'BROKER_EVENT_INVALID' });
-  assert.equal(validateRisk({ ...inputs, intent: { ...inputs.intent, quantity: '1' }, openOrders: [{ symbol: 'AAPL', side: 'sell', qty: '2', filled_qty: '1' }] }).reduceOnly, true);
+  for (const malformed of [{ qty: '-1', filled_qty: '0' }, { qty: '0', filled_qty: '0' }, { qty: '1', filled_qty: '2' }, { qty: '1', filled_qty: '-1' }, { qty: '1' }, { filled_qty: '0' }]) assert.throws(() => validateRisk({ ...inputs, openOrders: [{ id: 'open-order-001', symbol: 'AAPL', side: 'sell', ...malformed }] }), { code: 'BROKER_EVENT_INVALID' });
+  assert.equal(validateRisk({ ...inputs, intent: { ...inputs.intent, quantity: '1' }, openOrders: [{ id: 'open-order-001', symbol: 'AAPL', side: 'sell', qty: '2', filled_qty: '1' }] }).reduceOnly, true);
 });
 test('risk changes between fencing commit and transmission reject before any broker POST', async t => {
   const ctx = await fixture(t), c = connection(ctx), current = intent();
@@ -467,4 +468,121 @@ test('nested order snapshot capacity is bounded even below the top-level page li
   const ctx = await fixture(t), legs = Array.from({ length: 499 }, (_, i) => ({ id: `nested-fixture-${i}`, symbol: 'MSFT', side: 'sell', type: 'limit', status: 'new', qty: '1', filled_qty: '0' }));
   const inputs = { intent: { ...intent(), side: 'sell', quantity: '1', reduceOnly: true }, connection: connection(ctx), quote: {}, account: account(), positions: [{ symbol: 'AAPL', qty: '2' }], recentIntents: [], clock: { is_open: true, timestamp: new Date(NOW).toISOString() }, now: NOW };
   assert.throws(() => validateRisk({ ...inputs, openOrders: [{ id: 'nested-root-123', symbol: 'MSFT', side: 'buy', status: 'filled', qty: '499', filled_qty: '499', legs }] }), { code: 'BROKER_ORDER_SNAPSHOT_INCOMPLETE' });
+});
+
+async function reminderFixture(t){
+  const ctx=await fixture(t);
+  ctx.requireFeature=async()=>{};
+  const data={events:[{id:'c1',time:new Date(NOW+10000).toISOString(),title:'Fixture'}],asOf:new Date(NOW).toISOString()};
+  ctx.providers={calendar:async()=>data};
+  const save=()=>handleIntegrations(ctx,'product-reminders',{type:'add',requestId:'remind-fixture-01',eventId:'c1'});
+  return {ctx,save,data};
+}
+test('saved reminder retries use the original receipt even if the calendar is offline',async t=>{
+  const {ctx,save}=await reminderFixture(t);
+  const saved=await save();
+  ctx.providers.calendar=async()=>{throw new Error('offline');};
+  assert.deepEqual(JSON.parse(JSON.stringify(await save())),JSON.parse(JSON.stringify(saved)));
+});
+test('reminders are checked after the calendar response arrives',async t=>{
+  const {ctx,save,data}=await reminderFixture(t);
+  let wall=NOW;
+  ctx.clock=()=>wall;
+  ctx.providers.calendar=async()=>{wall+=11000;return data;};
+  await assert.rejects(save(),{code:'EVENT_UNAVAILABLE'});
+});
+test('out of order calendar responses cannot roll back a newer reminder',async t=>{
+  const {ctx,save,data}=await reminderFixture(t);
+  const {reminders}=await save();
+  ctx.account={...ctx.account,reminders};
+  ctx.providers.calendar=async()=>({asOf:new Date(NOW-1000).toISOString(),events:[{...data.events[0],time:new Date(NOW+30000).toISOString()}]});
+  await handleIntegrations(ctx,'product-calendar');
+  const account=(await ctx.store.get('accounts',ctx.user.id)).value;
+  assert.equal(account.reminders[0].eventTime,data.events[0].time);
+});
+
+test('replaying a model probe after a key change cannot certify the new configuration or charge again',async t=>{
+  const ctx=await fixture(t,{...ENV,PRODUCT_ADMIN_USER_IDS:USER});
+  let calls=0;
+  ctx.fetcher=async()=>{
+    calls++;
+    const answer={text:'A synthetic explanation',citations:[],uncertainty:'Example only'};
+    return json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(answer)}]}],usage:{input_tokens:30,output_tokens:15}});
+  };
+  const probe=requestId=>handleIntegrations(ctx,'product-health-probe',{requestId,services:['ai']});
+  assert.equal((await probe('ai-probe-fixture-01')).results.ai.success,true);
+  ctx.env.OPENAI_API_KEY='fixture-replaced';
+  const replay=await probe('ai-probe-fixture-01');
+  assert.equal(replay.results.ai.success,false);
+  assert.equal(replay.results.ai.replayed,true);
+  assert.equal(replay.readiness.ai.connected,false);
+  assert.equal(calls,1);
+  assert.equal((await probe('ai-probe-fixture-02')).readiness.ai.connected,true);
+  assert.equal(calls,2);
+});
+
+test('an explanation empty after normalization cannot establish model readiness',async t=>{
+  const ctx=await fixture(t);
+  const answer={text:'<br> <br>',citations:[],uncertainty:''};
+  ctx.fetcher=async()=>json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(answer)}]}],usage:{input_tokens:10,output_tokens:5}});
+  await assert.rejects(explainAi(ctx,{requestId:'blank-model-reply',question:'Explain diversification'},{}),{code:'AI_INVALID_RESPONSE'});
+  assert.notEqual((await ctx.store.get('provider_health','ai'))?.value.reachable,true);
+});
+
+async function brokerReadiness(t){
+  const ctx=await fixture(t,{...ENV});
+  const c=connection(ctx);
+  await put(ctx,'broker_connections',USER+':'+c.id,c);
+  ctx.fetcher=async url=>json(String(url).endsWith('/account')?account():[]);
+  const read=async()=> (await getIntegrationReadiness(ctx,{brokerStatus:{connections:[],liveReleaseEnabled:true}})).broker;
+  return {ctx,c,read};
+}
+test('paper sync does not erase or extend separate live provider evidence',async t=>{
+  const {ctx,c,read}=await brokerReadiness(t);
+  await put(ctx,'provider_health','broker',{provider:'Alpaca',appClientId:ctx.env.ALPACA_OAUTH_CLIENT_ID,
+    reachable:true,verifiedMode:'live',lastSuccessAt:NOW-86400000+100},SYSTEM_OWNER);
+  assert.equal((await read()).purchasable,true);
+  await syncBroker(ctx,c.id);
+  assert.equal((await read()).purchasable,true);
+  ctx.now+=101;
+  assert.equal((await read()).purchasable,false);
+  assert.equal((await read()).reachable,true);
+});
+test('broker health telemetry loss cannot invalidate the committed account refresh',async t=>{
+  const {ctx,c}=await brokerReadiness(t);
+  const get=ctx.store.get;
+  ctx.store={...ctx.store,get:async(ns,key)=>{
+    if(ns==='provider_health')throw Error('offline');
+    return get(ns,key);
+  }};
+  assert.equal((await syncBroker(ctx,c.id)).lastSyncAt,NOW);
+  assert.equal((await get('broker_connections',USER+':'+c.id)).value.lastSyncAt,NOW);
+});
+test('null provider configuration leaves catalog services unavailable without breaking plan reads',async t=>{
+  const ctx=await fixture(t,{...ENV,PRODUCT_PROVIDER_RIGHTS_JSON:'null'});
+  const result=await getIntegrationReadiness(ctx,{brokerStatus:{connections:[],liveReleaseEnabled:false}});
+  for(const key of ['market','news','calendar'])assert.equal(result[key].permissionsReady,false);
+});
+
+test('plan readiness rechecks expiry when a slow health read outlasts release approval',async t=>{
+  const {privateKey,publicKey}=crypto.generateKeyPairSync('ed25519');
+  const ctx=await fixture(t,{...ENV,PRODUCT_LIVE_TRANSMISSION_ENABLED:'true',PRODUCT_RELEASE_BUILD_ID:'fixture-build',
+    PRODUCT_BROKER_APPROVAL_PUBLIC_KEY:publicKey.export({type:'spki',format:'pem'})});
+  const approval={type:'broker_live_release',appClientId:ENV.ALPACA_OAUTH_CLIENT_ID,buildId:'fixture-build',
+    commercialApprovalReference:'fixture-company',brokerApprovalReference:'fixture-broker',
+    securityReviewReference:'fixture-review',sandboxEvidenceReference:'fixture-paper',countries:['NO'],automationApproved:true,
+    verifiedAt:NOW,expiresAt:NOW+100};
+  const signature=crypto.sign(null,approvalBytes(approval),privateKey).toString('base64');
+  await put(ctx,'jobs','broker_live_release',{...approval,signature},SYSTEM_OWNER);
+  assert.equal((await getIntegrationReadiness(ctx)).broker.liveReleaseEnabled,true);
+  const get=ctx.store.get;
+  let wall=NOW;
+  ctx.clock=()=>wall;
+  ctx.store={...ctx.store,get:async(ns,key)=>{
+    if(ns==='worker_health'){await new Promise(r=>setImmediate(r));wall=NOW+100;}
+    return get(ns,key);
+  }};
+  const readiness=await getIntegrationReadiness(ctx);
+  assert.equal(readiness.broker.liveReleaseEnabled,false);
+  assert.equal(readiness.broker.mode,'paper');
 });

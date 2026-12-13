@@ -23,6 +23,21 @@ export function createProductLocalStore(db,transaction) {
     async get(ns,key){validateKey(ns,key);return get(ns,key);},
     async list(ns,{ownerId,prefix='',limit=100,afterKey}={}){validateKey(ns,prefix||'_');if(!Number.isSafeInteger(limit)||limit<1||limit>1000)fail('INVALID_RECORD','Invalid owned list.',400);if(afterKey!=null)validateKey(ns,afterKey);return db.prepare(`SELECT * FROM product_records WHERE ns=? AND (? IS NULL OR owner_id=?) AND substr(key,1,?)=? AND value<>'null' AND (? IS NULL OR key>?) ORDER BY key LIMIT ?`).all(ns,ownerId??null,ownerId??null,prefix.length,prefix,afterKey??null,afterKey??null,limit).map(decode);},
     async transact(changes){return transaction(()=>apply(changes));},
+    // Local SQLite only. Check the clock after lock waits and writes, before
+    // commit. There is no asynchronous gap between the guard and the caller.
+    transactIfCurrent(changes,isCurrent){
+      const expired=Symbol('expired');
+      try{
+        return transaction(()=>{
+          const result=apply(changes);
+          if(result.status==='applied'&&isCurrent()!==true)throw expired;
+          return result;
+        });
+      }catch(error){
+        if(error===expired)return {status:'expired'};
+        throw error;
+      }
+    },
     identity(input){return transaction(()=>{
       if(input.operation==='create'){
         const u=input.user;

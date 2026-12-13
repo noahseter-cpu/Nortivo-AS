@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { fail } from '../terminal/security.mjs';
 import { units, decimal, canonical, multiply, divide, divideRounded } from './decimal.mjs';
+import { instrument as listingFor, CURRENT_QUOTE_MAX_AGE_MS, FX_MAX_AGE_MS } from './providers-data.mjs';
+import { IEX_TRADE_MAX_AGE_MS } from '../../services/market-data/providers/alpaca.mjs';
 
 export const CURRENCIES = Object.freeze(['USD', 'NOK', 'EUR', 'GBP', 'CHF', 'SEK', 'DKK', 'CAD', 'JPY']);
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const text = (value, max, field, required = false) => {
+const text = (value, max, field, required = false, multiline = false) => {
   if (value == null && !required) return '';
-  if (typeof value !== 'string' || value.trim().length > max || /[\u0000-\u001f\u007f]/.test(value) || required && !value.trim())
+  const invalid = multiline ? /[\u0000-\u0009\u000b-\u001f\u007f]/ : /[\u0000-\u001f\u007f]/;
+  if (multiline && typeof value === 'string') value = value.replace(/\r\n?/g, '\n');
+  if (typeof value !== 'string' || value.trim().length > max || invalid.test(value) || required && !value.trim())
     fail('INVALID_PORTFOLIO', `Enter a valid ${field}.`, 400);
   return value.trim();
 };
@@ -33,15 +37,25 @@ function date(value, now, optional = false) {
   return value;
 }
 
+function consistentListing(item) {
+  if (item.assetType === 'manual') return true;
+  let listing;
+  try { listing = listingFor(item.id); }
+  catch (error) { if (error.code === 'UNSUPPORTED_INSTRUMENT') return false; throw error; }
+  return item.symbol === listing.symbol && item.venue === listing.venue && item.currency === listing.currency;
+}
+
 export function normalizeInstrument(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('INVALID_INSTRUMENT', 'Choose an instrument or identify a manual holding.', 400);
   const instrument = {
     id: text(input.id, 120, 'instrument ID', true), symbol: text(input.symbol, 24, 'symbol', true),
-    name: text(input.name, 120, 'instrument name', true), venue: text(input.venue, 24, 'venue', true),
+    name: text(input.name, 160, 'instrument name', true), venue: text(input.venue, 24, 'venue', true),
     currency: currency(input.currency), assetType: input.assetType,
   };
   if (!/^[A-Za-z0-9:._-]+$/.test(instrument.id) || !['stock', 'etf', 'stock_or_etf', 'manual'].includes(instrument.assetType))
     fail('INVALID_INSTRUMENT', 'Enter a stable instrument ID and supported asset type.', 400);
+  if (!consistentListing(instrument))
+    fail('INSTRUMENT_CONFLICT', 'Use the symbol, venue and currency of the selected listing, or enter a manual holding.', 409);
   return instrument;
 }
 
@@ -53,7 +67,7 @@ export function createPortfolio(input, { now = Date.now() } = {}) {
 function normalizeTransaction(input, state, now, opening = false) {
   const kind = opening ? 'opening' : input.kind;
   if (!['opening', 'buy', 'sell', 'deposit', 'withdrawal', 'dividend', 'split'].includes(kind)) fail('INVALID_TRANSACTION', 'Choose a supported transaction type.', 400);
-  const txn = { id: randomUUID(), kind, date: date(opening ? Object.hasOwn(input, 'purchaseDate') ? input.purchaseDate : input.date : input.date, now, opening), recordedAt: time(now), notes: text(input.notes, 1000, 'notes'), fees: canonical(input.fees ?? '0', { signed: false, field: 'fees' }) };
+  const txn = { id: randomUUID(), kind, date: date(opening ? Object.hasOwn(input, 'purchaseDate') ? input.purchaseDate : input.date : input.date, now, opening), recordedAt: time(now), notes: text(input.notes, 1000, 'notes', false, true), fees: canonical(input.fees ?? '0', { signed: false, field: 'fees' }) };
   if (['deposit', 'withdrawal'].includes(kind)) {
     txn.currency = currency(input.currency); txn.amount = canonical(input.amount, { positive: true });
     if (units(txn.fees) !== 0n) fail('INVALID_TRANSACTION', 'Record cash transfer fees separately as part of the transferred amount.', 400);
@@ -61,8 +75,12 @@ function normalizeTransaction(input, state, now, opening = false) {
   }
   const instrument = input.instrument ? normalizeInstrument(input.instrument) : state.instruments[input.instrumentId];
   if (!instrument) fail('INVALID_INSTRUMENT', 'Choose the exact instrument for this transaction.', 400);
+  if (input.instrumentId != null && input.instrumentId !== instrument.id)
+    fail('INSTRUMENT_CONFLICT', 'Choose one instrument for this transaction.', 409);
   const old = state.instruments[instrument.id];
-  if (old && JSON.stringify(old) !== JSON.stringify(instrument)) fail('INSTRUMENT_CONFLICT', 'An instrument ID cannot change its identity or currency.', 409);
+  // JSONB can reorder fields when the same listing is read back.
+  if (old && ['id','symbol','name','venue','currency','assetType'].some(key => old[key] !== instrument[key]))
+    fail('INSTRUMENT_CONFLICT', 'An instrument ID cannot change its identity or currency.', 409);
   txn.instrument = instrument; txn.instrumentId = instrument.id; txn.currency = instrument.currency;
   if (input.currency && input.currency !== instrument.currency) fail('INVALID_CURRENCY', 'Transaction currency must match the instrument currency.', 400);
   if (kind === 'dividend') txn.amount = canonical(input.amount, { positive: true });
@@ -111,19 +129,40 @@ export function calculateLedger(state) {
     }
     if (txn.kind === 'split') {
       if (!holding.quantity) fail('INVALID_SPLIT', 'A split requires an existing position.', 409);
-      const newTotal = multiply(holding.quantity, units(txn.ratio));
+      const ratio = units(txn.ratio), newTotal = multiply(holding.quantity, ratio);
       if (newTotal <= 0n) fail('INVALID_SPLIT', 'This split is below the supported quantity precision.', 400);
-      let allocated = 0n;
-      for (let i = 0; i < holding.lots.length; i++) {
-        const lot = holding.lots[i];
-        lot.quantity = i === holding.lots.length - 1 ? newTotal - allocated : multiply(lot.quantity, units(txn.ratio));
-        if (lot.quantity <= 0n) fail('INVALID_SPLIT', 'This split would erase a lot below supported precision. Record a verified cash-in-lieu correction instead.', 400);
-        allocated += lot.quantity;
+      if (newTotal < BigInt(holding.lots.length))
+        fail('INVALID_SPLIT', 'This split would erase a lot below supported precision. Record a verified cash-in-lieu correction instead.', 400);
+      // Keep every previously accepted FIFO allocation unchanged. Moving
+      // one unit between lots would change realized gains on a later sale.
+      let remaining = newTotal;
+      const quantities = holding.lots.map((lot, i) => {
+        const quantity = i === holding.lots.length - 1 ? remaining : multiply(lot.quantity, ratio);
+        remaining -= quantity;
+        return quantity;
+      });
+      if (quantities.some(quantity => quantity <= 0n)) {
+        // Only previously rejected splits need cumulative rounding. Reserve
+        // one unit for each remaining FIFO lot so ties cannot erase a basis.
+        let allocated = 0n, original = 0n;
+        for (let i = 0; i < holding.lots.length; i++) {
+          original += holding.lots[i].quantity;
+          const boundary = divideRounded(original * newTotal, holding.quantity);
+          const ceiling = newTotal - BigInt(holding.lots.length - i - 1);
+          const next = boundary > ceiling ? ceiling : boundary <= allocated ? allocated + 1n : boundary;
+          quantities[i] = next - allocated;
+          allocated = next;
+        }
       }
+      holding.lots.forEach((lot, i) => { lot.quantity = quantities[i]; });
+      // Derive the adjustment boundary on every replay so a correction or
+      // void restores the right price eligibility without rewriting history.
+      holding.lastSplitDate = txn.date;
       holding.quantity = newTotal; continue;
     }
     const quantity = units(txn.quantity), principal = txn.unitPrice === null ? null : multiply(quantity, units(txn.unitPrice));
     if (txn.kind === 'buy' || txn.kind === 'opening') {
+      if (!holding.quantity && holding.closedOn) holding.reopenedOn = txn.date;
       const cost = principal === null ? null : principal + fees;
       if (txn.kind === 'buy') moveCash(cur, -cost);
       else openingBaseline = true;
@@ -139,6 +178,7 @@ export function calculateLedger(state) {
         lot.quantity -= taken; remaining -= taken;
       }
       holding.lots = holding.lots.filter(lot => lot.quantity > 0n); holding.quantity -= quantity;
+      if (!holding.quantity) holding.closedOn = txn.date;
       const proceeds = principal - fees;
       if (proceeds < 0n) fail('INVALID_TRANSACTION', 'Sale fees cannot exceed the proceeds.', 400);
       moveCash(cur, proceeds);
@@ -159,7 +199,7 @@ export function applyPortfolioCommand(state, command, { now = Date.now() } = {})
     if (!instrument) fail('INVALID_INSTRUMENT', 'Choose an existing holding.', 400);
     if (command.currency !== instrument.currency) fail('INVALID_CURRENCY', 'The manual value must use the instrument currency.', 400);
     const asOf = command.asOf;
-    if (timestamp(asOf) === null || timestamp(asOf) > now + 60000) fail('INVALID_DATE', 'Enter the actual valuation timestamp with its timezone.', 400);
+    if (timestamp(asOf) === null || timestamp(asOf) > now) fail('INVALID_DATE', 'Enter the actual valuation timestamp with its timezone.', 400);
     const value = { price: canonical(command.price, { signed: false, field: 'valuation price' }), currency: instrument.currency, asOf: new Date(asOf).toISOString(), source: 'manual', recordedAt: time(now) };
     next.valuations[command.instrumentId] = value;
   } else if (command.type === 'opening_position' || command.type === 'transaction_add') {
@@ -182,6 +222,14 @@ export function applyPortfolioCommand(state, command, { now = Date.now() } = {})
   return next;
 }
 
+function quoteLifetime(quote) {
+  if (quote?.freshness === 'market_closed') return 4 * 86400000;
+  if (quote?.freshness === 'delayed' && Number.isInteger(quote.delayMinutes) && quote.delayMinutes > 0 && quote.delayMinutes <= 1440)
+    return quote.delayMinutes * 60000 + 120000;
+  if (quote?.freshness !== 'current') return -1;
+  return quote.privateOwnerUse === true && quote.feed === 'IEX' ? IEX_TRADE_MAX_AGE_MS : CURRENT_QUOTE_MAX_AGE_MS;
+}
+
 export function summarizePortfolio(state, { quotes = {}, fx = {}, now = Date.now() } = {}) {
   const ledger = calculateLedger(state), missingPrices = [], missingFx = new Set(), conversions = [], warnings = [];
   let total = 0n, pricedParts = 0, missingParts = 0;
@@ -189,7 +237,9 @@ export function summarizePortfolio(state, { quotes = {}, fx = {}, now = Date.now
     if (cur === state.displayCurrency) return amount;
     const rate = fx[`${cur}/${state.displayCurrency}`];
     const rateTime = timestamp(rate?.asOf);
-    if (!rate || rateTime === null || rateTime > now + 60000 || now - rateTime > 300000 || rate.freshness === 'stale' || rate.freshness === 'unavailable') { missingFx.add(`${cur}/${state.displayCurrency}`); return null; }
+    if (!rate || rateTime === null || rateTime > now || now - rateTime > FX_MAX_AGE_MS ||
+        (rate.from != null && rate.from !== cur) || (rate.to != null && rate.to !== state.displayCurrency) ||
+        (rate.freshness != null && rate.freshness !== 'current')) { missingFx.add(`${cur}/${state.displayCurrency}`); return null; }
     let value; try { value = multiply(amount, units(rate.rate, { positive: true })); } catch { missingFx.add(`${cur}/${state.displayCurrency}`); return null; }
     if (!conversions.some(item => item.pair === `${cur}/${state.displayCurrency}`)) conversions.push({ pair: `${cur}/${state.displayCurrency}`, rate: canonical(rate.rate), asOf: rate.asOf, source: rate.source || null });
     return value;
@@ -198,17 +248,27 @@ export function summarizePortfolio(state, { quotes = {}, fx = {}, now = Date.now
     const { instrument } = holding, id = instrument.id;
     const knownBasis = holding.lots.every(lot => lot.cost !== null);
     const basis = knownBasis ? holding.lots.reduce((n, lot) => n + lot.cost, 0n) : null;
-    let quote = quotes[id], source = 'unavailable', status = 'unavailable', price = null, asOf = null;
-    const quoteTime = timestamp(quote?.asOf), delay = quote?.freshness === 'delayed' && Number.isInteger(quote.delayMinutes) && quote.delayMinutes >= 0 && quote.delayMinutes <= 1440 ? quote.delayMinutes * 60000 : 0;
-    const maxQuoteAge = quote?.freshness === 'market_closed' ? 4 * 86400000 : delay + 120000;
-    if (quote && quote.instrumentId === id && quote.currency === instrument.currency && quoteTime !== null && quoteTime <= now + 60000 && now - quoteTime <= maxQuoteAge && ['current', 'delayed', 'market_closed'].includes(quote.freshness)) {
-      try { price = units(quote.price, { signed: false }); source = quote.source || 'provider'; status = quote.freshness || 'current'; asOf = quote.asOf; } catch { /* unusable provider price */ }
+    let source = 'unavailable', status = 'unavailable', price = null, asOf = null;
+    const quote = quotes[id], manual = state.valuations[id];
+    const quoteTime = timestamp(quote?.asOf), manualTime = timestamp(manual?.asOf);
+    const from = holding.lastSplitDate ? Date.parse(holding.lastSplitDate + 'T00:00:00Z') : -Infinity;
+    const identified = consistentListing(instrument);
+    if (identified && quote && quote.instrumentId === id && quote.currency === instrument.currency &&
+        (quote.symbol == null || quote.symbol === instrument.symbol) && (quote.venue == null || quote.venue === instrument.venue) &&
+        quoteTime !== null && quoteTime >= from && quoteTime <= now && now - quoteTime <= quoteLifetime(quote)) {
+      try { price = units(quote.price, { positive: true }); source = quote.source || 'provider'; status = quote.freshness; asOf = quote.asOf; } catch { /* unusable provider price */ }
     }
-    if (price === null && state.valuations[id]) {
-      quote = state.valuations[id]; price = units(quote.price, { signed: false }); source = 'manual'; status = 'manual'; asOf = quote.asOf;
+    // A mark entered for a fully exited position is not evidence for a
+    // new purchase. Keep the original mark in history for ledger corrections.
+    const manualFrom = holding.reopenedOn ? Math.max(from, Date.parse(holding.reopenedOn + 'T00:00:00Z')) : from;
+    if (price === null && identified && manual?.currency === instrument.currency && manualTime !== null && manualTime >= manualFrom && manualTime <= now) {
+      price = units(manual.price, { signed: false }); source = 'manual'; status = 'manual'; asOf = manual.asOf;
     }
+    if (holding.quantity > 0n && !identified) warnings.push(`${id} has conflicting listing details. Check the instrument before using its valuation.`);
+    else if (holding.quantity > 0n && price === null && holding.lastSplitDate)
+      warnings.push(`${id} needs a price on or after the split on ${holding.lastSplitDate}.`);
     const marketValue = price === null ? null : multiply(holding.quantity, price);
-    const displayValue = marketValue === null ? null : convert(marketValue, instrument.currency);
+    const displayValue = marketValue === null ? null : marketValue === 0n ? 0n : convert(marketValue, instrument.currency);
     if (holding.quantity > 0n) {
       if (price === null) missingPrices.push(id);
       if (displayValue === null) missingParts++; else { total += displayValue; pricedParts++; }

@@ -150,6 +150,13 @@ export class MarketChart {
     this.overlay?.remove();
     this.overlay=null;this.overlayCtx=null;this.plot=null;this.hoveredBar=null;
   }
+  updateStreamPrice(value){
+    if(!this.market || this.destroyed || !Number.isFinite(value) || value<=0)return;
+    const priceMinor=value*this.priceScale;
+    if(this.market.quote?.streamed && this.market.quote.priceMinor===priceMinor)return;
+    this.market={...this.market,quote:{...this.market.quote,priceMinor,streamed:true}};
+    if(!this.offset)this.draw();
+  }
   draw(reusePlot=false){
     this.cancelDraw();
     if(this.destroyed||!this.market)return;
@@ -168,7 +175,8 @@ export class MarketChart {
     const labelFont=`12px ${p.font}`;
     c.font=labelFont;c.textBaseline='middle';
     if(!visible.length){c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);this.drawCrosshair();return;}
-    const low=Math.min(...visible.map(b=>b.low)),high=Math.max(...visible.map(b=>b.high)),range=Math.max(this.priceScale,high-low),min=low-range*.09,max=high+range*.09;
+    const tick=!this.offset && this.market.quote?.streamed ? this.market.quote.priceMinor : visible.at(-1).close;
+    const low=Math.min(tick,...visible.map(b=>b.low)),high=Math.max(tick,...visible.map(b=>b.high)),range=Math.max(this.priceScale,high-low),min=low-range*.09,max=high+range*.09;
     const y=p=>top+(max-p)/(max-min)*ph,x=i=>left+(i+.5)*pw/visible.length;
     c.strokeStyle=p.grid;c.lineWidth=.7;c.textAlign='left';
     for(let i=0;i<=6;i++){const yy=top+ph*i/6;c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.fillStyle=p.muted;c.fillText(((max-(max-min)*i/6)/this.priceScale).toFixed(this.priceDecimals),w-right+6,yy);}
@@ -178,7 +186,7 @@ export class MarketChart {
     const maxVolume=Math.max(1,...visible.map(b=>b.volume)),cw=Math.max(1,Math.min(12,pw/visible.length*.67));
     visible.forEach((bar,i)=>{const xx=x(i),tone=bar.close>bar.open?p.positive:bar.close<bar.open?p.negative:p.muted;c.strokeStyle=tone;c.fillStyle=tone;c.lineWidth=1;c.beginPath();c.moveTo(xx,y(bar.high));c.lineTo(xx,y(bar.low));c.stroke();c.fillRect(xx-cw/2,y(Math.max(bar.open,bar.close)),cw,Math.max(1,Math.abs(y(bar.open)-y(bar.close))));c.globalAlpha=.4;c.fillRect(xx-cw/2,h-bottom-(bar.volume/maxVolume)*volumeH,cw,(bar.volume/maxVolume)*volumeH);c.globalAlpha=1;});
     [['ema9',p.fast],['ema20',p.slow],['vwap',p.vwap]].forEach(([key,color])=>{if(!this.settings.indicators?.[key])return;c.strokeStyle=color;c.lineWidth=1.2;c.beginPath();let pen=false;this.series[key].slice(start,end).forEach((value,i)=>{if(value===null){pen=false;return;}if(key==='vwap'&&i&&visible[i].time.slice(0,10)!==visible[i-1].time.slice(0,10))pen=false;if(!pen){c.moveTo(x(i),y(value));pen=true;}else c.lineTo(x(i),y(value));});c.stroke();});
-    const last=visible.at(-1);const yy=y(last.close);c.setLineDash([3,4]);c.strokeStyle=p.muted;c.globalAlpha=.5;c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.globalAlpha=1;c.setLineDash([]);c.fillStyle=last.close>last.open?p.positive:last.close<last.open?p.negative:p.text;c.fillRect(w-right,yy-10,right,20);c.fillStyle=p.ink;c.textAlign='center';c.font=`12px ${p.numbers}`;c.fillText((last.close/this.priceScale).toFixed(this.priceDecimals),w-right/2,yy);
+    const last={...visible.at(-1),close:tick};const yy=y(last.close);c.setLineDash([3,4]);c.strokeStyle=p.muted;c.globalAlpha=.5;c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.globalAlpha=1;c.setLineDash([]);c.fillStyle=last.close>last.open?p.positive:last.close<last.open?p.negative:p.text;c.fillRect(w-right,yy-10,right,20);c.fillStyle=p.ink;c.textAlign='center';c.font=`12px ${p.numbers}`;c.fillText((last.close/this.priceScale).toFixed(this.priceDecimals),w-right/2,yy);
     if(this.marker?.time){const mt=+new Date(this.marker.time),idx=visible.findIndex(b=>+new Date(b.time)>=mt);if(idx>=0){const xx=x(idx);c.strokeStyle=p.warning;c.setLineDash([4,3]);c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();c.setLineDash([]);c.fillStyle=p.warning;c.beginPath();c.arc(xx,y(visible[idx].close),5,0,Math.PI*2);c.stroke();const label=this.marker.label||this.options.t('event');c.font=labelFont;const tw=Math.min(pw-15,c.measureText(label).width+16),lx=Math.min(w-right-tw,Math.max(8,xx-tw/2));c.fillStyle=p.surface;c.fillRect(lx,top+5,tw,25);c.strokeStyle=p.warning;c.strokeRect(lx,top+5,tw,25);c.fillStyle=p.text;c.textAlign='center';c.fillText(label.slice(0,42),lx+tw/2,top+18);}}
     this.drawCrosshair(true);
     this.canvas.setAttribute('aria-label',`${this.market.symbol} ${this.options.t('chart')} ${this.timeframe}, ${visible.length} ${this.options.t('bars')}, ${this.options.t('lastPrice')} ${(last.close/this.priceScale).toFixed(this.priceDecimals)} ${this.market.currency||'USD'}. ${this.options.t('chartKeyboard')}`);
