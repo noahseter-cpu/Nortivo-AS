@@ -5,8 +5,8 @@
   "files": [
     {
       "path": "app.mjs",
-      "bytes": 48664,
-      "sha256": "8a9dd0687634021af3a9b28341c9a5d415bdcd96e43b5b3503d90bec7cf9957b"
+      "bytes": 48827,
+      "sha256": "da258a8418419863d2fb110e5a3b30ae1a63bdff08ca2d595f23984ec56420b5"
     },
     {
       "path": "assets/core-symbol.svg",
@@ -1000,8 +1000,8 @@
     },
     {
       "path": "live-refresh.mjs",
-      "bytes": 1748,
-      "sha256": "f5544708a80cf9aa427fb6eb1e6315246bf7a32f830082b214bc4d830777c298"
+      "bytes": 1813,
+      "sha256": "8f6206b63948ddcd99a9e4b13757e49f77adccb8609abc9060d971f3c4d05d1b"
     },
     {
       "path": "map-view.mjs",
@@ -2970,8 +2970,8 @@
     },
     {
       "path": "workspace-client.mjs",
-      "bytes": 3316,
-      "sha256": "60fb505a56a045682728581cd9f96dc40c8378bdf4cdf557c04613b3db5955c2"
+      "bytes": 3702,
+      "sha256": "66766fa0154b2fe90d207409d083ceb5719e73c50fa858cb78458483e426227f"
     }
   ]
 }

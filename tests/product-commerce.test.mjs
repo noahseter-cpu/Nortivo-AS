@@ -246,7 +246,13 @@ test('open monthly checkout cannot be returned for an annual or different-tier s
  ctx.readiness=proReady();
  await ctx.store.transact([{ns:'billing_checkout',key:`test:${USER}`,ownerId:USER,expectedVersion:null,value:{sessionId:'cs_monthly',idempotencyKey:'monthly-existing',plan:{tier:'portfolio',interval:'month'},expiresAt:NOW+86400000}}]);
  let created=0;
- ctx.stripe={prices:{retrieve:async id=>{const p={price_pm:[2000,'month'],price_py:[19200,'year'],price_tm:[7500,'month'],price_ty:[72000,'year']}[id];return {active:true,livemode:false,currency:'usd',unit_amount:p[0],recurring:{interval:p[1],interval_count:1},type:'recurring'};}},subscriptions:{list:async()=>({data:[],has_more:false})},checkout:{sessions:{retrieve:async()=>({id:'cs_monthly',status:'open',expires_at:NOW/1000+86400,url:'https://checkout.stripe.com/monthly-fixture'}),create:async()=>{created++;throw Error('No second checkout permitted');}}}};
+ ctx.stripe={prices:{retrieve:async id=>{const p={price_pm:[2000,'month'],price_py:[19200,'year'],price_tm:[7500,'month'],price_ty:[72000,'year']}[id];return {active:true,livemode:false,currency:'usd',unit_amount:p[0],recurring:{interval:p[1],interval_count:1},type:'recurring'};}},subscriptions:{list:async()=>({data:[],has_more:false})},checkout:{sessions:{retrieve:async(id,params)=>({
+  id,status:'open',mode:'subscription',customer:'cus_fixture',client_reference_id:USER,
+  expires_at:NOW/1000+86400,url:'https://checkout.stripe.com/monthly-fixture',
+  line_items:params?.expand?.includes('line_items')?{has_more:false,data:[
+   {quantity:1,price:{...await ctx.stripe.prices.retrieve('price_pm'),id:'price_pm'}}
+  ]}:undefined
+ }),create:async()=>{created++;throw Error('No second checkout permitted');}}}};
  for(const [tier,interval] of [['portfolio','year'],['pro','month']])await assert.rejects(handleBilling(ctx,'product-checkout',{requestId:`changed-open-${tier}-${interval}`,tier,interval}),e=>e.code==='CHECKOUT_EXISTS');
  const retained=await handleBilling(ctx,'product-checkout',{requestId:'retain-open-monthly',tier:'portfolio',interval:'month'});
  assert.equal(retained.url,'https://checkout.stripe.com/monthly-fixture');assert.equal(created,0);assert.equal(deriveEntitlements((await ctx.store.get('accounts',USER)).value,NOW).tier,'none');
@@ -315,4 +321,78 @@ test('A login with a selected plan keeps the selection and concurrent account up
  assert.equal(account.portfolioRevision,8);
  assert.deepEqual(account.selectedPlan,{tier:'pro',interval:'year'});
  assert.equal(account.returnPath,'/nb/terminal/');
+});
+
+for(const [oldTier,nextTier] of [['pro','portfolio'],['portfolio','pro']]){
+ test('Account snapshot crosses '+oldTier+' to '+nextTier+' while reading portfolios',async t=>{
+  const {ctx}=await fixture(t);
+  const {createTerminalHandler}=await import('../netlify/functions/terminal.mjs');
+  const boundary=NOW+100;
+  await setAccount(ctx,{emailVerified:true,billing:{
+   tier:nextTier,paidFrom:boundary,paidUntil:boundary+86400000,
+   priorPaidPeriods:[{tier:oldTier,paidFrom:NOW-86400000,paidUntil:boundary}],
+  }});
+  const raw=token();
+  await ctx.legacyStore.createSession({token_hash:sha256(raw),user_id:USER,created_at:NOW,expires_at:NOW+SESSION_TTL});
+  const env={...ENV,TERMINAL_ORIGIN:ctx.origin,TERMINAL_SESSION_SECRET:'fixture-only-product-session-secret'};
+  const handler=createTerminalHandler({store:ctx.legacyStore,env,now:()=>ctx.now,fetcher:ctx.fetcher});
+  const list=ctx.store.list;
+  ctx.store.list=async (ns,options)=>{
+   if(ns==='portfolios'){
+    await new Promise(resolve=>setImmediate(resolve));
+    ctx.now=boundary;
+   }
+   return list(ns,options);
+  };
+  const response=await handler({httpMethod:'GET',rawUrl:ctx.origin+'/.netlify/functions/terminal?action=product',
+   queryStringParameters:{action:'product'},headers:{origin:ctx.origin,cookie:COOKIE+'='+raw}});
+  assert.equal(response.statusCode,200);
+  const result=JSON.parse(response.body);
+  assert.equal(ctx.now,boundary);
+  assert.equal(result.entitlements.tier,nextTier);
+  assert.equal(result.billing.tier,nextTier);
+  assert.equal(result.ai.requestLimit,nextTier==='pro'?200:30);
+  assert.equal(result.readiness.worker.planIncluded,nextTier==='pro');
+ });
+}
+
+for(const action of ['product-layout','product-portfolio'])test('Current plan is checked before saving '+action+' after a concurrent tier change',async t=>{
+ const {ctx,openSession}=await billingRequests(t),session=await openSession();
+ await setAccount(ctx,{emailVerified:true,billing:{tier:'pro',paidUntil:NOW+86_400_000}});
+ const get=ctx.store.get;
+ let reads=0;
+ ctx.store.get=async(ns,key)=>{
+  const row=await get(ns,key);
+  if(ns==='accounts'&&key===USER&&++reads===1){
+   const billing={tier:action==='product-layout'?'portfolio':null,paidUntil:NOW+86_400_000};
+   await ctx.store.transact([{ns,key,ownerId:USER,expectedVersion:row.version,value:{...row.value,billing}}]);
+  }
+  return row;
+ };
+ const command=action==='product-layout'?{layout:null,revision:0}:{command:{type:'portfolio_create',name:'test'}};
+ const result=await session.post(action,{requestId:'save-active-plan-only',...command});
+ assert.equal(result.status,403);
+ assert.equal(result.body.error.code,'UPGRADE_REQUIRED');
+ assert.equal((await get('accounts',USER)).value.terminalLayout,undefined);
+ assert.equal((await ctx.store.list('portfolios',{ownerId:USER})).length,0);
+});
+
+test('Changing a password retires an outstanding reset link and permits a fresh request',async t=>{
+ const {ctx,emails}=await fixture(t);
+ const recover=()=>handlePublicAuth({...ctx,user:null},'product-forgot',{email:ctx.user.email});
+ await recover();
+ const token=new URL(emails[0].url).hash.slice('#reset='.length);
+ await handleAccount(ctx,'product-change-password',{currentPassword:'a-valid-long-password',password:'fresh-fixture-password'});
+ await assert.rejects(handlePublicAuth({...ctx,user:null},'product-reset',{token,password:'unexpected-fixture-password'}),{code:'TOKEN_INVALID'});
+ await recover();
+ assert.equal(emails.length,2);
+});
+
+test('An unsuccessful recovery delivery does not suppress the next request',async t=>{
+ const {ctx,emails}=await fixture(t);
+ const body={email:ctx.user.email};
+ const failed=await handlePublicAuth({...ctx,user:null,testEmail:async()=>{throw Error('Unavailable');}},'product-forgot',body);
+ const retry=await handlePublicAuth({...ctx,user:null,now:NOW+1000},'product-forgot',body);
+ assert.deepEqual(retry,failed);
+ assert.equal(emails.length,1);
 });

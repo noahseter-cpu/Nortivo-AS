@@ -140,20 +140,27 @@
   .iv-invest-directory { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
 }
 @media (max-width: 600px) {
-  .iv-market-stage { padding-block: 30px 4px; gap: 13px; }
-  .iv-home .iv-market-intro h1 { font-size: clamp(2.5rem, 10vw, 3.5rem); }
-  .iv-home .iv-market-intro p { max-width: 30ch; margin-top: 10px; }
-  .iv-home .iv-invest-directory h2 { margin-bottom: 7px; }
-  .iv-invest-directory a { min-height: 44px; }
-}
-@media (max-width: 360px) {
-  .iv-invest-directory a { gap: 5px; font-size: .82rem; }
-  .iv-invest-directory a::after { margin-inline: 0 4px; }
+  .iv-market-stage { gap: 26px; padding-block: clamp(26px,5svh,48px) 10px; }
+  .iv-market-opening::before { background-position: center, center calc(100% - 16vw), center 38%; }
+  .iv-home .iv-market-intro h1 { font-size: clamp(40px,11.7vw,56px); }
+  .iv-home .iv-market-intro p { max-width: 30ch; margin-top: 14px; font-size: clamp(16px,4.4vw,18px); }
+  .iv-market-opening .iv-terminal-go { width: min(100%, 320px); justify-content: space-between; margin-top: 22px; }
+  .iv-preview-caption { font-size: .82rem; min-height: 48px; }
+  .iv-home .iv-invest-directory { row-gap: 22px; }
+  .iv-home .iv-invest-directory section { padding-top: 16px; }
+  .iv-home .iv-invest-directory h2 { margin-bottom: 7px; font-size: 18px; }
+  .iv-home .iv-invest-directory a { padding-block: 7px; gap: 5px; color: #c0c5ca; font-size: 14px; }
+  .iv-home .iv-invest-directory a::after { margin-inline: 0 4px; }
 }
 @media (min-width: 700px) and (max-height: 520px) {
   .iv-market-stage { padding-block: 12px 0; gap: 18px; }
   .iv-home .iv-market-intro h1 { font-size: clamp(2.4rem, 4.2vw, 3.3rem); }
   .iv-terminal-go { margin-top: 12px; }
+}
+@media (min-width: 700px) and (max-width: 960px) and (max-height: 520px) {
+  .iv-market-stage { grid-template-columns: minmax(228px, .78fr) minmax(0, 1.77fr); }
+  .iv-market-opening .iv-terminal-go { gap: 12px; padding-inline: 12px; letter-spacing: .1em; }
+  .iv-market-opening .iv-long-arrow { width: 30px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .iv-market-intro { animation: iv-intro-in .55s cubic-bezier(.2,.8,.2,1) both; }

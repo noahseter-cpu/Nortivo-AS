@@ -66,7 +66,19 @@ async function customerFor(ctx,stripe){
  if(result.status==='conflict'){old=await ctx.store.get('billing_customers',key);if(!old||old.value.customerId!==customer.id)fail('BILLING_CONFLICT','Billing setup is still being confirmed.',409);}return customer.id;
 }
 async function mapping(ctx){const r=await ctx.store.get('billing_customers',`${stripeMode(ctx.env)}:${ctx.user.id}`);if(!r||r.ownerId!==ctx.user.id)fail('NO_SUBSCRIPTION','No subscription is connected to this account.',404);return r.value.customerId;}
-async function verifyPrices(ctx,stripe){const verified=new Map();for(const tier of Object.keys(PRICES))for(const interval of ['month','year']){const p=await stripe.prices.retrieve(priceId(ctx.env,tier,interval));assertPrice(p,ctx.env,tier,interval,{active:true});verified.set(`${tier}:${interval}`,p);}return verified;}
+async function activePrice(ctx,stripe,tier,interval){
+ const id=priceId(ctx.env,tier,interval);
+ const price=await stripe.prices.retrieve(id);
+ if(price?.id!=null&&price.id!==id)fail('INVALID_BILLING_CATALOG','The subscription price configuration needs attention.',503);
+ assertPrice(price,ctx.env,tier,interval,{active:true});
+ return price;
+}
+async function verifyPrices(ctx,stripe){
+ const verified=new Map();
+ for(const tier of Object.keys(PRICES))for(const interval of ['month','year'])
+  verified.set(tier+':'+interval,await activePrice(ctx,stripe,tier,interval));
+ return verified;
+}
 function checkoutReturn(origin,path,journey,billing){const url=new URL(path,origin);for(const [key,value] of Object.entries({billing,tier:journey.selectedPlan.tier,interval:journey.selectedPlan.interval,locale:journey.locale,returnPath:journey.returnPath}))url.searchParams.set(key,value);return url.href;}
 const isTerminal=s=>['canceled','incomplete_expired'].includes(s.status);
 const isRenewalAction=action=>action==='product-cancel'||action==='product-resume';
@@ -101,27 +113,79 @@ async function coverageLines(stripe,invoice){
  fail('BILLING_PENDING','The full invoice could not be confirmed. Refresh billing or contact support.',409);
 }
 
+function singleSubscriptionItem(subscription){
+ const items=subscription.items;
+ if(items?.has_more||!Array.isArray(items?.data)||items.data.length!==1)return null;
+ const item=items.data[0];
+ return typeof item?.id==='string'&&item.id.trim()&&item.quantity===1?item:null;
+}
+
 async function subscriptionEvidence(ctx,stripe,subscription){
- const items=subscription.items?.data||[];
- if(items.length!==1||items[0].quantity!==1)fail('INVALID_SUBSCRIPTION','The subscription configuration needs attention.',409);
- const item=items[0],plan=subscriptionPlan(ctx.env,item.price);
+ const item=singleSubscriptionItem(subscription);
+ if(!item)fail('INVALID_SUBSCRIPTION','The subscription configuration needs attention.',409);
+ const plan=subscriptionPlan(ctx.env,item.price);
  let invoice=subscription.latest_invoice;if(typeof invoice==='string')invoice=await stripe.invoices.retrieve(invoice);
  const start=Number(item.current_period_start??subscription.current_period_start)*1000,end=Number(item.current_period_end??subscription.current_period_end)*1000;
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end<=start)fail('INVALID_SUBSCRIPTION','The subscription dates need attention.',409);
- const lines=invoice?.status==='paid'&&subscription.status==='active'?await coverageLines(stripe,invoice):[];
- const paidCoverageEnd=lines.reduce((covered,line)=>{
+ // Reconcile only evidence from the same contract and invoice. Older
+ // expansions may omit customer, mode, currency or a line's start time.
+ const settled=invoice?.status==='paid'&&invoice.amount_remaining===0&&
+  !subscription.pending_update&&subscription.status==='active'&&
+  (typeof subscription.latest_invoice!=='string'||invoice.id===subscription.latest_invoice)&&
+  (invoice.customer==null||sid(invoice.customer)===sid(subscription.customer))&&
+  (invoice.livemode==null||invoice.livemode===subscription.livemode)&&
+  (invoice.currency==null||invoice.currency==='usd');
+ const windows=[];
+ for(const line of settled?await coverageLines(stripe,invoice):[]){
+  if(!line||(line.invoice!=null&&sid(line.invoice)!==invoice.id)||(line.quantity!=null&&line.quantity!==1))continue;
   const detail=line.parent?.subscription_item_details;
-  // The provider can omit the line's subscription reference. In that case
-  // the invoice parent must identify it. Reject inconsistent references.
   const links=[detail?.subscription,line.subscription,invoice.subscription,invoice.parent?.subscription_details?.subscription]
    .filter(link=>link!=null);
   if(!links.length||links.some(link=>sid(link)!==subscription.id)||
-     detail?.subscription_item!==item.id||sid(line.pricing?.price_details?.price)!==sid(item.price)||
-     line.currency!=='usd'||!Number.isSafeInteger(line.amount)||line.amount<0||!Number.isSafeInteger(line.period?.end))return covered;
-  return Math.max(covered,line.period.end*1000);
- },0);
- const paid=invoice?.status==='paid'&&invoice?.amount_remaining===0&&paidCoverageEnd>=end&&!subscription.pending_update&&subscription.status==='active';
- return {plan,start,end,paid};
+     sid(detail?.subscription_item)!==item.id||(line.subscription_item!=null&&sid(line.subscription_item)!==item.id)||
+     sid(line.pricing?.price_details?.price)!==sid(item.price)||line.currency!=='usd'||
+     !Number.isSafeInteger(line.amount)||line.amount<0||!Number.isSafeInteger(line.period?.end)||
+     (line.period.start!=null&&!Number.isSafeInteger(line.period.start)))continue;
+  const from=Math.max(start,(line.period.start??start/1000)*1000),to=Math.min(end,line.period.end*1000);
+  if(from<to)windows.push({from,to});
+ }
+ // A paid invoice may explicitly cover disjoint segments. Union adjacent
+ // lines only, preserving both paid portions without filling an unpaid gap.
+ const periods=[];
+ for(const {from,to} of windows.sort((a,b)=>a.from-b.from)){
+  const prior=periods.at(-1);
+  if(prior&&prior.paidUntil>=from)prior.paidUntil=Math.max(prior.paidUntil,to);
+  else periods.push({...plan,paidFrom:from,paidUntil:to});
+ }
+ return {plan,start,end,periods};
+}
+
+// Keep the latest confirmed purchase at the top level for checkout and
+// overlap checks. Preserve unexpired earlier windows on the same contract
+// when the provider confirms a new period early. Never bridge an unpaid gap.
+function purchasedCoverage(previous,subscriptionId,{plan,end,periods},now){
+ const same=previous.subscriptionId===subscriptionId;
+ const priorPaidPeriods=same?(previous.priorPaidPeriods??[]).filter(p=>p.paidUntil>now):[];
+ const last={
+  tier:same?previous.tier||null:null,interval:same?previous.interval||plan.interval:plan.interval,
+  paidFrom:same?previous.paidFrom??previous.currentPeriodStart??null:null,
+  paidUntil:same?previous.paidUntil||null:null
+ };
+ if(periods.at(-1)?.paidUntil!==end)return {...last,priorPaidPeriods};
+ const start=periods[0].paidFrom;
+ if(last.paidUntil>now&&last.paidFrom!=null)priorPaidPeriods.push(last);
+ // Repeated provider observations can replace an overlapping future tier.
+ // Clip any earlier purchase to that boundary, then merge adjacent like terms.
+ const retained=priorPaidPeriods.filter(p=>p.paidFrom<start&&start>now)
+  .map(p=>({...p,paidUntil:Math.min(start,p.paidUntil)}));
+ for(const period of periods){
+  const adjacent=retained.at(-1);
+  if(adjacent?.paidUntil===period.paidFrom&&adjacent.tier===plan.tier&&adjacent.interval===plan.interval)
+   adjacent.paidUntil=period.paidUntil;
+  else retained.push(period);
+ }
+ const latest=retained.pop();
+ return {...latest,priorPaidPeriods:retained.filter(p=>p.paidUntil>now)};
 }
 
 export async function reconcileSubscription(ctx,stripe,subscription,{eventId=null,expectedVersion,scheduleApproval}={}){
@@ -140,7 +204,7 @@ export async function reconcileSubscription(ctx,stripe,subscription,{eventId=nul
   const superseded=Boolean(different&&terminal);
   // A versioned observation was obtained after the last local revision.
   // Older unversioned callers cannot displace an already newer observation.
-  const staleObservation=superseded||(expectedVersion===undefined&&previous.lastReconciledAt>ctx.now);
+  let staleObservation=superseded||(expectedVersion===undefined&&previous.lastReconciledAt>ctx.now);
   const eventKey=`${mode}:${eventId}`;
   const event=eventId?await ctx.store.get('billing_events',eventKey):null;
   if(event?.value.status==='processed')return {duplicate:true,billing:previous};
@@ -154,17 +218,17 @@ export async function reconcileSubscription(ctx,stripe,subscription,{eventId=nul
     if(!isTerminal(linked))fail('OVERLAPPING_SUBSCRIPTION','Another subscription is already connected. Contact support.',409);
    }
    evidence??=await subscriptionEvidence(ctx,stripe,subscription);
-   const {plan,start,end,paid}=evidence;
-   const previousStart=previous.paidFrom??previous.currentPeriodStart??null;
-   const contiguous=previous.subscriptionId===subscription.id&&previous.tier===plan.tier&&
-    start>ctx.now&&previousStart!=null&&previousStart<=ctx.now&&previous.paidUntil>=start;
+   // A delayed provider read can describe a completed period even after
+   // settlement of the next one. Keep both the purchase and renewal dates.
+   staleObservation=!different&&!terminal&&previous.paidUntil>previous.currentPeriodStart&&
+    evidence.end<=previous.currentPeriodStart;
+  }
+  if(!staleObservation){
+   const {start,end}=evidence;
    billing={
     ...previous,mode,subscriptionId:subscription.id,customerId:customer,status:subscription.status,
-    tier:paid?plan.tier:previous.tier||null,interval:paid?plan.interval:previous.interval||plan.interval,
-    // The provider's next billing period can advance before payment clears.
-    // Keep the start and end of actual purchased coverage together.
-    paidFrom:paid&&!contiguous?start:previousStart,
-    paidUntil:paid?end:previous.paidUntil||null,currentPeriodStart:start,currentPeriodEnd:end,
+    ...purchasedCoverage(previous,subscription.id,evidence,ctx.now),
+    currentPeriodStart:start,currentPeriodEnd:end,
     cancelAtPeriodEnd:Boolean(subscription.cancel_at_period_end),
     nextCharge:terminal||subscription.cancel_at_period_end?null:end,
     changePending:subscription.pending_update
@@ -188,18 +252,42 @@ const renewalEnd=s=>s.items?.data?.[0]?.current_period_end??s.current_period_end
 
 async function changeRenewal(ctx,stripe,action,idem,op){
  const s=await ownedSub(ctx,stripe);
+ // After an interrupted lookup, require the original terms before
+ // confirming provider-side progress. Legacy unbound retries need a new request.
+ if(!op.progress){
+  const original=op.renewalTarget;
+  if(original?.subscriptionId!==s.id||op.retry&&(
+    original.periodEnd!==renewalEnd(s)*1000||original.scheduleId!==(sid(s.schedule)??null)))changedPlan();
+ }
  // Bind retries to the original contract and schedule before any provider write.
  const target=op.progress??await op.setProgress({subscriptionId:s.id,scheduleId:sid(s.schedule)??null,periodEnd:renewalEnd(s)});
  if(target?.subscriptionId!==s.id||(s.schedule&&sid(s.schedule)!==target.scheduleId))fail('BILLING_CHANGED','Your subscription changed. Confirm the current plan before trying again.',409);
  // A lost request may never have reached Stripe. In that case there is no
  // cached provider response to prevent a retry undoing a later decision.
- if(s.schedule&&await op.latestRenewal())await stripe.subscriptionSchedules.release(target.scheduleId,{preserve_cancel_date:false},{idempotencyKey:`${idem}:release`});
+ // A stale "Keep subscription" click must not remove another tab's
+ // scheduled plan change. Only explicit cancellation can release a schedule.
+ if(s.schedule&&action==='product-resume'){
+  if(s.cancel_at_period_end)changedPlan();
+  return (await confirmCurrentSubscription(ctx,stripe,s.id)).result;
+ }
+ // A retry may cross a renewal boundary without changing the subscription ID.
+ // Bind both provider writes to the period the original request observed.
+ const requireCurrentPeriod=()=>{
+  if(!Number.isSafeInteger(target.periodEnd)||target.periodEnd!==renewalEnd(s)||
+    target.periodEnd*1000<=(ctx.clock?.()??ctx.now))
+   fail('BILLING_CHANGED','The renewal period changed. Check the current renewal date before confirming.',409);
+ };
+ if(s.schedule&&await op.latestRenewal()){
+  requireCurrentPeriod();
+  await stripe.subscriptionSchedules.release(target.scheduleId,{preserve_cancel_date:false},{idempotencyKey:`${idem}:release`});
+ }
  const update=(cancel,key)=>stripe.subscriptions.update(s.id,{
   cancel_at_period_end:cancel,expand:['latest_invoice','items.data.price']
  },{idempotencyKey:key});
  let repairDigest=target.repairDigest,correctedDigest;
  const dispatch=async (digest,cancel,key)=>{
   let error;
+  requireCurrentPeriod();
   try{await update(cancel,key);}catch(cause){error=cause;}
   const latest=await op.renewalDecision();
   if(!latest||latest.digest===digest){
@@ -288,6 +376,9 @@ function matchesUpgrade(current,invoice,approval){
  const linked=[invoice.subscription,invoice.parent?.subscription_details?.subscription];
  if(linked.some(sub=>sub!=null&&sid(sub)!==current.id))return false;
  for(const line of invoice.lines?.data||[]){
+  if(!line||(line.invoice!=null&&sid(line.invoice)!==invoice.id)||
+     (line.currency!=null&&line.currency!=='usd')||
+     (line.subscription_item!=null&&sid(line.subscription_item)!==approval.itemId))return false;
   const detail=line.parent?.subscription_item_details;
   if([line.subscription,detail?.subscription].some(sub=>sub!=null&&sid(sub)!==current.id))return false;
   if(detail?.subscription_item!=null&&sid(detail.subscription_item)!==approval.itemId)return false;
@@ -307,9 +398,17 @@ async function confirmUpgrade(ctx,stripe,subscriptionId,approval,op,previous){
  let invoice=current.latest_invoice;
  if(approval){
   if(typeof invoice==='string')invoice=await stripe.invoices.retrieve(invoice);
+  // A pending upgrade has no settled coverage to check during reconciliation.
+  // Validate all its lines before returning a hosted payment link. If the
+  // page read fails, the reservation allows read-only recovery on retry.
+  if(invoice?.lines?.has_more){
+   const data=await coverageLines(stripe,invoice);
+   if(!data.length)fail('BILLING_PENDING','The full invoice could not be confirmed. Refresh billing or contact support.',409);
+   invoice={...invoice,lines:{data,has_more:false}};
+  }
   const amount=invoice?.amount_due===undefined&&paymentRequired?invoice?.amount_remaining:invoice?.amount_due;
   const lines=invoice?.lines?.data;
-  const usdLines=invoice?.currency===undefined&&lines?.length&&!invoice.lines.has_more&&lines.every(line=>line.currency==='usd');
+  const usdLines=invoice?.currency===undefined&&lines?.length&&!invoice.lines.has_more&&lines.every(line=>line?.currency==='usd');
   if(!matchesUpgrade(current,invoice,approval)||(amount!==undefined&&amount!==approval.amountDue)||
      (invoice?.currency!==undefined&&invoice.currency!=='usd')||
      (paymentRequired&&(!Number.isSafeInteger(invoice?.amount_remaining)||invoice.amount_remaining<0||invoice.amount_remaining>approval.amountDue))||
@@ -334,9 +433,8 @@ function changedPlan(){
 }
 
 function planItem(subscription){
- const items=subscription.items?.data;
- if(items?.length!==1||!items[0]?.id||items[0].quantity!==1)changedPlan();
- const item=items[0];
+ const item=singleSubscriptionItem(subscription);
+ if(!item)changedPlan();
  if(!Number.isSafeInteger(item.current_period_start)||!Number.isSafeInteger(item.current_period_end)||
     item.current_period_start>=item.current_period_end)changedPlan();
  return item;
@@ -417,12 +515,70 @@ const samePlan=(a,b)=>a?.tier===b.tier&&a?.interval===b.interval;
 const checkoutOpen=(ctx,session)=>session?.status==='open'&&session.expires_at*1000>(ctx.clock?.()??ctx.now)&&
  typeof session.url==='string'&&session.url.length>0;
 
+function requireCheckoutReady(ctx,plan){
+ if(!ctx.account.emailVerified)fail('EMAIL_VERIFICATION_REQUIRED','Verify your email before checkout.',403);
+ if(!billingReady(ctx,plan.tier).ready)fail('BILLING_NOT_READY','This plan is not available for purchase until its required services are verified.',503);
+}
+
+async function checkoutEligibility(ctx,stripe,customer){
+ const existing=await customerSubscriptions(stripe,customer);
+ if(existing.some(s=>!isTerminal(s)))fail('SUBSCRIPTION_EXISTS','Manage your existing subscription from account billing.',409);
+ const currentAccount=await ctx.store.get('accounts',ctx.user.id),purchased=currentAccount?.value.billing;
+ if(currentAccount?.ownerId!==ctx.user.id)fail('BILLING_OWNER','Billing account ownership could not be verified.',403);
+ // Use the latest paid end, even between noncontiguous purchased periods.
+ if(['portfolio','pro'].includes(purchased?.tier)&&Number(purchased.paidUntil)>ctx.now)
+  fail('SUBSCRIPTION_EXISTS','Your purchased access is still valid. Manage it from account billing before starting another subscription.',409);
+ return {currentAccount,existing};
+}
+
+// Reusing an open session must match the same terms as recovering a
+// pending create. A plan name can outlive its underlying catalog price.
+function checkCheckoutTerms(ctx,plan,customer,input){
+ if(input.customer!==customer||input.client_reference_id!==ctx.user.id||
+    input.line_items?.[0]?.price!==priceId(ctx.env,plan.tier,plan.interval)||
+    !(input.expires_at*1000>(ctx.clock?.()??ctx.now)))checkoutExpired();
+}
+
+// Old records predate the saved create payload. Request the provider line
+// items in the same read, and only require them when returning an open URL.
+function readCheckout(stripe,value){
+ const sessions=stripe.checkout.sessions;
+ return value.input?sessions.retrieve(value.sessionId):sessions.retrieve(value.sessionId,{expand:['line_items']});
+}
+
+function checkOpenCheckout(ctx,plan,customer,value,session){
+ // Saved input binds the originating request. It cannot override contrary
+ // evidence from a newly created, resumed or subsequently retrieved session.
+ if((session.mode!=null&&session.mode!=='subscription')||
+    (session.customer!=null&&sid(session.customer)!==customer)||
+    (session.client_reference_id!=null&&session.client_reference_id!==ctx.user.id)||
+    (session.livemode!=null&&session.livemode!==(stripeMode(ctx.env)==='live'))||
+    (session.currency!=null&&session.currency!=='usd'))checkoutExpired();
+ if(value.input){
+  checkCheckoutTerms(ctx,plan,customer,value.input);
+  if(session.line_items==null)return;
+ }else if(session.mode!=='subscription'||sid(session.customer)!==customer)checkoutExpired();
+ const lines=session.line_items,line=lines?.data?.[0];
+ if(!(value.expiresAt>(ctx.clock?.()??ctx.now))||lines?.has_more!==false||
+    !Array.isArray(lines.data)||lines.data.length!==1||line?.quantity!==1||
+    line.price?.id!==priceId(ctx.env,plan.tier,plan.interval))checkoutExpired();
+ assertPrice(line.price,ctx.env,plan.tier,plan.interval,{active:true});
+}
+
 async function replayCheckout(ctx,plan,previous){
+ requireCheckoutReady(ctx,plan);
  const record=await ctx.store.get('billing_checkout',`${stripeMode(ctx.env)}:${ctx.user.id}`);
  if(record?.ownerId!==ctx.user.id||!record.value.sessionId||!samePlan(record.value.plan,plan))checkoutExpired();
- const session=await client(ctx).checkout.sessions.retrieve(record.value.sessionId);
+ const stripe=client(ctx),customer=await mapping(ctx);
+ await checkoutEligibility(ctx,stripe,customer);
+ const session=await readCheckout(stripe,record.value);
  // A duplicate request must never follow a replacement session or create one.
  if(!checkoutOpen(ctx,session)||session.id!==record.value.sessionId||session.url!==previous.url)checkoutExpired();
+ checkOpenCheckout(ctx,plan,customer,record.value,session);
+ // Completed receipts skip the initial catalog check. An archived price
+ // can keep the same ID while the customer still holds the old session.
+ await activePrice(ctx,stripe,plan.tier,plan.interval);
+ if(!checkoutOpen(ctx,session))checkoutExpired();
  return {url:session.url,pending:true,duplicate:true};
 }
 
@@ -440,6 +596,7 @@ async function operation(ctx,action,body,work){
  const requestId=validId(body),ownerId=ctx.user.id,key=`${ownerId}:billing:${requestId}`,digest=commandDigest({...body,action});
  const renewal=isRenewalAction(action),latestKey=`${ownerId}:renewal:${stripeMode(ctx.env)}`;
  let r=await ctx.store.get('receipts',key);
+ const retry=Boolean(r);
  if(r){
   if(r.value.digest!==digest)fail('REQUEST_ID_REUSED','This request ID belongs to a different billing action.',409);
   if(r.value.result){
@@ -466,8 +623,18 @@ async function operation(ctx,action,body,work){
    return {billing:current?.value.billing??null,duplicate:true};
   }
  }else{
-  const changes=[{ns:'receipts',key,ownerId,expectedVersion:null,value:{digest,status:'pending',createdAt:ctx.now}}];
+  const pending={digest,status:'pending',createdAt:ctx.now};
+  const changes=[{ns:'receipts',key,ownerId,expectedVersion:null,value:pending}];
   if(renewal){
+   // The first provider read may fail before setProgress runs. Reserve
+   // the local terms atomically so a retry cannot adopt a new contract.
+   const account=await ctx.store.get('accounts',ownerId);
+   const billing=account?.value.billing;
+   if(account?.ownerId!==ownerId||!billing?.subscriptionId)
+    fail('NO_SUBSCRIPTION','No active subscription is connected to this account.',404);
+   pending.renewalTarget={subscriptionId:billing.subscriptionId,periodEnd:billing.currentPeriodEnd??null,
+    scheduleId:billing.changePending?.scheduleId??null};
+   changes.push({ns:'accounts',key:ownerId,ownerId,expectedVersion:account.version,value:account.value,checkOnly:true});
    // Only a new request may advance the last accepted renewal decision.
    const latest=await ctx.store.get('receipts',latestKey);
    changes.push({ns:'receipts',key:latestKey,ownerId,expectedVersion:latest?.version??null,value:{digest}});
@@ -523,7 +690,7 @@ async function operation(ctx,action,body,work){
   }
   fail('BILLING_PENDING','Billing progress is still being confirmed. Retry with the same request ID.',409);
  };
- const result=await work(`nortivo:${stripeMode(ctx.env)}:${sha256(key)}`,{digest,progress:r.value.progress,setProgress,latestRenewal,renewalDecision});
+ const result=await work(`nortivo:${stripeMode(ctx.env)}:${sha256(key)}`,{digest,progress:r.value.progress,renewalTarget:r.value.renewalTarget,retry,setProgress,latestRenewal,renewalDecision});
  const fresh=await ctx.store.get('receipts',key);
  if(fresh.value.progress?.reviewRequired)invoiceReview();
  if(fresh.value.progress?.previewChanged)changedPlan();
@@ -538,18 +705,21 @@ async function operation(ctx,action,body,work){
 export async function handleBilling(ctx,action,body={}){
  const stripe=client(ctx);
  if(action==='product-checkout')return operation(ctx,action,body,async idem=>{
-  if(!ctx.account.emailVerified)fail('EMAIL_VERIFICATION_REQUIRED','Verify your email before checkout.',403);const plan=selectedPlan(body);if(!billingReady(ctx,plan.tier).ready)fail('BILLING_NOT_READY','This plan is not available for purchase until its required services are verified.',503);
-  await verifyPrices(ctx,stripe);const customer=await customerFor(ctx,stripe),existing=await customerSubscriptions(stripe,customer);
-  if(existing.some(s=>!isTerminal(s)))fail('SUBSCRIPTION_EXISTS','Manage your existing subscription from account billing.',409);
-  const currentAccount=await ctx.store.get('accounts',ctx.user.id),purchased=currentAccount?.value.billing;
-  if(currentAccount?.ownerId!==ctx.user.id)fail('BILLING_OWNER','Billing account ownership could not be verified.',403);
-  if(['portfolio','pro'].includes(purchased?.tier)&&Number(purchased.paidUntil)>ctx.now)fail('SUBSCRIPTION_EXISTS','Your purchased access is still valid. Manage it from account billing before starting another subscription.',409);
+  const plan=selectedPlan(body);
+  requireCheckoutReady(ctx,plan);
+  await verifyPrices(ctx,stripe);
+  const customer=await customerFor(ctx,stripe);
+  const {currentAccount,existing}=await checkoutEligibility(ctx,stripe,customer);
   const key=`${stripeMode(ctx.env)}:${ctx.user.id}`;let record=await ctx.store.get('billing_checkout',key);
   let replaceCheckout=!record||record.value.expiresAt<=(ctx.clock?.()??ctx.now);
   if(record?.value.sessionId){
-   const previous=await stripe.checkout.sessions.retrieve(record.value.sessionId);
+   const previous=await readCheckout(stripe,record.value);
    if(previous.id!==record.value.sessionId)checkoutExpired();
-   if(checkoutOpen(ctx,previous)){if(!samePlan(record.value.plan,plan))fail('CHECKOUT_EXISTS','Finish or wait for your existing checkout before choosing another plan.',409);return {url:previous.url,pending:true};}
+   if(checkoutOpen(ctx,previous)){
+    if(!samePlan(record.value.plan,plan))fail('CHECKOUT_EXISTS','Finish or wait for your existing checkout before choosing another plan.',409);
+    checkOpenCheckout(ctx,plan,customer,record.value,previous);
+    return {url:previous.url,pending:true};
+   }
    if(previous.status==='complete'){
     // A completed historical checkout must not trap a canceled customer. A
     // missing/in-flight subscription still remains pending, never a new charge.
@@ -576,10 +746,10 @@ export async function handleBilling(ctx,action,body={}){
    const until=Number.isSafeInteger(record.value.expiresAt)&&Number.isFinite(expiry.getTime())?' after '+expiry.toISOString():' once the previous checkout expires';
    fail('BILLING_PENDING','An earlier checkout is unconfirmed. Refresh your subscription status. If no subscription appears, start a new checkout'+until+'.',409);
   }
-  if(input.customer!==customer||input.client_reference_id!==ctx.user.id||
-     input.line_items[0].price!==priceId(ctx.env,plan.tier,plan.interval)||input.expires_at*1000<=(ctx.clock?.()??ctx.now))checkoutExpired();
+  checkCheckoutTerms(ctx,plan,customer,input);
   const checkout=await stripe.checkout.sessions.create(input,{idempotencyKey});
   if(!checkout?.id)checkoutExpired();
+  checkOpenCheckout(ctx,plan,customer,record.value,checkout);
   const saved=await ctx.store.transact([{ns:'billing_checkout',key,ownerId:ctx.user.id,expectedVersion:record.version,value:{...record.value,sessionId:checkout.id}}]);
   if(saved.status!=='applied'){
    const latest=await ctx.store.get('billing_checkout',key);
@@ -591,6 +761,7 @@ export async function handleBilling(ctx,action,body={}){
   if(!replaceCheckout&&stripe.checkout.sessions.retrieve){
    const latest=await stripe.checkout.sessions.retrieve(checkout.id);
    if(latest?.id!==checkout.id||!checkoutOpen(ctx,latest))checkoutExpired();
+   checkOpenCheckout(ctx,plan,customer,record.value,latest);
    return {url:latest.url,pending:true};
   }
   if(!checkout.url||checkout.status!=null&&checkout.status!=='open'||
@@ -669,6 +840,9 @@ export async function handleBilling(ctx,action,body={}){
   }
 
   checkPlanTerms(ctx,s,progress);
+  // A saved preview can precede the first write. A retry may reconcile a
+  // committed payment above, but must still qualify before any new write.
+  if(!billingReady(ctx,plan.tier).ready)fail('BILLING_NOT_READY','The selected plan services are not ready.',503);
   if(progress.kind==='upgrade'){
    if(s.schedule)changedPlan();
    let invoice;

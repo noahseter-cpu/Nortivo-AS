@@ -390,3 +390,30 @@ test('AI can highlight measured path statistics but cannot choose the slope or f
   assert.ok(response.text.includes('R² '+response.analysis.chart.rSquared.toFixed(2)));
   assert.doesNotMatch(response.text,/777\.000/);
 });
+
+for(const phase of ['dispatch','delivery','replay'])test('the licensed stock feed cannot change at '+phase,async t=>{
+  const context=await storeContext(t),request=ask(),base=context.store;
+  const rotate=()=>{context.env.TWELVE_DATA_API_KEY='replacement-fixture-key';};
+  context.store={...base,transact:async changes=>{
+    const result=await base.transact(changes);
+    if(phase==='dispatch'&&changes.some(c=>c.ns==='ai_requests'&&c.value.state==='reserved'))rotate();
+    return result;
+  }};
+  let calls=0;
+  context.fetcher=async()=>{
+    calls++;
+    if(phase==='delivery')rotate();
+    return model();
+  };
+  const run=()=>explainAi(context,request,quoteProvider(session()));
+  if(phase==='replay'){
+    const answer=await run();
+    assert.equal(answer.sourceScopes,undefined);
+    context.env.FINNHUB_API_KEY='unrelated-fixture-key';
+    assert.equal((await run()).replayed,true);
+    rotate();
+  }
+  await assert.rejects(run(),{code:'AI_ANALYSIS_EXPIRED'});
+  assert.equal(calls,phase==='dispatch'?0:1);
+  assert.equal((await getAiUsage(context)).remainingRequests,phase==='dispatch'?200:199);
+});

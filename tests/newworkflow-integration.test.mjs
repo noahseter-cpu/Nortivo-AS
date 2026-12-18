@@ -265,3 +265,68 @@ test('vault rejects context swaps and tampered data at the handler, and dependen
   r=await c.call('session',undefined,g);assert.equal(r.status,503);
   assert.ok(!JSON.stringify(r.body).includes('diagnostic'));
 });
+
+test('a concurrent request retry recovers the existing receipt after the support thread closes',async t=>{
+  const c=await setup(t),owner=await c.boot();
+  const id=(await c.call('chat',send('A support question'),owner)).body.threadId;
+  const draft={...submit(),linkThreadId:id};
+  const store=c.fx.store.product,get=store.get;
+  let winner;
+  store.get=async(ns,key)=>{
+    const row=await get(ns,key);
+    if(ns==='workflow_receipts'&&!row){
+      store.get=get;
+      winner=await c.call('request',draft,owner);
+      const closed=await c.call('inbox',{op:'state',id,state:'closed',requestId:uuid()},c.adminAuth);
+      assert.equal(closed.status,200);
+    }
+    return row;
+  };
+  const duplicate=await c.call('request',draft,owner);
+  assert.equal(winner.status,200);
+  assert.equal(duplicate.status,200);
+  assert.equal(duplicate.body.ref,winner.body.ref);
+  assert.equal((await store.list('workflow_requests',{})).length,1);
+});
+
+test('moving a project follow-up links it once in the new customer and operator conversation',async t=>{
+ const c=await setup(t),visitor=await c.boot();
+ const {ref,threadId:source}=(await c.call('request',submit(),visitor)).body;
+ const {threadId}=(await c.call('chat',{op:'start',requestId:uuid()},visitor)).body;
+ assert.notEqual(source,threadId);
+ const note={op:'followup',ref,threadId,state:'needs_information',text:'Please clarify the time horizon.',requestId:uuid()};
+ for(const row of [note,note,{...note,requestId:uuid(),state:'reviewing',text:'Review resumed.'}]){
+  assert.equal((await c.call('inbox',row,c.adminAuth)).status,200);
+ }
+ const track=await c.call('request',{op:'track',ref},visitor);
+ assert.equal(track.body.threadId,threadId);
+ for(const [path,auth] of [['chat',visitor],['inbox',c.adminAuth]]){
+  const thread=(await c.call(path,{op:'read',id:threadId},auth)).body.thread;
+  assert.deepEqual(thread.requests,[ref]);
+  assert.equal(thread.messages.length,2);
+ }
+ assert.deepEqual((await c.call('chat',{op:'read',id:source},visitor)).body.thread.requests,[ref]);
+});
+
+test('a follow-up requesting a customer answer cannot target a closed thread and can resume after reopening',async t=>{
+ const c=await setup(t),visitor=await c.boot();
+ const {ref,threadId:id}=(await c.call('request',submit(),visitor)).body;
+ const change=state=>c.call('inbox',{op:'state',id,state,requestId:uuid()},c.adminAuth);
+ const follow={op:'followup',ref,state:'needs_information',text:'Can you confirm the budget?',requestId:uuid()};
+ assert.equal((await change('closed')).status,200);
+ const blocked=await c.call('inbox',follow,c.adminAuth);
+ assert.equal(blocked.status,409);assert.equal(blocked.body.code,'THREAD_CLOSED');
+ const track=await c.call('request',{op:'track',ref},visitor);
+ assert.equal(track.body.state,'received');assert.equal(track.body.followups.length,0);
+ assert.equal((await change('open')).status,200);
+ assert.equal((await c.call('inbox',follow,c.adminAuth)).status,200);
+ assert.equal((await c.call('chat',send('Yes',id),visitor)).status,200);
+});
+
+test('two operators closing an already closed thread leave one status entry in history',async t=>{
+ const c=await setup(t),visitor=await c.boot();
+ const {threadId:id}=(await c.call('chat',send('Check this please.'),visitor)).body;
+ for(let i=0;i<2;i++)assert.equal((await c.call('inbox',{op:'state',id,state:'closed',requestId:uuid()},c.adminAuth)).status,200);
+ const thread=(await c.call('chat',{op:'read',id},visitor)).body.thread;
+ assert.equal(thread.messages.filter(m=>m.text==='thread_closed').length,1);
+});

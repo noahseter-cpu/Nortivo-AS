@@ -585,3 +585,88 @@ test('positive low-priced paths preserve their USD scale and cannot collapse the
     assert.ok(Math.abs(small.endpoint[key]/1e-8-reference.endpoint[key])<1e-5);
   }
 });
+
+for(const hours of [6,72])test('daily adviser expires when a headline crosses the '+hours+'-hour cutoff',async()=>{
+  const {currentAssessment}=await import('../netlify/product/stock-analysis.mjs');
+  const ctx=context(),p=providers({pullback:true});
+  let wall=now;
+  ctx.clock=()=>wall;
+  ctx.env.OPENAI_API_KEY='fixture';
+  const items=[{...headline,title:'AAPL earnings miss estimates',source:'Publisher',publishedAt:iso(now-hours*3600000+1000)}];
+  if(hours===72){
+    for(let i=0;i<6;i++)items.push({...headline,title:'Product update '+i,url:'https://example.org/update/'+i});
+  }
+  p.news=async()=>({asOf:iso(now),items});
+  const result=await analyzeStock(ctx,daily,p,{forAI:true});
+  assert.equal(result.advisor.watch.headlines.scan.count,items.length);
+  if(hours===6)assert.equal(result.advisor.watch.flags.includes('headline'),true);
+  wall+=1000;
+  assert.ok(currentAssessment(ctx,result));
+  wall++;
+  assert.equal(currentAssessment(ctx,result)===null,true);
+});
+
+test('estimated items cannot hide an upcoming calendar veto beyond the five display slots',async()=>{
+  const {currentAssessment}=await import('../netlify/product/stock-analysis.mjs');
+  const ctx=context(),p=providers({pullback:true});
+  let wall=now;
+  ctx.clock=()=>wall;
+  ctx.env.OPENAI_API_KEY='fixture';
+  const release={country:'United States',importance:3,title:'CPI',time:iso(now+3601000)};
+  const events=Array.from({length:5},(_,i)=>({...release,estimatedTime:true,title:'Estimate '+i,time:iso(now+i*60000)}));
+  events.push(release);
+  p.calendar=async()=>({asOf:iso(now),events});
+  const result=await analyzeStock(ctx,daily,p,{forAI:true});
+  assert.equal(result.advisor.watch.calendar.items.length,5);
+  assert.equal(result.advisor.watch.flags.includes('macro'),false);
+  wall+=999;
+  assert.ok(currentAssessment(ctx,result));
+  wall++;
+  const fresh=await analyzeStock(ctx,daily,p,{forAI:true});
+  assert.equal(fresh.advisor.watch.flags.includes('macro'),true);
+  assert.equal(currentAssessment(ctx,result)===null,true);
+});
+
+test('a six-hour anniversary unrelated to a publisher signal does not expire the adviser',async()=>{
+  const {currentAssessment}=await import('../netlify/product/stock-analysis.mjs');
+  const ctx=context(),p=providers({pullback:true});
+  ctx.env.OPENAI_API_KEY='fixture';
+  p.news=async()=>({asOf:iso(now),items:[
+    {...headline,source:'Publisher',title:'AAPL misses forecasts',publishedAt:iso(now-60000)},
+    {...headline,source:'Publisher',title:'AAPL product update',url:'https://example.org/routine',publishedAt:iso(now-6*3600000+1000)}
+  ]});
+  const result=await analyzeStock(ctx,daily,p,{forAI:true});
+  assert.equal(result.advisor.watch.headlines.scan.negativeSources,1);
+  ctx.clock=()=>now+1001;
+  assert.ok(currentAssessment(ctx,result));
+});
+
+test('an older adviser receipt without rolling feed deadlines requires a fresh check',async()=>{
+  const {currentAssessment}=await import('../netlify/product/stock-analysis.mjs');
+  const ctx=context();
+  ctx.env.OPENAI_API_KEY='fixture';
+  const result=await analyzeStock(ctx,daily,providers(),{forAI:true});
+  assert.ok(currentAssessment(ctx,result));
+  result.advisor.verdictVersion=5;
+  assert.equal(currentAssessment(ctx,result)===null,true);
+});
+
+for(const credential of ['FINNHUB_API_KEY','TRADING_ECONOMICS_API_KEY','STOCKTWITS_PASSWORD'])
+test('an adviser cannot inherit a new '+credential+' while waiting for the benchmark',async()=>{
+  const ctx=context(),p=researchProviders(),history=p.history;
+  Object.assign(ctx.env,{PRODUCT_PROVIDER_RIGHTS_JSON:researchGrants(),STOCKTWITS_USERNAME:'fixture',[credential]:'fixture-original'});
+  const control=await analyzeStock(ctx,daily,p);
+  assert.equal(control.status,'observed');
+  assert.equal(control.advisor.watch.opinions.crowd.status,'checked');
+  p.history=async params=>{
+    if(params.instrumentId!==daily.instrumentId){
+      await settle();
+      ctx.env[credential]='fixture-updated';
+    }
+    return history(params);
+  };
+  const changed=await analyzeStock(ctx,daily,p);
+  assert.equal(changed.status,'blocked');
+  assert.equal(changed.advisor.watch,null);
+  assert.equal(changed.canExplain,false);
+});

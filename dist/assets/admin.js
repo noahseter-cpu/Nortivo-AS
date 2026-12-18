@@ -52,14 +52,16 @@ import {isOlderOpen,summarizeTickets,selectTickets,mergeTicketPages,ticketPage} 
     "admin.close": "Lukk sak",
     "admin.reopen": "Åpne saken igjen",
     "admin.sendingReply": "Sender svar…",
-    "admin.replySent": "Svaret er lagret. E-postleverandøren har godtatt sendingen; levering til innboksen er ikke bekreftet.",
+    "admin.replySent": "Svaret er lagret. E-postleverandøren har tatt imot meldingen. Levering til innboksen er ikke bekreftet.",
     "admin.replyInvalid": "Skriv et svar på minst 2 tegn.",
     "admin.updating": "Oppdaterer status…",
     "admin.statusUpdated": "Sakens status er oppdatert.",
     "admin.sent": "Registrert",
     "admin.replies": "Tidligere svar",
     "admin.loaded": "Sakslisten er oppdatert.",
-    "admin.replyFailed": "Svaret kunne ikke bekreftes. Utkastet er beholdt. Sjekk e-postaktiviteten før du prøver igjen.",
+    "admin.replyFailed": "Vi kunne ikke bekrefte lagringen. Prøv igjen her med samme utkast før du lukker siden.",
+    "admin.replyUnconfirmed": "Svaret er lagret. Sjekk e-postaktiviteten før du sender noe mer. Vi kunne ikke bekrefte at e-postleverandøren tok imot meldingen.",
+    "admin.replyPending": "Svaret er lagret. E-posten er ikke sendt ennå.",
     "admin.statusOpen": "Åpen",
     "meta.admin.title": "Supportarbeidsområde — Nortivo",
     "meta.admin.description": "Logg inn for å håndtere kundesupport og se tjenesteoppsettet.",
@@ -187,14 +189,16 @@ import {isOlderOpen,summarizeTickets,selectTickets,mergeTicketPages,ticketPage} 
     "admin.close": "Close ticket",
     "admin.reopen": "Reopen ticket",
     "admin.sendingReply": "Sending reply…",
-    "admin.replySent": "Reply saved. The email provider accepted the send request; inbox delivery is not confirmed.",
+    "admin.replySent": "Reply saved. The email provider accepted the message. Inbox delivery is unconfirmed.",
     "admin.replyInvalid": "Write a reply of at least 2 characters.",
     "admin.updating": "Updating status…",
     "admin.statusUpdated": "Ticket status updated.",
     "admin.sent": "Recorded",
     "admin.replies": "Previous replies",
     "admin.loaded": "Ticket list refreshed.",
-    "admin.replyFailed": "The reply could not be confirmed. Your draft is retained. Check email activity before retrying.",
+    "admin.replyFailed": "We couldn't confirm the save. Retry the unchanged draft here before leaving the page.",
+    "admin.replyUnconfirmed": "Reply saved. Email acceptance is unconfirmed. Check email activity before sending anything else.",
+    "admin.replyPending": "Reply saved. Email has not been sent yet.",
     "admin.statusOpen": "Open",
     "meta.admin.title": "Support Workspace — Nortivo",
     "meta.admin.description": "Sign in to manage customer support and view service configuration.",
@@ -279,6 +283,7 @@ import {isOlderOpen,summarizeTickets,selectTickets,mergeTicketPages,ticketPage} 
   const el = id => document.getElementById(id);
   const states = new Set(["open", "answered", "closed"]);
   const drafts = new Map();
+  const replyCommands = new Map();
   const operations = new Set();
   const notices = new Map();
   let tickets = [];
@@ -357,6 +362,8 @@ import {isOlderOpen,summarizeTickets,selectTickets,mergeTicketPages,ticketPage} 
     listRequest=null;
     operationsRequest=null;
     operations.clear();
+    drafts.clear();
+    replyCommands.clear();
     notices.clear();
     el("refresh-button").disabled=false;
     el("load-more-button").disabled=false;
@@ -466,7 +473,29 @@ import {isOlderOpen,summarizeTickets,selectTickets,mergeTicketPages,ticketPage} 
     }
     csrfToken = data.csrfToken;
   }
-  const json = (method, body) => ({method, headers:{"Content-Type":"application/json"}, body:JSON.stringify({...body, language:site.getLanguage()})});
+  const json = (method, body) => ({method, headers:{"Content-Type":"application/json"}, body:JSON.stringify({language:site.getLanguage(), ...body})});
+  async function submitReply(id, draft) {
+    const message = draft.trim();
+    let command = replyCommands.get(id);
+    if (command?.message !== message) {
+      // Preserve the original locale and command across retries, even
+      // after changing UI language or opening another ticket in this tab.
+      command = {id, message, requestId:crypto.randomUUID(), language:site.getLanguage()};
+      replyCommands.set(id, command);
+    }
+    try {
+      const result = await api("reply-ticket", json("POST", command));
+      if (result?.ok !== true) throw new Error("Invalid reply response");
+      if (result.delivery === "accepted") {
+        replyCommands.delete(id);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      if (error.code === "DELIVERY_UNCONFIRMED") return false;
+      throw error;
+    }
+  }
   function errorKey(error, context = "") {
     if (error.status === 401 || error.status === 403 && ["MFA_REQUIRED", "CSRF_FAILED", "FORBIDDEN"].includes(error.code)) return context === "login" ? "wrongPassword" : "sessionExpired";
     if (error.status === 429) return "rateLimited";
@@ -559,6 +588,9 @@ import {isOlderOpen,summarizeTickets,selectTickets,mergeTicketPages,ticketPage} 
       for (const item of replies) {
         const reply = node("article", "reply");
         reply.append(dateNode(item.created_at, "sent"), node("p", "", item.body));
+        if (item.delivery_state && item.delivery_state !== "accepted") {
+          reply.append(translated("p", "message error", item.delivery_state === "pending" ? "replyPending" : "replyUnconfirmed"));
+        }
         replyList.append(reply);
       }
       detail.append(replyList);
@@ -631,11 +663,12 @@ import {isOlderOpen,summarizeTickets,selectTickets,mergeTicketPages,ticketPage} 
       setNotice(kind === "reply" ? "sendingReply" : "updating");
       try {
         if (kind === "reply") {
-          await api("reply-ticket", json("POST", {id:ticket.id, message:draft}));
+          const accepted = await submitReply(ticket.id, draft);
+          if(auth!==authVersion)return;
           drafts.delete(ticket.id);
           textarea.value = "";
           if (activeId === ticket.id && el("reply-text")) el("reply-text").value = "";
-          setNotice("replySent", "success");
+          setNotice(accepted ? "replySent" : "replyUnconfirmed", accepted ? "success" : "error");
         } else {
           await api("admin-tickets", json("PATCH", {id:ticket.id, status:ticket.status === "closed" ? "open" : "closed"}));
           setNotice("statusUpdated", "success");
@@ -766,8 +799,6 @@ import {isOlderOpen,summarizeTickets,selectTickets,mergeTicketPages,ticketPage} 
       detailVersion++;
       activeId = null;
       tickets = [];
-      drafts.clear();
-      notices.clear();
       el("tickets").replaceChildren();
       el("ticket-detail").replaceChildren(translated("div", "empty", "selectTicket"));
       updateStats();

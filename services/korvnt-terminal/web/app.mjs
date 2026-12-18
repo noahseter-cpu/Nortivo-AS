@@ -33,7 +33,7 @@ function dialog(title,body,key,focus){
 }
 $('panel').addEventListener('close',()=>{if($('panel').open)return;s.panel='';lookupCounter++;if(modalReturn?.isConnected)modalReturn.focus();modalReturn=null;});
 function stop(){clearTimeout(playTimer);s.playing=false;}
-const refreshScope=()=>JSON.stringify([s.org,s.view,s.type,s.focusAsset]);
+const refreshScope=()=>JSON.stringify([s.org,s.view,s.type,s.focusAsset,s.hours]);
 function syncRefresh(){refresh.update({enabled:!s.demo&&s.view!=='markets'&&Boolean(s.ws&&s.org)&&!$('shell').hidden&&document.visibilityState==='visible',scope:refreshScope()});}
 function renderDataState(){
   const market=s.view==='markets';
@@ -148,6 +148,7 @@ async function snapshot({append=false}={}){
   if(append&&s.ws){const seen=new Set(s.ws.events.map(e=>e.id));ws.events=[...s.ws.events,...ws.events.filter(e=>!seen.has(e.id))];}
   s.ws=ws;s.connection='connected';s.lastCheckedAt=new Date().toISOString();s.sourceStatus=ws.sources;
   const recordingScope=JSON.stringify([s.org,s.type,s.focusAsset,s.hours,s.anchor]);
+  if(recordingScope!==s.recordingScope)s.pendingRecords=null;
   if(!s.at||recordingScope!==s.recordingScope){
     s.recorded=ws.events.map(e=>({id:e.id,observedAt:e.observedAt}));
     s.recordingScope=recordingScope;
@@ -430,12 +431,13 @@ async function play(){
   if(s.playing){stop();render();return;}
   const ordered=(s.recorded||[]).filter(e=>!s.at||e.observedAt>=s.at).sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
   if(!ordered.length){say('No recorded observations are available to replay.');return;}
-  s.playing=true;const org=s.org;
+  s.playing=true;const org=s.org,session=Symbol();s.playSession=session;
+  const active=()=>s.playing&&org===s.org&&session===s.playSession;
   let index=0;const tick=async()=>{
-    if(!s.playing||org!==s.org)return;
+    if(!active())return;
     const e=ordered[index++];s.at=e.observedAt;s.selected=e.id;s.hiddenSheet=false;
-    try{await snapshot();}catch(err){stop();report(err);return;}
-    if(!s.playing||org!==s.org)return;
+    try{await snapshot();}catch(err){if(active()){stop();report(err);}return;}
+    if(!active())return;
     if(index===ordered.length){stop();render();return;}
     playTimer=setTimeout(tick,prefs.still?1600:1200);
   };await tick();

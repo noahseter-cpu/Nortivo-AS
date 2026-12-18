@@ -153,3 +153,44 @@ test('the featured Palantir filing resolves through the normal index without a l
   assert.equal(scan.reading.filing.accession, filing.accession);
   assert.deepEqual(read(await handle(event({ action: 'filings', cik: company.cik, form: '10-K' }))).filings, []);
 });
+
+function secWithDocument(document, sourceDocument = testFiling) {
+  const reads = [];
+  const handle = createFilingAnalyzer({
+    env: { SEC_USER_AGENT: 'Nortivo analyzer test research@example.test' }, reserve: async () => true,
+    clock: () => Date.parse('2026-12-02T12:00:00Z'),
+    fetcher: async value => {
+      reads.push(new URL(value).pathname);
+      if (reads.at(-1).startsWith('/submissions/')) return Response.json({
+        cik: 320193, name: 'Apple Inc.',
+        filings: { recent: {
+          accessionNumber: [accession], filingDate: ['2026-11-03'], reportDate: ['2026-09-26'], form: ['10-K'],
+          primaryDocument: [document],
+        } },
+      });
+      return new Response(typeof sourceDocument === 'function' ? sourceDocument() : sourceDocument, { headers: { 'Content-Type': 'text/html' } });
+    },
+  });
+  return { handle, reads };
+}
+
+test('an SEC accession index is not the primary document and cannot be advertised or scanned as one', async () => {
+  for (const name of [null, 'bad/file.htm', accession + '-index.html']) {
+    const { handle, reads } = secWithDocument(name);
+    const list = read(await handle(event({ action: 'filings', cik })));
+    assert.ok(list.mode === 'archive' || list.filings.length === 0);
+    assert.equal(read(await handle(event({ action: 'scan', cik, accession, form: '10-K' }))).mode, 'archive');
+    assert.equal(reads.length, 1);
+  }
+});
+
+test('an empty SEC document is not a successful live reading', async () => {
+  let empty = true;
+  const { handle } = secWithDocument('aapl-annual.htm', () => empty ? '<html><body><div></div></body></html>' : testFiling);
+  const result = await handle(event({ action: 'scan', cik, accession, form: '10-K' }));
+  assert.equal(read(result).mode, 'archive');
+  assert.match(result.headers['Netlify-CDN-Cache-Control'], /s-maxage=30$/);
+  empty = false;
+  const recovered = await handle(event({ action: 'scan', cik, accession, form: '10-K' }));
+  assert.equal(read(recovered).mode, 'live');
+});

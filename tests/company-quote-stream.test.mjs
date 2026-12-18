@@ -147,3 +147,20 @@ test('a Tencent throttle stops the shared poller until Retry-After expires', asy
   assert.equal(requests.length, 2);
   await retried.cancel();
 });
+
+test('frozen observations cannot keep renewing the live watchdog while fresh tickers continue', async () => {
+  const { handler, advance, timers } = harness(second => new Response(
+    record('AAPL', '243', 0) + record('MSFT', '498', second % 10).replace('09:30:0', '09:30:1'),
+  ));
+  const apple = handler(new Request(url()), address).body.getReader();
+  const msft = handler(new Request(url('MSFT')), address).body.getReader();
+  await next(apple);
+  await next(msft);
+  await advance(11_000);
+  for (let i = 0; i < 3; i++) await advance(1000);
+  assert.deepEqual(await next(apple), { type: 'unavailable' });
+  assert.equal(await next(apple), null);
+  assert.equal((await next(msft)).type, 'tick');
+  await msft.cancel();
+  assert.equal(timers.size, 0);
+});

@@ -132,3 +132,58 @@ test('period comparison opens a populated table and offers retry on unavailable 
   await compare();
   assert.match(body,/data-act="compare"/);
 });
+
+test('a transport failure from a replaced slot cannot roll back the active workspace',async()=>{
+  for(const replace of ['organization','request']){
+    const late=Promise.withResolvers();
+    let count=0;
+    const client=new ScopedClient(false,()=>++count===1?late.promise:Response.json({active:true}));
+    client.switchScope('one');
+    const obsolete=client.request(client.path('snapshot'),{slot:'snapshot'});
+    if(replace==='organization')client.switchScope('two');
+    const active=client.request(client.path('snapshot'),{slot:'snapshot'});
+    late.reject(new TypeError('old connection failed'));
+    await assert.rejects(obsolete,{name:'AbortError'});
+    assert.deepEqual(await active,{active:true});
+  }
+});
+
+test('an expired session retains its status even when the gateway returns HTML or null',async()=>{
+  for(const text of ['<p>Expired</p>','null']){
+    const client=new ScopedClient(false,async()=>new Response(text,{status:401}));
+    await assert.rejects(client.request('/api/me'),{status:401});
+  }
+});
+
+test('a late response after timeout cannot confirm a write even when transport ignores abort',async t=>{
+  let expire;
+  t.mock.method(globalThis,'setTimeout',fn=>{expire=fn;});
+  const client=new ScopedClient(false,async()=>{expire();return Response.json({accepted:true});});
+  await assert.rejects(client.request('/api/tickets',{body:{}}),/timed out/);
+});
+
+test('the first second of replay includes no events after the selected millisecond',()=>{
+  const start='2026-12-10T00:00:00.000Z',anchor='2026-12-11T00:00:00.000Z';
+  const events=[0,250,251].map(ms=>({...ws.events[0],id:'evt-'+ms,observedAt:new Date(Date.parse(start)+ms).toISOString()}));
+  for(const event of events.slice(0,2)){
+    const params=new URLSearchParams(rangeQuery(anchor,24,'','',event.observedAt));
+    const slice=snapshot({...data,events},org,params,Date.parse(anchor),'demo');
+    assert.equal(slice.dataset.from,start);
+    assert.equal(slice.dataset.to,event.observedAt);
+    assert.equal(slice.events[0].id,event.id);
+  }
+});
+
+test('a superseded replay tick cannot stop a new playback session after pause and restart',async()=>{
+  const app=await readFile(new URL('../web/app.mjs',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('function stop('),app.indexOf('const refreshScope='))+app.slice(app.indexOf('async function play('),app.indexOf('const controls='));
+  const pending=[],s={org:'one',recorded:ws.events.slice(0,2)},timers=[];
+  const context={s,clearTimeout(){},setTimeout(fn){timers.push(fn);},prefs:{},render(){},report(error){if(error.name!=='AbortError')throw error;},snapshot(){const result=Promise.withResolvers();pending.push(result);return result.promise;}};
+  const play=vm.runInNewContext('let playTimer;'+source+'\nplay',context);
+  const first=play();
+  await play();
+  const second=play();
+  pending[0].reject(new DOMException('Scope changed','AbortError'));await first;
+  pending[1].resolve();await second;
+  assert.equal(s.playing,true);assert.equal(timers.length,1);
+});

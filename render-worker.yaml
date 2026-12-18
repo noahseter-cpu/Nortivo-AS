@@ -6,10 +6,10 @@ services:
     region: frankfurt
     buildCommand: npm ci --omit=dev --ignore-scripts && node --check scripts/run-product-worker.mjs && node services/terminal-pro/check-worker.mjs
     startCommand: node scripts/run-product-worker.mjs
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"
     envVars:
       - key: NODE_VERSION
-        value: 22
+        value: "24"
       - key: PRODUCT_ENABLED
         value: "false"
       - key: SUPABASE_URL

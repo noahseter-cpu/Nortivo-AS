@@ -69,7 +69,7 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
     const label=run&&runLabels[run.status];
     runBox.innerHTML=run?`<div class="et-flex"><strong>${esc(run.pair)} · ${esc(run.interval)} · ${strategies[run.strategy]}</strong>
       ${run.status==='running'?`<button type="button" data-et="stop">${L('Stop simulation','Stopp simulering')}</button>`:''}</div>
-      <p>${label} · ${L('Last processed close','Siste behandlede sluttkurs')} ${date(run.asOf)}</p>
+      <p>${esc(run.source)} · ${label} · ${L('Last processed close','Siste behandlede sluttkurs')} ${date(run.asOf)}</p>
       <dl>${stat(L('Paper equity','Simulert verdi'),money(run.stats.equity))}${stat(L('Return','Avkastning'),pct(run.stats.returnPct))}
       ${stat(L('Closed trades','Lukkede handler'),run.stats.closedTrades)}${stat(L('Units held','Beholdning'),run.stats.openQty)}
       ${stat(L('Stop','Stopp'),money(run.stats.stop))}${stat(L('Fixed target','Fast mål'),money(run.stats.target))}</dl>
@@ -349,6 +349,7 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
 
   dialog.addEventListener('close',()=>clearTimeout(expiry),{once:true});
   form.addEventListener('input',()=>{clearReading();inputs=pendingReview=null;error.textContent='';});
+  form.addEventListener('invalid',e=>{const section=e.target.closest('details');if(section)section.open=true;},true);
   form.addEventListener('submit',e=>{e.preventDefault();void runAction('check');});
   root.addEventListener('click',e=>{const button=e.target.closest('[data-et]');if(button)void runAction(button.dataset.et);});
   if(!crypto){
@@ -369,7 +370,6 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
     }
     analysis.value=intraday?'intraday':'stock';
     setMode();
-    form.addEventListener('invalid',e=>{const section=e.target.closest('details');if(section)section.open=true;},true);
     form.addEventListener('input',e=>{
       if(e.target===positionUsd)preferences[analysis.value].amount=positionUsd.value;
       updateCosts();

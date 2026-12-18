@@ -422,3 +422,41 @@
   @keyframes scanner-hover { from { transform: translateY(-3px); } to { transform: translateY(4px); } }
 }
 #cover-model { position: absolute; width: 37%; height: auto; top: 3%; right: 1%; pointer-events: none; filter: drop-shadow(1px 12px 6px #0005); }
+
+/* Reflow the source at a legible size on phones. */
+@media screen and (max-width: 740px) {
+  .workspace { height: calc(100dvh - var(--head-height)); }
+  .workspace .sheet { --paper-type: 1rem; }
+  .workspace.larger-type .sheet { --paper-type: 1.18rem; }
+  .workspace .paper-scroll { padding: 0 8px; }
+  .workspace .sheet, .workspace .statement-page { padding: 18px clamp(11px,3.5vw,24px) 9px; }
+  .statement-head { padding-top: 1em; }
+  .statement-prose p { line-height: 1.52; }
+  .statement-running, .workspace .sheet-top { font-size: .77em; }
+  .statement-running span:last-child { flex-shrink: 0; }
+  .workspace .document-foot { align-items: center; margin-top: 1.1em; padding-top: 0; }
+  .workspace .document-foot a { display: inline-flex; min-height: 44px; align-items: center; }
+  .statement-table-wrap { overscroll-behavior-x: contain; }
+  .workspace .statement-table {
+    table-layout: auto; font-size: clamp(.75rem,3.55vw,.91rem); letter-spacing: -.02em;
+  }
+  .workspace.larger-type .statement-table { font-size: 1rem; }
+  .statement-table.many-periods { min-width: 40em; }
+  .statement-table th:first-child { min-width: 8.25em; }
+  .statement-table th, .statement-table td { padding: .5em .23em; }
+  .statement-table thead th { font-size: .89em; }
+  .statement-table caption { font-size: .94em; }
+  #desk-source { min-width: 44px; }
+  :root { --head-height: clamp(52px,7svh,62px); }
+  .site-head button, .site-head summary, #scan-inspector .scan-actions button {
+    min-height: 44px; min-width: 44px;
+  }
+  #scan-inspector .scan-actions { justify-content: space-between; }
+  .workspace-heading { gap: 6px; }
+  .workspace .statement-head h2 { margin-bottom: .1em; }
+  .brief .brief-in { padding-block-start: 32px; }
+  #open-library svg { display: block; width: 20px; height: 20px; }
+  #open-library span { display: none; }
+  #open-library { justify-content: center; }
+  #reading-controls { padding-left: 0; }
+}

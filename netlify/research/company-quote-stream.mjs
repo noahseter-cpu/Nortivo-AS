@@ -12,6 +12,8 @@ const headers = {
 const hello = { type: 'hello', provider: 'tencent', interval: 1 };
 const unavailable = { type: 'unavailable' };
 const intervalMs = 1000;
+// Match the company profile's live label. A frozen feed must yield to snapshot fallback.
+const maxLiveAgeMs = 10_000;
 const maxConnections = 22;
 const connectionsPerAddress = 4;
 const maxStreamMs = 25 * 60_000;
@@ -113,7 +115,7 @@ export function createCompanyQuoteStream({
         // A viewer joining mid-request may watch a ticker absent from this batch.
         if (!tickers.includes(subscriber.ticker)) continue;
         const quote = quotes.get(subscriber.ticker);
-        if (quote && quote.time >= (lastTimes.get(subscriber.ticker) ?? 0)) {
+        if (quote && now - quote.time * 1000 <= maxLiveAgeMs && quote.time >= (lastTimes.get(subscriber.ticker) ?? 0)) {
           lastTimes.set(subscriber.ticker, quote.time);
           subscriber.misses = 0;
           send(subscriber, {

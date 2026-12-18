@@ -10,9 +10,8 @@ import { createLocalStore } from '../netlify/terminal/store-local.mjs';
 const now = Date.parse('2026-12-10T16:00:00Z');
 const user = { id: 'a1111111-1111-4111-8111-111111111111', kind: 'user' };
 const approved = { documentRef: 'test-only', externalDisplay: true, validUntil: '2099-01-01T00:00:00Z', markets: ['US'] };
-const ok = { reachable: true, lastSuccessAt: now, freshness: 'current' };
-
-async function fixture({ rights, health, worker, owner = false } = {}) {
+async function fixture({ rights, health, worker, owner = false, at = now } = {}) {
+  const ok = { reachable: true, lastSuccessAt: at, freshness: 'current' };
   const env = {
     PRODUCT_TEST_MODE: 'true', PRODUCT_ENCRYPTION_KEY: Buffer.alloc(32, 17).toString('base64url'),
     STRIPE_MODE: 'test', STRIPE_SECRET_KEY: 'sk_test_fixture', STRIPE_WEBHOOK_SECRET: 'fixture', STRIPE_PORTAL_CONFIGURATION: 'fixture',
@@ -27,7 +26,7 @@ async function fixture({ rights, health, worker, owner = false } = {}) {
     }),
     ...(owner && { PRODUCT_OWNER_MARKET_PROVIDER: 'nortivo', APCA_API_KEY_ID: 'fixture', APCA_API_SECRET_KEY: 'fixture' }),
   };
-  const quote = provider => ({ ...ok, quoteFreshness: 'current', quoteSuccessAt: now, historySuccessAt: now, historyBars: 52,
+  const quote = provider => ({ ...ok, quoteFreshness: 'current', quoteAsOf: at, quoteSuccessAt: at, historySuccessAt: at, historyBars: 52,
     historyPublishedSession: '2026-12-09', historyPublishedBars: 52,
     quoteScope: providerEvidenceScope(env,provider), historyScope: providerEvidenceScope(env,provider) });
   const rows = {
@@ -35,7 +34,7 @@ async function fixture({ rights, health, worker, owner = false } = {}) {
     news: { ...ok, provider: 'finnhub', dataContract: NEWS_CONTRACT, dataScope: providerEvidenceScope(env,'finnhub') },
     calendar: { ...ok, provider: 'tradingeconomics', dataContract: CALENDAR_CONTRACT, dataScope: providerEvidenceScope(env,'tradingeconomics') }, ai: { ...ok, dataScope: providerEvidenceScope(env,'openai') },
     broker: { ...ok, appClientId: 'fixture', verifiedMode: 'live' },
-    executor: { status: 'running', lastHeartbeatAt: now, lastCompletedAt: now, ...worker },
+    executor: { status: 'running', lastHeartbeatAt: at, lastCompletedAt: at, ...worker },
   };
   for (const [name, patches] of Object.entries(health || {})) Object.assign(rows[name], patches);
   const store = { async get(namespace, key) {
@@ -43,7 +42,7 @@ async function fixture({ rights, health, worker, owner = false } = {}) {
     return { value: rows[key] };
   }};
   const account = { emailVerified: true, ...(owner && { access: createOwnerGrant(now) }) };
-  const ctx = { user, account, now, env, store };
+  const ctx = { user, account, now: at, env, store };
   ctx.readiness = await getIntegrationReadiness(ctx, { brokerStatus: { connections: [], liveReleaseEnabled: true } });
   ctx.readiness.email = { configured: true, permissionsReady: true, reachable: true, freshness: 'current' };
   return ctx;
@@ -51,7 +50,8 @@ async function fixture({ rights, health, worker, owner = false } = {}) {
 
 test('Pro accepts verified zero-delay commercial quotes during trading hours and market closure', async () => {
   for (const freshness of ['current', 'market_closed']) {
-    const ctx = await fixture({ health: { market: { quoteFreshness: freshness, freshness } } });
+    const at = freshness === 'current' ? now : Date.parse('2026-12-10T21:00:00Z');
+    const ctx = await fixture({ at, health: { market: { quoteFreshness: freshness, freshness } } });
     assert.equal(ctx.readiness.market.customerExecutionFeed, true);
     assert.deepEqual(billingReady(ctx, 'pro'), { ready: true, configured: true, missing: [] });
   }

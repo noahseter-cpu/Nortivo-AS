@@ -139,6 +139,7 @@ function J(t,e){[].forEach.call(document.querySelectorAll("[data-tv-main], [data
   if (!desk || window.AndraConsent?.has('tv')) return;
   const { dates, closes } = JSON.parse(desk.querySelector('#lm-price-data').textContent);
   const quotes = [...desk.querySelectorAll('[data-ticker]')];
+  const list = desk.querySelector('.lm-list');
   const periods = [...desk.querySelectorAll('.lm-ranges button')];
   const range = desk.querySelector('input');
   const cursor = desk.querySelector('.lm-cursor');
@@ -298,7 +299,18 @@ function J(t,e){[].forEach.call(document.querySelectorAll("[data-tv-main], [data
     // The archive controller keeps the optional TradingView panels in sync.
     document.dispatchEvent(new CustomEvent('korvnt:price', { detail:active.dataset.market }));
     update();
+    showActive();
   }));
+  function showActive() {
+    list.scrollLeft = active.offsetLeft - (list.clientWidth - active.clientWidth) / 2;
+  }
+  for (const step of desk.querySelectorAll('.lm-step')) {
+    step.hidden = false;
+    step.addEventListener('click', () => {
+      const next = quotes.indexOf(active) + Number(step.dataset.step);
+      quotes[(next + quotes.length) % quotes.length].click();
+    });
+  }
   range.addEventListener('input', () => display(pinned = range.valueAsNumber));
   range.addEventListener('keydown', event => {
     if (event.key === 'Escape') display(pinned = last);
@@ -315,6 +327,6 @@ function J(t,e){[].forEach.call(document.querySelectorAll("[data-tv-main], [data
   range.addEventListener('pointerleave', () => display(pinned));
   range.addEventListener('focus', () => display(pinned));
   draw();
-  const list = desk.querySelector('.lm-list');
-  list.scrollLeft = active.offsetLeft - (list.clientWidth - active.clientWidth) / 2;
+  showActive();
+  if ('ResizeObserver' in window) new ResizeObserver(showActive).observe(list);
 })();

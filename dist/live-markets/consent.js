@@ -1,1 +1,149 @@
-(function(){"use strict";var v="nortivo-edition-consent",_=31536e6,l=document.documentElement,p=document.body,b=p.dataset.companyBase||p.getAttribute("data-base")||"",g='<svg viewBox="0 0 64 10" aria-hidden="true"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg>',u=[["tv","TradingView widgets","TradingView's quotes and charts, which may set TradingView's own cookies."]];function A(){try{var t=JSON.parse(localStorage.getItem(v));if(t&&typeof t=="object"&&Date.now()-t.at<_)return t}catch(e){}return null}var s=A();function c(t){return!!(s&&s[t])}function m(t){var e=s||{};t.at=Date.now(),s=t;try{localStorage.setItem(v,JSON.stringify(t))}catch(o){}var n=u.some(function(o){return e[o[0]]&&!t[o[0]]});if(n){location.reload();return}l.classList.toggle("ck-tv",c("tv")),document.dispatchEvent(new CustomEvent("nortivo-edition-consent"))}function E(t){var e={};u.forEach(function(n){e[n[0]]=t?1:0}),m(e)}var y=document.createElement("style");y.textContent=".ck,.cks{font-family:inherit;-webkit-font-smoothing:antialiased}.ck{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;align-items:center;justify-content:space-between;gap:20px 48px;flex-wrap:wrap;padding:56px max(24px,var(--gut,24px)) 26px;background:linear-gradient(to top,#000 62%,rgba(0,0,0,0));animation:ck-in .6s ease both}.ck--late{animation-delay:2.6s}@keyframes ck-in{from{opacity:0}to{opacity:1}}.ck p{margin:0;max-width:62ch;font-size:.9375rem;font-weight:300;line-height:1.5;color:#a3a8aa}.ck a,.cks a{color:inherit;text-decoration:underline;text-decoration-color:rgba(242,243,243,.26);text-underline-offset:.22em}.ck div{display:flex;align-items:center;gap:40px}.ck button,.cks button{font:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;border-radius:0}.ck__go{display:inline-flex;align-items:center;gap:14px;min-height:44px;font-size:.8125rem;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:#f2f3f3}.ck__go svg{width:44px;height:10px;transition:transform .3s ease}.ck__go:hover svg{transform:translateX(8px)}.ck__quiet{min-height:44px;font-size:1rem;font-weight:300;color:#a3a8aa}.ck__quiet:hover{color:#f2f3f3}.ck button:focus-visible,.cks button:focus-visible{outline:2px solid #f2f3f3;outline-offset:3px}.cks{position:fixed;inset:0;z-index:910;display:flex;flex-direction:column;padding:96px max(24px,var(--gut,24px)) 40px;overflow:auto;color:#f2f3f3}.cks__in{width:min(720px,100%);margin:auto}.cks h2{margin:0 0 14px;font-size:clamp(2rem,4.4vw,4rem);font-weight:700;line-height:1.05;letter-spacing:-.03em;color:#f2f3f3}.cks__in>p{margin:0 0 34px;font-size:1rem;font-weight:300;line-height:1.5;color:#a3a8aa}.cks ul{margin:0;padding:0;border-bottom:1px solid rgba(242,243,243,.10)}.cks li{list-style:none;display:flex;justify-content:space-between;align-items:baseline;gap:24px;padding:18px 0;border-top:1px solid rgba(242,243,243,.10)}.cks b{display:block;font-size:1rem;font-weight:400}.cks li span{display:block;margin-top:4px;font-size:.875rem;font-weight:300;line-height:1.45;color:#a3a8aa}.cks__sw{display:flex;gap:22px;white-space:nowrap;font-size:.9375rem;color:#74797c}.cks__sw button{min-height:44px;color:#74797c;border-bottom:1px solid transparent}.cks__sw button[aria-pressed=true]{color:#f2f3f3;border-bottom-color:#f2f3f3}.cks__row{display:flex;margin-top:30px}html.ck-open,html.ck-open body{overflow:hidden}html.ck-open body>:not(.cks):not(.space){visibility:hidden}@media(max-width:700px){.ck{padding-bottom:20px}.ck div{gap:8px 28px;flex-wrap:wrap}.cks{padding-top:84px}.cks li{flex-direction:column;gap:6px}}@media(prefers-reduced-motion:reduce){.ck{animation:none}.ck__go svg{transition:none}}",document.head.appendChild(y);var i=null,a=null,f=null;function h(){i&&(i.remove(),i=null)}function x(){if(document.querySelector(".lm-prices"))return;i||(i=document.createElement("div"),i.className="ck"+(document.querySelector(".rail")?" ck--late":""),i.setAttribute("role","region"),i.setAttribute("aria-label","Cookies"),i.innerHTML="<p>"+"Nortivo uses cookies for account sign-in. "+'TradingView uses cookies if you enable its widgets. <a href="'+b+'privacy/#storage">Privacy and cookies</a></p><div><button type="button" class="ck__go" data-ck="yes">Accept'+g+'</button><button type="button" class="ck__go" data-ck="no">Decline'+g+'</button><button type="button" class="ck__quiet" data-ck="choose">Choose</button></div>',i.addEventListener("click",function(t){var e=t.target.closest("[data-ck]");if(e){var n=e.getAttribute("data-ck");if(n==="choose")return k();h(),E(n==="yes")}}),p.appendChild(i))}function L(){a&&(a.remove(),a=null,l.classList.remove("ck-open"),f&&f.focus&&f.focus(),s||x())}function k(){a||(f=document.activeElement,h(),a=document.createElement("div"),a.className="cks",a.setAttribute("role","dialog"),a.setAttribute("aria-modal","true"),a.setAttribute("aria-labelledby","cks-t"),a.innerHTML='<div class="cks__in"><h2 id="cks-t" tabindex="-1">Cookies.</h2><p>Choose what Nortivo may use on this device. You can change it at any time under Cookie settings, at the foot of any page. <a href="'+b+'privacy/#storage">Privacy and cookies</a></p><ul><li><div><b>Necessary</b><span>Your sign-in, your saved work and this choice. Kept in your browser, no cookies.</span></div><div class="cks__sw">Always on</div></li>'+u.map(function(t){var e=c(t[0]);return"<li><div><b>"+t[1]+"</b><span>"+t[2]+'</span></div><div class="cks__sw" role="group" aria-label="'+t[1]+'" data-line="'+t[0]+'"><button type="button" aria-pressed="'+e+'">On</button><button type="button" aria-pressed="'+!e+'">Off</button></div></li>'}).join("")+'</ul><div class="cks__row"><button type="button" class="ck__go" data-ck="save">Save'+g+"</button></div></div>",a.addEventListener("click",function(t){var e=t.target.closest("button");if(e){var n=e.closest("[data-line]");if(n){[].forEach.call(n.children,function(r){r.setAttribute("aria-pressed",r===e)});return}var o={};[].forEach.call(a.querySelectorAll("[data-line]"),function(r){o[r.getAttribute("data-line")]=r.firstChild.getAttribute("aria-pressed")==="true"?1:0}),a.remove(),a=null,l.classList.remove("ck-open"),m(o)}}),a.addEventListener("keydown",function(t){if(t.key==="Escape")return L();if(t.key==="Tab"){var e=a.querySelectorAll("a,button"),n=e[0],o=e[e.length-1];t.shiftKey&&document.activeElement===n?(t.preventDefault(),o.focus()):!t.shiftKey&&document.activeElement===o&&(t.preventDefault(),n.focus())}}),p.appendChild(a),l.classList.add("ck-open"),a.querySelector("h2").focus())}document.addEventListener("click",function(t){var e=t.target.closest?t.target.closest("[data-ck-open],[data-ck-allow]"):null;if(e){if(t.preventDefault(),e.hasAttribute("data-ck-open"))return k();var n={};u.forEach(function(o){n[o[0]]=c(o[0])?1:0}),n[e.getAttribute("data-ck-allow")]=1,h(),m(n)}}),window.AndraConsent={has:c,open:k},l.classList.toggle("ck-tv",c("tv")),s||x()})();
+// Only the user can enable optional TradingView widgets. Opening or dismissing
+// this panel must have no effect on consent or on the first-party quote feed.
+(() => {
+  'use strict';
+  const key = 'nortivo-edition-consent';
+  const lifetime = 365 * 24 * 60 * 60 * 1000;
+  const root = document.documentElement;
+  const body = document.body;
+  const base = body.dataset.companyBase || body.getAttribute('data-base') || '';
+  let preference = null;
+  let button, panel;
+  try {
+    const stored = JSON.parse(localStorage.getItem(key));
+    const age = Date.now() - stored?.at;
+    if (age >= 0 && age < lifetime && [0, 1].includes(stored?.tv)) preference = stored;
+  } catch { /* Private browsing can disable storage. */ }
+
+  function has(name) {
+    return name === 'tv' && preference?.tv === 1;
+  }
+
+  function choose(enabled) {
+    const revoke = has('tv') && !enabled;
+    preference = { tv: enabled ? 1 : 0, at: Date.now() };
+    try { localStorage.setItem(key, JSON.stringify(preference)); } catch { /* Keep this page's choice. */ }
+    panel?.close();
+    button?.remove();
+    root.classList.toggle('ck-tv', enabled);
+    if (revoke) {
+      // Unload previously embedded third-party frames.
+      location.reload();
+      return;
+    }
+    document.dispatchEvent(new CustomEvent(key));
+  }
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .nt-cookie-button, .nt-cookie-panel {
+      --cookie-left: max(14px, env(safe-area-inset-left, 0px));
+      --cookie-bottom: calc(var(--home-tape-inset, env(safe-area-inset-bottom, 0px)) + 12px);
+      font-family: Inter, system-ui, sans-serif;
+      color: #f1f3f5;
+      position: fixed;
+      inset: auto auto var(--cookie-bottom) var(--cookie-left);
+      margin: 0;
+      box-sizing: border-box;
+    }
+    .nt-cookie-button {
+      z-index: 18;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      font-size: 13px;
+      color: #d4d8dd;
+      isolation: isolate;
+    }
+    .nt-cookie-button::before {
+      content: ""; position: absolute; inset: 4px 0; z-index: -1;
+      border-radius: 22px; background: #101215ed; border: 1px solid #ffffff32;
+    }
+    .nt-cookie-button:is(:hover,:focus-visible)::before { border-color: #ffffff73; }
+    .nt-cookie-button svg { width: 18px; height: 18px; flex: none; }
+    .nt-cookie-button:focus-visible, .nt-cookie-panel :focus-visible { outline: 2px solid white; outline-offset: 2px; }
+    .nt-cookie-button[inert], body:has(:is(.site-header.is-open,dialog[open],#sheet.open)) .nt-cookie-button { visibility: hidden; }
+    .nt-cookie-panel {
+      color-scheme: dark; text-align: left; width: min(338px, calc(100% - var(--cookie-left) - 14px));
+      max-height: calc(100dvh - var(--cookie-bottom) - 12px); overflow: auto; overscroll-behavior: contain;
+      padding: 18px; border: 1px solid #ffffff30; border-radius: 18px;
+      background: linear-gradient(135deg,#191c20,#0b0d0f); box-shadow: 0 14px 50px #0008;
+    }
+    .nt-cookie-panel::backdrop { background: #02030666; }
+    .nt-cookie-panel h2 { color: #f5f6f7; font: 600 18px/1.25 Inter,system-ui,sans-serif; margin: 0 34px 10px 0; letter-spacing: -.025em; }
+    .nt-cookie-panel p { color: #c3c8ce; font: 400 14px/1.5 Inter,system-ui,sans-serif; margin: 0; }
+    .nt-cookie-panel a { display: inline-flex; align-items: center; min-height: 44px; color: #e6e8ea; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+    .nt-cookie-panel div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+    .nt-cookie-panel button { box-sizing: border-box; min-height: 44px; padding: 0 8px; border: 1px solid #ffffff3b; border-radius: 10px; color: #f5f6f8; font: 500 14px Inter,system-ui,sans-serif; background: #ffffff09; cursor: pointer; }
+    .nt-cookie-panel .nt-cookie-close { position: absolute; top: 6px; right: 5px; width: 44px; border: 0; font-size: 23px; background: transparent; }
+    .nt-cookie-panel button:is(:hover,:focus-visible) { background: #ffffff1c; }
+    @media (prefers-reduced-motion:no-preference) {
+      .nt-cookie-panel[open] { animation: nt-cookie-show .18s ease-out; }
+      @keyframes nt-cookie-show { from { opacity: 0; transform: translateY(7px); } }
+    }
+    @media (max-width: 700px) {
+      .nt-cookie-button { padding: 0; }
+      .nt-cookie-button span { display: none; }
+      .nt-cookie-button::before { inset: 3px; }
+    }
+  `;
+  document.head.appendChild(style);
+
+  function open() {
+    if (!panel) {
+      panel = document.createElement('dialog');
+      panel.className = 'nt-cookie-panel';
+      panel.setAttribute('aria-labelledby','nt-cookie-title');
+      panel.setAttribute('aria-describedby','nt-cookie-details');
+      panel.innerHTML = `
+        <h2 id="nt-cookie-title">Chart cookies</h2>
+        <button type="button" class="nt-cookie-close" aria-label="Close cookie settings">×</button>
+        <p id="nt-cookie-details">Allow TradingView to use cookies for embedded charts and quotes? Sign-in cookies stay on either way.</p>
+        <a>Privacy and cookies</a>
+        <div><button type="button" data-ck="yes">Accept</button><button type="button" data-ck="no">Decline</button></div>`;
+      panel.querySelector('a').href = base + 'privacy/#storage';
+      panel.querySelector('.nt-cookie-close').onclick = () => panel.close();
+      panel.querySelector('[data-ck=yes]').onclick = () => choose(true);
+      panel.querySelector('[data-ck=no]').onclick = () => choose(false);
+      panel.addEventListener('click',event => {
+        if (event.target !== panel) return;
+        const rect = panel.getBoundingClientRect();
+        if (event.clientY < rect.top || event.clientY > rect.bottom || event.clientX < rect.left || event.clientX > rect.right) panel.close();
+      });
+      body.append(panel);
+    }
+    panel.querySelector('h2').textContent = preference ? 'Chart cookies · ' + (has('tv') ? 'On' : 'Off') : 'Chart cookies';
+    if (!panel.open) panel.showModal();
+  }
+
+  document.addEventListener('click',event => {
+    const link = event.target.closest?.('[data-ck-open],[data-ck-allow]');
+    if (!link) return;
+    event.preventDefault();
+    if (link.hasAttribute('data-ck-open')) open();
+    else if (link.getAttribute('data-ck-allow') === 'tv') choose(true);
+  });
+  window.AndraConsent = { has, open };
+  root.classList.toggle('ck-tv', has('tv'));
+  const hero = document.querySelector('main[data-home-layout] .sec--hero');
+  if (!preference && (hero || !document.querySelector('[data-ck-open], .lm-prices'))) {
+    button = document.createElement('button');
+    button.className = 'nt-cookie-button';
+    button.type = 'button';
+    button.setAttribute('aria-label','Cookie settings');
+    button.setAttribute('aria-haspopup','dialog');
+    button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20.9 12.3a9.15 9.15 0 1 1-9.2-9.5 4.1 4.1 0 0 0 4.2 5.1 4.2 4.2 0 0 0 5 4.4Z"/>
+      <path stroke-width="2.5" d="M8 10h.01M14.8 15.6h.01M9.2 16h.01M12 12.8h.01"/>
+    </svg><span>Cookies</span>`;
+    button.onclick = open;
+    (hero || body).append(button);
+  }
+})();

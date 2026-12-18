@@ -423,3 +423,29 @@
   #app .p-membership .p-plan-inclusions { margin-top: 9px; padding-top: 6px; }
   #app .p-membership .p-plan-inclusions li { padding-block: 2px; }
 }
+
+@media (max-width: 520px) {
+  #app .p-membership-pricing .p-membership-heading h1 { letter-spacing: -.045em; line-height: 1.06; }
+  #app .p-membership-pricing .p-plan-control-row { padding-top: 4px; }
+  #app .p-membership-pricing .p-billing-toggle { justify-content: space-between; gap: 4px 8px; }
+  #app .p-membership-pricing .p-billing-switch button { padding-inline: 10px; }
+  #app .p-membership-pricing .p-plan-grid { gap: 16px; border: 0; }
+  #app .p-membership-pricing .p-plan {
+    padding: 19px clamp(14px,4vw,20px) 6px;
+    align-items: center;
+    border: 1px solid var(--membership-line);
+  }
+  #app .p-membership-pricing .p-plan h2 { font-size: clamp(18px,5.25vw,24px); letter-spacing: -.035em; text-wrap: balance; }
+  #app .p-membership-pricing .p-plan-price { align-self: center; font-size: clamp(26px,7vw,32px); text-align: right; }
+  #app .p-membership-pricing .p-plan-price small { display: block; margin-top: 2px; }
+  #app .p-membership-pricing .p-plan > p:first-of-type { margin-block: 12px 0; font-size: 15px; }
+  #app .p-membership-pricing .p-plan .p-plan-total { margin: 8px 0 0; }
+  #app .p-membership-pricing .p-plan .p-plan-inclusions { margin-top: 14px; padding-top: 10px; }
+  #app .p-membership-pricing .p-plan .p-plan-inclusions li { padding-block: 4px; font-size: 14px; }
+  #app .p-membership-pricing .p-plan .p-primary { width: 100%; min-height: 48px; font-size: 14px; padding-inline: 14px; }
+  #app .p-membership-pricing .p-plan .p-primary::after { width: 34px; }
+}
+@media (max-width: 359px) {
+  #app .p-membership-pricing .p-billing-switch button { font-size: 14px; padding-inline: 6px; }
+  #app .p-membership-pricing .p-saving { font-size: 12px; }
+}

@@ -216,3 +216,35 @@
   #examples [data-company=NVDA] img { width: 20px; height: 15px; }
   #examples [data-company=MSFT] img { width: 14px; height: 14px; }
 }
+
+@media (max-width: 600px) {
+  #setup { scroll-padding-top: calc(var(--head-height) + 8px); }
+  #setup .setup-inner { padding-block-start: 18px; }
+  #setup-title { margin-bottom: 10px; }
+  .filing-choice-pair { grid-template-columns: 1fr; gap: 0; }
+  .filing-choice-pair > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .filing-choice-pair label { margin: 0; flex: 0 0 3em; }
+  .filing-choice-pair select { padding-left: 0; font-size: 1rem; min-height: 48px; }
+  #setup .filing-control { margin-top: 10px; }
+  #issuer-name { font-size: 1rem; margin-bottom: 5px; }
+  #examples b { font-size: .78rem; }
+  #setup fieldset { margin-top: 12px; }
+  #setup #scan-filing { margin-top: 17px; }
+  #setup #reading-depth label { font-size: .875rem; }
+}
+@media (max-width: 600px) and (max-height: 650px) {
+  #setup .setup-inner { padding-top: 12px; }
+  #setup-title { font-size: 2rem; margin-bottom: 4px; }
+  #setup .filing-control { margin-top: 6px; }
+  #setup fieldset { margin-top: 8px; }
+  #issuer-name { margin-bottom: 0; }
+  #setup #scan-filing { margin-top: 10px; min-height: 48px; }
+}
+
+@media (max-width: 385px) {
+  .filing-choice-pair > div:last-child label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  #filing-choice { letter-spacing: -.025em; padding-right: 18px; }
+}

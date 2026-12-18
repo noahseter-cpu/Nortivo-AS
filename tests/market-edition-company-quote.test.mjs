@@ -47,12 +47,13 @@ function element(text = '') {
   };
 }
 
-function profile({ streaming = true, hidden = false } = {}) {
+function profile({ streaming = true, hidden = false, archive = false } = {}) {
   const markup = {
     'pf-px': element('$346.85'),
     'pf-chg': element('Archive movement'),
     'pf-qmeta': element('AAPL. Close 3 Dec 2026.'),
   };
+  if (archive) markup['pf-qmeta'].hasAttribute = name => name === 'data-offline-archive';
   const start = bundle.indexOf('function marketEditionQuoteMeta(');
   const end = bundle.indexOf('function Ve(){', start);
   assert.ok(start > 0 && end > start);
@@ -239,4 +240,11 @@ test('published controller is safe to reuse during archive imports', () => {
   assert.equal(adaptMarketEditionCompanyQuote(bundle), bundle);
   assert.doesNotMatch(bundle, /Price: Finnhub, live|Last price at the close of/);
   assert.throws(() => adaptMarketEditionCompanyQuote('changed upstream'), /archived company quote controller has changed/);
+});
+
+test('offline company preview preserves the dated archive without scheduling provider requests',()=>{
+  const view=profile({archive:true});
+  assert.equal(view.markup['pf-px'].textContent,'$346.85');
+  assert.equal(view.connections.length,0);
+  assert.equal(view.requests.length,0);
 });

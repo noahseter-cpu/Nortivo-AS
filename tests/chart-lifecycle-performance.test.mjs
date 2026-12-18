@@ -178,3 +178,40 @@ test('cached exchange-day formatting preserves New York session VWAP, aggregatio
   assert.deepEqual(aggregateBars(source,2),[{time:source[1].time,open:10,high:20,low:10,close:20,volume:4}]);
   assert.deepEqual(emaSeries(source,2),[null,15,25]);
 });
+
+test('daily charts label spaced dates along the axis without stacking session headings or clock times',t=>{
+  const f=fixture(t);f.dimensions.width=364;f.dimensions.height=300;
+  const chart=f.create(), labels=[];
+  const daily=bars.slice(0,180).map((bar,i)=>({...bar,time:new Date(Date.UTC(2026,0,i+1,14)).toISOString()}));
+  chart.options.day=value=>'Day '+value.slice(5,10);
+  f.canvas.getContext().fillText=(text,x,y)=>labels.push({text,x,y});
+  chart.update({...market,bars1d:daily},{...settings,timeframe:'1d'});
+  const dates=labels.filter(({text})=>text.startsWith('Day '));
+  assert.ok(dates.length>=2 && dates.length<=6);
+  assert.ok(dates.every(({y})=>y===290));
+  assert.ok(dates.every(({x},i)=>!i||x-dates[i-1].x>=65));
+  assert.ok(!labels.some(({text})=>text==='14:00'));
+  chart.destroy();
+});
+
+test('narrow charts skip intraday date labels that would overlap each other or the price axis',t=>{
+  const f=fixture(t);f.dimensions.width=300;f.dimensions.height=220;
+  const chart=f.create(), labels=[];
+  const hourly=bars.slice(0,120).map((bar,i)=>({...bar,time:new Date(Date.UTC(2026,0,Math.floor(i/6)+1,14+i%6)).toISOString()}));
+  chart.options.day=value=>'Day '+value.slice(5,10);
+  f.canvas.getContext().fillText=(text,x,y)=>{if(text.startsWith('Day '))labels.push(x);};
+  chart.update({...market,bars1h:hourly},{...settings,timeframe:'1h'});
+  assert.ok(labels.length>0);
+  assert.ok(labels.every((x,i)=>x+54<=239 && (!i || x-labels[i-1]>=60)));
+  chart.destroy();
+});
+
+test('panning past a marked candle does not move its event to the first visible candle',t=>{
+  const f=fixture(t),chart=f.create();let markers=0;
+  f.canvas.getContext().arc=()=>{markers++;};
+  chart.update(market,settings,{time:bars[60].time,label:'Event'});
+  assert.equal(markers,1);
+  f.controls[2].emit('click');
+  assert.equal(markers,1);
+  chart.destroy();
+});

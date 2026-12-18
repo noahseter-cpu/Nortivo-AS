@@ -13,6 +13,29 @@ const chartSections = new Set(['desk_view', 'takeaways', 'equities', 'rates', 'c
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
 const errorStatus = { missing: 404, cursor: 400, conflict: 409, invalid: 400, signin: 401 };
 
+function forumResult(reply, mode, input, payload) {
+  const unavailable = () => reply(503, {error:'unavailable'});
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return unavailable();
+  if (Object.hasOwn(payload,'error')) {
+    const code = payload.error;
+    return typeof code === 'string' && Object.hasOwn(errorStatus,code)
+      ? reply(errorStatus[code],{error:code}) : unavailable();
+  }
+  // A malformed RPC response must never look like a posted message or
+  // a successful read of a different discussion.
+  if (readModes.has(mode)) {
+    if (!Array.isArray(payload.entries)) return unavailable();
+    if (mode === 'thread' && payload.thread?.id !== input.thread) return unavailable();
+    if (payload.next != null && (!uuid(payload.next) || payload.next === input.before ||
+        payload.next !== payload.entries.at(-1)?.id)) return unavailable();
+  } else {
+    if (payload.ok !== true) return unavailable();
+    if (mode === 'create' && payload.thread !== input.id) return unavailable();
+    if (mode === 'reply' && payload.thread !== input.thread) return unavailable();
+  }
+  return reply(200,payload);
+}
+
 export function forumSource(value) {
   if (typeof value !== 'string') return null;
   const match = /^(\d{4}-\d{2}-\d{2})\.([a-z_]{2,20})$/.exec(value);
@@ -73,9 +96,8 @@ export function createCommunityForum({ env = process.env, store: providedStore, 
         const before = query.get('before');
         const thread = mode === 'thread' ? query.get('thread') : null;
         if ((before != null && !uuid(before)) || (mode === 'thread' && !uuid(thread))) return reply(400,{error:'invalid'});
-        const payload = await db.forumRpc(null, mode, { before, thread });
-        if (!payload || !Array.isArray(payload.entries) && !Object.hasOwn(errorStatus,payload.error)) return reply(503,{error:'unavailable'});
-        return reply(errorStatus[payload.error] ?? 200, payload);
+        const input = { before, thread };
+        return forumResult(reply,mode,input,await db.forumRpc(null,mode,input));
       }
 
       const raw = cookieToken(event);
@@ -92,12 +114,14 @@ export function createCommunityForum({ env = process.env, store: providedStore, 
       if (!verified) return reply(403,{error:'verify'});
       if (method === 'POST' && !equalToken(header(event,'x-csrf-token'),csrfToken(raw,secret))) return reply(403,{error:'csrf'});
       if (mode === 'reports' || mode === 'hide') await authorizeWorkspaceAdmin(actor,env,store.product,sha256(raw),time);
-      const input = method === 'POST' ? writeInput(mode,body,author) : {};
+      const before = query.get('before');
+      const beforeAt = query.get('beforeAt');
+      if (mode === 'reports' && ((before != null && !uuid(before)) ||
+          (beforeAt != null && (!before || !/^[0-9]{20}$/.test(beforeAt))))) return reply(400,{error:'invalid'});
+      const input = method === 'POST' ? writeInput(mode,body,author) : {before,beforeAt};
       if (!input) return reply(400,{error:'invalid'});
       if (mode !== 'reports') await rate('forum-'+mode,actor.id,mode === 'report' ? 8 : 6,mode === 'report' ? 3_600_000 : 60_000);
-      const payload = await db.forumRpc(actor.id,mode,input);
-      if (!payload || typeof payload !== 'object') return reply(503,{error:'unavailable'});
-      return reply(errorStatus[payload.error] ?? 200,payload);
+      return forumResult(reply,mode,input,await db.forumRpc(actor.id,mode,input));
     } catch (error) {
       if (!(error instanceof TerminalError)) return reply(503,{error:'unavailable'});
       if (error.code === 'RATE_LIMITED') return reply(429,{error:'busy'},{'Retry-After':String(error.retryAfter || 1)});

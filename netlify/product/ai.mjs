@@ -1,27 +1,37 @@
+import {usMarketSession} from '../research/us-market-session.mjs';
 import {windowConflict} from '../../dist/terminal/adviser-window.mjs';
 import {adviserTerms} from './stock-scenarios.mjs';
-import {advisorChoices,advisorFormat,advisorInstructions,renderAdvisor} from './stock-adviser.mjs';
+import {advisorChoices,advisorFormat,advisorInstructions,renderAdvisor,feedScopes,watchScopes,scopesCurrent} from './stock-adviser.mjs';
 import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
 import { filedSnapshot } from '../research/filing-snapshots.mjs';
 import { fail, commandDigest } from '../terminal/security.mjs';
 import { clean, requestId, change, owned, readJsonResponse, rightsFor, updateRecord, providerEvidenceScope, SYSTEM_OWNER } from './providers-core.mjs';
-import { brokerVenue, instrument, CURRENT_QUOTE_MAX_AGE_MS } from './providers-data.mjs';
+import { brokerVenue, instrument, quoteSessionFreshness, delayedQuoteFreshness } from './providers-data.mjs';
 import { summarizePortfolio, effectiveTransactions } from './portfolio.mjs';
+import { billingAt, deriveEntitlements } from './entitlements.mjs';
 import { isOwnerContext } from './owner.mjs';
 
 export const AI_MODELS = Object.freeze({ 'gpt-6-luna': { inputPerMillion: 0.10, outputPerMillion: 0.50 }, 'gpt-6.1-terra': { inputPerMillion: 1, outputPerMillion: 5 } });
 export const AI_LIMITS = Object.freeze({ portfolio: { requests: 30, tokens: 150000, output: 800, contextBytes: 10000 }, pro: { requests: 200, tokens: 2200000, output: 1800, contextBytes: 30000 } });
+const dayOf = now => new Date(now).toISOString().slice(0, 10);
 const month = now => new Date(now).toISOString().slice(0, 7);
 const reset = now => { const d = new Date(now); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); };
 function limitsFor(tier) { return AI_LIMITS[tier] || { requests: 0, tokens: 0, output: 0, contextBytes: 0 }; }
-export async function getAiUsage(ctx, tier = ctx.entitlements?.tier || ctx.account?.billing?.tier || 'none') {
-  const limit = limitsFor(tier);
+function tierAt(ctx, at, tier = ctx.entitlements?.tier) {
+  // A known paid window can end while evidence, usage or settlement is loading.
+  const end = ctx.entitlements?.paidUntil;
+  if (ctx.account && Number.isFinite(end) && at >= end) return deriveEntitlements(ctx.account, at).tier;
+  return tier ?? billingAt(ctx.account?.billing, at).tier ?? 'none';
+}
+export async function getAiUsage(ctx, tier) {
   // Reservations stay in their original month. The allowance displayed to
   // the customer belongs to the current month, even on a delayed replay.
   for(let attempt=0;attempt<3;attempt++){
     const now=ctx.clock?.()??ctx.now,period=month(now);
     const row=await ctx.store.get('ai_usage',ctx.user.id+':'+period);
-    if(month(ctx.clock?.()??ctx.now)!==period)continue;
+    const checkedAt=ctx.clock?.()??ctx.now;
+    if(month(checkedAt)!==period)continue;
+    const limit=limitsFor(tierAt(ctx,checkedAt,tier));
     const use=row?.ownerId===ctx.user.id?row.value:{};
     const window={period,resetAt:reset(now)};
     if(isOwnerContext(ctx))return {...window,unlimited:true,remainingRequests:null,requestLimit:null,
@@ -32,16 +42,19 @@ export async function getAiUsage(ctx, tier = ctx.entitlements?.tier || ctx.accou
   fail('AI_STORAGE_UNAVAILABLE','The current allowance could not be confirmed.',503);
 }
 export async function reserveAi(ctx, { requestId: id, digest, inputBound, outputBound, tier }) {
-  const key = `${ctx.user.id}:${month(ctx.now)}`, reqKey = `${ctx.user.id}:${id}`, limit = limitsFor(tier), tokens = inputBound + outputBound;
-  const day = new Date(ctx.now).toISOString().slice(0, 10);
+  const reqKey = `${ctx.user.id}:${id}`, limit = limitsFor(tier), tokens = inputBound + outputBound;
+  const clock = ctx.clock ?? (() => ctx.now);
   const externalLimit = Number(ctx.env?.PRODUCT_AI_DAILY_PROVIDER_TOKEN_LIMIT ?? 2200000);
   if (!Number.isSafeInteger(externalLimit) || externalLimit < 0 || externalLimit > 1000000000)
     fail('AI_NOT_CONFIGURED', 'The shared provider resource limit is invalid.', 503);
   if (![inputBound, outputBound].every(n => Number.isSafeInteger(n) && n > 0))
     fail('AI_CONTEXT_TOO_LARGE', 'The explanation exceeds its resource limits.', 400);
   for (let attempt = 0; attempt < 50; attempt++) {
+    const now = clock(), day = dayOf(now), key = ctx.user.id + ':' + month(now);
     const [request, usage, meter] = await Promise.all([ctx.store.get('ai_requests', reqKey), ctx.store.get('ai_usage', key), ctx.store.get('provider_meter', 'openai:daily')]);
     if (request) { if (request.ownerId !== ctx.user.id || request.value.digest !== digest) fail('IDEMPOTENCY_CONFLICT', 'That request ID belongs to a different explanation.', 409); return { replay: true, request: request.value }; }
+    // The storage read itself can cross a day or month boundary.
+    if (day !== dayOf(clock())) continue;
     const current = usage?.value || { requests: 0, tokens: 0 };
     if (!isOwnerContext(ctx) && (current.requests >= limit.requests || current.tokens + tokens > limit.tokens)) fail('AI_QUOTA_EXHAUSTED', 'Your included AI allowance is used. It resets next month.', 429);
     if (meter && (!/^\d{4}-\d{2}-\d{2}$/.test(meter.value.day) || meter.value.day > day))
@@ -51,7 +64,7 @@ export async function reserveAi(ctx, { requestId: id, digest, inputBound, output
     if (used + tokens > externalLimit) fail('AI_PROVIDER_BUDGET', 'The shared provider allowance for today has been reached.', 429);
     // Charge the worst-case upstream reservation once, including unknown outcomes; a replay does not spend it again.
     const providerCharge = change('provider_meter', 'openai:daily', SYSTEM_OWNER, meter, { day, reservedTokens: used + tokens });
-    const value = { digest, state: 'reserved', reservedTokens: tokens, usageKey: key, createdAt: ctx.now, tier, inputBound, outputBound, ...(isOwnerContext(ctx) ? { quotaExempt: true } : {}) };
+    const value = { digest, state: 'reserved', reservedTokens: tokens, usageKey: key, createdAt: now, tier, inputBound, outputBound, ...(isOwnerContext(ctx) ? { quotaExempt: true } : {}) };
     const result = await ctx.store.transact([providerCharge, change('ai_usage', key, ctx.user.id, usage, { requests: current.requests + 1, tokens: current.tokens + tokens }), change('ai_requests', reqKey, ctx.user.id, null, value)]);
     if (result.status === 'applied') return { replay: false, request: value };
   }
@@ -92,7 +105,7 @@ async function finishSettlement(ctx, reqKey) {
     // Timeout/unknown response keeps the reservation charged. Never issue a duplicate call on replay.
     const reported = Number.isSafeInteger(inputTokens) && Number.isSafeInteger(outputTokens) && inputTokens >= 0 && outputTokens >= 0 ? inputTokens + outputTokens : null;
     const actual = definitiveFailure ? 0 : reported === null ? request.value.reservedTokens : Math.max(0, reported);
-    const value = { ...reservation, state, result, inputTokens: inputTokens ?? null, outputTokens: outputTokens ?? null, settledAt: ctx.now, chargedTokens: actual };
+    const value = { ...reservation, state, result, inputTokens: inputTokens ?? null, outputTokens: outputTokens ?? null, settledAt: ctx.clock?.() ?? ctx.now, chargedTokens: actual };
     const updated = { ...usage.value, tokens: Math.max(0, usage.value.tokens - request.value.reservedTokens + actual) };
     const changes = [change('ai_requests', reqKey, ctx.user.id, request, value)];
     // Only preflight failures are certain never to have reached the provider.
@@ -100,7 +113,7 @@ async function finishSettlement(ctx, reqKey) {
     if (unsent && definitiveFailure && state === 'failed') {
       updated.requests = Math.max(0, updated.requests - 1);
       const meter = await ctx.store.get('provider_meter','openai:daily');
-      if (meter?.ownerId === SYSTEM_OWNER && meter.value.day === new Date(request.value.createdAt).toISOString().slice(0,10)
+      if (meter?.ownerId === SYSTEM_OWNER && meter.value.day === dayOf(request.value.createdAt)
           && Number.isSafeInteger(meter.value.reservedTokens) && meter.value.reservedTokens >= request.value.reservedTokens) {
         changes.push(change('provider_meter','openai:daily',SYSTEM_OWNER,meter,{
           ...meter.value,reservedTokens:meter.value.reservedTokens-request.value.reservedTokens,
@@ -240,15 +253,43 @@ function checkSourcePermissions(ctx,body,usesSignal=false){
     fail('AI_DATA_PERMISSION_REQUIRED','The current source permissions do not allow this explanation.',503);
 }
 
-function quoteExpired(quote,now){
-  const age=now-Date.parse(quote.asOf);
-  return quote.freshness==='current'&&!(age>=0&&age<=CURRENT_QUOTE_MAX_AGE_MS);
+// Bind the receipt to the feeds used to prepare the input, including facts
+// which the model did not cite. Never send these digests to the model or UI.
+function usedScopes(before,body,usesSignal,assessment,facts){
+  const used=watchScopes(before,assessment?.advisor?.watch);
+  if(body.instrumentId||usesSignal)used.market=before.market;
+  if(body.newsId)used.news=before.news;
+  if(body.eventId)used.calendar=before.calendar;
+  if(body.newsId&&facts.some(f=>f.type==='publisher_article'&&f.summary))used.excerpt=true;
+  return used;
+}
+function confirmScopes(ctx,body,scopes,usesSignal){
+  // Older licensed receipts lack provenance. Keep independent educational
+  // and manually supplied evidence replayable without a market grant.
+  const changed=scopes ? !scopesCurrent(ctx.env,scopes)
+    : body.instrumentId||body.newsId||body.eventId||usesSignal;
+  if(!changed)return;
+  if(body.analysis!==undefined)fail('AI_ANALYSIS_EXPIRED','The market evidence changed. Run the check again.',409);
+  fail('AI_DATA_PERMISSION_REQUIRED','The source permissions changed. Request a new explanation.',503);
 }
 
-async function deliverExplanation(ctx, body, result, tier, replayed = false) {
+function quoteExpired(quote,now){
+  // Never promote stored evidence or carry its session label across the bell.
+  const at=Date.parse(quote.asOf);
+  if(quote.freshness==='delayed')return delayedQuoteFreshness(at,now,quote.delayMinutes)!=='delayed';
+  if(!['current','market_closed'].includes(quote.freshness))return false;
+  return quoteSessionFreshness(at,now)!==quote.freshness;
+}
+
+async function deliverExplanation(ctx, body, saved, tier, replayed = false) {
+  // A signal may have informed this answer even when the chosen citations
+  // omit it. Legacy strategy receipts cannot attest to configuration-only use.
+  const { usesSignal, sourceScopes, ...resultFields } = saved;
+  let result=resultFields;
   const usage=await getAiUsage(ctx,tier);
   if(body.analysis!==undefined)result={...result,analysis:await checkedAssessment(ctx,body,result.analysis)};
-  else checkSourcePermissions(ctx,body);
+  else checkSourcePermissions(ctx,body,body.strategyId&&usesSignal!==false);
+  confirmScopes(ctx,body,sourceScopes,body.strategyId&&usesSignal!==false);
   if(body.instrumentId && !body.analysis && result.sources){
     const now=ctx.clock?.() ?? ctx.now;
     const sources=result.sources.map(source=>{
@@ -346,7 +387,7 @@ export async function buildAiEvidence(ctx, body, providers, onDelivery) {
     if (quote.instrumentId !== selected.id || (quote.symbol != null && quote.symbol !== selected.symbol) ||
         (quote.venue != null && quote.venue !== selected.venue) || (quote.currency != null && quote.currency !== selected.currency))
       fail('PROVIDER_INVALID_DATA', 'The quote does not match the requested listing.', 502);
-    facts.push({ type: 'provider_quote', ...quote }); sources.push({ id: 'quote', title: `${quote.symbol} quote — ${quote.source}`, url: quote.sourceUrl, asOf: quote.asOf, freshness: quote.freshness });
+    facts.push({ type: 'provider_quote', ...quote }); sources.push({ id: 'quote', title: `${quote.symbol} quote — ${quote.source}`, url: quote.sourceUrl, asOf: quote.asOf, freshness: quote.freshness, ...(quote.freshness==='delayed'?{delayMinutes:quote.delayMinutes}:{}) });
   }
   if (body.strategyId) {
     const row = await owned(ctx.store, 'strategies', `${ctx.user.id}:${body.strategyId}`, ctx.user.id), strategy = row.value;
@@ -392,7 +433,7 @@ export async function explainAi(ctx, body, providers) {
   if (body.filingInstrumentId !== undefined && !advanced) fail('AI_FILING_REQUIRES_ADVANCED', 'Filed company evidence requires an advanced explanation.', 400);
   if (body.strategyId) await ctx.requireFeature('ai.advanced');
   checkAnalysisRequest(ctx,body);
-  const tier = advanced ? 'pro' : ctx.entitlements?.tier === 'pro' || ctx.account?.billing?.tier === 'pro' ? 'pro' : 'portfolio', limit = limitsFor(tier);
+  const tier = advanced || tierAt(ctx,ctx.now)==='pro' ? 'pro' : 'portfolio', limit = limitsFor(tier);
   const question = clean(body.question, 1800); if (question.length < 3) fail('INVALID_QUESTION', 'Enter a question to explain.', 400);
   const advisorInput=body.advisor===true?{advisor:true,terms:adviserTerms(body)}:{};
   if(advisorInput.terms&&windowConflict(question,advisorInput.terms.horizon))
@@ -407,6 +448,7 @@ export async function explainAi(ctx, body, providers) {
   const model = ctx.env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna';
   if (!ctx.env.OPENAI_API_KEY || !Object.hasOwn(AI_MODELS, model)) fail('AI_NOT_CONFIGURED', 'AI explanations await the owner’s server configuration.', 503);
   let issueForecast;
+  const before=feedScopes(ctx.env);
   const evidence = await buildAiEvidence(ctx,body,providers,issue=>{issueForecast=issue;});
   const assessment = body.analysis === undefined ? null : evidence.facts[0].assessment;
   const adviser=assessment?.advisor;
@@ -421,6 +463,8 @@ export async function explainAi(ctx, body, providers) {
   const format = adviser ? advisorFormat(assessment) : assessment ? reviewFormat(assessment) : {type:'json_object'};
   const inputBound = Buffer.byteLength(input) + Buffer.byteLength(instructions) + 256 +
     (assessment ? Buffer.byteLength(JSON.stringify(format)) : 0);
+  const usesSignal=evidence.facts.some(f=>f.type==='owner_configured_strategy'&&!f.signalUnavailable);
+  const sourceScopes=usedScopes(before,body,usesSignal,assessment,evidence.facts);
   let reviewMs=reviewBudget(ctx,assessment);
   const reservation = await reserveAi(ctx, { requestId: id, digest, inputBound, outputBound: limit.output, tier });
   if (reservation.replay) return replayExplanation(ctx,body,id,reservation.request,tier);
@@ -431,21 +475,30 @@ export async function explainAi(ctx, body, providers) {
       await checkedAssessment(ctx,body,assessment);
       reviewMs=reviewBudget(ctx,assessment);
     } else {
-      const signal=evidence.facts.some(f=>f.type==='owner_configured_strategy'&&!f.signalUnavailable);
-      checkSourcePermissions(ctx,body,signal);
+      checkSourcePermissions(ctx,body,usesSignal);
       // A slow reservation must age both parts of the actual model input.
       // The shorter stale labels keep the serialized input inside its bound.
       const quote=evidence.facts.find(f=>f.type==='provider_quote');
-      if(quote&&quoteExpired(quote,ctx.clock?.()??ctx.now)){
+      const checkedAt=ctx.clock?.()??ctx.now;
+      if(quote&&quoteExpired(quote,checkedAt)){
         const source=evidence.sources.find(s=>s.id==='quote');
         source.freshness=quote.freshness='stale';
         quote.executionEligible=false;
+        if(quote.marketOpen&&!usMarketSession(checkedAt).open)quote.marketOpen=false;
         const aged=serializeInput();
         if(Buffer.byteLength(aged)>Buffer.byteLength(input))
           fail('AI_QUOTE_STALE','The quote expired before dispatch. Request an updated quote.',409);
         input=aged;
       }
     }
+    confirmScopes(ctx,body,sourceScopes,usesSignal);
+    // A slow commit or final evidence check can straddle UTC midnight.
+    // Close and refund the unsent request before permitting a fresh attempt.
+    const dispatchAt=ctx.clock?.()??ctx.now;
+    if(tierAt(ctx,dispatchAt,tier)!==tier)
+      fail('AI_PLAN_CHANGED','Your plan changed before dispatch. Check your allowance and start a new request.',409);
+    if(dayOf(dispatchAt)!==dayOf(reservation.request.createdAt))
+      fail('AI_WINDOW_CHANGED','The daily allowance reset before dispatch. Start a new request.',409);
   } catch (error) {
     await settleAi(ctx,id,{state:'failed',definitiveFailure:true,unsent:true});
     throw error;
@@ -464,7 +517,7 @@ export async function explainAi(ctx, body, providers) {
     const text = clean(answer?.text, advanced ? 12000 : 5000);
     if (!text) fail('AI_INVALID_RESPONSE', 'The AI response did not contain a readable explanation.', 502);
     if (!Array.isArray(answer.citations) || evidence.sources.length && !answer.citations.length || answer.citations.some(id => !evidence.sources.some(s => s.id === id))) fail('AI_INVALID_RESPONSE', 'The AI response referenced unavailable evidence.', 502);
-    result = { ...(body.analysis !== undefined ? { analysis:evidence.facts[0].assessment } : {}), text, uncertainty: clean(answer.uncertainty, 1500), sources: evidence.sources.filter(s => answer.citations.includes(s.id)), evidenceAsOf: evidence.contextAsOf, model, generated: true, canExecuteOrders: false };
+    result = { sourceScopes, ...(body.strategyId ? { usesSignal } : {}), ...(body.analysis !== undefined ? { analysis:evidence.facts[0].assessment } : {}), text, uncertainty: clean(answer.uncertainty, 1500), sources: evidence.sources.filter(s => answer.citations.includes(s.id)), evidenceAsOf: evidence.contextAsOf, model, generated: true, canExecuteOrders: false };
   } catch (error) {
     await settleAi(ctx, id, { state: 'failed', definitiveFailure: response?.status >= 400 && response.status < 500,
       inputTokens: data?.usage?.input_tokens, outputTokens: data?.usage?.output_tokens });
@@ -472,14 +525,22 @@ export async function explainAi(ctx, body, providers) {
     if (error.code?.startsWith('AI_')) throw error;
     fail('AI_PROVIDER_UNAVAILABLE', 'The AI provider did not confirm completion. No explanation was substituted.', 503);
   }
-  const receipt=await settleAi(ctx,id,{state:'completed',result,inputTokens:data.usage?.input_tokens,outputTokens:data.usage?.output_tokens});
+  // Until a deferred local forecast commits, even a replay after a crash
+  // must describe it as unavailable. Settlement never needs another model call.
+  const saved=issueForecast?structuredClone(result):result;
+  if(issueForecast)saved.analysis.advisor.learning={status:'unavailable'};
+  const receipt=await settleAi(ctx,id,{state:'completed',result:saved,inputTokens:data.usage?.input_tokens,outputTokens:data.usage?.output_tokens});
   await recordAiHealth(ctx,true,dataScope);
+  if(!issueForecast)return deliverExplanation(ctx,body,receipt.result,tier);
+
+  const key=ctx.user.id+':'+id;
+  const row=await owned(ctx.store,'ai_requests',key,ctx.user.id).catch(()=>null);
   const delivered=await deliverExplanation(ctx,body,receipt.result,tier);
-  if(issueForecast){
-    let status;
-    try{status=issueForecast();}catch{status='unavailable';}
-    if(status==='expired')fail('AI_ANALYSIS_EXPIRED','The market evidence changed. Run the check again.',409);
-    if(status!=='applied')delivered.analysis.advisor.learning={status:'unavailable'};
-  }
+  if(row?.value.state!=='completed'||row.value.digest!==digest)return delivered;
+  const publishLearning=change('ai_requests',key,ctx.user.id,row,{...row.value,result});
+  let status;
+  try{status=issueForecast(publishLearning);}catch{status='unavailable';}
+  if(status==='expired')fail('AI_ANALYSIS_EXPIRED','The market evidence changed. Run the check again.',409);
+  if(status==='applied')delivered.analysis.advisor.learning=result.analysis.advisor.learning;
   return delivered;
 }

@@ -190,7 +190,7 @@ function createMarketEditionQuoteFeed() {
 }
 
 function He() {
-  if (!oe) return;
+  if (!oe || u('pf-qmeta')?.hasAttribute?.('data-offline-archive')) return;
   const feed = marketEditionQuoteFeed = createMarketEditionQuoteFeed();
   document.addEventListener('visibilitychange', () => (document.hidden ? feed.pause() : feed.resume()));
   window.addEventListener('pagehide', feed.pause);

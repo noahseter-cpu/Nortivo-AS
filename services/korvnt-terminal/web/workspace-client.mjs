@@ -16,10 +16,17 @@ export class ScopedClient {
       const headers={Accept:'application/json'};
       if(body){headers['Content-Type']='application/json';if(this.csrf)headers['X-CSRF-Token']=this.csrf;}
       const response=await this.fetch.call(globalThis,requestPath(path,this.basePath),{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:this.demo?'omit':'same-origin',signal:controller.signal});
-      const value=await response.json();
-      if(generation!==this.generation || this.requests.get(key)!==controller)throw new DOMException('Scope changed','AbortError');
-      if(!response.ok)throw Object.assign(new Error(value.error?.message||(typeof value.error==='string'?value.error:'')||value.message||'The operation could not be confirmed.'),{status:response.status,code:value.error?.code||value.code});
+      let value;
+      try{value=await response.json();}
+      catch(cause){throw Object.assign(new Error('The operation could not be confirmed. Reload to check its status.',{cause}),{status:response.status});}
+      controller.signal.throwIfAborted();
+      if(!response.ok)throw Object.assign(new Error(value?.error?.message||(typeof value?.error==='string'?value.error:'')||value?.message||'The operation could not be confirmed.'),{status:response.status,code:value?.error?.code||value?.code});
       return value;
+    }catch(error){
+      // A cancelled request can fail while reading its body, after a newer scope has loaded.
+      if(generation!==this.generation || this.requests.get(key)!==controller)throw new DOMException('Scope changed','AbortError');
+      controller.signal.throwIfAborted();
+      throw error;
     }finally{clearTimeout(timeout);if(this.requests.get(key)===controller)this.requests.delete(key);}
   }
 }
@@ -37,7 +44,7 @@ export function anchorAfterWrite({demo,view,returnMap,at,anchor}){
 export function rangeQuery(anchor,hours,type='',asset='',at=null){
   if(!anchor)return '';
   const end=new Date(anchor),start=new Date(+end-hours*3600000);
-  const to=at?new Date(Math.max(+start+1000,Math.min(+end,Date.parse(at)))):end;
+  const to=at?new Date(Math.max(+start,Math.min(+end,Date.parse(at)))):end;
   const params=new URLSearchParams({from:start.toISOString(),to:to.toISOString()});
   if(type)params.set('type',type);if(asset)params.set('asset',asset);return '?'+params;
 }

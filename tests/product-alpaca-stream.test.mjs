@@ -180,3 +180,32 @@ test('honors provider rate and authorization limits without switching feeds',()=
   third.error(406);
   assert.equal(states.at(-1).state,'rate_limited');
 });
+
+for(const type of ['c','x'])test('a delayed '+type+' cannot supersede a newer correction of the same trade',()=>{
+  const {open,events,states}=fixture(),s=open();
+  const correction={T:'c',x:'V',S:'AAPL',z:'C',oi:123,ci:124,cp:102,cc:['@'],t:iso(start)};
+  s.messages(trade,correction);
+  s.messages({...correction,T:type,i:124,oi:124,ci:125,cp:99,t:iso(start-2)});
+  assert.equal(states.length,0);
+  assert.equal(events.length,2);
+  assert.equal(events.at(-1).point.price,'102');
+  assert.equal(events.at(-1).point.at,start-10);
+  // The correction has a separate clock. A genuinely newer sale still wins
+  // even if it was printed before the correction message arrived.
+  s.messages({...trade,i:126,p:104,t:iso(start-1)});
+  assert.equal(events.at(-1).point.price,'104');
+});
+
+test('losing book coverage clears old bids immediately, including after resubscription',()=>{
+  const {open,events}=fixture(),s=open();
+  s.messages(trade,quote);
+  assert.equal(events.at(-1).point.ask,'103.44');
+  s.messages({T:'subscription',trades:['AAPL'],quotes:[]});
+  assert.equal(events.at(-1).point.ask,undefined);
+  assert.equal(events.at(-1).point.price,'103.43');
+  s.ack('AAPL');
+  s.messages({...trade,i:125,p:105,t:iso(start-2)});
+  assert.equal(events.at(-1).point.bid,undefined);
+  s.messages({...quote,t:iso(start),bp:104,ap:106});
+  assert.equal(events.at(-1).point.ask,'106');
+});

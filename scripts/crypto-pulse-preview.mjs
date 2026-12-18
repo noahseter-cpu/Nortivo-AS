@@ -24,3 +24,22 @@ export function createPreviewCryptoPulseData(previewOrigin) {
     return Response.json(data.get(pathname));
   } });
 }
+
+// Local-only exchange-shaped rows. Index prices by absolute candle time so a
+// refresh adds one observation without rewriting the paper ledger's history.
+export function previewCryptoCandles(url) {
+  const pair = /^\/products\/(BTC|ETH|SOL)-USD\/candles$/.exec(url.pathname)?.[1];
+  const step = Number(url.searchParams.get('granularity'));
+  const end = Date.parse(url.searchParams.get('end')) / 1000;
+  if (url.origin !== 'https://api.exchange.coinbase.com' || !pair ||
+      ![300, 900, 3600].includes(step) || !Number.isSafeInteger(end) || end % step !== 0)
+    throw Error('Unsupported preview candle request.');
+  const base = { BTC: 67000, ETH: 2450, SOL: 146 }[pair];
+  const price = t => base * (1 + .025 * Math.sin(t / 16000) + .011 * Math.cos(t / 3700) + .003 * Math.sin(t / 600));
+  return Array.from({length:299}, (_, index) => {
+    const time = end - (index + 1) * step;
+    const open = price(time), close = price(time + step);
+    return [time, Math.min(open,close) * .999, Math.max(open,close) * 1.001, open, close,
+      100 + 50 * Math.sin(time / 1300)];
+  });
+}

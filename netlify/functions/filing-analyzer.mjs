@@ -66,8 +66,12 @@ function publicReply(statusCode, body, seconds = 0, isPreview = false) {
 function knownFilingPath(filing, cik, accession) {
   const url = new URL(filing.sourceUrl);
   const directory = '/Archives/edgar/data/' + Number(cik) + '/' + accession.replaceAll('-', '') + '/';
-  return url.origin === 'https://www.sec.gov' && !url.username && !url.password && !url.search && !url.hash &&
-    url.pathname.startsWith(directory) && /^[A-Za-z0-9_.-]{1,200}\.html?$/i.test(url.pathname.slice(directory.length));
+  // The SEC adapter substitutes an accession index if a document is missing.
+  // An index links to a filing, but it is never the source document to scan.
+  const name = filing.primaryDocument;
+  return typeof name === 'string' && name !== accession + '-index.html' &&
+    url.origin === 'https://www.sec.gov' && !url.username && !url.password && !url.search && !url.hash &&
+    url.pathname === directory + name && /^[A-Za-z0-9_.-]{1,200}\.html?$/i.test(name);
 }
 
 export function createFilingAnalyzer({ env = process.env, fetcher = fetch, clock = Date.now, reserve, previewOrigin } = {}) {
@@ -146,10 +150,13 @@ export function createFilingAnalyzer({ env = process.env, fetcher = fetch, clock
           throw new ApiError('not_found', 'That filing is outside the recent submissions index.', 404);
         }
         const document = await transport.request({
-          provider: 'sec', url: filing.sourceUrl, format: 'text', ttlMs: day, maxBytes: 5_500_000,
+          // Cache the validated reading below, never an empty document or an unparsed response.
+          provider: 'sec', url: filing.sourceUrl, format: 'text', ttlMs: 0, maxBytes: 5_500_000,
           headers: { 'User-Agent': env.SEC_USER_AGENT, Accept: 'text/html,application/xhtml+xml' },
         });
-        const brief = { source, mode: 'live', filing, retrievedAt: document.fetchedAt, ...scanFiling(document.body) };
+        const reading = scanFiling(document.body);
+        if (!reading.wordCount) throw new ApiError('invalid_provider_data', 'The document has no readable filing text.', 502);
+        const brief = { source, mode: 'live', filing, retrievedAt: document.fetchedAt, ...reading };
         cache.put(key, 'sec', brief, day, clock());
         return brief;
       } catch (error) {

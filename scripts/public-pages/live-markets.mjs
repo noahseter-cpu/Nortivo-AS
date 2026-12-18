@@ -57,7 +57,7 @@ export function archivedLiveMarketsPage(original) {
     .replace('core-symbol.svg" type="image/png"', 'core-symbol.svg" type="image/svg+xml"')
     .replace('</head>', `<link rel="stylesheet" href="${assets}styles.css?v=${KORVNT_PRESENTATION_VERSION}">
 <link rel="stylesheet" href="${assets}type.css">
-<link rel="stylesheet" href="/live-markets/shell.css?v=korvnt-prices-2">
+<link rel="stylesheet" href="/live-markets/shell.css?v=korvnt-prices-3">
 <script defer src="${assets}preview.js?v=${KORVNT_PRESENTATION_VERSION}"></script>
 </head>`)
     .replace(/<a class="skip" href="#main">Skip to content<\/a>/, `$&\n${masthead}`)
@@ -72,7 +72,7 @@ export function archivedLiveMarketsPage(original) {
     .replace('href="https://nortivo.no/contact/">Contact us', 'href="/en/#needs">Contact KORVNT')
     .replace(/<h1 class="page__title">Live Markets<\/h1>/, `<div class="lm-site-heading">$&${search}</div>`)
     .replace(/src="\/market-edition\/assets\/(consent|site|markets|connections)\.js(?:\?[^"]*)?"/g,
-      (_, name) => `src="/live-markets/${name}.js?v=korvnt-prices-2"`)
+      (_, name) => `src="/live-markets/${name}.js?v=korvnt-prices-3"`)
     .replace("Indices, shares, currencies, commodities, bonds and crypto as they trade, on TradingView's charts.",
       "Track indices, shares, currencies, commodities, bonds and crypto. Some exchanges report delayed prices.")
     .replace(/\s*<p class="tv-ask">[\s\S]*?<\/p>/, '')
@@ -88,14 +88,10 @@ const requestedSymbol = `function requestedLiveMarketsSymbol(){
 }`;
 const relocatedSource = {
   site: [
+    ['placeholder="Search companies, dashboards and notes"', 'placeholder="Search Nortivo"'],
     ['s.setAttribute("data-href",Ue+o.it.u)', 's.setAttribute("data-href",(document.body.dataset.companyBase||Ue)+o.it.u)'],
   ],
-  consent: [
-    ['b=p.getAttribute("data-base")||""', 'b=p.dataset.companyBase||p.getAttribute("data-base")||""'],
-    // No third-party resource is requested on first visit. Keep the existing
-    // preferences dialog and saved decisions, without an unsolicited banner.
-    ['function x(){i||', 'function x(){if(document.querySelector(".lm-prices"))return;i||'],
-  ],
+  consent: [], // The shared controller honors the company base and the local price page.
   markets: [
     ['(document.body.getAttribute("data-base")||"")+"companies/go/"',
       '(document.body.dataset.companyBase||document.body.getAttribute("data-base")||"")+"companies/go/"'],

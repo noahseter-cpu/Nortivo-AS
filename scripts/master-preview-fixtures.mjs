@@ -125,11 +125,17 @@ export async function createMasterFixtures({dataDir}={}) {
   if(process.env.NETLIFY==='true' || ['production','deploy-preview','branch-deploy'].includes(process.env.CONTEXT) || process.env.NODE_ENV==='production')
     throw Error('The review fixtures require a local development runtime.');
   if(typeof dataDir!=='string' || !dataDir.trim()) throw Error('Supply a private local data directory.');
-  const dir=path.resolve(dataDir), allowed=[path.resolve(fileURLToPath(new URL('../.local/',import.meta.url))),path.resolve(tmpdir())];
-  if(!allowed.some(root=>dir!==root && within(root,dir))) throw Error('Choose a dedicated directory in the checkout .local or temporary directory.');
+  // macOS exposes TMPDIR under /var although realpath returns /private/var.
+  // Resolve the OS root as well as the destination. Keep the checkout root
+  // literal so a redirected .local folder cannot move the fixture store.
+  const dir=path.resolve(dataDir), local=path.resolve(fileURLToPath(new URL('../.local/',import.meta.url)));
+  const temp=path.resolve(tmpdir()), actualTemp=within(local,dir)?temp:await realpath(temp);
+  const roots=[local,temp,actualTemp];
+  const root=roots.find(candidate=>dir!==candidate&&within(candidate,dir));
+  if(!root || roots.includes(dir)) throw Error('Choose a dedicated directory in the checkout .local or temporary directory.');
   await mkdir(dir,{recursive:true,mode:0o700});
-  const actual=await realpath(dir);
-  if(!allowed.some(root=>dir!==root && within(root,actual)) || (await lstat(dir)).isSymbolicLink()) throw Error('Invalid local fixture destination.');
+  const actual=await realpath(dir), expected=root===local?local:actualTemp;
+  if(actual===expected || !within(expected,actual) || (await lstat(dir)).isSymbolicLink()) throw Error('Invalid local fixture destination.');
   const final=path.join(actual,'fixtures-v1');
   if(!await exists(final)) {
     const stage=await mkdtemp(path.join(actual,'.seed-'));

@@ -1,4 +1,5 @@
 // Train only on completed, earlier sessions. No API keys, execution or text model.
+import {validSessionDate as validDate} from './paper-account.mjs';
 import {intradayRules,previousSession,replayStockDay} from './stock-day-replay.mjs';
 import {allow} from './research-rules/stock-filter.mjs';
 const clip=x=>Math.max(-3,Math.min(3,x));
@@ -12,14 +13,13 @@ function features({stock,spy,qqq,prev}){
 const probability=(weights,x)=>1/(1+Math.exp(-weights.reduce((sum,w,i)=>sum+w*x[i],0)));
 const filled=r=>Number.isFinite(r.shares)&&r.shares>0;
 const verified=r=>filled(r)&&!r.gap&&!r.uncertain;
-const validDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&
-  Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
-
 // Regularized logit. Constant forecast baseline uses the same earlier fills.
 export function fitPrior(history,date){
   if(!validDate(date)||history.some(r=>!validDate(r.date)))throw Error('Invalid forecast date');
   if(history.some(r=>r.date>=date))throw Error('Same-day or future label');
   const sample=history.filter(verified);
+  if(sample.some(r=>!Number.isFinite(r.pnl)||!Array.isArray(r.x)||r.x.length!==9||
+     !Array.from(r.x).every(v=>Number.isFinite(v)&&Math.abs(v)<=3)))throw Error('Invalid settled forecast label or features');
   const count=sample.length;
   const prior=(1+sample.filter(r=>r.pnl>0).length)/(2+count);
   const weights=Array(9).fill(0);
@@ -63,6 +63,9 @@ export function forecastSession(today,yesterday,symbols,model){
 
 export function predictionMetrics(rows){
   const valid=rows.filter(verified);
+  const probabilityValue=p=>Number.isFinite(p)&&p>=0&&p<=1;
+  if(rows.some(r=>filled(r)&&!Number.isFinite(r.pnl))||
+     valid.some(r=>!probabilityValue(r.prob)||!probabilityValue(r.baseline)))throw Error('Invalid forecast result or probability');
   const score=key=>valid.length?valid.reduce((a,e)=>a+(e[key]-Number(e.pnl>0))**2,0)/valid.length:null;
   const outcome=trades=>{
     const net=trades.reduce((v,r)=>v+r.pnl,0);

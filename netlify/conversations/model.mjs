@@ -95,7 +95,17 @@ async function once(ctx, action, body, work) {
       return receipt.data.result;
     }
     const changes = [];
-    const {result,guardThread=null,notification=null} = await work(changes);
+    let outcome;
+    try {
+      outcome = await work(changes);
+    } catch (error) {
+      // A competing submission may have committed while this attempt
+      // was checking the thread state or a limit. Re-enter the same
+      // receipt, checksum and ownership checks before returning success.
+      if ([404,409].includes(error?.status) && await ctx.db.get(RECEIPT,key)) continue;
+      throw error;
+    }
+    const {result,guardThread=null,notification=null} = outcome;
     changes.push(pending(RECEIPT,key,owner,{checksum,result,guardThread,notification,time:ctx.time}));
     if ((await ctx.db.transact(changes)).status === 'applied') return result;
   }
@@ -240,8 +250,14 @@ export async function inbox(ctx,b) {
     case 'state':
       fields(b,['op','requestId','id','state']);
       return once(ctx,'thread-state',b,async changes=>{
-        const row=await thread(ctx,b.id); row.data.state=oneOf(b.state,['open','closed']);
-        append(ctx,row,'system','thread_'+row.data.state,changes); changes.push(row);
+        const row=await thread(ctx,b.id), state=oneOf(b.state,['open','closed']);
+        // Compare the revision even for a repeated operator choice, but do
+        // not manufacture another transition in the customer's transcript.
+        if(row.data.state!==state){
+          row.data.state=state;
+          append(ctx,row,'system','thread_'+state,changes);
+        }
+        changes.push(row);
         return {result:header(row)};
       });
     case 'followup':
@@ -252,6 +268,14 @@ export async function inbox(ctx,b) {
         const t=await thread(ctx,b.threadId||row.data.threadId);
         const original=await thread(ctx,row.data.sourceThread);
         if (t.data.subject!==original.data.subject) denied();
+        if (b.state==='needs_information' && t.data.state!=='open')
+          fail('THREAD_CLOSED','Reopen this conversation or choose an open conversation before requesting information.',409);
+        // Keep the source link for its history and attach the request to
+        // the destination in the same transaction as the follow-up.
+        if (!t.data.requests.includes(row.key)) {
+          if (t.data.requests.length>=20) fail('REQUEST_LIMIT','This conversation has reached its request limit.',409);
+          t.data.requests.push(row.key);
+        }
         if (row.data.followups.length>=40) fail('REQUEST_LIMIT','This project has reached its follow-up limit.',409);
         const note=ctx.business==='korvnt'?enquiryText(b.text,800):line(b.text,800);
         row.data.threadId=t.data.id; row.data.state=b.state; row.data.updatedAt=ctx.time;

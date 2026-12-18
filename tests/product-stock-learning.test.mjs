@@ -447,3 +447,55 @@ test('a cold forecast preserves a positive eight-decimal reference price',async 
     advisor:{horizon:'30m',scenarios:{endpoint}}},()=>new Map([[bar,entry]]),ctx.now,false);
   assert.equal(learning.estimatePrice,entry);
 });
+
+for(const conflict of [false,true])test('AI replay matches the committed forecast after '+(conflict?'a competing review':'successful delivery'),async t=>{
+  const ctx=await fixture(t);
+  ctx.env.OPENAI_API_KEY='fixture';
+  const req={...intraday,kind:'advanced',requestId:randomUUID(),question:'Explain this forecast.'};
+  let calls=0;
+  ctx.fetcher=async()=>{
+    calls++;
+    if(conflict)await analyzeStock(ctx,intraday,providers(ctx),{forAI:true,onDelivery:()=>{}});
+    return Response.json({status:'completed',usage:{input_tokens:150,output_tokens:40},output:[
+      {type:'message',content:[{type:'output_text',text:JSON.stringify({focus:'trend',risk:'costs',check:'price'})}]}
+    ]});
+  };
+  const first=await explainAi(ctx,req,providers(ctx));
+  const replay=await explainAi(ctx,req,providers(ctx));
+  const group=(await rows(ctx))[0].value.groups['30m'];
+  assert.equal(calls,1);
+  assert.equal(replay.replayed,true);
+  assert.equal(first.analysis.advisor.learning.status,conflict?'unavailable':'collecting');
+  assert.deepEqual(replay.analysis.advisor.learning,first.analysis.advisor.learning);
+  assert.equal(group.pending.length,conflict?0:1);
+});
+
+for(const stage of ['settling','issuing'])for(const type of ['delay','withdrawal','credential']){
+  test('stock learning checks the original market terms at '+stage+' after '+type,async t=>{
+    const ctx=await fixture(t);
+    ctx.env.TWELVE_DATA_API_KEY='fixture-1';
+    function rotate(){
+      if(type==='credential')ctx.env.TWELVE_DATA_API_KEY='fixture-2';
+      else{
+        const grant=JSON.parse(rights);
+        if(type==='delay')grant.market.delayMinutes=15;
+        else grant.market.nonDisplay=false;
+        ctx.env.PRODUCT_PROVIDER_RIGHTS_JSON=JSON.stringify(grant);
+      }
+    }
+    const {transact,transactIfCurrent}=ctx.store;
+    ctx.store.transact=async changes=>{
+      const result=await transact(changes);
+      if(stage==='settling')rotate();
+      return result;
+    };
+    ctx.store.transactIfCurrent=(changes,guard)=>transactIfCurrent(changes,()=>{
+      if(stage==='issuing')rotate();
+      return guard();
+    });
+    const result=await analyzeStock(ctx,intraday,providers(ctx));
+    assert.equal(result.status,'blocked');
+    assert.equal(result.advisor.scenarios,null);
+    assert.equal((await rows(ctx))[0].value.groups['30m'].pending.length,0);
+  });
+}

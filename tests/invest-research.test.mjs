@@ -217,3 +217,24 @@ test('a failed optional SEC refresh keeps the verified annual filing available',
   assert.equal(JSON.parse(result.body).detail.fundamentals.basis, 'filed_snapshot');
   assert.ok(!result.body.includes('contact@example.invalid'));
 });
+
+async function refreshedFacts(changes = {}) {
+  const row = { start: '2025-09-28', end: '2026-09-26', filed: '2026-11-03', form: '10-K', accn: '0000320193-26-000026' };
+  const facts = Object.fromEntries(['Revenues', 'OperatingIncomeLoss', 'NetIncomeLoss'].map((tag, i) => [
+    tag, { units: { USD: [{ ...row, val: 1234 - i, ...(changes.all ?? {}), ...(changes[tag] ?? {}) }] } },
+  ]));
+  const handler = createInvestResearch({ env: { SEC_USER_AGENT: 'Nortivo test contact@example.invalid' }, clock,
+    fetcher: async () => Response.json({ cik: 320193, name: 'Apple Inc.', facts: { 'us-gaap': facts } }) });
+  return JSON.parse((await call(handler, { query: '?symbol=AAPL' })).body).detail.fundamentals;
+}
+
+test('a live annual comparison requires all three numbers from the same fiscal interval and filing', async () => {
+  assert.equal((await refreshedFacts()).basis, 'reported_annual_facts');
+  const amendment = { form: '10-K/A', filed: '2026-11-21', accn: '0000320193-26-000027' };
+  assert.equal((await refreshedFacts({ NetIncomeLoss: amendment })).basis, 'filed_snapshot');
+  assert.equal((await refreshedFacts({ Revenues: { start: '2025-09-29' } })).basis, 'filed_snapshot');
+});
+
+test('future-dated SEC facts cannot replace the filed annual snapshot', async () => {
+  assert.equal((await refreshedFacts({ all: { filed: '2027-01-10' } })).basis, 'filed_snapshot');
+});

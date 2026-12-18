@@ -157,7 +157,8 @@ export function createNortivoDataProviders({ env, fetcher = fetch, store, clock 
         };
         const freshness = freshnessAt(clock());
         const quote = { instrumentId: selected.id, symbol: selected.symbol, venue: selected.venue, currency: 'USD', price: price(result.data.price), previousClose: null, asOf: result.data.asOf, sourceTimestamp: result.data.sourceTimestamp, receivedAt: result.data.receivedAt, freshness, delayMinutes: 0, source: SOURCE, sourceUrl: 'https://alpaca.markets', coverage: COVERAGE, feed: 'IEX', feedVenue: 'IEX', marketOpen: null, executionEligible: false, privateOwnerUse: true };
-        await evidence({ quoteScope: credentialScope, quoteSuccessAt: clock(), quoteFreshness: freshness, freshness });
+        await evidence({ quoteScope: credentialScope, quoteInstrumentId: selected.id,
+          quoteAsOf: Date.parse(quote.asOf), quoteSuccessAt: clock(), quoteFreshness: freshness, freshness });
         const output = { quote, bars: [], source: SOURCE, coverage: COVERAGE, feed: 'IEX', privateOwnerUse: true };
         if (params.resolution) {
           const interval = RESOLUTIONS[params.resolution], candles = settled[1].value;

@@ -42,12 +42,12 @@ function harness(fetchImplementation, { startup = false } = {}) {
   el('login-form').append(new Element('button', { type: 'submit' }));
   el('login-form').reset = () => { for (const id of ['admin-email', 'password', 'admin-security-code']) el(id).value = ''; };
   const copy = {}, calls = [];
-  const context = vm.createContext({ ...core, document, Intl, URL, AbortController, setTimeout, clearTimeout,
+  const context = vm.createContext({ ...core, crypto:globalThis.crypto, document, Intl, URL, AbortController, setTimeout, clearTimeout,
     fetch: (path, options) => { calls.push({ path, options }); return fetchImplementation(path, options); },
     Nortivo: { register: value => Object.assign(copy, value), getLanguage: () => 'en', translate: key => copy.en?.[key] || key, applyTranslations() {} } });
   context.window = context;
   const start = controller.lastIndexOf('  (async () => {');
-  const expose = `globalThis.adminTest={api,acceptSession,showLogin,getToken:()=>csrfToken};`;
+  const expose = `globalThis.adminTest={api,acceptSession,showLogin,submitReply,openTicket,setLanguage:value=>{site.getLanguage=()=>value;},getToken:()=>csrfToken};`;
   const source = startup ? controller.slice(0, start) + expose + controller.slice(start) : controller.slice(0, start) + expose + '})();';
   vm.runInContext(source, context);
   return { actions: context.adminTest, el, calls };
@@ -119,4 +119,62 @@ test('English and Norwegian forms provide named account and MFA fields without i
     assert.doesNotMatch(html, /\son(?:click|submit|input)=/i);
   }
   assert.doesNotMatch(controller, /localStorage|sessionStorage|document\.cookie/);
+});
+
+test('retry retains the draft, command and original language until the save is confirmed', async () => {
+  const ticket = {id:'a', status:'open', name:'Fixture', email:'admin@example.invalid', ticket_number:'A', subject:'Test', message:'Original', created_at:'2026-12-15T08:30:00Z'};
+  const posts = [];
+  const h = harness(async (path, options) => {
+    if (!path.endsWith('reply-ticket')) return response({ticket, replies:[]});
+    posts.push(JSON.parse(options.body));
+    if (posts.length === 1) throw Error('Lost acknowledgement');
+    return response({ok:true, saved:true, delivery:'accepted'});
+  });
+  h.actions.acceptSession({ok:true, csrfToken:token});
+  await h.actions.openTicket('a');
+  h.el('reply-text').value = 'My draft';
+  await h.el('reply-text').closest('form').emit('submit');
+  await nextTurn();
+  assert.equal(h.el('reply-text').value, 'My draft');
+  assert.match(h.el('reply-message').textContent, /unchanged draft/);
+  await h.actions.openTicket('a');
+  h.actions.setLanguage('nb');
+  await h.el('reply-text').closest('form').emit('submit');
+  await nextTurn();
+  assert.equal(posts.length, 2);
+  assert.equal(posts[0].language, 'en');
+  assert.match(posts[0].requestId, /^[a-f\d-]{36}$/);
+  assert.deepEqual(posts[0],posts[1]);
+  assert.equal(h.el('reply-text').value, '');
+  assert.match(h.el('reply-message').textContent, /provider accepted/);
+  await h.actions.submitReply('a', 'My draft');
+  assert.notEqual(posts[2].requestId, posts[1].requestId, 'a confirmed command is finished');
+  assert.equal(posts[2].language, 'nb');
+});
+
+test('unconfirmed delivery stays visible in admin history, without falsely claiming email success', async () => {
+  const ticket = {id:'a', status:'answered', name:'Fixture', email:'admin@example.invalid', ticket_number:'A', subject:'Test', message:'Original', created_at:'2026-12-15T08:30:00Z'};
+  const posts = [];
+  const h = harness(async (path, options) => {
+    if (!path.endsWith('reply-ticket')) return response({ticket, replies:posts.length ? [{body:'Saved reply',delivery_state:'unconfirmed',created_at:ticket.created_at}] : []});
+    posts.push(JSON.parse(options.body));
+    return response({code:'DELIVERY_UNCONFIRMED'},503);
+  });
+  h.actions.acceptSession({ok:true,csrfToken:token});
+  await h.actions.openTicket('a');
+  h.el('reply-text').value = 'Saved reply';
+  await h.el('reply-text').closest('form').emit('submit');
+  await nextTurn();
+  assert.equal(h.el('reply-text').value, '');
+  assert.match(h.el('reply-message').textContent, /Check email activity/);
+  assert.doesNotMatch(h.el('ticket-detail').textContent, /provider accepted/);
+  assert.match(h.el('ticket-detail').querySelector('article').textContent, /acceptance is unconfirmed/);
+  assert.equal(await h.actions.submitReply('a','Saved reply'), false);
+  assert.deepEqual(posts[1],posts[0]);
+  assert.equal(await h.actions.submitReply('a','Edited draft'), false);
+  assert.notEqual(posts[2].requestId, posts[1].requestId);
+  h.actions.showLogin('',false);
+  h.actions.acceptSession({ok:true,csrfToken:token});
+  await h.actions.submitReply('a','Edited draft');
+  assert.notEqual(posts[3].requestId, posts[2].requestId, 'commands do not leak to a different session');
 });

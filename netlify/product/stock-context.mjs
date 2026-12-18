@@ -6,10 +6,15 @@ const positive=/\b(?:beats? (?:wall street|estimates|expectations|forecasts)|(?:
 const negative=/\b(?:miss(?:es|ed)? (?:wall street|estimates|expectations|forecasts)|(?:lowers?|cuts?|cut|slashed|slashes|withdraws?) (?:its )?(?:guidance|outlook|forecast)|profit warning|downgrades? to sell|(?:sales|earnings|profit|revenue) (?:declines?|drops?|falls?)|earnings miss)\b/i;
 export function scanHeadlines(items,now){
   const sources=new Set(),down=new Set(),up=new Set();
+  let validThrough=Infinity;
   const summary={count:0,publishers:0,positive:0,negative:0,mixed:0,negativeSources:0,positiveSources:0};
   for(const h of items){
-    const age=now-Date.parse(h.publishedAt);
+    const published=Date.parse(h.publishedAt),age=now-published;
     if(!(age>=0&&age<=3*day))continue;
+    // Keep the first expiry of every input to the scan, including rows
+    // omitted from the five headlines that accompany the verdict.
+    validThrough=Math.min(validThrough,published+3*day);
+    if(h.recentFlag)validThrough=Math.min(validThrough,published+6*3600000);
     const source=h.source?.trim().toLowerCase();
     summary.count++;
     if(source)sources.add(source);
@@ -19,8 +24,12 @@ export function scanHeadlines(items,now){
     if(pos&&neg){summary.mixed++;continue;}
     if(!pos&&!neg)continue;
     summary[pos?'positive':'negative']++;
-    if(source&&source!=='finnhub'&&age<=6*3600000)(pos?up:down).add(source);
+    if(source&&source!=='finnhub'&&age<=6*3600000){
+      (pos?up:down).add(source);
+      validThrough=Math.min(validThrough,published+6*3600000);
+    }
   }
+  if(Number.isFinite(validThrough))summary.validThrough=validThrough;
   return {...summary,publishers:sources.size,negativeSources:down.size,positiveSources:up.size};
 }
 

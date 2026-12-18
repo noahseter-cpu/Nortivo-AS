@@ -1,4 +1,5 @@
 // Offline research only. The rules receive completed session prefixes only.
+import {validSessionDate} from './paper-account.mjs';
 import {entry} from './research-rules/stock-entry.mjs';
 import {allow} from './research-rules/stock-filter.mjs';
 import {plan} from './research-rules/stock-exit.mjs';
@@ -6,7 +7,7 @@ import {plan} from './research-rules/stock-exit.mjs';
 const high = bars => Math.max(...bars.map(x=>x.high));
 const low = bars => Math.min(...bars.map(x=>x.low));
 const vwap = bars => bars.reduce((v,b)=>v+(b.high+b.low+b.close)*b.volume/3,0)/bars.reduce((v,b)=>v+b.volume,0);
-const valid = b => b && [b.open,b.high,b.low,b.close].every(n=>Number.isFinite(n)&&n>0) &&
+const valid = b => b && b.complete !== false && [b.open,b.high,b.low,b.close].every(n=>Number.isFinite(n)&&n>0) &&
   b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&Number.isFinite(b.volume)&&b.volume>=0;
 const hasOpen=b=>Number.isFinite(b?.open)&&b.open>0;
 const traded=b=>valid(b)&&b.volume>0;
@@ -32,7 +33,11 @@ function momentum(ctx){
   const b=ctx.stock;
   if(b.length<40||b.length%5||!allow(ctx))return null;
   const range=b.slice(0,30),level=high(range);
-  if(b.at(-6).close<=Math.max(level,vwap(b.slice(0,-5)))||b.at(-1).close<=Math.max(level,vwap(b)))return null;
+  // A zero-volume prefix has no VWAP. A comparison against NaN must
+  // never turn a missing confirmation into an entry.
+  const previous=vwap(b.slice(0,-5)),current=vwap(b);
+  if(!Number.isFinite(previous)||!Number.isFinite(current)||
+     !(b.at(-6).close>Math.max(level,previous)&&b.at(-1).close>Math.max(level,current)))return null;
   return bracket(ctx,range);
 }
 export const intradayRules = Object.freeze({
@@ -49,12 +54,14 @@ export function previousSession(bars) {
 
 export function replayStockDay({stock,spy,qqq,prev},signal,budget,{bps=2,lag=2}={}){
   const no=reason=>({reason,pnl:0,shares:0});
+  // Missing context is an unresolved decision, not evidence for abstaining.
+  const gap=reason=>({...no(reason),gap:true});
   if(![210,390].includes(stock.length)||stock.length!==spy.length||stock.length!==qqq.length||
      ![2,4].includes(bps)||![2,3].includes(lag)||!Number.isFinite(budget)||budget<=0)throw Error('Invalid stock replay');
-  if(!prev?.stock||!prev.spy||!prev.qqq)return no('missing-previous');
+  if(!prev?.stock||!prev.spy||!prev.qqq)return gap('missing-previous');
   const fee=bps/10000,stopTime=stock.length-5;
   for(let i=0;i<59;i++){
-    if(![stock[i],spy[i],qqq[i]].every(valid))return no('incomplete-prefix');
+    if(![stock[i],spy[i],qqq[i]].every(valid))return gap('incomplete-prefix');
     const idea=signal({stock:stock.slice(0,i+1),spy:spy.slice(0,i+1),qqq:qqq.slice(0,i+1),prev});
     if(!idea)continue;
     const {stop,target}=idea;
@@ -88,7 +95,7 @@ export function replayStockDay({stock,spy,qqq,prev},signal,budget,{bps=2,lag=2}=
         while(k<=stopTime&&!hasOpen(stock[k]))k++;
         if(k>stopTime)throw Error('Unpriceable forced close');
         if(stop>0)return fill(k,Math.min(stop,stock[k].open),'missing-minute',true);
-        continue; // benchmark has no stop or target
+        unverified=true;continue; // benchmark has no stop or target
       }
       if(bar.volume===0){unverified=true;continue;}
       if(bar.low<=stop)return fill(j,stop,'stop');
@@ -113,7 +120,7 @@ export function stockPortfolio(sessions,symbols,rule,options={}){
   let cash=10000,verifiedCash=cash,peak=cash,drawdown=0;
   for(let i=1;i<sessions.length;i++){
     const {date,bars,spy,qqq}=sessions[i],prior=sessions[i-1],before=cash,verifiedBudget=verifiedCash/symbols.length;
-    if(prior.date>=date)throw Error('Sessions out of order');
+    if(!validSessionDate(prior.date)||!validSessionDate(date)||prior.date>=date)throw Error('Sessions out of order');
     const common={spy:previousSession(prior.spy),qqq:previousSession(prior.qqq)};
     for(const symbol of symbols){
       const prev={...common,stock:previousSession(prior.bars[symbol])};

@@ -6,6 +6,13 @@ import { instrument } from './providers-data.mjs';
 const validPeriods = (fast, slow) => Number.isInteger(fast) && Number.isInteger(slow) && fast >= 2 && slow > fast && slow <= 200;
 const validQuantity = quantity => ['number', 'string'].includes(typeof quantity) && /^\d{1,5}$/.test(String(quantity)) && Number(quantity) >= 1;
 
+// Versions saved before normalization may still carry a zero-padded size.
+// Keep the original input in the request digest for stable retry receipts.
+export function strategyQuantity(value) {
+  if (!validQuantity(value)) fail('INVALID_STRATEGY', 'Choose a positive whole-share quantity.', 400);
+  return String(Number(value));
+}
+
 export function validateStrategy(input) {
   if(!input||typeof input!=='object'||Array.isArray(input))fail('INVALID_STRATEGY','Provide a strategy to validate.',400);
   instrument(input.instrumentId);
@@ -209,7 +216,7 @@ export async function handleStrategy(ctx, action, body, params, providers) {
       if(receipt){if(receipt.ownerId!==ctx.user.id||receipt.value.digest!==digest)fail('IDEMPOTENCY_CONFLICT','This request ID belongs to another strategy change.',409);return {strategy:(await owned(ctx.store,'strategies',`${ctx.user.id}:${receipt.value.strategyId}`,ctx.user.id)).value,replayed:true};}
       await ctx.requireFeature('strategy.write');
       const previous=await ctx.store.get('strategies',key);if(previous&&previous.ownerId!==ctx.user.id)fail('NOT_FOUND','Strategy not found.',404);
-      const value={...input,id,version:(previous?.value.version||0)+1,createdAt:previous?.value.createdAt||ctx.now,updatedAt:ctx.now};
+      const value={...input,quantity:strategyQuantity(input.quantity),id,version:(previous?.value.version||0)+1,createdAt:previous?.value.createdAt||ctx.now,updatedAt:ctx.now};
       const changes=[change('strategies',key,ctx.user.id,previous,value),change('receipts',receiptKey,ctx.user.id,null,{digest,strategyId:id,version:value.version,recordedAt:ctx.now})];
       // Moving a strategy must stop the old binding in the same transaction as
       // its version change. Already queued old-version entries then fail closed.

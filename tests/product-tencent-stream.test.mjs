@@ -250,3 +250,40 @@ test('large sets rotate through batches of at most 50 without overlapping one-se
   assert.equal(h.prices.length,55);
   h.close();
 });
+
+test('a new ambiguous venue during an open batch prevents an unqualified quote from reaching the wrong listing',async()=>{
+  const held=Promise.withResolvers();
+  const other=instrument('XNYS:AAPL:USD');
+  const h=harness(async n=>n===1?held.promise:new Response(line('AAPL','AAPL.OQ')));
+  const pending=h.sync([apple]);
+  await h.tick([apple,other],100);
+  held.resolve(new Response(line('AAPL','AAPL')));
+  await pending;
+  assert.deepEqual(h.prices,[]);
+  await h.tick([apple,other],2000);
+  assert.deepEqual(h.prices.map(q=>q.id),[apple.id]);
+  h.close();
+});
+
+test('ambiguous venues cannot reuse an unqualified inactive Tencent close',async()=>{
+  const other=instrument('XNYS:AAPL:USD');
+  const h=harness(async()=>new Response(line('AAPL','AAPL')),false);
+  await h.sync([apple]);
+  await h.tick([],100);
+  await h.tick([apple,other],100);
+  assert.equal(h.prices.length,1);
+  await h.tick([apple,other],1000);
+  assert.equal(h.prices.length,1);
+  h.close();
+});
+
+for(const confirmed of [false,true])test('an active Tencent close survives new venue ambiguity only if confirmed='+confirmed,async()=>{
+  const other=instrument('XNYS:AAPL:USD');
+  const h=harness(async n=>new Response(line('AAPL',confirmed||n>1?'AAPL.OQ':'AAPL')),false);
+  await h.sync([apple]);
+  await h.tick([apple,other],100);
+  assert.equal(h.alerts.filter(alert=>alert.id===apple.id).length,confirmed?0:1);
+  await h.tick([apple,other],1000);
+  assert.deepEqual(h.prices.map(q=>q.id),confirmed?[apple.id]:[apple.id,apple.id]);
+  h.close();
+});

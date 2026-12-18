@@ -6,13 +6,12 @@ import { normalizeNews } from '../terminal/providers.mjs';
 
 export const VENUES = Object.freeze({ XNAS: 'NASDAQ', XNYS: 'NYSE', ARCX: 'NYSE ARCA', BATS: 'CBOE BZX' });
 export const CURRENT_QUOTE_MAX_AGE_MS = 15000;
-export const closedQuoteFreshness = age => age <= 4 * 86400000 ? 'market_closed' : 'stale';
 export const FX_MAX_AGE_MS = 300000;
 // Old cache entries and readiness observations were generated without these
 // validations. They cannot establish eligibility for the updated contracts.
-export const QUOTE_CONTRACT = 'market-scalar-v3';
-export const HISTORY_CONTRACT = 'daily-sessions-v3';
-const CHART_CONTRACT = 'chart-candles-v1';
+export const QUOTE_CONTRACT = 'market-session-v4';
+export const HISTORY_CONTRACT = 'daily-sessions-v4';
+const CHART_CONTRACT = 'chart-candles-v2';
 export const brokerVenue = exchange => ({ NASDAQ: 'XNAS', NYSE: 'XNYS', ARCA: 'ARCX', NYSEARCA: 'ARCX', 'NYSE ARCA': 'ARCX', BATS: 'BATS', 'CBOE BZX': 'BATS' })[exchange] || null;
 function exchangeDatetime(value, timezone) {
   // Validate the civil date before converting from exchange time. Date.UTC
@@ -67,22 +66,42 @@ export function normalizeQuote(row, selected, { now, rights }) {
   if (!price || !asOf || Date.parse(asOf) > now + 60000 || row.symbol !== selected.symbol || row.currency !== 'USD' || venue !== selected.venue) fail('PROVIDER_INVALID_DATA', 'The provider did not confirm this instrument, currency and dated quote.', 502);
   return assessQuote({ instrumentId: selected.id, symbol: selected.symbol, venue, currency: 'USD', price, previousClose: decimal(row.previous_close), asOf, receivedAt: new Date(now).toISOString(), source: 'Twelve Data', sourceUrl: 'https://twelvedata.com', coverage: rights.coverage || 'US subset feed; consolidated coverage unverified', marketOpen: typeof row.is_market_open === 'boolean' ? row.is_market_open : null }, now, rights);
 }
+// Both HTTP and streaming use exchange time, including on a cache hit or
+// heartbeat. The closing auction can be stamped exactly at the closing bell.
+export function quoteSessionFreshness(at, now, current = usMarketSession(now), session = usMarketSession) {
+  if (!Number.isSafeInteger(at) || at > now) return 'unverified';
+  if (current.open) {
+    if (now - at > CURRENT_QUOTE_MAX_AGE_MS) return 'stale';
+    const observed = session(at);
+    return observed.open && observed.closesAt === current.closesAt ? 'current' : 'unverified';
+  }
+  if (!current.nextOpen) return 'unverified';
+  const observed = session(at);
+  const prior = observed.open ? observed : session(at - 1);
+  return prior.open && prior.nextOpen === current.nextOpen ? 'market_closed' : 'stale';
+}
+// A delayed observation must still originate in today's regular session.
+// Recheck this same window at cache delivery, in readiness and on AI replay.
+export function delayedQuoteFreshness(at, now, delay, current = usMarketSession(now)) {
+  if (!Number.isSafeInteger(at) || at > now || !(delay > 0)) return 'unverified';
+  if (!current.open || now - at > delay * 60000 + 120000) return 'stale';
+  const observed = usMarketSession(at);
+  return observed.open && observed.closesAt === current.closesAt ? 'delayed' : 'unverified';
+}
 function assessQuote(quote, now, rights) {
-  const age = now - Date.parse(quote.asOf), delay = rights.delayMinutes;
+  const at = Date.parse(quote.asOf), age = now - at, delay = rights.delayMinutes;
+  const session = usMarketSession(now);
+  const marketOpen = quote.marketOpen === true && !session.open && session.nextOpen ? false : quote.marketOpen;
   let freshness;
-  if (delay === null || typeof quote.marketOpen !== 'boolean' || age < 0 ||
-      Date.parse(quote.asOf) > Date.parse(quote.receivedAt)) freshness = 'unverified';
-  else if (!quote.marketOpen) freshness = closedQuoteFreshness(age);
-  else if (delay > 0) freshness = age > delay * 60000 + 120000 ? 'stale' : 'delayed';
-  else freshness = age <= CURRENT_QUOTE_MAX_AGE_MS ? 'current' : 'stale';
-  // The provider's open flag describes its observation. A read can cross a
-  // regular or early close, and a pre-open tick cannot open the next session.
-  const session=usMarketSession(now);
-  const sameSession=session.open&&usMarketSession(Date.parse(quote.asOf)).closesAt===session.closesAt;
-  const marketOpen=quote.marketOpen===true&&!session.open&&session.nextOpen?false:quote.marketOpen;
-  if(freshness==='current'&&!sameSession)freshness=marketOpen===false?'market_closed':'unverified';
+  if (delay === null || typeof marketOpen !== 'boolean' || age < 0 ||
+      at > Date.parse(quote.receivedAt)) freshness = 'unverified';
+  else if (session.open && marketOpen && delay > 0) freshness = delayedQuoteFreshness(at, now, delay, session);
+  else {
+    freshness = quoteSessionFreshness(at, now, session);
+    if (!marketOpen && freshness === 'current') freshness = 'market_closed';
+  }
   return { ...quote, marketOpen, freshness, delayMinutes: delay,
-    executionEligible: freshness === 'current' && sameSession && rights.nonDisplay === true };
+    executionEligible: freshness === 'current' && rights.nonDisplay === true };
 }
 function quoteCacheDeadline({quote}, now) {
   if (quote.marketOpen !== true || quote.delayMinutes !== 0) return Infinity;
@@ -102,13 +121,29 @@ export function normalizeCandles(payload, selected, now) {
       fail('PROVIDER_INVALID_DATA', 'The provider returned invalid candle fields.', 502);
     const time = daily ? exchangeDatetime(row.datetime, payload.meta.exchange_timezone) : intradayDatetime(row.datetime);
     const values = ['open', 'high', 'low', 'close'].map(key => decimal(row[key])), volume = String(row.volume ?? '0');
-    if (values.some(x => !x) || Date.parse(time) > now || !/^\d+(?:\.\d+)?$/.test(volume) || Number(values[1]) < Math.max(Number(values[0]), Number(values[3])) || Number(values[2]) > Math.min(Number(values[0]), Number(values[3])) || Number(values[2]) > Number(values[1])) fail('PROVIDER_INVALID_DATA', 'The provider returned invalid candles.', 502);
+    if (values.some(x => !x) || Date.parse(time) > now || !/^\d+(?:\.\d+)?$/.test(volume) || Number(volume) > Number.MAX_SAFE_INTEGER || Number(values[1]) < Math.max(Number(values[0]), Number(values[3])) || Number(values[2]) > Math.min(Number(values[0]), Number(values[3])) || Number(values[2]) > Number(values[1])) fail('PROVIDER_INVALID_DATA', 'The provider returned invalid candles.', 502);
     const bar = { time, open: values[0], high: values[1], low: values[2], close: values[3], volume, ...(daily ? { sessionDate: row.datetime.slice(0, 10), timeKind: 'exchange_session_date', timeZone: payload.meta.exchange_timezone } : { timeKind: 'bar_open', timeZone: 'UTC' }) };
     if (row.complete !== undefined) bar.complete = row.complete;
     if (seen.has(time) && JSON.stringify(seen.get(time)) !== JSON.stringify(bar)) fail('PROVIDER_INVALID_DATA', 'The provider returned conflicting candles.', 502);
     seen.set(time, bar);
   }
-  return [...seen.values()].sort((a, b) => a.time.localeCompare(b.time));
+
+  const bars = [...seen.values()].sort((a, b) => a.time.localeCompare(b.time));
+  // The interval label alone cannot attest to the source cadence. Reject
+  // overlapping candles while preserving ordinary gaps and half-hour opens.
+  const minutes = { '1min':1, '5min':5, '15min':15, '30min':30, '1h':60 }[payload.meta.interval];
+  for (let i = 1; i < bars.length; i++) {
+    const bar = bars[i], prior = bars[i-1];
+    const at = Date.parse(prior.time), gap = Date.parse(bar.time) - at;
+    // An hourly candle can be split at the regular opening or closing
+    // boundary. A train of half-hour bars inside the session is invalid.
+    const split = minutes === 60 && gap === 1800000 &&
+      (usMarketSession(at-1).nextOpen === prior.time || usMarketSession(at).nextOpen === bar.time ||
+       usMarketSession(at).closesAt === bar.time);
+    if ((minutes && gap < minutes*60000 && !split) || (bar.sessionDate && bar.sessionDate === prior.sessionDate))
+      fail('PROVIDER_INVALID_DATA', 'The dated candles overlap for this chart interval.', 502);
+  }
+  return bars;
 }
 function dailyHistory(payload, selected, now) {
   if (payload?.meta?.interval !== '1day' || !Array.isArray(payload.values) || !payload.values.length || payload.values.length > 1000 ||
@@ -138,7 +173,7 @@ function dailyHistory(payload, selected, now) {
 
 // Discard pre-validation cache and readiness evidence for these feeds.
 export const NEWS_CONTRACT = 'news-editions-v2';
-export const CALENDAR_CONTRACT = 'calendar-publication-v3';
+export const CALENDAR_CONTRACT = 'calendar-publication-v4';
 
 // This feed's unzoned timestamps are UTC. A schedule can be date-only, but
 // evidence of publication needs an explicit, valid time of day.
@@ -163,10 +198,11 @@ export function normalizeEconomicCalendar(payload, received = Date.now()) {
     const id = `te:${calendarId}`;
     const stamp = calendarTimestamp(row.LastUpdate);
     const updated = stamp !== null && stamp <= received ? stamp : null;
-    if ((seen.get(id)?.updated ?? -Infinity) > (updated ?? -Infinity)) continue;
+    const previous = seen.get(id);
+    if ((previous?.updated ?? -Infinity) > (updated ?? -Infinity)) continue;
     const estimatedTime = String(row.DateSpan) === '1' || row.Date.trim().length === 10;
     const actual = !estimatedTime && updated !== null && updated >= date ? value(row.Actual) : null;
-    seen.set(id, { updated, event: {
+    const event = {
       id, title: clean(row.Event, 240), time: new Date(date).toISOString(), estimatedTime,
       country: clean(row.Country, 80), currency: clean(row.Currency, 8) || (row.Country === 'United States' ? 'USD' : null),
       importance: scalar(row.Importance) && [1, 2, 3].includes(Number(row.Importance)) ? Number(row.Importance) : null,
@@ -175,8 +211,15 @@ export function normalizeEconomicCalendar(payload, received = Date.now()) {
       source: clean(row.Source, 100) || 'Trading Economics', sourceUrl: safeLink(row.SourceURL),
       url: (typeof row.URL === 'string' && safeLink(row.URL.startsWith('/') ? `https://tradingeconomics.com${row.URL}` : row.URL)) || 'https://tradingeconomics.com/calendar',
       status: actual === null ? 'scheduled_or_pending' : 'released'
-    } });
+    };
+    // Equal versions have no ordering. Only a strictly newer edition can
+    // resolve a conflict, even if an earlier row appears repeatedly.
+    const conflict = previous?.updated === updated &&
+      (previous.conflict || JSON.stringify(previous.event) !== JSON.stringify(event));
+    seen.set(id, { updated, event, conflict });
   }
+  if ([...seen.values()].some(row => row.conflict))
+    fail('PROVIDER_INVALID_DATA', 'The calendar feed has conflicting versions of the same event.', 502);
   if (payload.length && !seen.size) fail('PROVIDER_INVALID_DATA', 'The calendar feed contained no usable events.', 502);
   return [...seen.values()].map(x => x.event).sort((a, b) => a.time.localeCompare(b.time));
 }
@@ -184,6 +227,15 @@ export function createDataProviders(env, fetcher, store, clock = Date.now) {
   const transport = createProviderTransport({ env, fetcher, store, clock, customerReads: true });
   const twelve = (route, params) => { const u = new URL(`https://api.twelvedata.com/${route}`); for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v)); u.searchParams.set('apikey', env.TWELVE_DATA_API_KEY); return u.href; };
   const requireKey = key => { if (!env[key]) fail('INTEGRATION_NOT_CONFIGURED', 'The owner has not configured this data service.', 503); };
+  // Scope can change even while waiting on a cache hit. Bind the returned
+  // evidence to the credential and terms that authorized this specific read.
+  async function confirmedRead(capability, provider, read) {
+    const scope = providerEvidenceScope(env, provider);
+    const data = await read();
+    if (!rightsFor(env, capability, provider).ready || scope !== providerEvidenceScope(env, provider))
+      fail('COMMERCIAL_PERMISSION_REQUIRED', 'Data permissions changed. Request a new reading.', 503);
+    return data;
+  }
   const callTwelve = (route, params, normalize, ttl = 30, contract, cacheWindow) => {
     requireKey('TWELVE_DATA_API_KEY');
     return transport.request({ provider: 'twelve', capability: 'market', rights: rightsFor(env, 'market', 'twelve'),
@@ -220,7 +272,7 @@ export function createDataProviders(env, fetcher, store, clock = Date.now) {
     async catalog(params = {}) {
       const q = clean(params.q || params.symbol, 50);
       if (q.length < 1 || /[^\p{L}\p{N} .-]/u.test(q)) fail('INVALID_SEARCH', 'Enter an instrument name or symbol.', 400);
-      return callTwelve('symbol_search', { symbol: q, outputsize: 30 }, payload => ({ instruments: normalizeCatalog(payload), source: 'Twelve Data', sourceUrl: 'https://twelvedata.com' }), 3600, 'instrument-catalog-v2');
+      return confirmedRead('market', 'twelve', () => callTwelve('symbol_search', { symbol: q, outputsize: 30 }, payload => ({ instruments: normalizeCatalog(payload), source: 'Twelve Data', sourceUrl: 'https://twelvedata.com' }), 3600, 'instrument-catalog-v2'));
     },
     async quotes(params = {}) {
       if (params.resolution && !['1min', '5min', '15min', '30min', '1h', '1day'].includes(params.resolution)) fail('INVALID_TIMEFRAME', 'Choose a supported chart interval.', 400);
@@ -292,23 +344,25 @@ export function createDataProviders(env, fetcher, store, clock = Date.now) {
       if (symbol && !/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)) fail('INVALID_SYMBOL', 'Choose a supported US symbol.', 400);
       const u = new URL(`https://finnhub.io/api/v1/${symbol ? 'company-news' : 'news'}`), now = clock();
       if (symbol) { u.searchParams.set('symbol', symbol); u.searchParams.set('from', new Date(now - 7 * 86400000).toISOString().slice(0, 10)); u.searchParams.set('to', new Date(now).toISOString().slice(0, 10)); } else u.searchParams.set('category', 'general');
-      return transport.request({ provider: 'finnhub', capability: 'news', rights: rightsFor(env, 'news', 'finnhub'), url: u.href,
+      const result = await confirmedRead('news', 'finnhub', () => transport.request({ provider: 'finnhub', capability: 'news', rights: rightsFor(env, 'news', 'finnhub'), url: u.href,
         headers: { 'X-Finnhub-Token': env.FINNHUB_API_KEY }, ttl: 300, contract: NEWS_CONTRACT,
         normalize: (p, time) => ({
           items: normalizeNews(p, { symbol, now: time }).map(({ summary, ...item }) => ({ ...item, summary: env.PRODUCT_NEWS_EXCERPTS_APPROVED === 'true' ? summary : null })),
           source: 'Finnhub', asOf: new Date(time).toISOString()
-        }) });
+        }) }));
+      if (env.PRODUCT_NEWS_EXCERPTS_APPROVED === 'true') return result;
+      return { ...result, items: result.items.map(item => ({ ...item, summary: null })) };
     },
     async calendar() {
       requireKey('TRADING_ECONOMICS_API_KEY');
       const from = new Date(clock() - 86400000).toISOString().slice(0, 10), to = new Date(clock() + 7 * 86400000).toISOString().slice(0, 10);
-      return transport.request({ provider: 'tradingeconomics', capability: 'calendar', rights: rightsFor(env, 'calendar', 'tradingeconomics'),
+      return confirmedRead('calendar', 'tradingeconomics', () => transport.request({ provider: 'tradingeconomics', capability: 'calendar', rights: rightsFor(env, 'calendar', 'tradingeconomics'),
         url: `https://api.tradingeconomics.com/calendar/country/all/${from}/${to}?f=json`,
         headers: { Authorization: env.TRADING_ECONOMICS_API_KEY }, ttl: 120, contract: CALENDAR_CONTRACT,
         normalize: (p, time) => ({
           events: normalizeEconomicCalendar(p, time), source: 'Trading Economics', asOf: new Date(time).toISOString(),
           window: { from, to }, reminders: { channel: 'in_app', backgroundDelivery: false }
-        }) });
+        }) }));
     },
   };
 }

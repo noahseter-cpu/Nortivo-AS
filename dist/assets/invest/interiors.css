@@ -435,3 +435,51 @@
 }
 .p-membership-heading > .p-membership-sky { z-index: 0; opacity: .62; }
 .p-guest-intro > .p-guest-sky { opacity: .7; }
+
+/* Public entry pages share a phone type scale. Leave dense signed-in workspaces alone. */
+@media (max-width: 760px), (pointer: coarse) and (max-width: 960px) {
+  html:has(#app > :is(.p-auth-entry,.p-guest-portfolio,.p-membership-pricing,.pt-entry-shell)) {
+    font-size: 100%;
+  }
+  #app:has(> :is(.p-auth-entry,.p-guest-portfolio,.p-membership-pricing,.pt-entry-shell)) .p-header {
+    --phone-inset: clamp(16px, 5vw, 28px);
+    padding-inline: var(--phone-inset);
+    gap: clamp(5px, 2vw, 12px);
+  }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header > .pt-system nav,
+  #app:has(> .p-auth-entry) > .p-header > .pt-system nav {
+    inset-inline: 0;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - var(--masthead-height));
+    padding: 4px var(--phone-inset, 20px) max(12px,env(safe-area-inset-bottom));
+    border-inline: 0;
+    background: #0b0c0e;
+  }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .pt-system nav :is(a,button) { min-height: 48px; font-size: 15px; }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .pt-system summary { font-size: 13px; text-wrap: balance; }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .p-header-actions button { min-width: 44px; font-size: 13px; }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .p-header-actions { gap: 4px; }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .p-language { font-size: 12px; }
+  .p-field-account .p-guest-intro :is(.p-primary, .p-guest-secondary) { font-size: 14px; min-height: 48px; }
+  .p-field-account .p-guest-intro .p-primary { flex: 1; justify-content: space-between; }
+  .p-field-account .p-guest-intro .p-guest-secondary { min-width: 72px; }
+  .p-field-account .p-guest-steps li { padding-block: 18px; }
+  :is(.p-guest-portfolio,.p-auth-entry,.p-membership-pricing) .p-footer { font-size: 13px; padding-bottom: max(12px,env(safe-area-inset-bottom)); }
+  :is(.p-guest-portfolio,.p-auth-entry,.p-membership-pricing) .p-footer a { min-width: 44px; }
+}
+@media (max-width: 393px) {
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .p-brand { font-size: .75rem; letter-spacing: .21em; gap: 7px; }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .pt-system summary { gap: 4px; }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header > .pt-system { padding-inline-start: 7px; }
+}
+@media (max-width: 359px) {
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .p-brand { font-size: 11px; letter-spacing: .18em; }
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .pt-system summary { font-size: 12px; }
+  .p-field-account .p-guest-intro .p-primary::after { display: none; }
+  .p-field-account .p-guest-intro .p-primary { justify-content: center; }
+}
+@media (max-width: 384px) {
+  /* The product menu includes the same locale action. Retain space for the login button. */
+  :is(.p-field-pricing,.p-field-account,.terminal-edition:has(.pt-entry-shell)) #app .p-header .p-header-actions .p-language:not(:only-child) { display: none; }
+}

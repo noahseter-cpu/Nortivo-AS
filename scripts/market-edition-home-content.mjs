@@ -72,8 +72,8 @@ function shortenMarketHome(html) {
     .replace(middle, `$1\n${tools}\n${markets}\n`)
     .replace('<main id="main">', '<main id="main" data-home-layout="compact">')
     .replace(/<nav class="rail"[^>]*>[\s\S]*?<\/nav>/i, rail)
-    .replace(/(home\.css\?v=nortivo-motion-)\d+(?=")/g, (_, prefix) => prefix + '19')
-    .replace(/(home\.js\?v=nortivo-motion-)\d+(?=")/g, (_, prefix) => prefix + '17')
+    .replace(/(home\.css\?v=nortivo-motion-)\d+(?=")/g, (_, prefix) => prefix + '20')
+    .replace(/(home\.js\?v=nortivo-motion-)\d+(?=")/g, (_, prefix) => prefix + '18')
     .replace(/nortivo-home-quotes\.js\?v=\d+"/, 'nortivo-home-quotes.js?v=5"')
     .replace('<h2>On the record, every trading day.</h2>', '<h2>Contact Nortivo</h2>')
     .replace('href="/contact/">Contact us<svg', 'href="/contact/">Get in touch<svg');
@@ -112,11 +112,11 @@ export function organizeMarketHome(html) {
   if (!output.includes('class="home-tape__toggle"')) {
     output = output.replace(/<aside class="home-tape"[^>]*>[\s\S]*?<\/aside>/, homeTape);
   }
-  if (hasQuoteScript) return shortenMarketHome(output);
   output = output
 
-    .replace(/(consent\.js)\?v=[^"]+(?=")/, '$1?v=nortivo-optional-widgets-1');
+    .replace(/(consent\.js)\?v=[^"]+(?=")/, '$1?v=nortivo-optional-widgets-2');
 
+  if (hasQuoteScript) return shortenMarketHome(output);
   return shortenMarketHome(output).replace('</body>', '<script src="/assets/nortivo-home-quotes.js?v=5" defer></script>\n</body>');
 }
 
@@ -159,24 +159,8 @@ body > .home-tape {
   background: var(--bg, #000);
   opacity: 1;
 }
-body:has([data-home-quotes]) > .ck {
-  position: sticky;
-  bottom: var(--home-tape-inset);
-  z-index: 18;
-  gap: 0 24px;
-  padding-block: 8px;
-  background: #0c0d0e;
-  border-top: 1px solid rgba(242, 243, 243, .14);
-}
-body:has([data-home-quotes]) > .ck p { font-size: .8125rem; }
-body:has([data-home-quotes]) > .ck div { gap: 0 20px; }
-body:has([data-home-quotes]) > .ck button { font-size: .8125rem; }
 @media (max-width: 640px) {
   :root { --home-tape-height: 52px; }
-  body:has([data-home-quotes]) > .ck .ck__go svg { display: none; }
-}
-@media (min-width: 641px) {
-  body:has([data-home-quotes]) > .ck p { flex: 1 1 22ch; }
 }
 .home-tape:focus-within { opacity: 1; }
 .home-tape:not(:has(.tv.is-ready)) .home-tape__hit { display: none; }
@@ -262,12 +246,6 @@ body:has([data-home-quotes]) > .ck button { font-size: .8125rem; }
   .sec--hero { padding-top: 76px; }
 }
 @media (min-width: 641px) and (max-height: 500px) {
-  body:has(> .ck) .sec--hero { align-items: flex-start; }
-  body:has(> .ck) :is(#tools-map, #markets) {
-    align-items: flex-start;
-    padding-block: 72px calc(var(--home-tape-inset) + 72px);
-  }
-  body:has(> .ck) :is(#tools-map, #markets) .gos { margin-top: 6px; }
   .sec--hero .gos { margin-top: 6px; }
 }
 `;
@@ -337,9 +315,6 @@ const toolsAndMarketsStyle = `
     width: min(84vw, 39svh);
   }
 }
-@media (max-width: 700px) and (orientation: portrait) {
-  body:has(> .ck) :is(#tools-map, #markets) { padding-bottom: calc(136px + var(--home-tape-inset)); }
-}
 `;
 
 const wayfindingStyle = `
@@ -368,13 +343,6 @@ html:has(#sheet.open) { overflow-y: hidden; }
     color: var(--ink-2); font-size: .86rem; font-weight: 450;
   }
   .home-next:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
-  body:has(> .ck) .home-next { bottom: calc(var(--home-tape-inset) + 126px); }
-}
-@media (max-height: 640px) {
-  body:has(> .ck) .home-next { display: none; }
-}
-@media (max-width: 700px) and (min-height: 700px) and (orientation: portrait) {
-  body:not(:has(> .ck)) :is(#tools-map, #markets) { padding-bottom: calc(var(--home-tape-inset) + 8svh); }
 }
 .rail { gap: 0; }
 .rail a { width: 36px; height: 32px; }
@@ -571,6 +539,143 @@ const homeControlsStyle = `
 }
 `;
 
+const phoneLayout = `
+
+/* Keep the first visit free of overlays. The settings button leaves with the hero. */
+.sec--hero > .nt-cookie-button {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left, 0px));
+  bottom: calc(var(--home-tape-inset) + 10px);
+  z-index: 1;
+}
+@media (max-width: 860px) {
+  .bar {
+    background: linear-gradient(#030405bc, transparent);
+    padding-inline: max(var(--gut), env(safe-area-inset-left, 0px)) max(var(--gut), env(safe-area-inset-right, 0px));
+  }
+  .bar .brand { min-height: 44px; gap: 10px; font-size: .81rem; letter-spacing: .24em; }
+  .bar .brand img { height: 28px; }
+  .menu-btn { font-size: .91rem; }
+  .sheet.open {
+    background: radial-gradient(ellipse at 30% -20%, #161a20, #050607 74%);
+    justify-content: flex-start; padding-block: clamp(82px, 16svh, 156px) max(24px,env(safe-area-inset-bottom,0px));
+  }
+  .sheet.open a { min-height: clamp(50px, 7.7svh, 72px); }
+  .sheet.open a:not(:nth-last-child(-n+2)) { font-weight: 430; letter-spacing: -.026em; }
+  .sheet.open a:nth-last-child(-n+2) { font-size: 1.1rem; }
+  .bar, .sheet, .nt-cookie-button, .nt-cookie-panel { -webkit-tap-highlight-color: rgba(215,225,241,.06); }
+  .sheet a { min-height: 48px; }
+  .home-next { inset-inline: auto var(--gut); justify-content: end; }
+  .sec--hero .sec__in { width: min(100%, 490px); }
+  .sec--hero h1, .sec--end:has(.foot) h2, .sec--l h2 {
+    font-size: clamp(2rem, 11.12vw, 3.4rem); line-height: 1.04;
+    color: #f2f3f5; font-weight: 620; letter-spacing: -.044em;
+    text-shadow: 0 2px 32px #0009;
+  }
+  .home-intro, .home-chapter-copy {
+    font-size: clamp(.9375rem, 4vw, 1.0625rem); line-height: 1.48;
+    font-weight: 400; color: #c9cdd3; text-shadow: 0 1px 8px #000;
+    text-wrap: balance;
+  }
+  .home-intro { max-width: 38ch; margin: clamp(13px, 2svh, 20px) auto 0; }
+  .sec--hero .home-hero-actions {
+    gap: 4px; margin-top: clamp(19px, 3.2svh, 30px);
+    width: fit-content; justify-items: center;
+  }
+  .sec--hero .home-hero-actions .go, .sec--l .gos .go, .sec--end .sec__in .go {
+    font-size: .96875rem; font-weight: 510; text-transform: none; letter-spacing: -.018em;
+    min-height: 46px; gap: 14px; justify-content: center; line-height: 1.25;
+  }
+  .sec--hero .home-hero-actions .go:first-child {
+    padding: 0 22px; min-height: 50px; border-radius: 28px; overflow: hidden;
+    border-color: #ffffff66; background: linear-gradient(#fcfdfe,#dce1e7);
+    color: #0c0e11; box-shadow: 0 1px 0 #fff inset, 0 5px 26px #03040766;
+    outline-color: #16191e;
+  }
+  .sec--hero .home-hero-actions .go:first-child::before { background: #fff; }
+  .sec--hero .home-hero-actions .go + .go { color: #d8dde3; font-size: .92rem; gap: 10px; border-radius: 24px; }
+  .sec--hero .home-hero-actions .go + .go:is(:hover,:focus-visible) { background: #12151a70; color: #fff; }
+  .sec .home-hero-actions .arr, .sec--l .gos .arr, .sec--end .sec__in .arr {
+    width: 30px; height: 10px; overflow: visible;
+  }
+  .sec .go .arr path { stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+  .sec .go .arr { transform: none; }
+  .sec--hero .home-hero-actions .go:active { transform: scale(.98); }
+  .sec--l .gos { margin-top: 14px; }
+  .home-market-links a, .home-footer-nav a, .home-footer-legal a { min-height: 44px; }
+  .home-market-links a { display: inline-flex; align-items: center; font-size: .89rem; }
+  .sec--l .home-market-links { gap: 0 18px; margin-top: 4px; }
+  .sec--end:has(.home-footer-nav) .foot { background: linear-gradient(#06070ad9,#07080a 40%); }
+  .home-footer-nav a, .home-footer-nav strong, .home-footer-legal a { font-size: .875rem; }
+  .home-footer-nav a { display: inline-flex; align-items: center; }
+  .home-footer-nav strong .home-footer-product { min-height: 0; }
+  .sec--end:has(.home-footer-nav) .sec__in { padding-bottom: clamp(34px, 7svh, 80px); }
+  .sec--end .sec__in .go { margin-top: 12px; }
+  .no-gl .sec--hero::before { top: 68%; }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .sec--hero { padding-block: max(84px, 10svh) 34svh; }
+  .sec:not(.sec--hero):not(.sec--end) { padding-bottom: calc(var(--home-tape-inset) + clamp(24px, 8svh, 96px)); }
+  .sec--l .sec__in { margin-inline: auto; text-align: center; }
+  .sec--l .gos, .sec--l .home-market-links { justify-content: center; }
+}
+@media (max-width: 860px) and (max-height: 690px) and (orientation: portrait) {
+  .sec--hero { padding-block: 72px 32svh; }
+  .sec--hero h1 { font-size: min(10.7vw, 6.15svh); }
+  .sec--hero .home-hero-actions { margin-top: 16px; gap: 0; }
+  .home-intro { margin-top: 12px; }
+  .sec:not(.sec--hero):not(.sec--end) { padding-bottom: calc(var(--home-tape-inset) + 18px); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .bar { height: 52px; }
+  .sec--hero { align-items: start; padding-block: 58px calc(var(--home-tape-inset) + 54px); }
+  .sec--hero .sec__in { width: 100%; }
+  .sec--hero h1 { font-size: clamp(1.72rem, 4vw, 2.35rem); }
+  .home-intro { font-size: .92rem; max-width: 60ch; margin-top: 8px; }
+  .sec--hero .home-hero-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 14px; }
+  .sec--hero .home-hero-actions .go:first-child { min-height: 44px; }
+  .sec:not(.sec--hero):not(.sec--end) { padding-block: 66px calc(var(--home-tape-inset) + 14px); }
+  .sec--l .sec__in { width: 46%; }
+  .sec--l .gos { margin-top: 4px; }
+  .sec--l h2 { font-size: 2rem; }
+}
+@media (max-width: 650px) {
+  body > .home-tape { background: #060709; border-color: #ffffff26; }
+  body > .home-tape .home-tape__go {
+    width: 106px; min-height: 44px; justify-content: center; padding: 0; color: #f6f7fa;
+    font-size: .8125rem; text-transform: none; font-weight: 520; letter-spacing: -.01em;
+  }
+  body > .home-tape:has(.home-tape__status:not(:empty)):has(.home-tape__view:not([hidden])) .home-tape__go {
+    padding-bottom: 16px;
+  }
+  .home-tape__view:not([hidden]) { height: 44px; }
+  .home-tape__quotes { background: transparent; gap: 0; }
+  .home-tape__quotes:has(.home-tape__view:not([hidden])) .home-tape__status:not(:empty) {
+    position: absolute; inset-inline-start: 0; width: 106px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 7px); font-size: .69rem; text-align: center;
+    color: #aab1ba; pointer-events: none; line-height: 1.3;
+  }
+  .home-tape__list li > a { min-height: 44px; padding-inline: 10px; gap: 6px; }
+  .home-tape__toggle { border-left: 1px solid #ffffff18; }
+}
+
+/* Leave the midpoint to the particle transition. Let touch scrolling settle
+   on a chapter. A long footer can still scroll all the way through. */
+@media (max-width: 860px) and (orientation: portrait) {
+  .sec { min-height: 100dvh; }
+  body { padding-bottom: 0; }
+  .sec--end:has(.home-footer-nav) { padding-bottom: var(--home-tape-inset); }
+  .sec--end:has(.home-footer-nav) .sec__in { opacity: 1 !important; transform: none !important; }
+}
+@media (max-width: 860px) and (orientation: portrait) and (min-height: 540px) and (prefers-reduced-motion: no-preference) {
+  html:root { scroll-snap-type: y mandatory; scroll-padding-bottom: 0; }
+  .sec { scroll-snap-align: start; }
+}
+@media (max-width: 860px) and (prefers-reduced-motion: reduce) {
+  .sec .sec__in { opacity: 1 !important; }
+}
+`;
+
 export function styleMarketHomeJourneys(css) {
   if (!css.includes('.home-section-alias')) css += journeysStyle;
   if (!css.includes('.home-footer-nav')) css += compactLayoutStyle;
@@ -593,5 +698,6 @@ export function styleMarketHomeJourneys(css) {
 `;
   if (!css.includes('.home-hero-actions .go:first-child::before')) css += homeControlsStyle;
   if (!css.includes('.home-tape__toggle')) css += tapeControls;
+  if (!css.includes('.sec--hero > .nt-cookie-button')) css += phoneLayout;
   return css;
 }

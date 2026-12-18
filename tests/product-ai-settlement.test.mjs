@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLocalStore} from '../netlify/terminal/store-local.mjs';
+import {deriveEntitlements} from '../netlify/product/entitlements.mjs';
 import {explainAi,getAiUsage} from '../netlify/product/ai.mjs';
 import {normalizeQuote,instrument,CURRENT_QUOTE_MAX_AGE_MS} from '../netlify/product/providers-data.mjs';
 
@@ -272,4 +273,181 @@ test('an AI response completed during key rotation cannot certify the replacemen
   ctx.fetcher=async()=>{ctx.env.OPENAI_API_KEY='rotated';return original();};
   await ask();
   assert.notEqual((await base.get('provider_health','ai'))?.value.reachable,true);
+});
+
+for (const pause of ['receipt read','meter read','reservation conflict','after commit']) {
+  test('AI reservations crossing midnight during '+pause+' use the correct allowance',async t=>{
+    const {state,ctx,ask,base,record}=await interrupts(t);
+    const before=Date.parse('2026-12-31T23:59:59.900Z');
+    state.time=before;
+    const asOf=new Date(before).toISOString();
+    state.quote={...state.quote,asOf,receivedAt:asOf};
+    ctx.env.PRODUCT_AI_DAILY_PROVIDER_TOKEN_LIMIT='5000';
+    ctx.store.get=async (ns,key)=>{
+      const row=await base.get(ns,key);
+      if((ns==='ai_requests'&&pause==='receipt read')||(ns==='provider_meter'&&pause==='meter read'))
+        state.time=before+200;
+      return row;
+    };
+    ctx.store.transact=async changes=>{
+      if(state.time===before&&changes.some(c=>c.ns==='ai_requests'&&c.value.state==='reserved')){
+        if(pause==='reservation conflict'){state.time+=200;return {status:'conflict'};}
+        if(pause==='after commit'){
+          const commit=await base.transact(changes);
+          state.time+=200;
+          return commit;
+        }
+      }
+      return base.transact(changes);
+    };
+    let request=body;
+    if(pause==='after commit'){
+      await assert.rejects(ask(),{code:'AI_WINDOW_CHANGED'});
+      assert.equal(state.calls,0);
+      const key=(await record()).usageKey;
+      assert.equal((await base.get('ai_usage',key)).value.requests,0);
+      assert.equal((await base.get('provider_meter','openai:daily')).value.reservedTokens,0);
+      request={...body,requestId:'fresh-window-retry'};
+    }
+    const answer=await ask(request);
+    assert.equal(answer.usage.period,'2027-01');
+    assert.equal(answer.usage.remainingRequests,199);
+    const meter=(await base.get('provider_meter','openai:daily')).value;
+    assert.equal(meter.day,'2027-01-01');
+    assert.ok(meter.reservedTokens>2500);
+    await assert.rejects(ask({...body,requestId:'second-request'}),{code:'AI_PROVIDER_BUDGET'});
+    assert.equal(state.calls,1);
+  });
+}
+
+for(const nextTier of ['portfolio','none','pro']){
+  test('AI rechecks the plan when a paid period ends during reservation, next tier '+nextTier,async t=>{
+    const {state,ctx,base,ask,record}=await interrupts(t);
+    const end=state.time+10;
+    const current={tier:'pro',paidFrom:end-86400000,paidUntil:end};
+    ctx.account={emailVerified:true,billing:nextTier==='none'?current:{
+      tier:nextTier,paidFrom:end,paidUntil:end+86400000,priorPaidPeriods:[current],
+    }};
+    ctx.entitlements=deriveEntitlements(ctx.account,state.time);
+    ctx.store.transact=async changes=>{
+      const result=await base.transact(changes);
+      if(changes.some(c=>c.ns==='ai_requests'&&c.value.state==='reserved'))state.time=end;
+      return result;
+    };
+    if(nextTier==='pro')await ask();
+    else await assert.rejects(ask(),{code:'AI_PLAN_CHANGED'});
+    assert.equal(state.calls,nextTier==='pro'?1:0);
+    const usage=await getAiUsage(ctx,ctx.entitlements.tier);
+    assert.equal(usage.requestLimit,{pro:200,portfolio:30,none:0}[nextTier]);
+    assert.equal((await record()).chargedTokens,nextTier==='pro'?52:0);
+  });
+}
+
+for(const phase of ['dispatch','delivery','replay']){
+  test('basic AI quote loses its current label across the closing bell during '+phase,async t=>{
+    const {state,ctx,base,ask}=await interrupts(t);
+    const close=Date.parse('2026-12-11T21:00:00Z');
+    state.time=close-100;
+    const observed=new Date(close-1000).toISOString();
+    state.quote={...state.quote,asOf:observed,receivedAt:observed};
+    ctx.store.transact=async changes=>{
+      const commit=await base.transact(changes);
+      if(phase==='dispatch'&&changes.some(c=>c.ns==='ai_requests'&&c.value.state==='reserved'))state.time=close;
+      return commit;
+    };
+    const upstream=ctx.fetcher;
+    let quote;
+    ctx.fetcher=async(url,options)=>{
+      quote=JSON.parse(JSON.parse(options.body).input).evidence.facts.find(f=>f.type==='provider_quote');
+      if(phase==='delivery')state.time=close;
+      return upstream(url,options);
+    };
+    let answer=await ask();
+    if(phase==='replay'){
+      assert.equal(answer.sources[0].freshness,'current');
+      state.time=close;
+      answer=await ask();
+    }
+    assert.equal(state.calls,1);
+    assert.equal(state.quote.freshness,'current');
+    if(phase==='dispatch'){
+      assert.notEqual(quote.freshness,'current');
+      assert.equal(quote.executionEligible,false);
+      assert.equal(quote.marketOpen,false);
+    }
+    assert.notEqual(answer.sources[0].freshness,'current');
+    assert.equal(answer.sources[0].asOf,observed);
+  });
+}
+
+for(const freshness of ['market_closed','delayed']){
+  test('a saved '+freshness+' AI quote cannot carry its label into another session',async t=>{
+    const {state,ask}=await interrupts(t);
+    const closed=freshness==='market_closed';
+    state.time=Date.parse(closed?'2026-12-11T21:01:00Z':'2026-12-11T17:00:00Z');
+    const asOf=new Date(state.time-(closed?60000:900000)).toISOString();
+    state.quote={...state.quote,asOf,receivedAt:new Date(state.time).toISOString(),freshness,
+      delayMinutes:closed?0:15,executionEligible:false,marketOpen:!closed};
+    assert.equal((await ask()).sources[0].freshness,freshness);
+    state.time=Date.parse('2026-12-14T17:00:00Z');
+    const replay=await ask();
+    assert.equal(replay.sources[0].freshness,'stale');
+    assert.equal(replay.sources[0].asOf,asOf);
+    assert.equal(state.calls,1);
+  });
+}
+
+for(const phase of ['delivery','replay','configuration only'])test('strategy explanations respect signal permission at '+phase,async t=>{
+  const {ctx,state,ask,base}=await interrupts(t);
+  const ownerId=ctx.user.id;
+  await base.transact([{ns:'strategies',ownerId,key:ownerId+':demo',expectedVersion:null,
+    value:{kind:'daily_sma_crossover',version:1,instrumentId:body.instrumentId,lastSignal:'buy',updatedAt:now}}]);
+  const request={requestId:body.requestId,kind:'advanced',question:'Explain this strategy.',strategyId:'demo'};
+  const revoke=()=>{ctx.env.PRODUCT_PROVIDER_RIGHTS_JSON='{}';};
+  if(phase==='configuration only')revoke();
+  ctx.fetcher=async(_url,options)=>{
+    state.calls++;
+    const strategy=JSON.parse(JSON.parse(options.body).input).evidence.facts[0];
+    assert.equal(strategy.lastSignal,phase==='configuration only'?undefined:'buy');
+    if(phase==='delivery')revoke();
+    const answer={text:'Explanation.',citations:['strategy'],uncertainty:'Fixture.'};
+    return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(answer)}]}],
+      usage:{input_tokens:37,output_tokens:15}});
+  };
+  if(phase==='configuration only'){
+    await ask(request);
+    assert.equal((await ask(request)).replayed,true);
+  }else{
+    if(phase==='replay'){await ask(request);revoke();}
+    await assert.rejects(ask(request),{code:'AI_DATA_PERMISSION_REQUIRED'});
+  }
+  assert.equal(state.calls,1);
+});
+
+for(const phase of ['dispatch','delivery','replay'])test('article excerpt approval is rechecked at '+phase,async t=>{
+  const {ctx,base,state,record}=await interrupts(t);
+  const news={...JSON.parse(ctx.env.PRODUCT_PROVIDER_RIGHTS_JSON).market,provider:'finnhub'};
+  Object.assign(ctx.env,{PRODUCT_PROVIDER_RIGHTS_JSON:JSON.stringify({news}),FINNHUB_API_KEY:'fixture-news',
+    PRODUCT_NEWS_EXCERPTS_APPROVED:'true'});
+  const request={requestId:body.requestId,question:'Explain the article.',newsId:'article-1'};
+  const providers={news:async()=>({items:[{id:request.newsId,title:'Issuer update',summary:'Licensed text'}]})};
+  const revoke=()=>{ctx.env.PRODUCT_NEWS_EXCERPTS_APPROVED='false';};
+  ctx.store.transact=async changes=>{
+    const result=await base.transact(changes);
+    if(phase==='dispatch'&&changes.some(c=>c.ns==='ai_requests'&&c.value.state==='reserved'))revoke();
+    return result;
+  };
+  ctx.fetcher=async(_url,options)=>{
+    state.calls++;
+    assert.match(JSON.parse(options.body).input,/Licensed text/);
+    if(phase==='delivery')revoke();
+    const answer={text:'Issuer update.',citations:['news'],uncertainty:'Fixture.'};
+    return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(answer)}]}],
+      usage:{input_tokens:37,output_tokens:15}});
+  };
+  const run=()=>explainAi(ctx,request,providers);
+  if(phase==='replay'){await run();revoke();}
+  await assert.rejects(run(),{code:'AI_DATA_PERMISSION_REQUIRED'});
+  assert.equal(state.calls,phase==='dispatch'?0:1);
+  assert.equal((await record()).chargedTokens,phase==='dispatch'?0:52);
 });

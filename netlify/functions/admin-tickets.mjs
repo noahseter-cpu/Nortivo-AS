@@ -1,4 +1,4 @@
-import { clean, json, parseBody, supabase } from './_utils.mjs';
+import { clean, json, parseBody, readReplyHistory, supabase } from './_utils.mjs';
 import { sameOrigin } from './_ticket-security.mjs';
 import { requireAdmin, adminError } from '../security-core/admin.mjs';
 
@@ -41,8 +41,7 @@ async function getTickets(event, { query, env, now }) {
   const rows = await query(`tickets?${params}`);
   const ticket = rows?.[0];
   if (!ticket) return json(404, { error: 'Ticket not found.' });
-  const replyParams = new URLSearchParams({ select: '*', ticket_id: `eq.${ticket.id}`, order: 'created_at.asc' });
-  const replies = await query(`ticket_replies?${replyParams}`);
+  const replies = await readReplyHistory(ticket.id, { query, admin: true });
   return json(200, { ticket, replies });
 }
 

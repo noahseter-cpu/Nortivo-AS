@@ -23,18 +23,21 @@ function quantile(xs,p) {
   const k=(xs.length-1)*p, i=Math.floor(k);
   return xs[i]+(xs[Math.min(i+1,xs.length-1)]-xs[i])*(k-i);
 }
+// Average exactly one tail of the empirical distribution. In 4,096 paths
+// the worst 5% contains 204.8 observations and the worst 10% contains 409.6.
+function lowerTailMean(ordered,divisor){
+  const mass=ordered.length/divisor,whole=Math.floor(mass);
+  return (sum(ordered.slice(0,whole))+(mass-whole)*ordered[whole])/mass;
+}
 // Inputs are the sorted net returns and one unrounded mean per equally
 // represented family. Removing one family tests reliance on that assumption.
 export function scenarioPayoff(ordered,caseMeans){
   const gains=ordered.filter(x=>x>0),losses=ordered.filter(x=>x<0);
   const win=gains.length?mean(gains):null,loss=losses.length?mean(losses):null;
-  // Exactly 5% of the mass: 204 full paths and 0.8 of the next for 4,096.
-  const mass=ordered.length/20,whole=Math.floor(mass);
-  const tail=sum(ordered.slice(0,whole))+(mass-whole)*ordered[whole];
   return {
     wins:gains.length,losses:losses.length,flat:ordered.length-gains.length-losses.length,
     averageWinPct:win===null?null:round(win),averageLossPct:loss===null?null:round(loss),
-    expectedShortfall95Pct:round(tail/mass),
+    expectedShortfall95Pct:round(lowerTailMean(ordered,20)),
     // Flat paths contribute nothing to the ratio of wins to losses.
     breakEvenWinPct:win===null||loss===null?null:round(100*(-loss)/(win-loss)),
     meanWithoutBestCasePct:round(mean(sorted(caseMeans).slice(0,-1)))
@@ -172,7 +175,7 @@ export function forwardPaths({bars,analysis,asOf,decisionAt=asOf,session,instrum
     horizonLabel:labels[terms.horizon],positiveCount:good,positivePct:round(100*good/PATHS),
     stressMeanPct:round(mean(doubled)),stressPositivePct:round(100*doubled.filter(x=>x>0).length/PATHS),
     meanPct:round(mean(paths)),p10:round(quantile(ordered,.1)),p50:round(quantile(ordered,.5)),p90:round(quantile(ordered,.9)),
-    worstDecilePct:round(mean(ordered.slice(0,Math.ceil(PATHS/10)))),stressMedianPct:round(quantile(stressed,.5)),
+    worstDecilePct:round(lowerTailMean(ordered,10)),stressMedianPct:round(quantile(stressed,.5)),
     cases,majority:good>PATHS/2,robustCases:cases.filter(t=>t.medianPct>0).length,
     thinHistory:steps>returns.length||bars.length<20,calibrated:false,payoff};
 }

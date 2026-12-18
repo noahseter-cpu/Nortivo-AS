@@ -38,7 +38,8 @@ function marketTapeFixture(){
 }
 function localizeDocument(html,port,publicData){
  // The isolated preview renders the embedded, timestamped aggregate only.
- if(!publicData)html=html.replace(' data-source="/api/korvnt-regions"','');
+ if(!publicData)html=html.replace(' data-source="/api/korvnt-regions"','')
+   .replace('id="pf-qmeta">','id="pf-qmeta" data-offline-archive>Archived · ');
  // The archived company template names its licensed wire in static copy.
  // This preview has only the SEC's public disclosures for the same period.
  if(publicData&&html.includes('id="pf-news-list"')){
@@ -173,9 +174,12 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
     response.writeHead(result.statusCode,{...baseHeaders,...result.headers});response.end(result.isBase64Encoded?Buffer.from(result.body,'base64'):result.body);return;
    }
    const pathname=route?.kind==='rewrite'?route.path:url.pathname;
-   let staticResult=await previewResponse({url:pathname+url.search,method:request.method,headers:request.headers},distDir);
+   // HEAD needs the same localized byte length as GET. Suppress the
+   // response body only after applying the preview's URL substitutions.
+   const staticMethod=request.method==='HEAD'?'GET':request.method;
+   let staticResult=await previewResponse({url:pathname+url.search,method:staticMethod,headers:request.headers},distDir);
    if(route?.page==='market-edition'&&route.html&&staticResult.status===404){
-    const archive404=await previewResponse({url:'/market-edition/404.html',method:request.method},distDir);
+    const archive404=await previewResponse({url:'/market-edition/404.html',method:staticMethod},distDir);
     if(archive404.status===200)staticResult={...archive404,status:404};
    }
    let body=staticResult.body;
@@ -190,7 +194,7 @@ export async function createMasterPreviewServer({fixtures=false,port=4490,dataDi
     staticHeaders['Content-Language']='en';
    }
    // Origin substitution changes HTML byte length; retaining the source length truncates the footer.
-   if(request.method!=='HEAD')staticHeaders['Content-Length']=String(Buffer.byteLength(body));
+   staticHeaders['Content-Length']=String(Buffer.byteLength(body));
    response.writeHead(staticResult.status,staticHeaders);response.end(request.method==='HEAD'?'':body);
   }catch(error){const safe=adminError(error);response.writeHead(safe.statusCode,{...baseHeaders,...safe.headers});response.end(safe.body);}
  });

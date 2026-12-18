@@ -60,3 +60,50 @@ test('rejects ticker mismatch, negative counts, old, future, duplicate and malfo
   const out=await opinionSnapshot(c,'AAPL',p);
   assert.equal(out.crowd.status,'unavailable');assert.equal(out.analysts.status,'unavailable');
 });
+
+for(const latest of [true,false])test('cached ratings stop using an out-of-window '+(latest?'current':'comparison')+' period',async t=>{
+  const c=ctx(),cutoff=Date.parse('2026-10-07')+65*86400000;
+  c.now=cutoff-1000;
+  const data=[{...row,period:'2026-10-07'}];
+  if(!latest)data.unshift(row);
+  const api=await providers(t,c,async url=>Response.json(url.includes('stocktwits')?detail:data));
+  const initial=await opinionSnapshot(c,'AAPL',api);
+  assert.equal(initial.analysts.status,'checked');
+  if(!latest)assert.equal(initial.analysts.values.previous.period,'2026-10-07');
+  c.now=cutoff;
+  for(const reading of [filterOpinions(initial,c.env,c.now),await opinionSnapshot(c,'AAPL',api)]){
+    if(latest)assert.equal(reading.analysts.status,'stale');
+    else{
+      assert.equal(reading.analysts.status,'checked');
+      assert.equal(reading.analysts.values.previous,null);
+    }
+  }
+});
+
+for(const key of ['analysts','crowd'])test('a pending '+key+' read must not inherit a changed provider identity',async t=>{
+  const c=ctx(),credential=key==='analysts'?'FINNHUB_API_KEY':'STOCKTWITS_PASSWORD';
+  const api=await providers(t,c,async()=>{
+    c.env[credential]='rotated-fixture';
+    return Response.json(key==='analysts'?[row]:detail);
+  });
+  await assert.rejects(api[key]({symbol:'AAPL'}),{code:'COMMERCIAL_PERMISSION_REQUIRED'});
+  const fresh=await api[key]({symbol:'AAPL'});
+  assert.equal(fresh.symbol,'AAPL');
+  assert.equal(fresh.cacheHit,false);
+});
+
+test('a fast recommendation is suppressed if its identity changes while waiting for the second source',async()=>{
+  const c=ctx();
+  const providers={
+    analysts:async()=>({symbol:'AAPL',source:'finnhub',asOf:new Date(now).toISOString(),values:{period:row.period}}),
+    crowd:async()=>{
+      await new Promise(resolve=>setImmediate(resolve));
+      c.env.FINNHUB_API_KEY='rotated-fixture';
+      return {symbol:'AAPL',source:'stocktwits',asOf:new Date(now).toISOString(),values:{short:{mood:'BULLISH',activity:'LOW'}}};
+    }
+  };
+  const result=await opinionSnapshot(c,'AAPL',providers);
+  assert.equal(result.analysts.status,'restricted');
+  assert.equal(result.analysts.values,undefined);
+  assert.equal(result.crowd.status,'checked');
+});

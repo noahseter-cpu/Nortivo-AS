@@ -43,7 +43,8 @@
   let session = null;
   let page = threadId ? 'thread' : 'feed';
   let cursor = null;
-  let pending = false;
+  let pending = null;
+  let sessionGeneration = 0;
   let pageGeneration = 0;
   let lastDraft = null;
   let resumeCompose = search.get('compose') === '1';
@@ -101,8 +102,22 @@
     document.body.classList.add('forum-ready');
   }
 
+  // A phone keyboard can cover the composer without resizing the layout viewport.
+  // Leave pinch zoom and ordinary viewport changes to the browser.
+  function fitComposer() {
+    const view = window.visualViewport;
+    const keyboard = view && !composer.hidden && view.scale === 1 &&
+      view.height < document.documentElement.clientHeight - 96;
+    const body = document.body;
+    body.classList.toggle('keyboard-open', Boolean(keyboard));
+    if (keyboard) body.style.setProperty('--forum-height', Math.floor(view.height) + 'px');
+    else body.style.removeProperty('--forum-height');
+  }
+  window.visualViewport?.addEventListener('resize', fitComposer);
+
   function setComposer(open, focus = false) {
     composer.hidden = !open;
+    fitComposer();
     gate.hidden = open || page === 'reports';
     composeStatus.hidden = true;
     if (focus) (open ? get(threadId ? 'post-body' : 'post-title') : action).focus();
@@ -155,6 +170,7 @@
     const generation = ++pageGeneration;
     retry.hidden = true;
     more.disabled = true;
+    more.textContent = page === 'reports' ? 'Load older reports' : page === 'thread' ? 'Load older replies' : 'Load older discussions';
     refresh.hidden = false;
     refresh.setAttribute('aria-busy', 'true');
     if (!append && !refreshing) {
@@ -164,13 +180,13 @@
       get('thread').replaceChildren();
       announce(page === 'reports' ? 'Loading reports…' : 'Loading discussions…');
     }
-    const result = await request({mode:page,...(page === 'thread' ? {thread:threadId} : {}),...(append && cursor ? {before:cursor} : {})});
+    const result = await request({mode:page,...(page === 'thread' ? {thread:threadId} : {}),...(append && cursor ? cursor : {})});
     if (generation !== pageGeneration) return;
     more.disabled = false;
     refresh.removeAttribute('aria-busy');
     if (result.error || !Array.isArray(result.entries)) {
       const message = errorText[result.error] || errorText.unavailable;
-      if (page === 'reports' || result.error === 'missing') {
+      if ((page === 'reports' && (!append || result.error !== 'unavailable')) || result.error === 'missing') {
         entries.replaceChildren();
         get('thread').replaceChildren();
       }
@@ -197,7 +213,8 @@
       item.append(renderPost(post,page === 'feed'));
       entries.append(item);
     }
-    cursor = result.next || null;
+    cursor = result.next ? {before:result.next} : null;
+    if (cursor && page === 'reports' && result.nextAt) cursor.beforeAt = result.nextAt;
     more.hidden = !cursor;
     if (entries.children.length || append) announce('');
     else {
@@ -265,8 +282,10 @@
 
   async function readSession() {
     if (!onInvest) return;
-    const previous = session;
+    const generation = ++sessionGeneration;
     const result = await request({mode:'session'});
+    if (generation !== sessionGeneration) return false;
+    const previous = session;
     session = result.error ? null : result;
     account.href = signInLink();
     account.textContent = session?.signed ? 'Open your Nortivo account ↗' : 'Sign in to Nortivo ↗';
@@ -274,14 +293,24 @@
     account.rel = 'noopener';
     moderation.hidden = !session?.moderator;
     gateCopy.hidden = Boolean(session?.verified);
-    if (previous && previous.author !== session?.author && !composer.hidden) {
+    if (previous && previous.author !== session?.author) {
+      // Cancel only this tab's UI ownership. A late receipt remains with
+      // its original draft and cannot reset a different member's form.
+      pending = null;
+      setSending(false);
       setComposer(false);
       form.reset();
       lastDraft = null;
       accountStatus.hidden = false;
       accountStatus.textContent = 'Your sign-in changed. Open the composer again to start a new post.';
     }
-    return previous?.author !== session?.author || previous?.signed !== session?.signed;
+    if (page === 'reports' && !session?.moderator) {
+      page = threadId ? 'thread' : 'feed';
+      get('feed-title').textContent = threadId ? 'Discussion' : 'Discussions';
+      document.querySelector('.back').hidden = !threadId;
+    }
+    return previous?.author !== session?.author || previous?.signed !== session?.signed
+      || previous?.verified !== session?.verified || previous?.moderator !== session?.moderator;
   }
 
   function showCompose() {
@@ -327,6 +356,15 @@
     get('post-title').value = reference.title;
   }
 
+  function setSending(sending) {
+    get('post-title').readOnly = sending;
+    get('post-body').readOnly = sending;
+    get('add-source').disabled = sending;
+    get('cancel-compose').disabled = sending;
+    form.querySelector('[type=submit]').disabled = sending;
+    form.setAttribute('aria-busy',String(sending));
+  }
+
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if (pending || !session?.verified) return;
@@ -338,12 +376,13 @@
     }
     const signature = JSON.stringify(values);
     if (lastDraft?.signature !== signature) lastDraft = {signature,id:crypto.randomUUID()};
-    pending = true;
-    const submit = form.querySelector('[type=submit]');
-    submit.disabled = true;
-    const result = await request(null,{...values,id:lastDraft.id});
-    pending = false;
-    submit.disabled = false;
+    const draft = lastDraft;
+    pending = draft;
+    setSending(true);
+    const result = await request(null,{...values,id:draft.id});
+    if (pending !== draft) return;
+    pending = null;
+    setSending(false);
     if (result.error) {
       composeStatus.textContent = errorText[result.error] || errorText.unavailable;
       composeStatus.hidden = false;

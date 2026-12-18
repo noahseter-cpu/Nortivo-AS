@@ -43,9 +43,22 @@ function valueAt(state, prices, now) {
   return { ...summarizePortfolio(state, { ...prices, now }), feedErrors: prices.feedErrors };
 }
 
+// Preserve access to the customer's own ledger and manual marks after
+// expiry. Recheck paid data once per response, even for a list of portfolios.
+async function mayDeliverPrices(ctx, batches) {
+  // The standalone summary calculator also supports in-memory valuation
+  // without a user or database. Account routes always require both.
+  if (!ctx.user && !ctx.store) return true;
+  if (!batches.some(p => Object.keys(p.quotes).length || Object.keys(p.fx).length)) return true;
+  const account = await ctx.store.get('accounts', ctx.user.id);
+  return account?.ownerId === ctx.user.id && await mayReadMarket(ctx, account.value);
+}
+const manualPrices = () => ({ quotes: {}, fx: {}, feedErrors: [] });
+
 export async function portfolioSummary(ctx, state, options = {}) {
   const prices = await readPrices(ctx, state, options);
-  return valueAt(state, prices, clockNow(ctx));
+  const visible = await mayDeliverPrices(ctx, [prices]);
+  return valueAt(state, visible ? prices : manualPrices(), clockNow(ctx));
 }
 
 export async function listPortfolios(ctx, options = {}) {
@@ -53,12 +66,12 @@ export async function listPortfolios(ctx, options = {}) {
   // A slow final portfolio can age the first one's prices past their deadline.
   const prices = [];
   for (const row of rows) prices.push(await readPrices(ctx, row.value, options));
-  const now = clockNow(ctx);
-  return rows.map((row, index) => valueAt(row.value, prices[index], now));
+  const visible = await mayDeliverPrices(ctx, prices), now = clockNow(ctx);
+  return rows.map((row, index) => valueAt(row.value, visible ? prices[index] : manualPrices(), now));
 }
 
-async function mayReadMarket(ctx) {
-  try { await ctx.requireFeature('market.read'); return true; }
+async function mayReadMarket(ctx, account) {
+  try { await ctx.requireFeature('market.read', account); return true; }
   catch (error) { if (['UPGRADE_REQUIRED', 'EMAIL_VERIFICATION_REQUIRED'].includes(error.code)) return false; throw error; }
 }
 
@@ -86,12 +99,14 @@ export async function handlePortfolio(ctx, action, body = null, params = {}) {
       const row = await getOwned(ctx, receipt.value.portfolioId);
       return { portfolio: row.value, summary: await portfolioSummary(ctx, row.value, { fetchPrices: await mayReadMarket(ctx) }), replayed: true };
     }
-    await ctx.requireFeature('portfolio.write');
-    let state, row = null, accountLock = null;
+    // Re-read the plan on every retry. Keep the checked revision until
+    // commit so a disabled account cannot save the result of a slow feed.
+    const accountLock = await ctx.store.get('accounts', ctx.user.id);
+    if (accountLock?.ownerId !== ctx.user.id) fail('ACCOUNT_UNAVAILABLE', 'Reload your account before updating a portfolio.', 409);
+    await ctx.requireFeature('portfolio.write', accountLock.value);
+    let state, row = null;
     if (command.type === 'portfolio_create') {
       // The version used by the write must predate the observed count.
-      accountLock = await ctx.store.get('accounts', ctx.user.id);
-      if (!accountLock || accountLock.ownerId !== ctx.user.id) fail('ACCOUNT_UNAVAILABLE', 'Reload your account before creating a portfolio.', 409);
       const count = await ctx.store.list('portfolios', { ownerId: ctx.user.id, limit: 20 });
       if (count.length >= 20) {
         // A parallel submission of this same command may have taken slot 20.
@@ -101,10 +116,19 @@ export async function handlePortfolio(ctx, action, body = null, params = {}) {
       state = createPortfolio(command, { now: ctx.now });
     } else {
       row = await getOwned(ctx, command.portfolioId);
-      state = applyPortfolioCommand(row.value, command, { now: ctx.now });
-      if (Object.keys(state.instruments).length > 100) fail('HOLDINGS_LIMIT', 'A portfolio supports 100 identified instruments. Use another portfolio for additional holdings.', 409);
+      try {
+        state = applyPortfolioCommand(row.value, command, { now: ctx.now });
+        if (Object.keys(state.instruments).length > 100) fail('HOLDINGS_LIMIT', 'A portfolio supports 100 identified instruments. Use another portfolio for additional holdings.', 409);
+      } catch (error) {
+        // Another tab may have committed the same withdrawal, sale or void
+        // between our receipt lookup and ledger read. Replay its receipt.
+        if (await ctx.store.get('receipts', receiptKey)) continue;
+        throw error;
+      }
     }
-    const prices = await readPrices(ctx, state), observedAt = clockNow(ctx);
+    const prices = await readPrices(ctx, state);
+    await ctx.requireFeature('portfolio.write', accountLock.value);
+    const observedAt = clockNow(ctx);
     const summary = valueAt(state, prices, observedAt);
     // These are observed snapshots at actual recording time. Backdated ledger
     // changes never fabricate or rewrite historic market valuations.
@@ -115,12 +139,20 @@ export async function handlePortfolio(ctx, action, body = null, params = {}) {
       summary.history = state.history;
     }
     const result = await ctx.store.transact([
-      ...(accountLock ? [{ ns: 'accounts', key: ctx.user.id, ownerId: ctx.user.id, expectedVersion: accountLock.version, value: { ...accountLock.value, portfolioRevision: (accountLock.value.portfolioRevision || 0) + 1 } }] : []),
+      { ns: 'accounts', key: ctx.user.id, ownerId: ctx.user.id, expectedVersion: accountLock.version, expiresAt: accountLock.expiresAt ?? null,
+        ...(command.type === 'portfolio_create'
+          ? { value: { ...accountLock.value, portfolioRevision: (accountLock.value.portfolioRevision || 0) + 1 } }
+          : { value: accountLock.value, checkOnly: true }) },
       { ns: 'portfolios', key: keyFor(ctx.user.id, state.id), ownerId: ctx.user.id, expectedVersion: row?.version ?? null, value: state },
       { ns: 'receipts', key: receiptKey, ownerId: ctx.user.id, expectedVersion: null, value: { digest, portfolioId: state.id, commandType: command.type, recordedAt: ctx.now } },
     ]);
     if (result.status === 'applied') {
+      // A committed account check only covers the write. Apply the same
+      // delivery check as reads, even when the clock has not advanced.
+      const visible = await mayDeliverPrices(ctx, [prices]);
       const deliveredAt = clockNow(ctx);
+      if (!visible)
+        return { portfolio: state, summary: valueAt(state, manualPrices(), deliveredAt), replayed: false };
       return { portfolio: state, summary: deliveredAt === observedAt ? summary : valueAt(state, prices, deliveredAt), replayed: false };
     }
   }

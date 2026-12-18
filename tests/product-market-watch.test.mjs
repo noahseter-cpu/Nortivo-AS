@@ -78,3 +78,21 @@ test('the next hour of material calendar warnings is relative to delivery',async
   assert.equal(result.calendar.items[0].near,true);
   assert.deepEqual(result.flags,['macro']);
 });
+
+test('an unrelated slow calendar cannot carry earlier headlines into another provider identity',async()=>{
+  const c=ctx();
+  c.env.FINNHUB_API_KEY='initial-fixture';
+  const result=await marketWatch(c,input,{
+    news:async()=>({asOf:date(0),items:[{publishedAt:date(-10),title:'AAPL earnings update',
+      url:'https://example.org/news',symbols:['AAPL']}]}),
+    calendar:async()=>{
+      await new Promise(resolve=>setImmediate(resolve));
+      c.env.FINNHUB_API_KEY='rotated-fixture';
+      return {asOf:date(0),events:[]};
+    }
+  });
+  assert.equal(result.headlines.status,'restricted');
+  assert.equal(result.headlines.items.length,0);
+  assert.equal(result.calendar.status,'checked');
+  assert.deepEqual(result.flags,['partial']);
+});

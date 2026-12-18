@@ -5,6 +5,7 @@ export const STRATEGIES = Object.freeze(['trend','breakout','reversion','retest'
 export const WARMUP=55;
 const avg=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
 const round=(n,d=4)=>Number(n.toFixed(d));
+const cents=amount=>Math.round(amount*100);
 const iso=t=>new Date(t).toISOString();
 const defaults={initialCash:10000,feeBps:60,slippageBps:10,riskBps:50,maxExposurePct:25,maxDrawdownPct:10};
 const bounds={initialCash:[100,1000000],feeBps:[0,300],slippageBps:[0,300],riskBps:[1,100],maxExposurePct:[1,100],maxDrawdownPct:[1,30]};
@@ -179,7 +180,7 @@ export function advancePaper(state,cfg,signal,bar,screenConfig=cfg) {
   state.peak=Math.max(state.peak,state.equity);
   // Compare at the same cent precision as displayed equity. Count completed
   // 0.0001% steps so even a one-cent cushion on a large account is retained.
-  const peakCents=Math.round(state.peak*100),equityCents=Math.round(state.equity*100);
+  const peakCents=cents(state.peak),equityCents=cents(state.equity);
   const drawdownUnits=Math.max(Math.round(state.maxDrawdown*1e6),
     Math.floor((peakCents-equityCents)*1e6/peakCents));
   state.maxDrawdown=drawdownUnits/1e6;
@@ -189,7 +190,7 @@ export function advancePaper(state,cfg,signal,bar,screenConfig=cfg) {
   }
 }
 export function results(state,cfg){
-  return {equity:round(state.equity,2),returnPct:round((state.equity/cfg.initialCash-1)*100),
+  return {equity:cents(state.equity)/100,returnPct:round((state.equity/cfg.initialCash-1)*100),
     maxDrawdownPct:round(state.maxDrawdown*100),closedTrades:state.closedTrades,
     avgClosedPnl:state.closedTrades&&Number.isFinite(state.realized)?round(state.realized/state.closedTrades,2):null,
     dailySkips:state.dailySkips??0,target:state.position?.target?round(state.position.target,8):null,

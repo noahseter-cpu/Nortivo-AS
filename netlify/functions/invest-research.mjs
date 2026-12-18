@@ -54,9 +54,10 @@ function compareSnapshot(company) {
   });
 }
 
-function selectedAnnualFacts(facts) {
+function selectedAnnualFacts(facts, today) {
   const selected = new Map();
   for (const fact of facts) {
+    if (fact.filed > today || fact.end > fact.filed) continue;
     if (!/^10-K(?:\/A)?$/.test(fact.form) || fact.unit !== 'USD' || !(fact.durationDays >= 350 && fact.durationDays <= 380)) continue;
     const tag = Object.keys(fundamentalsLabels).find(name => fundamentalsLabels[name].includes(fact.tag));
     if (!tag) continue;
@@ -64,7 +65,11 @@ function selectedAnnualFacts(facts) {
     if (!selected.has(key)) selected.set(key, { ...fact, tag, reportedTag: fact.tag });
   }
   const periods = [...new Set([...selected.values()].map(fact => fact.end))].sort().reverse().slice(0, 3);
-  return periods.flatMap(end => Object.keys(fundamentalsLabels).map(tag => selected.get(tag + ':' + end)).filter(Boolean));
+  return periods.flatMap(end => {
+    const rows = Object.keys(fundamentalsLabels).map(tag => selected.get(tag + ':' + end)).filter(Boolean);
+    // A partial amendment or changed fiscal interval cannot form one comparable annual statement.
+    return rows.every(row => row.accession === rows[0].accession && row.start === rows[0].start) ? rows : [];
+  });
 }
 
 function sampleOverview(now) {
@@ -197,7 +202,7 @@ export function createInvestResearch({ env = process.env, fetcher = fetch, clock
       }
       if (factsResult.status === 'fulfilled' && factsResult.value) {
         const result = factsResult.value;
-        const facts = selectedAnnualFacts(result.data.facts);
+        const facts = selectedAnnualFacts(result.data.facts, new Date(clock()).toISOString().slice(0, 10));
         const latestRows = facts.filter(fact => fact.end === facts[0]?.end);
         if (latestRows.length === Object.keys(fundamentalsLabels).length && facts[0].end >= snapshot.asOf) {
           fundamentals = sourcePanel(secSource, { data: facts, meta: result.meta }, facts[0].end, 'reported_annual_facts');

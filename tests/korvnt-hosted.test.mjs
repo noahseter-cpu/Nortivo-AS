@@ -211,3 +211,31 @@ test('whole-observer deadline prevents any late writes after a stalled public ob
   assert.equal(store.transactions.length,0);
 });
 const iso=value=>new Date(value).toISOString();
+
+test('a full expiry batch fits the gateway and counts only confirmed removals during concurrent renewal',async()=>{
+  const records=Array.from({length:256},(_,index)=>({key: `${PREFIX}${ORG}:events:${String(index).padStart(100,'0')}`}));
+  const pending=new Set(records.map(row=>row.key)),renewed=records[0].key;
+  const result=await pruneHostedExpiry({SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'synthetic-only'},NOW,async(url,options)=>{
+    if(options.method!=='DELETE')return Response.json(records);
+    assert.ok(url.length<=6144,'oversized expiry request');
+    const params=new URL(url).searchParams;
+    assert.equal(params.get('owner_id'),'eq.'+OPERATIONS_ID);
+    assert.equal(params.get('expires_at'),'lte.'+NOW);
+    assert.equal(params.get('ns'),'eq.audit');
+    assert.equal(params.get('select'),'key');
+    assert.equal(new Headers(options.headers).get('prefer'),'return=representation');
+    const keys=params.get('key').slice(4,-1).split(',');
+    for(const key of keys)assert.ok(pending.delete(key));
+    return Response.json(keys.filter(key=>key!==renewed).map(key=>({key})));
+  });
+  assert.equal(pending.size,0);
+  assert.equal(result.deleted,255);
+});
+
+test('expiry only counts confirmed deletions and ignores a renewed key',async()=>{
+  const store={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'synthetic-only'};
+  const run=removed=>pruneHostedExpiry(store,NOW,async(url,options)=>Response.json(
+    options.method==='DELETE'?removed:[{key:PREFIX+ORG+':events:candidate'}]));
+  assert.deepEqual(await run([]),{deleted:0});
+  await assert.rejects(run([{key:'unconfirmed'}]),/Storage unavailable/);
+});

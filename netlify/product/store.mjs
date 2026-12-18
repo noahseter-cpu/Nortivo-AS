@@ -8,6 +8,8 @@ export function validateChanges(changes) {
     validateKey(c.ns,c.key);
     if (typeof c.ownerId!=='string' || !/^(?:[a-f0-9-]{36}|system)$/.test(c.ownerId) || !(c.expectedVersion===null || Number.isSafeInteger(c.expectedVersion)&&c.expectedVersion>0) || !(c.value===null || c.value&&typeof c.value==='object'&&!Array.isArray(c.value)) || (c.expiresAt!=null && (!Number.isSafeInteger(c.expiresAt)||c.expiresAt<0))) fail('INVALID_RECORD','Invalid owned record.',400);
     if (c.value && Buffer.byteLength(JSON.stringify(c.value))>(c.ns==='portfolios'?2_000_000:250_000)) fail('RECORD_LIMIT','This record reached its storage limit.',409);
+    if (c.checkOnly !== undefined && (c.checkOnly !== true || c.ns !== 'accounts' || c.expectedVersion === null || c.value === null))
+      fail('INVALID_RECORD','Only an existing account can be checked without rewriting it.',400);
     const identity=`${c.ns}\0${c.key}`;
     if(seen.has(identity)) fail('INVALID_RECORD','A transaction contains duplicate records.',400);
     seen.add(identity);

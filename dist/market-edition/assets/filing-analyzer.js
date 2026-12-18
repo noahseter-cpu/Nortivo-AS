@@ -195,8 +195,8 @@
       syncScanButton();
       announce('Choose a filing and start the scan.', 'Ready');
     }
+    const version = ++pendingLibraryAction;
     try {
-      const version = ++pendingLibraryAction;
       const bundledFiling = sourceBundle?.issuer.cik === issuer.cik &&
         (!form.value || form.value === sourceBundle.filing.form) ? sourceBundle.filing : null;
       let data;
@@ -227,6 +227,7 @@
         : 'No matching filings. Try another form.';
       announce(status, filings.length ? 'Ready' : 'Standby');
     } catch (error) {
+      if (version !== pendingLibraryAction) return;
       announce(explain(error), 'Index unavailable');
     }
   }
@@ -242,6 +243,19 @@
     return showFilings();
   }
 
+  function clearIssuerSelection() {
+    issuer = null;
+    filings = [];
+    issuerName.textContent = '';
+    issuerResults.hidden = true;
+    issuerResults.replaceChildren();
+    examples.hidden = false;
+    filingControl.hidden = true;
+    filingChoice.disabled = true;
+    filingChoice.replaceChildren();
+    syncScanButton();
+  }
+
   async function findIssuer(value) {
     const text = value.trim();
     if (!text) return;
@@ -251,13 +265,8 @@
       await chooseIssuer(sourceBundle.issuer);
       return;
     }
-    issuerResults.hidden = true;
+    clearIssuerSelection();
     examples.hidden = true;
-    filingControl.hidden = true;
-    issuer = null;
-    filings = [];
-    filingChoice.replaceChildren();
-    syncScanButton();
     announce('Searching the SEC issuer index…', 'Searching');
     try {
       const data = await request('search', { q: text });
@@ -285,6 +294,7 @@
         : data.mode === 'archive' ? 'No matching issuer in the filed snapshots. Try Apple, NVIDIA or Microsoft.'
           : 'No matching company in the SEC issuer index.', 'Standby');
     } catch (error) {
+      if (version !== pendingLibraryAction) return;
       examples.hidden = false;
       announce(explain(error), 'Search unavailable');
     }
@@ -688,14 +698,15 @@
     if (!issuer || !filing) return;
     scan.disabled = true;
     announce('Reading the selected filing…', 'Scanning');
+    const version = ++pendingLibraryAction;
     try {
-      const version = ++pendingLibraryAction;
       const data = filing.accession === featuredAccession && sourceBundle
         ? bundledScan(sourceBundle)
         : await withArchivedText(await request('scan', { cik: issuer.cik, form: filing.form, accession: filing.accession }));
       if (!data || version !== pendingLibraryAction) return;
       presentScan(data);
     } catch (error) {
+      if (version !== pendingLibraryAction) return;
       announce(explain(error), 'Scan unavailable');
       syncScanButton();
     }
@@ -965,6 +976,15 @@
     updateTransport(flight.state);
   }
 
+  // A new edit invalidates the prior search and any in-flight scan before
+  // the next submit. The reading already open underneath stays intact.
+  query.addEventListener('input', () => {
+    pendingLibraryAction++;
+    currentRequest?.abort();
+    currentRequest = null;
+    clearIssuerSelection();
+    announce(query.value.trim() ? 'Search to choose a filing.' : 'Choose a company or search by ticker.', 'Standby');
+  });
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     void findIssuer(query.value);
@@ -1052,12 +1072,19 @@
   find('change-filing').addEventListener('click', openLibrary);
   find('open-library').addEventListener('click', openLibrary);
   find('retry-reading').addEventListener('click', openFeaturedReading);
+  // A populated search input consumes Escape before the dialog can close.
+  query.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing || !setup.open) return;
+    event.preventDefault();
+    setup.close();
+  });
   find('close-setup').addEventListener('click', () => setup.close());
   window.addEventListener('hashchange', () => {
     if (location.hash === '#library' && !workspace.hidden) openLibrary();
     else if (setup.open && location.hash !== '#library') setup.close();
   });
   setup.addEventListener('close', () => {
+    if (setup.open) return; // A queued close must not cancel a newly opened library.
     if (location.hash === '#library') history.replaceState(history.state, '', location.pathname + location.search);
     pendingLibraryAction++;
     currentRequest?.abort();

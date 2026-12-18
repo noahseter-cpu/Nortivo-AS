@@ -118,15 +118,18 @@ test('a concurrent incomplete chart cannot end the provider-wide retry deadline'
   await assert.rejects(api.quotes({instrumentId:ids[2]}),{code:'PROVIDER_BACKOFF'});
 });
 
-async function scenario(t,{fixture=true}={}){
+async function scenario(t,{fixture=true,at=start,pointAt=at,syncDuration=0}={}){
   const server=createServer();
   server.listen(0,'127.0.0.1'); await once(server,'listening');
   const base='127.0.0.1:'+server.address().port,origin='http://'+base;
   const env={TERMINAL_LOCAL:'true',PRODUCT_STREAM_FIXTURE:'true',
     PRODUCT_QUOTE_STREAM_URL:'ws://'+base+'/v1/quotes',PRODUCT_QUOTE_STREAM_SECRET:randomBytes(48).toString('hex')};
-  let now=start;
+  let now=at;
   const hub=attachQuoteServer(server,{env,origin,intervalMs:60000,clock:()=>now,
-    fixture:fixture&&(({publish})=>({sync(rows){for(const row of rows)publish(row.id,{price:100,at:start,source:'Test'});},close(){}}))});
+    fixture:fixture&&(({publish})=>({sync(rows){
+      now+=syncDuration;
+      for(const row of rows)publish(row.id,{price:100,at:pointAt,source:'Test'});
+    },close(){}}))});
   t.after(()=>{hub.shutdown();server.close();});
   const open=async(index,watchlist=[])=>{
     const ctx={origin,env,now,account:{watchlist},user:{id:randomUUID(),session_expires_at:now+120000},
@@ -196,6 +199,27 @@ test('relay readiness accounts for configuration and source age without leaking 
   assert.equal(hub.stats().staleChannels,1);
   assert.equal(hub.stats().ready,false);
   assert.doesNotMatch(JSON.stringify(hub.stats()),/AAPL|XNAS|USD/);
+});
+
+for(const at of [start,Date.parse('2026-12-12T17:00:00Z')])
+test('a fixture published after tick entry remains simulated at '+new Date(at).toISOString(),async t=>{
+  const {open,flush,advance,hub}=await scenario(t,{at,pointAt:at+1,syncDuration:1});
+  const {ws,frames}=await open(0);
+  await flush(ws);
+  assert.equal(frames.at(-1).quote.freshness,'simulated');
+  assert.equal(frames.at(-1).quote.executionEligible,false);
+  assert.equal(hub.stats().ready,true);
+  advance(15000);
+  await flush(ws);
+  assert.equal(frames.at(-1).quote.freshness,'stale');
+  assert.equal(hub.stats().ready,false);
+});
+
+test('a genuinely future fixture timestamp is rejected even after sync',async t=>{
+  const {open,flush}=await scenario(t,{pointAt:start+2,syncDuration:1});
+  const {ws,frames}=await open(0);
+  await flush(ws);
+  assert.equal(frames.some(frame=>frame.quote),false);
 });
 
 test('expired grants cannot restore skipped watch rows', {timeout:5000},async t=>{

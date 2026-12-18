@@ -11,7 +11,7 @@ export function terminalLayout(account) {
   return {layout,revision};
 }
 
-export async function saveTerminalLayout(ctx, body) {
+export async function saveTerminalLayout(ctx, body, requireAccess) {
   const {layout,revision} = body ?? {};
   const id = requestId(body?.requestId);
   if (!Number.isSafeInteger(revision) || revision < 0 || (layout !== null &&
@@ -23,6 +23,9 @@ export async function saveTerminalLayout(ctx, body) {
   const owner = ctx.user.id;
   for (let attempt = 0; attempt < 5; attempt++) {
     const row = await owned(ctx.store,'accounts',owner,owner);
+    // The route must check the same revision as the layout update,
+    // including retries after a concurrent billing write.
+    requireAccess?.(row.value);
     const current = terminalLayout(row.value);
     const previous = row.value.terminalLayout;
     if (previous?.id === id) {

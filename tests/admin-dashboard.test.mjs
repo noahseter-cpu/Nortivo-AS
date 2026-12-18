@@ -94,3 +94,20 @@ test('unsupported administration views and storage errors remain bounded and pri
  assert.equal((await handler(event({view:'users'}))).statusCode,400);assert.equal(queries,0);
  const result=await handler(event());assert.equal(result.statusCode,503);assert.equal(body(result).code,'UNAVAILABLE');assert.equal(result.body.includes('SYNTHETIC_DATABASE_SECRET'),false);
 });
+
+test('all admin reply pages include delivery information without returning internal command fields', async () => {
+ const rows=Array.from({length:105},(_,id)=>({id,body:'Saved',delivery_state:'sending',request_key:'hidden',reply_locale:'en'}));
+ const tickets=[{id:'fixture-id',status:'answered'}];
+ const calls=[];
+ const handler=createHandler({query:async path=>{
+  if(!path.startsWith('ticket_replies?'))return tickets;
+  const params=new URLSearchParams(path.split('?')[1]);
+  const offset=Number(params.get('offset'));
+  calls.push([offset,params.get('order')]);
+  return rows.slice(offset,offset+Number(params.get('limit')));
+ }});
+ const detail=body(await handler(event({id:'fixture-id'})));
+ assert.equal(detail.replies.length,105);
+ assert.deepEqual(detail.replies.at(-1),{id:104,body:'Saved',delivery_state:'sending'});
+ assert.deepEqual(calls,[[0,'created_at.asc,id.asc'],[100,'created_at.asc,id.asc']]);
+});

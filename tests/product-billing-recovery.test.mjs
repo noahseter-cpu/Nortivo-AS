@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createLocalStore} from '../netlify/terminal/store-local.mjs';
-import {deriveEntitlements} from '../netlify/product/entitlements.mjs';
+import {billingAt,deriveEntitlements} from '../netlify/product/entitlements.mjs';
 import {handleBilling, processStripeEvent} from '../netlify/product/billing.mjs';
 
 const USER='00000000-0000-4000-8000-000000000501';
@@ -933,4 +933,235 @@ test('A stalled invoice line cursor keeps the previous account coverage and requ
  await assert.rejects(handleBilling(f.context(END+10),'product-refresh',{requestId:'invoice-stalled-page'}),{code:'BILLING_PENDING'});
  assert.equal((await f.readBilling()).paidUntil,END);
  assert.equal(calls,2);
+});
+
+for(const [tier,gap] of [['pro',0],['portfolio',DAY],['pro',DAY]]){
+ test('Early '+tier+' payment preserves access until expiry with a gap of '+gap+'ms',async t=>{
+  const f=await fixture(t),ctx=planContext(f,NOW),start=END+gap;
+  const next=subscription(CURRENT,start+30*DAY);
+  if(tier==='pro'){
+   next.items.data[0].price=await f.stripe.prices.retrieve('price_tm');
+   next.latest_invoice.lines.data[0].pricing.price_details.price='price_tm';
+   next.latest_invoice.lines.data[0].amount=7500;
+  }
+  f.subs.set(CURRENT,next);
+  for(const id of ['evt_early','evt_early','evt_repeat']){
+   await processStripeEvent(ctx,f.stripe,updatedEvent(id));
+  }
+  const billing=await f.readBilling();
+  const access=now=>deriveEntitlements({billing,emailVerified:true},now);
+  assert.equal(billing.priorPaidPeriods.length,1);
+  assert.equal(access(END-1).tier,'portfolio');
+  assert.equal(access(END-1).paidUntil,END);
+  assert.equal(billingAt(billing,END-1).paidFrom,END-30*DAY);
+  assert.equal(billingAt(billing,END-1).tier,'portfolio');
+  if(gap){
+   assert.equal(access(END).tier,'none');
+   assert.equal(access(start-1).tier,'none');
+   assert.equal(billingAt(billing,start-1).tier,null);
+  }
+  assert.equal(access(start).tier,tier);
+  assert.equal(access(start).paidUntil,start+30*DAY);
+  assert.equal(access(start+30*DAY).tier,'none');
+  assert.equal(billingAt(billing,start).paidFrom,start);
+  assert.equal(deriveEntitlements({billing,emailVerified:true,disabled:true},END-1).tier,'none');
+  // A delayed observation for the prior invoice cannot roll the paid period back.
+  f.subs.set(CURRENT,subscription(CURRENT,END));
+  await processStripeEvent(ctx,f.stripe,updatedEvent('evt_late_old_invoice'));
+  assert.deepEqual(await f.readBilling(),billing);
+ });
+}
+
+test('An interrupted and unsent upgrade rechecks readiness on retry',async t=>{
+ const f=await fixture(t),target={tier:'pro',interval:'month'};
+ const preview=await handleBilling(planContext(f,NOW),'product-change-preview',target);
+ const body={...target,requestId:'upgrade-retry-readiness',previewId:preview.previewId};
+ let writes=0;
+ f.stripe.subscriptions.update=async()=>{writes++;throw Error('unexpected write');};
+ const interrupted=planContext(f,NOW+100);
+ f.stripe.invoices.createPreview=async()=>{throw Error('preview interrupted');};
+ await assert.rejects(handleBilling(interrupted,'product-change',body),/preview interrupted/);
+ const retry=planContext(f,NOW+200);
+ retry.readiness.worker={configured:false};
+ await assert.rejects(handleBilling(retry,'product-change',body),{code:'BILLING_NOT_READY'});
+ assert.equal(writes,0);
+});
+
+test('An already committed upgrade can be confirmed even during a service outage',async t=>{
+ const f=await fixture(t),target={tier:'pro',interval:'month'};
+ const preview=await handleBilling(planContext(f,NOW),'product-change-preview',target);
+ const body={...target,requestId:'upgrade-confirm-readiness',previewId:preview.previewId};
+ let writes=0;
+ f.stripe.subscriptions.update=async()=>{
+  writes++;
+  const sub=f.subs.get(CURRENT);
+  sub.items.data[0].price=await f.stripe.prices.retrieve('price_tm');
+  sub.latest_invoice.lines.data[0].pricing.price_details.price='price_tm';
+  sub.latest_invoice.amount_due=100;
+  throw Error('lost acknowledgement');
+ };
+ await assert.rejects(handleBilling(planContext(f,NOW+100),'product-change',body),/lost acknowledgement/);
+ const retry=planContext(f,NOW+200);
+ retry.readiness.worker={configured:false};
+ const result=await handleBilling(retry,'product-change',body);
+ assert.equal(result.billing.tier,'pro');
+ assert.equal(writes,1);
+});
+
+test('A stale resume leaves a newer annual schedule in place',async t=>{
+ const f=await fixture(t),scheduled=scheduleMock(f),ctx=planContext(f,NOW);
+ const preview=await handleBilling(ctx,'product-change-preview',annualPortfolio);
+ await handleBilling(ctx,'product-change',{...annualPortfolio,requestId:'planned-annual',previewId:preview.previewId});
+ assert.deepEqual(scheduled,[END]);
+ f.subs.get(CURRENT).schedule='sched_fixture';
+ f.stripe.subscriptionSchedules.release=async()=>assert.fail('resume must preserve schedule');
+ f.stripe.subscriptions.update=async()=>assert.fail('already renewing');
+ const body={requestId:'other-tab-resume'};
+ for(const offset of [100,200]){
+  const result=await handleBilling(f.context(NOW+offset),'product-resume',body);
+  assert.equal(result.billing.changePending.scheduleId,'sched_fixture');
+  assert.equal(result.billing.changePending.interval,'year');
+ }
+});
+
+for (const action of ['product-cancel','product-resume']) {
+ test('An unsent '+action+' cannot carry over to a later renewal period',async t=>{
+  const f=await fixture(t),body={requestId:'change-at-renewal-'+action};
+  const requested=action==='product-cancel';
+  f.subs.get(CURRENT).cancel_at_period_end=!requested;
+  let calls=0;
+  f.stripe.subscriptions.update=async (id,patch)=>{
+   if(++calls===1)throw Error('Simulated interruption before mutation');
+   f.subs.get(id).cancel_at_period_end=patch.cancel_at_period_end;
+   return structuredClone(f.subs.get(id));
+  };
+  await assert.rejects(handleBilling(f.context(NOW),action,body),/interruption/);
+  const next=subscription(CURRENT,END+30*DAY);
+  next.cancel_at_period_end=!requested;
+  f.subs.set(CURRENT,next);
+  await assert.rejects(handleBilling(f.context(END+1),action,body),{code:'BILLING_CHANGED'});
+  assert.equal(calls,1);
+  assert.equal(next.cancel_at_period_end,!requested);
+ });
+}
+
+for (const field of ['customer','livemode','currency','invoice ID','later invoice period','invalid invoice start','different line item','wrong line invoice','wrong line quantity']) {
+ test('Renewal ignores contradictory payment evidence • '+field,async t=>{
+  const f=await fixture(t),renewal=subscription(CURRENT,END+30*DAY);
+  const invoice=renewal.latest_invoice,line=invoice.lines.data[0];
+  if(field==='customer')invoice.customer={id:'cus_other'};
+  if(field==='livemode')invoice.livemode=true;
+  if(field==='currency')invoice.currency='eur';
+  if(field==='invoice ID'){
+    renewal.latest_invoice=invoice.id;
+    f.stripe.invoices={retrieve:async()=>({...invoice,id:'in_older'})};
+  }
+  if(field==='later invoice period'){
+    line.period.start=line.period.end;
+    line.period.end+=30*DAY/1000;
+  }
+  if(field==='invalid invoice start')line.period.start='unknown';
+  if(field==='different line item')line.subscription_item='si_wrong';
+  if(field==='wrong line invoice')line.invoice='in_other';
+  if(field==='wrong line quantity')line.quantity=0;
+  f.subs.set(CURRENT,renewal);
+  const {billing}=await handleBilling(f.context(END+10),'product-refresh',{requestId:'conflicting-invoice-proof'});
+  assert.equal(billing.paidUntil,END);
+  assert.equal(deriveEntitlements({emailVerified:true,billing},END+10).tier,'none');
+ });
+}
+
+test('An explicitly later paid line cannot bridge a gap before its service starts',async t=>{
+ const f=await fixture(t),renewal=subscription(CURRENT,END+30*DAY);
+ const invoice=renewal.latest_invoice;
+ Object.assign(invoice,{customer:{id:CUSTOMER},livemode:false,currency:'usd'});
+ invoice.lines.data[0].period.start=(END+DAY)/1000;
+ f.subs.set(CURRENT,renewal);
+ const {billing}=await handleBilling(f.context(END-100),'product-refresh',{requestId:'later-invoice-period'});
+ const at=time=>deriveEntitlements({emailVerified:true,billing},time).tier;
+ assert.equal(at(END-1),'portfolio');
+ assert.equal(at(END),'none');
+ assert.equal(at(END+DAY),'portfolio');
+ assert.equal(at(END+30*DAY),'none');
+});
+
+for(const gap of [false,true])test('Separated paid invoice lines only cover contiguous service, gap='+gap,async t=>{
+ const f=await fixture(t),renewal=subscription(CURRENT,END+30*DAY);
+ const invoice=renewal.latest_invoice,line=invoice.lines.data[0];
+ Object.assign(line,{invoice:invoice.id,quantity:1});
+ const middle=(END+10*DAY)/1000,extra=gap?DAY/1000:0;
+ invoice.lines.data=[
+  {...line,period:{start:END/1000,end:middle}},
+  {...line,period:{start:middle+extra,end:line.period.end}},
+ ];
+ f.subs.set(CURRENT,renewal);
+ const {billing}=await handleBilling(f.context(END-100),'product-refresh',{requestId:'split-service-proof'});
+ const at=time=>deriveEntitlements({emailVerified:true,billing},time).tier;
+ assert.equal(at(END-1),'portfolio');
+ assert.equal(at(END),'portfolio');
+ assert.equal(at(middle*1000),gap?'none':'portfolio');
+ assert.equal(at((middle+extra)*1000),'portfolio');
+ assert.equal(at(END+30*DAY),'none');
+});
+
+for (const change of ['replacement','renewal','schedule','unchanged']) {
+ test('Interrupted first subscription lookup binds cancellation to its original terms • '+change,async t=>{
+  const f=await fixture(t),body={requestId:'interrupted-initial-cancel'};
+  const retrieve=f.stripe.subscriptions.retrieve;
+  f.stripe.subscriptions.retrieve=async()=>{throw Error('Interrupted lookup');};
+  await assert.rejects(handleBilling(f.context(NOW),'product-cancel',body),/Interrupted lookup/);
+  f.stripe.subscriptions.retrieve=retrieve;
+  const retryAt=change==='renewal'||change==='replacement'?END+1:NOW+1;
+  if(change==='replacement'){
+   f.subs.get(CURRENT).status='canceled';
+   f.subs.set('sub_new',subscription('sub_new',END+30*DAY));
+   await processStripeEvent(f.context(retryAt),f.stripe,{
+    id:'evt_new_contract',livemode:false,type:'customer.subscription.created',data:{object:{id:'sub_new'}}
+   });
+  }
+  if(change==='renewal')f.subs.set(CURRENT,subscription(CURRENT,END+30*DAY));
+  if(change==='schedule')f.subs.get(CURRENT).schedule='sched_new';
+  const writes=[];
+  f.stripe.subscriptionSchedules={release:async id=>{writes.push(id);f.subs.get(CURRENT).schedule=null;}};
+  f.stripe.subscriptions.update=async(id,patch)=>{
+   writes.push(id);
+   f.subs.get(id).cancel_at_period_end=patch.cancel_at_period_end;
+   return structuredClone(f.subs.get(id));
+  };
+  const retry=handleBilling(f.context(retryAt),'product-cancel',body);
+  if(change==='unchanged'){
+   assert.equal((await retry).billing.cancelAtPeriodEnd,true);
+   assert.deepEqual(writes,[CURRENT]);
+  }else{
+   await assert.rejects(retry,{code:'BILLING_CHANGED'});
+   assert.deepEqual(writes,[]);
+  }
+ });
+}
+
+for(const issue of ['missing item identity','incomplete item list']){
+ test('A renewal webhook requires one identifiable subscription item • '+issue,async t=>{
+  const f=await fixture(t),renewal=subscription(CURRENT,END+30*DAY);
+  const event=updatedEvent('evt_incomplete_renewal');
+  if(issue==='missing item identity'){
+   delete renewal.items.data[0].id;
+   delete renewal.latest_invoice.lines.data[0].parent.subscription_item_details.subscription_item;
+  }else renewal.items.has_more=true;
+  f.subs.set(CURRENT,renewal);
+  await assert.rejects(processStripeEvent(f.context(END+1),f.stripe,event),{code:'INVALID_SUBSCRIPTION'});
+  assert.equal((await f.readBilling()).paidUntil,END);
+  assert.equal(await f.store.get('billing_events','test:'+event.id),null);
+  f.subs.set(CURRENT,subscription(CURRENT,END+30*DAY));
+  await processStripeEvent(f.context(END+2),f.stripe,event);
+  assert.equal((await f.readBilling()).paidUntil,END+30*DAY);
+ });
+}
+
+test('Plan changes reject a partial item list before requesting invoice terms',async t=>{
+ const f=await fixture(t),ctx=planContext(f,NOW);
+ f.subs.get(CURRENT).items.has_more=true;
+ let previews=0;
+ f.stripe.invoices.createPreview=async()=>{previews++;return {amount_due:100};};
+ await assert.rejects(handleBilling(ctx,'product-change-preview',{tier:'pro',interval:'month'}),{code:'BILLING_CHANGED'});
+ assert.equal(previews,0);
 });

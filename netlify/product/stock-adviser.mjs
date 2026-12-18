@@ -2,13 +2,34 @@ import {researchContext} from './stock-context.mjs';
 import {filterOpinions} from './stock-opinion.mjs';
 import {adviserTicket,forwardPaths,SCENARIO_METHOD,displayPrice as usd} from './stock-scenarios.mjs';
 import {fail} from '../terminal/security.mjs';
-import {rightsFor} from './providers-core.mjs';
+import {rightsFor,providerEvidenceScope} from './providers-core.mjs';
 
 // Version interpretation separately from the numerical forecast history.
-export const VERDICT_VERSION=5;
+export const VERDICT_VERSION=7;
 const thresholdPrice=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:16,useGrouping:false});
 const pct=n=>n.toFixed(2)+'%';
 const feeds=[['headlines','news','finnhub',360000],['calendar','calendar','tradingeconomics',180000]];
+
+// Capture only digests. A completed watch can outlive its authorization
+// while the main price, benchmark, learning write or explanation is pending.
+const licensedFeeds={market:'twelve',news:'finnhub',calendar:'tradingeconomics',analysts:'finnhub',crowd:'stocktwits'};
+export function feedScopes(env){
+  return Object.fromEntries(Object.entries(licensedFeeds).map(([key,provider])=>
+    [key,providerEvidenceScope(env,provider,key)]));
+}
+export function watchScopes(before,watch){
+  const used={};
+  for(const [field,key] of feeds)
+    if(watch?.[field]?.status==='checked')used[key]=before[key];
+  for(const key of ['analysts','crowd'])
+    if(watch?.opinions?.[key]?.status==='checked')used[key]=before[key];
+  return used;
+}
+export function scopesCurrent(env,scopes){
+  return Object.entries(scopes).every(([key,value])=>
+    key==='excerpt'?env.PRODUCT_NEWS_EXCERPTS_APPROVED==='true':
+      value===providerEvidenceScope(env,licensedFeeds[key],key));
+}
 
 // Keep expired or unlicensed data out of both the review and its derived flags.
 export function checkedWatch(watch,env,now,forAI=false,demo=false){
@@ -47,11 +68,14 @@ export function checkedWatch(watch,env,now,forAI=false,demo=false){
 // Recompute time-dependent evidence, never attach a new warning to an old verdict.
 export function watchStillCurrent(watch,env,now,forAI,demo=false){
   if(!watch)return true;
+  if(now>watch.headlines?.scan?.validThrough||now>watch.press?.scan?.validThrough||
+      now>watch.calendar?.validThrough)return false;
   const age=now-Date.parse(watch.asOf);
   const checked=checkedWatch(watch,env,now,forAI,demo);
   for(const key of ['analysts','crowd']){
     if(watch.opinions?.[key]?.status!==checked.opinions?.[key]?.status)return false;
   }
+  if(watch.opinions?.analysts?.values?.previous?.period!==checked.opinions.analysts?.values?.previous?.period)return false;
   return age>=0&&age<=180000&&feeds.every(([key])=>watch[key].status===checked[key].status)
     &&watch.calendar.items.every((event,i)=>event.near===checked.calendar.items[i]?.near);
 }

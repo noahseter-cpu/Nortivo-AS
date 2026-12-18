@@ -80,7 +80,8 @@ export function createKorvntRegions({ fetcher = fetch, clock = Date.now, preview
   async function refresh() {
     try {
       cached = await fetchRegionalCounts(fetcher, clock);
-      expires = clock() + lifetime;
+      // A cached observation may cross the one-day freshness limit before the next poll.
+      expires = Math.min(clock() + lifetime, Date.parse(cached.asOf) + day + 1);
     } catch {
       // Throttle failed fetches too. The page has a labelled, dated fallback.
       cached = null;

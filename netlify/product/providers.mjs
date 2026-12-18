@@ -1,5 +1,6 @@
 import { fail, commandDigest, isLocalRuntime } from '../terminal/security.mjs';
-import { createDataProviders, instrument, HISTORY_CONTRACT, QUOTE_CONTRACT, NEWS_CONTRACT, CALENDAR_CONTRACT } from './providers-data.mjs';
+import { IEX_TRADE_MAX_AGE_MS } from '../../services/market-data/providers/alpaca.mjs';
+import { createDataProviders, instrument, quoteSessionFreshness, delayedQuoteFreshness, HISTORY_CONTRACT, QUOTE_CONTRACT, NEWS_CONTRACT, CALENDAR_CONTRACT } from './providers-data.mjs';
 import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords } from './providers-core.mjs';
 import { liveRelease } from './broker-release.mjs';
 import { getAiUsage, explainAi, AI_MODELS } from './ai.mjs';
@@ -69,11 +70,21 @@ export async function getIntegrationReadiness(ctx, { brokerStatus } = {}) {
       ? state.reachable ?? null : null;
     result[name] = { provider: provider === 'alpaca' ? 'Nortivo Data / Alpaca IEX' : provider === 'twelve' ? 'Twelve Data' : provider === 'finnhub' ? 'Finnhub' : 'Trading Economics', configured, permissionsReady: rights.ready, reachable, freshness: reachable === true ? currentEvidence ? state.freshness || 'current' : 'stale' : 'unavailable', planIncluded: features.includes(feature), connected: reachable === true, authorized: rights.ready, lastSuccessAt: state?.lastSuccessAt || null, reason: !configured ? 'Service setup is pending.' : !rights.ready ? 'Commercial permissions are pending.' : reachable === null ? 'The authenticated provider connection has not been verified.' : reachable === false ? 'The data service is temporarily unavailable.' : !currentEvidence ? 'The last successful provider check is stale.' : ownerMarket && name === 'market' ? 'Authenticated private IEX data was received for the owner.' : 'Authenticated provider data was received.', coverage: rights.coverage, sourceUrl: name === 'market' ? ownerMarket ? 'https://alpaca.markets' : 'https://twelvedata.com' : name === 'news' ? 'https://finnhub.io' : 'https://tradingeconomics.com', ...(name === 'market' && ownerMarket ? { privateOwnerUse: true, publicRedistribution: false } : {}) };
     if (name === 'market') {
-      // Checkout checks feed capability even outside trading hours. Actual
-      // dispatch still requires an open session and a current executable quote.
+      // The source timestamp, not the time we fetched it, determines whether
+      // this quote can attest to the open or most recently completed session.
+      const observed = state?.quoteAsOf <= state?.quoteSuccessAt && state.quoteSuccessAt > (state.lastOutageAt ?? 0)
+        ? quoteSessionFreshness(state.quoteAsOf, now) : 'unverified';
+      const matchesSession = ['current', 'market_closed'].includes(observed) && state?.quoteFreshness === observed;
+      if (ownerMarket && result.market.freshness === 'current' &&
+          (evidenceAge(now, state.quoteAsOf) > IEX_TRADE_MAX_AGE_MS || state.quoteAsOf > state.quoteSuccessAt))
+        result.market.freshness = 'stale';
+      if (!ownerMarket && result.market.freshness === 'delayed')
+        result.market.freshness = delayedQuoteFreshness(state.quoteAsOf, now, rights.delayMinutes);
+      if (!ownerMarket && !matchesSession && ['current', 'market_closed'].includes(result.market.freshness))
+        result.market.freshness = observed === 'stale' ? 'stale' : 'unverified';
       result.market.customerExecutionFeed = !ownerMarket && reachable === true && currentEvidence
         && rights.nonDisplay === true && rights.delayMinutes === 0
-        && state.quoteContract === QUOTE_CONTRACT && ['current', 'market_closed'].includes(state.quoteFreshness);
+        && state.quoteContract === QUOTE_CONTRACT && matchesSession;
     }
   }
   const aiScope = providerEvidenceScope(env, 'openai');

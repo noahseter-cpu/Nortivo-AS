@@ -55,3 +55,31 @@ test('a Pro explanation survives a lost usage commit receipt on the PostgreSQL p
   assert.equal(replay.usage.remainingTokens,2200000-29);
   assert.equal(calls,1);
 });
+
+test('PostgreSQL checks the account revision without writing it when saving a paper job',async t=>{
+  const {createProductRemoteStore}=await import('../netlify/product/store.mjs');
+  const db=new PGlite();
+  t.after(()=>db.close());
+  await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;');
+  for(const file of ['../supabase/terminal.sql','../supabase/product.sql'])
+    await db.exec(await readFile(new URL(file,import.meta.url),'utf8'));
+  await db.exec('SET ROLE service_role');
+  const store=createProductRemoteStore(async(path,{body})=>{
+    assert.equal(path,'rpc/product_transact');
+    const {rows}=await db.query('SELECT public.product_transact($1::jsonb) AS result',[JSON.stringify(body.p_changes)]);
+    return rows[0].result;
+  });
+  const ownerId='a1111111-1111-4111-8111-111111111111';
+  const account={ns:'accounts',key:ownerId,ownerId,expectedVersion:null,value:{enabled:true}};
+  const job={ns:'jobs',key:'crypto-paper:'+ownerId,ownerId,expectedVersion:null,value:{status:'running'}};
+  const guard={...account,expectedVersion:1,checkOnly:true};
+  const read=async row=>(await db.query('SELECT public.product_get($1,$2) AS item',[row.ns,row.key])).rows[0].item;
+  assert.equal((await store.transact([account])).status,'applied');
+  assert.equal((await store.transact([guard,job])).status,'applied');
+  assert.equal((await read(account)).version,1);
+  assert.equal((await store.transact([{...account,expectedVersion:1,value:{disabled:true}}])).status,'applied');
+  const late={...job,expectedVersion:1,value:{status:'advanced'}};
+  assert.equal((await store.transact([guard,late])).status,'conflict');
+  assert.deepEqual((await read(job)).value,job.value);
+  assert.deepEqual((await read(account)).value,{disabled:true});
+});

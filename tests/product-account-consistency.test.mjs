@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createLocalStore} from '../netlify/terminal/store-local.mjs';
+import {handleAccount} from '../netlify/product/auth.mjs';
 import {deriveEntitlements} from '../netlify/product/entitlements.mjs';
 import {handleBilling, processStripeEvent} from '../netlify/product/billing.mjs';
 
@@ -169,4 +170,76 @@ for (const slow of [false,true]) test('Portfolio freshness • '+(slow?'an expir
  t.diagnostic(JSON.stringify({state:apple.status,ageMs,currentLimitMs:CURRENT_QUOTE_MAX_AGE_MS}));
  if(!slow)assert.equal(apple.status,'current');
  else assert.notEqual(apple.status,'current');
+});
+
+test('Deletion review counts connected broker accounts across pages, excluding binding and disconnected records',async t=>{
+ const f=await fixture(t),ctx=f.context(NOW);
+ const add=(key,value)=>({key,value,ns:'broker_connections',ownerId:USER,expectedVersion:null});
+ for(let offset=0;offset<105;offset+=15){
+  const rows=[];
+  for(let i=offset;i<offset+15;i++){
+   const id='connection-'+i;
+   rows.push(add('binding:paper:account-'+i,{ownerId:USER,connectionId:id,mode:'paper'}));
+   rows.push(add(USER+':'+id,{id,status:i===0?'disconnected':'connected',...(i===1?{disconnectedAt:NOW-1}:{})}));
+  }
+  assert.equal((await f.store.transact(rows)).status,'applied');
+ }
+ const request={requestId:'deletion-count-connections'};
+ const result=await handleAccount(ctx,'product-deletion-request',request);
+ assert.equal(result.brokerConnectionsToReview,103);
+ assert.deepEqual(await handleAccount(ctx,'product-deletion-request',request),{...result,duplicate:true});
+});
+
+for(const cause of ['disabled','expired','updated'])test('Portfolio save checks account changes during quote lookup • '+cause,async t=>{
+ const {requireEntitlement}=await import('../netlify/product/entitlements.mjs');
+ const f=await fixture(t),{store}=f,ownerId=USER;
+ const account=(await store.get('accounts',USER)).value;
+ let time=NOW,calls=0;
+ const stock={id:'XNAS:AAPL:USD',symbol:'AAPL',name:'Apple',venue:'XNAS',currency:'USD',assetType:'stock'};
+ const ctx={...f.context(time),account,user:{id:USER,kind:'user'},clock:()=>time,
+   requireFeature:(feature,value=account)=>requireEntitlement(value,feature,time),
+   providers:{market:{quote:async()=>{
+    if(!calls++){
+     if(cause==='expired')time=END;
+     else {
+      const current=await store.get('accounts',USER);
+      await store.transact([{ns:'accounts',ownerId,key:USER,expectedVersion:current.version,
+       value:{...current.value,disabled:cause==='disabled',locale:'nb'}}]);
+     }
+    }
+    return {};
+   }}}
+ };
+ const run=(requestId,command)=>handlePortfolio(ctx,'product-portfolio',{requestId,command});
+ const {portfolio:{id:portfolioId}}=await run('create-guarded-position',{type:'portfolio_create',name:'Main'});
+ const pending=run('save-guarded-position',{type:'opening_position',portfolioId,instrument:stock,quantity:'1',unitCost:'120'});
+ if(cause==='updated')assert.equal((await pending).portfolio.transactions.length,1);
+ else await assert.rejects(pending,{code:'UPGRADE_REQUIRED'});
+ const saved=await store.get('portfolios',USER+':'+portfolioId);
+ assert.equal(saved.value.transactions.length,cause==='updated'?1:0);
+ assert.equal((await store.get('accounts',USER)).value.locale,cause==='expired'?undefined:'nb');
+ assert.equal((await store.list('receipts',{ownerId})).length,cause==='updated'?2:1);
+});
+
+for(const single of [true,false])test('Expired market access does not deliver a fresh provider price, single='+single,async t=>{
+ const {requireEntitlement}=await import('../netlify/product/entitlements.mjs');
+ const f=await fixture(t),{store}=f;
+ const account=(await store.get('accounts',USER)).value;
+ let time=END-1000;
+ const instrument={id:'XNAS:AAPL:USD',symbol:'AAPL',name:'Apple',venue:'XNAS',currency:'USD',assetType:'stock'};
+ const ctx={...f.context(time),account,user:{id:USER,kind:'user'},clock:()=>time,
+   requireFeature:(feature,value=account)=>requireEntitlement(value,feature,time)};
+ const run=(requestId,command)=>handlePortfolio(ctx,'product-portfolio',{requestId,command});
+ const {portfolio:{id:portfolioId}}=await run('create-private-position',{type:'portfolio_create',name:'Main'});
+ await run('save-private-position',{type:'opening_position',portfolioId,instrument,quantity:'1',unitCost:'120'});
+ ctx.providers={market:{quote:async()=>{
+   time=END;
+   return {quote:{instrumentId:instrument.id,currency:'USD',price:'123',freshness:'current',asOf:new Date(time).toISOString()}};
+ }}};
+ const result=await handlePortfolio(ctx,'product-portfolio',null,single?{portfolioId}:{});
+ const summary=single?result.summary:result.portfolios[0];
+ assert.equal(time,END);
+ assert.equal(summary.holdings[0].quantity,'1');
+ assert.equal(summary.totalValue,null);
+ assert.equal(summary.holdings[0].marketPrice,null);
 });

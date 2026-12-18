@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS public.nortivo_forum_reports (
   PRIMARY KEY (post_id, reporter_id)
 );
 CREATE INDEX IF NOT EXISTS nortivo_forum_reports_recent_idx ON public.nortivo_forum_reports(reported_at DESC);
+CREATE INDEX IF NOT EXISTS nortivo_forum_reports_latest_idx
+  ON public.nortivo_forum_reports(post_id,reported_at DESC,reporter_id DESC);
 
 ALTER TABLE public.nortivo_forum_posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.nortivo_forum_posts FORCE ROW LEVEL SECURITY;
@@ -41,6 +43,8 @@ DECLARE
   thread_id uuid;
   post_id uuid;
   cursor_id uuid;
+  cursor_reported_at timestamptz;
+  next_reported_at text;
   found_post public.nortivo_forum_posts%ROWTYPE;
   cursor_post public.nortivo_forum_posts%ROWTYPE;
   entries jsonb;
@@ -81,19 +85,44 @@ BEGIN
 
   IF p_actor IS NULL THEN RETURN jsonb_build_object('error','signin'); END IF;
   IF p_action='reports' THEN
-    SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'author',q.author_label,'title',q.title,
-      'body',q.body,'postedAt',q.posted_at,'reports',q.reports) ORDER BY q.reported_at DESC),'[]'::jsonb)
-    INTO entries FROM (
-      SELECT p.id,p.author_label,p.title,p.body,p.posted_at,count(*) AS reports,max(r.reported_at) AS reported_at
-      FROM (
-        SELECT r.post_id,r.reported_at FROM public.nortivo_forum_reports r
-        JOIN public.nortivo_forum_posts visible ON visible.id=r.post_id AND visible.hidden_at IS NULL
-        LEFT JOIN public.nortivo_forum_posts parent ON parent.id=visible.parent_id
-        WHERE parent.hidden_at IS NULL ORDER BY r.reported_at DESC LIMIT 250
-      ) r
+    cursor_id := (p_input->>'before')::uuid;
+    IF cursor_id IS NOT NULL THEN
+      SELECT r.reported_at INTO cursor_reported_at
+      FROM public.nortivo_forum_reports r
       JOIN public.nortivo_forum_posts p ON p.id=r.post_id
-      GROUP BY p.id ORDER BY max(r.reported_at) DESC LIMIT 20
-    ) q;
+      LEFT JOIN public.nortivo_forum_posts parent ON parent.id=p.parent_id
+      WHERE r.post_id=cursor_id AND p.hidden_at IS NULL AND parent.hidden_at IS NULL
+        -- Keep the original boundary if another report arrived between requests.
+        AND (p_input->>'beforeAt' IS NULL OR
+          to_char(r.reported_at AT TIME ZONE 'UTC','YYYYMMDDHH24MISSUS')=p_input->>'beforeAt')
+      ORDER BY r.reported_at DESC LIMIT 1;
+      IF NOT FOUND THEN RETURN jsonb_build_object('error','cursor'); END IF;
+    END IF;
+    -- Page by the newest report per visible post. A popular post must
+    -- occupy one slot regardless of its number of independent reporters.
+    WITH page AS (
+      SELECT p.id,p.author_label,p.title,p.body,p.posted_at,r.reported_at
+      FROM public.nortivo_forum_reports r
+      JOIN public.nortivo_forum_posts p ON p.id=r.post_id
+      LEFT JOIN public.nortivo_forum_posts parent ON parent.id=p.parent_id
+      WHERE p.hidden_at IS NULL AND parent.hidden_at IS NULL
+        AND (cursor_id IS NULL OR (r.reported_at,r.post_id)<(cursor_reported_at,cursor_id))
+        AND NOT EXISTS (
+          SELECT 1 FROM public.nortivo_forum_reports newer
+          WHERE newer.post_id=r.post_id AND
+            (newer.reported_at,newer.reporter_id)>(r.reported_at,r.reporter_id))
+      ORDER BY r.reported_at DESC,r.post_id DESC LIMIT 21
+    )
+    SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'author',q.author_label,'title',q.title,
+      'body',q.body,'postedAt',q.posted_at,'reports',
+        (SELECT count(*) FROM public.nortivo_forum_reports r WHERE r.post_id=q.id))
+      ORDER BY q.reported_at DESC,q.id DESC),'[]'::jsonb), count(*),
+      (SELECT to_char(b.reported_at AT TIME ZONE 'UTC','YYYYMMDDHH24MISSUS')
+       FROM page b ORDER BY b.reported_at DESC,b.id DESC OFFSET 19 LIMIT 1)
+    INTO entries,total,next_reported_at FROM page q;
+    IF total>20 THEN
+      RETURN jsonb_build_object('entries',entries-20,'next',entries->19->>'id','nextAt',next_reported_at);
+    END IF;
     RETURN jsonb_build_object('entries',entries);
   END IF;
 

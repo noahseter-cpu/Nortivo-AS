@@ -136,12 +136,26 @@ export async function pruneHostedExpiry(env, time, fetcher=fetch) {
   const result=await fetcher(`${base.origin}/rest/v1/product_records?${query}`,{headers,signal:AbortSignal.timeout(5000),redirect:'error'});
   if(!result.ok)throw Error('Storage unavailable.');
   const rows=await result.json();
-  if(!Array.isArray(rows)||rows.length>256||rows.some(r=>typeof r.key!=='string'||!r.key.startsWith(`${PREFIX}${ORG}:`)||!/^[A-Za-z0-9:_-]+$/.test(r.key)))throw Error('Storage unavailable.');
+  const invalid=()=>{throw Error('Storage unavailable.');};
+  if(!Array.isArray(rows)||rows.length>256||rows.some(r=>typeof r?.key!=='string'||r.key.length>160||!r.key.startsWith(`${PREFIX}${ORG}:`)||!/^[A-Za-z0-9:_-]+$/.test(r.key)))invalid();
   if(!rows.length)return {deleted:0};
-  const remove=new URLSearchParams({ns:'eq.audit',owner_id:`eq.${OPERATIONS_ID}`,key:`in.(${rows.map(r=>r.key).join(',')})`,expires_at:`lte.${time}`});
-  const removed=await fetcher(`${base.origin}/rest/v1/product_records?${remove}`,{method:'DELETE',headers,signal:AbortSignal.timeout(5000),redirect:'error'});
-  if(!removed.ok)throw Error('Storage unavailable.');
-  return {deleted:rows.length};
+  // Bound the encoded request line even for full pages of long keys. All
+  // batches share one deadline, and each DELETE rechecks the expiry.
+  const signal=AbortSignal.timeout(5000);
+  let deleted=0;
+  for(let offset=0;offset<rows.length;offset+=32){
+    const keys=new Set(rows.slice(offset,offset+32).map(row=>row.key));
+    const remove=new URLSearchParams({ns:'eq.audit',owner_id:`eq.${OPERATIONS_ID}`,key:`in.(${[...keys].join(',')})`,expires_at:`lte.${time}`,select:'key'});
+    const removed=await fetcher(`${base.origin}/rest/v1/product_records?${remove}`,{
+      method:'DELETE',headers:{...headers,Prefer:'return=representation'},signal,redirect:'error',
+    });
+    if(!removed.ok)invalid();
+    // Renewal or another worker may have removed a candidate from this batch.
+    const confirmed=await removed.json();
+    if(!Array.isArray(confirmed)||confirmed.some(row=>!keys.delete(row?.key)))invalid();
+    deleted+=confirmed.length;
+  }
+  return {deleted};
 }
 
 export const receiptAddress=(actor,action,requestId)=>['receipts',hash(JSON.stringify([ORG,actor,action,requestId]))];

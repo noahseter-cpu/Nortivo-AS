@@ -25,7 +25,15 @@ export function priceChart() {
   const choices = Object.keys(companies).map(ticker => `<option value="${ticker}">${ticker}</option>`).join('');
   return `<section class="lm-prices" aria-labelledby="lm-price-title">
     <p class="lm-unavailable" hidden></p>
-    <div class="lm-list" role="group" aria-label="US closing prices, ${dayLabel}">${quotes}</div>
+    <div class="lm-rail">
+      <button type="button" class="lm-step" data-step="-1" aria-label="Previous symbol" aria-controls="lm-price-title" hidden>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5" stroke="currentColor" fill="none" stroke-width="1.4"/></svg>
+      </button>
+      <div class="lm-list" role="group" aria-label="US closing prices, ${dayLabel}">${quotes}</div>
+      <button type="button" class="lm-step" data-step="1" aria-label="Next symbol" aria-controls="lm-price-title" hidden>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" fill="none" stroke-width="1.4"/></svg>
+      </button>
+    </div>
     <div class="lm-price-head">
       <div class="lm-summary">
         <div class="lm-primary">

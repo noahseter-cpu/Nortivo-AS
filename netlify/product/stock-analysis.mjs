@@ -2,12 +2,12 @@ import {trackForecast} from './stock-learning.mjs';
 import {readWithin} from './adviser-deadline.mjs';
 import {researchContext} from './stock-context.mjs';
 import {adviserTerms,displayPrice,forecastPrice} from './stock-scenarios.mjs';
-import {composeAdvisor,checkedWatch,currentAdvisor,watchStillCurrent} from './stock-adviser.mjs';
+import {composeAdvisor,checkedWatch,currentAdvisor,watchStillCurrent,feedScopes,watchScopes,scopesCurrent} from './stock-adviser.mjs';
 import {marketWatch} from './market-watch.mjs';
 import {chartDiagnostics} from './stock-quant.mjs';
 import { usMarketSession } from '../research/us-market-session.mjs';
 import { fail } from '../terminal/security.mjs';
-import { decimal, rightsFor, publishedSession } from './providers-core.mjs';
+import { decimal, rightsFor, publishedSession, providerEvidenceScope } from './providers-core.mjs';
 import { instrument } from './providers-data.mjs';
 import { isOwnerContext } from './owner.mjs';
 import { AI_MODELS } from './ai.mjs';
@@ -284,6 +284,14 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   checkPermission();
   await ctx.rate('product-stock-analysis',ctx.user.id,12,60_000);
   const delayMinutes = owner ? 0 : rights().delayMinutes;
+  const marketScope = () => providerEvidenceScope(ctx.env, owner ? 'alpaca' : 'twelve');
+  const originalScope = marketScope();
+  // A benchmark read, learning update or SQLite lock can outlive the grant
+  // that supplied these observations. Never relabel them under new terms.
+  const sameFeed = () => originalScope === marketScope() &&
+    owner === (isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo') &&
+    (owner || rights().nonDisplay && rights().delayMinutes === delayMinutes);
+  const feedChanged = 'The market feed terms changed during analysis. Run a new check.';
   const makeBase = now => ({
     instrumentId, analysis, symbol:selected.symbol, asOf:null, barAsOf:null, price:null, delayMinutes,
     source:null, coverage:null, canExplain:false, executionEligible:false, session:usMarketSession(now),
@@ -298,6 +306,7 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   }
   const read = async id => intraday ? providers.quotes({instrumentId:id,resolution:'5min'}) : providers.history({instrumentId:id});
   const index = instrument(selected.symbol==='SPY'?'XNAS:QQQ:USD':'ARCX:SPY:USD');
+  const before=terms?feedScopes(ctx.env):null;
   const timedOut=Symbol('quote-deadline');
   const [data,other,watch] = await Promise.all([
     terms ? readWithin(read(instrumentId),15000,timedOut) : read(instrumentId),
@@ -311,6 +320,7 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   if (!valid(data)) invalid();
   const now = nowFor(ctx), base = makeBase(now);
   if (!owner && rights().delayMinutes !== delayMinutes) return unavailable(base,'The feed delay changed during analysis.');
+  if (!sameFeed()) return unavailable(base,feedChanged);
   base.source = data.source;
   base.coverage = data.coverage || data.quote?.coverage || rights().coverage || 'Consolidated coverage unverified.';
   base.canExplain = !owner && !demo && rights().ai && Boolean(ctx.env.OPENAI_API_KEY && Object.hasOwn(AI_MODELS,ctx.env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna'));
@@ -330,6 +340,8 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   const permitted=checkedWatch(watch,ctx.env,now,true,demo);
   const excludedRisk=local?.flags.some(flag=>flag!=='partial'&&!permitted.flags.includes(flag));
   const snapshot=forAI?permitted:local;
+  const watchGrants=watchScopes(before,snapshot);
+  if(!scopesCurrent(ctx.env,watchGrants))return unavailable(base,feedChanged);
   a.advisor=composeAdvisor(a,terms,sample,peer,snapshot,demo);
   let issueForecast;
   if(sample){
@@ -369,6 +381,10 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   function isCurrent(){
     end=nowFor(ctx);
     a.session=usMarketSession(end);
+    if(!sameFeed()||!scopesCurrent(ctx.env,watchGrants)){
+      reason=feedChanged;
+      return false;
+    }
     if(!watchStillCurrent(snapshot,ctx.env,end,forAI,demo)){
       reason='The market warnings changed during analysis. Run a new check.';
       return false;
@@ -388,7 +404,7 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   if(issueForecast&&forAI){
     // An internal model input is still private. Only the request which
     // actually delivers a valid answer can admit its forecast to learning.
-    onDelivery?.(()=>issueForecast(isCurrent));
+    onDelivery?.(receipt=>issueForecast(isCurrent,receipt));
   }else if(issueForecast){
     let status;
     try{status=issueForecast(isCurrent);}catch{status='unavailable';}

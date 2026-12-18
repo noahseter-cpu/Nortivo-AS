@@ -9,14 +9,15 @@ export function createProductLocalStore(db,transaction) {
   function apply(changes) {
     const sorted=validateChanges(changes);
     for(const c of sorted) {const old=get(c.ns,c.key);const stored=raw(c.ns,c.key);if(stored&&stored.owner_id!==c.ownerId) fail('RECORD_OWNER','Record ownership cannot change.',403);if((old?.version??null)!==c.expectedVersion)return {status:'conflict'};}
-    const owners=[...new Set(sorted.map(c=>c.ownerId))];
+    const writes=sorted.filter(c=>c.checkOnly!==true);
+    const owners=[...new Set(writes.map(c=>c.ownerId))];
     for(const owner of owners) {
       const count=db.prepare('SELECT count(*) count,coalesce(sum(length(CAST(value AS BLOB))),0) bytes FROM product_records WHERE owner_id=?').get(owner);
-      const delta=sorted.filter(c=>c.ownerId===owner).reduce((n,c)=>n+(raw(c.ns,c.key)?0:1),0);
-      const bytes=sorted.filter(c=>c.ownerId===owner).reduce((n,c)=>n+Buffer.byteLength(JSON.stringify(c.value))-(raw(c.ns,c.key)?Buffer.byteLength(raw(c.ns,c.key).value):0),0);
+      const delta=writes.filter(c=>c.ownerId===owner).reduce((n,c)=>n+(raw(c.ns,c.key)?0:1),0);
+      const bytes=writes.filter(c=>c.ownerId===owner).reduce((n,c)=>n+Buffer.byteLength(JSON.stringify(c.value))-(raw(c.ns,c.key)?Buffer.byteLength(raw(c.ns,c.key).value):0),0);
       if(count.count+delta>50000 || count.bytes+bytes>100_000_000) fail('ACCOUNT_STORAGE_LIMIT','Account storage limit reached. Existing history remains available.',409);
     }
-    for(const c of sorted) {db.prepare('INSERT INTO product_records(ns,key,owner_id,value,version,expires_at) VALUES(?,?,?,?,1,?) ON CONFLICT(ns,key) DO UPDATE SET value=excluded.value,version=product_records.version+1,expires_at=excluded.expires_at').run(c.ns,c.key,c.ownerId,JSON.stringify(c.value),c.expiresAt??null);}
+    for(const c of writes) {db.prepare('INSERT INTO product_records(ns,key,owner_id,value,version,expires_at) VALUES(?,?,?,?,1,?) ON CONFLICT(ns,key) DO UPDATE SET value=excluded.value,version=product_records.version+1,expires_at=excluded.expires_at').run(c.ns,c.key,c.ownerId,JSON.stringify(c.value),c.expiresAt??null);}
     return {status:'applied'};
   }
   return {

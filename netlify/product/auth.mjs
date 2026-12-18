@@ -4,7 +4,7 @@ import { token,sha256,fail,commandDigest } from '../terminal/security.mjs';
 import { createInitialState } from '../terminal/engine.mjs';
 import { validatedJourney } from './plans.mjs';
 import { consumeMfa } from './mfa.mjs';
-import { providerEvidenceScope, updateRecord, SYSTEM_OWNER } from './providers-core.mjs';
+import { providerEvidenceScope, updateRecord, SYSTEM_OWNER, listAllRecords } from './providers-core.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RESET_LINK_TTL = 30 * 60_000;
 const RESET_RESEND_INTERVAL = 2 * 60_000;
@@ -49,13 +49,22 @@ export async function sendToken(ctx,purpose,user,account) {
  const current=await ensureAccount({...ctx,user}),previousToken=current.value.authTokens?.[purpose];
  // Use the shared account record, so a quick retry from another device does
  // not send another email or invalidate the link already in the recipient's inbox.
- if(purpose==='reset'&&previousToken?.hash&&previousToken.expiresAt>ctx.now+RESET_LINK_TTL-RESET_RESEND_INTERVAL)return;
+ if(purpose==='reset'&&previousToken?.hash&&!previousToken.deliveryUnconfirmed&&previousToken.expiresAt>ctx.now+RESET_LINK_TTL-RESET_RESEND_INTERVAL)return;
  const raw=token(),hash=sha256(raw),expiresAt=ctx.now+(purpose==='verify'?86400000:RESET_LINK_TTL);
  const changes=[{ns:'accounts',key:user.id,ownerId:user.id,expectedVersion:current.version,value:{...current.value,authTokens:{...current.value.authTokens,[purpose]:{hash,expiresAt}}}},{ns:'tokens',key:`${purpose}:${hash}`,ownerId:user.id,expectedVersion:null,value:{purpose,createdAt:ctx.now,expiresAt},expiresAt}];
  const previousHash=previousToken?.hash;
  if(previousHash){const previous=await ctx.store.get('tokens',`${purpose}:${previousHash}`);if(previous)changes.push({ns:'tokens',key:previous.key,ownerId:user.id,expectedVersion:previous.version,value:{purpose,consumedAt:ctx.now}});}
  if((await ctx.store.transact(changes)).status!=='applied')fail('IDENTITY_CONFLICT','Account security changed. Request a new link.',409);
- await deliver(ctx,user.email,raw,purpose,account.locale||'en');
+ try{await deliver(ctx,user.email,raw,purpose,account.locale||'en');}
+ catch(error){
+  // An uncertain delivery can still arrive. Keep its link usable until
+  // replaced, but allow an immediate retry without disturbing newer links.
+  if(purpose==='reset')await updateRecord(ctx.store,'accounts',user.id,user.id,value=>{
+   const reset=value?.authTokens?.reset;
+   return reset?.hash===hash?{...value,authTokens:{...value.authTokens,reset:{...reset,deliveryUnconfirmed:true}}}:value;
+  });
+  throw error;
+ }
 }
 const generic={ok:true,message:'If an eligible account exists, a personal link will be emailed. Check your inbox.'};
 const registrationReply={ok:true,message:'If registration can be completed, a verification link will be emailed. Then sign in to continue.'};
@@ -115,14 +124,24 @@ export async function handleAccount(ctx,action,body={}) {
   const currentPassword=body.currentPassword;
   if(typeof currentPassword!=='string'||!currentPassword||Buffer.byteLength(currentPassword)>256||!await verifyPassword(currentPassword,ctx.user.password_hash))fail('PASSWORD_INVALID','Current password was not accepted.',403);
   const m=await ctx.store.get('mfa',ctx.user.id);if(m?.value.enabled)await ctx.requireStepUp('security');credentials({email:ctx.user.email,password:body.password});
-  const a=await ctx.store.get('accounts',ctx.user.id);await ctx.legacyStore.productIdentity({operation:'password',userId:ctx.user.id,expectedPasswordHash:ctx.user.password_hash,passwordHash:await hashPassword(body.password),changes:[{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:a.version,value:{...a.value,passwordChangedAt:ctx.now}}]});return {ok:true,signInRequired:true};
+  const a=await ctx.store.get('accounts',ctx.user.id);
+  // Invalidate the active recovery link in the same transaction as the
+  // password change and session revocation. Verification remains independent.
+  const value={...a.value,passwordChangedAt:ctx.now,authTokens:{...a.value.authTokens,reset:null}};
+  await ctx.legacyStore.productIdentity({operation:'password',userId:ctx.user.id,expectedPasswordHash:ctx.user.password_hash,
+   passwordHash:await hashPassword(body.password),changes:[{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:a.version,value}]});
+  return {ok:true,signInRequired:true};
  }
  if(action==='product-sessions')return {sessions:(await ctx.legacyStore.listSessions(ctx.user.id,ctx.now)).map(s=>({id:s.token_hash,createdAt:Number(s.created_at),expiresAt:Number(s.expires_at),current:s.token_hash===ctx.sessionHash}))};
  if(action==='product-revoke'){if(body.all!==true&& !/^[a-f0-9]{64}$/.test(body.sessionId||''))fail('INVALID_SESSION','Select a session to revoke.',400);await ctx.legacyStore.revokeSessions(ctx.user.id,body.all===true?null:body.sessionId);return {ok:true,signInRequired:body.all===true||body.sessionId===ctx.sessionHash};}
  if(action==='product-deletion-request'){
   if(!/^[A-Za-z0-9_.:-]{8,128}$/.test(body.requestId||''))fail('INVALID_REQUEST_ID','Provide a unique request ID.',400);
   const a=await ctx.store.get('accounts',ctx.user.id),key=`${ctx.user.id}:deletion:${sha256(body.requestId)}`,prior=await ctx.store.get('audit',key);if(prior)return {...prior.value.result,duplicate:true};
-  const broker=await ctx.store.list('broker_connections',{ownerId:ctx.user.id,limit:100});const result={requested:true,status:'review_required',requestedAt:ctx.now,subscriptionMustBeResolved:Boolean(a.value.billing?.subscriptionId),brokerConnectionsToReview:broker.filter(r=>!r.value.disconnectedAt).length,recordsRetained:true,message:'Your request is recorded. Export your records, cancel recurring billing and stop or disconnect your broker from account settings. Support will review account and retention requirements before deletion.'};
+  // Provider bindings share this namespace, but are not additional connections.
+  const broker=await listAllRecords(ctx.store,'broker_connections',{ownerId:ctx.user.id,prefix:ctx.user.id+':'});
+  const active=new Set(broker.filter(({key,value})=>value.id&&key===ctx.user.id+':'+value.id&&
+   value.status==='connected'&&value.disconnectedAt==null).map(row=>row.value.id));
+  const result={requested:true,status:'review_required',requestedAt:ctx.now,subscriptionMustBeResolved:Boolean(a.value.billing?.subscriptionId),brokerConnectionsToReview:active.size,recordsRetained:true,message:'Your request is recorded. Export your records, cancel recurring billing and stop or disconnect your broker from account settings. Support will review account and retention requirements before deletion.'};
   const c=await ctx.store.transact([{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:a.version,value:{...a.value,deletionRequest:{status:'review_required',requestedAt:ctx.now}}},{ns:'audit',key,ownerId:ctx.user.id,expectedVersion:null,value:{kind:'account_deletion_requested',createdAt:ctx.now,result}}]);if(c.status!=='applied')fail('ACCOUNT_CONFLICT','Retry the same deletion request.',409);return result;
  }
  if(action==='product-select-plan'){const a=await ctx.store.get('accounts',ctx.user.id),journey=validatedJourney(body);if(!journey.selectedPlan)fail('INVALID_PLAN','Choose a plan.',400);if((await ctx.store.transact([{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:a.version,value:{...a.value,...journey}}])).status!=='applied')fail('ACCOUNT_CONFLICT','Retry your plan selection.',409);return {ok:true,...journey};}

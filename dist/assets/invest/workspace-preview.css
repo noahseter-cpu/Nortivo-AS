@@ -167,6 +167,9 @@
 .iv-preview-dialog[data-zoomed="true"] .iv-dialog-image { overflow: auto; cursor: grab; }
 .iv-preview-dialog[data-zoomed="true"] .iv-dialog-image:active { cursor: grabbing; }
 .iv-preview-dialog[data-zoomed="true"] .iv-dialog-image img { max-width: none; max-height: none; }
+@media (max-width: 675px), (max-height: 490px) {
+  .iv-preview-scale { width: 5.5ch; flex: none; white-space: nowrap; }
+}
 @media (max-width: 675px) {
   .iv-preview-dialog .iv-dialog-bar { flex-wrap: wrap; gap: 4px 8px; padding: 4px 10px 8px; }
   .iv-dialog-controls { order: 1; width: 100%; justify-content: center; }

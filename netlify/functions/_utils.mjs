@@ -65,6 +65,30 @@ export async function supabase(path, options = {}) {
   return data;
 }
 
+export async function readReplyHistory(ticketId, { query = supabase, admin = false } = {}) {
+  // Keep the same complete-history contract while reading replies in
+  // stable, bounded pages. Same-time responses are ordered by their ID.
+  const replies = [], pageSize = 100;
+  let bytes = 0;
+  for (;;) {
+    const replyParams = new URLSearchParams({
+      select: admin ? '*' : 'body,created_at', ticket_id: `eq.${ticketId}`, order: 'created_at.asc,id.asc',
+      limit: String(pageSize), offset: String(replies.length),
+    });
+    const page = await query(`ticket_replies?${replyParams}`);
+    if (!Array.isArray(page) || page.length > pageSize) throw new Error('Invalid ticket reply page.');
+    bytes += Buffer.byteLength(JSON.stringify(page));
+    if (bytes > 2_000_000 || replies.length + page.length > 10000) throw new Error('Reply history exceeds supported size.');
+    replies.push(...page);
+    if (page.length < pageSize) break;
+  }
+  // Older schemas lack delivery_state. Keep admin history readable while
+  // the migration is pending and never return internal command identifiers.
+  return replies.map(({ id, ticket_id, sender, body, created_at, delivery_state }) => admin
+    ? { id, ticket_id, sender, body, created_at, delivery_state }
+    : { body, created_at });
+}
+
 export async function sendEmail({ to, subject, html, text }) {
   const apiKey = requiredEnv('RESEND_API_KEY');
   const from = requiredEnv('SUPPORT_FROM_EMAIL');

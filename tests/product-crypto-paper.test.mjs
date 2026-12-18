@@ -403,3 +403,115 @@ for(const op of ['start','backtest'])test('a candle boundary during the last acc
   await assert.rejects(u.action(body),{code:'PROVIDER_STALE'});
   assert.equal(await u.row(),null);
 });
+
+for (const operation of ['start','stop']) {
+  for (const pause of ['receipts','write']) test('overlapping paper '+operation+' retries at '+pause+' return one committed result', async t=>{
+    const {user,ctx,store}=await desk(t);
+    const u=await user();
+    const body=operation==='start'?start():stop((await u.action(start())).run.id);
+    const blocked=Promise.withResolvers(),resume=Promise.withResolvers();
+    let delayed=false;
+    async function delayOnce(){
+      if(delayed)return;
+      delayed=true;
+      blocked.resolve();
+      await resume.promise;
+    }
+    ctx.store={...store,
+      async get(ns,key){
+        if(ns==='receipts'&&pause==='receipts')await delayOnce();
+        return store.get(ns,key);
+      },
+      async transact(changes){
+        if(pause==='write'&&changes.some(c=>c.ns==='receipts'))await delayOnce();
+        return store.transact(changes);
+      },
+    };
+    const earlier=u.action(body);
+    await blocked.promise;
+    const committed=await u.action(body).finally(resume.resolve);
+    assert.deepEqual(await earlier,committed);
+    assert.deepEqual(await u.action(),committed);
+    assert.equal((await u.row()).version,operation==='start'?1:2);
+  });
+}
+
+test('a paid future downgrade preserves the active paper run only until Pro coverage ends',async t=>{
+  const {user,next,tick}=await desk(t);
+  const end=BASE+2*STEP;
+  const account=await user({emailVerified:true,billing:{
+    tier:'portfolio',paidFrom:end,paidUntil:end+86400000,
+    priorPaidPeriods:[{tier:'pro',paidFrom:BASE-STEP,paidUntil:end}],
+  }});
+  const first=await account.action(start());
+  assert.equal(first.run.status,'running');
+  next(1);
+  await tick();
+  assert.equal((await account.action()).run.status,'running');
+  next(2);
+  await tick();
+  assert.equal((await account.action()).run.status,'access_ended');
+});
+
+for(const phase of ['start','advance'])test('a disabled account cannot commit a paper '+phase+' after the final read',async t=>{
+  const {user,store,tick,next}=await desk(t);
+  const u=await user();
+  if(phase==='advance')await u.action(start());
+  const transact=store.transact.bind(store);
+  let changed=false;
+  store.transact=async changes=>{
+    if(!changed&&changes.some(c=>c.ns==='jobs')){
+      changed=true;
+      await u.set({...pro,disabled:true});
+    }
+    return transact(changes);
+  };
+  if(phase==='start'){
+    await assert.rejects(u.action(start()),{code:'PAPER_CONFLICT'});
+    assert.equal(await u.row(),null);
+    assert.equal((await store.list('receipts',{ownerId:u.id})).length,0);
+  }else{
+    const before=(await u.row()).value;
+    next(3);
+    await tick();
+    const after=(await u.row()).value;
+    assert.equal(after.lastClose,before.lastClose);
+    assert.deepEqual(after.ledger,before.ledger);
+    assert.equal(after.status,'access_ended');
+  }
+  assert.equal(changed,true);
+});
+
+test('ordinary paper work never rewrites the account or its billing version',async t=>{
+  const {user,store,tick,next}=await desk(t);
+  const u=await user(),before=await store.get('accounts',u.id);
+  await u.action(start());
+  next(3);
+  await tick();
+  assert.ok((await u.row()).value.lastClose>BASE);
+  assert.deepEqual(await store.get('accounts',u.id),before);
+});
+
+test('shutdown during a paper candle read leaves its ledger unchanged and prevents further ticks',async t=>{
+  const {ctx,user,state,next}=await desk(t);
+  const u=await user();
+  await u.action(start());
+  const before=await u.row();
+  next(2);
+  const entered=Promise.withResolvers(),resume=Promise.withResolvers();
+  state.onFetch=async()=>{entered.resolve();await resume.promise;};
+  let scheduled;
+  t.mock.method(globalThis,'setInterval',fn=>{scheduled=fn;return 1;});
+  t.mock.method(globalThis,'clearInterval',()=>{});
+  const errors=[];
+  const shutdown=startCryptoClock(ctx,error=>errors.push(error));
+  await entered.promise;
+  shutdown();
+  resume.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(await u.row(),before);
+  next(3);
+  await scheduled();
+  assert.equal(state.requests,2);
+  assert.deepEqual(errors,[]);
+});

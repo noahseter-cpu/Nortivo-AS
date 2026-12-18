@@ -125,3 +125,51 @@ test('unresolved forecasts count toward gaps, never toward losses, calibration o
   const r=predictionMetrics([row,{reason:'no-setup',shares:0,pnl:0}]);
   assert.deepEqual([r.gap,r.verified,r.raw.all.trades,r.brier],[1,0,0,null]);
 });
+
+test('a signal based on an incomplete bar cannot enter the forecast or skip the gap count',()=>{
+  const d=sample();
+  d.stock[15].complete=false;
+  const result=replayStockDay(d,setup,500);
+  assert.equal(result.shares,0);
+  assert.equal(predictionMetrics([result]).gap,1);
+});
+
+test('a damaged holding interval cannot be reported as verified in a buy and hold benchmark',()=>{
+  const days=['2026-03-27','2026-03-30'].map(date=>({date,bars:{A:series()},spy:series(),qqq:series()}));
+  days[1].bars.A[77]=null;
+  days[1].bars.A[385]=bar(110);
+  const {summary}=stockPortfolio(days,['A'],'hold');
+  assert.equal(summary.wins,1);
+  assert.equal(summary.verified.trades,0);
+  assert.equal(summary.missing,1);
+});
+
+test('a missing stock profit or non-finite feature must not become a negative training label',()=>{
+  const valid={date:'2026-03-27',shares:2,pnl:3,x:Array(9).fill(0)};
+  for(const bad of [{pnl:undefined},{pnl:NaN},{x:[1]},{x:[...valid.x.slice(1),Infinity]}]){
+    assert.throws(()=>fitPrior([{...valid,...bad}],'2026-03-30'));
+  }
+});
+
+test('forecast metrics refuse malformed realized outcomes and invalid probability scores',()=>{
+  const r={shares:1,pnl:2,prob:.7,baseline:.5};
+  for(const bad of [{pnl:undefined},{pnl:NaN},{prob:null},{baseline:1.1},{prob:-.01}]){
+    assert.throws(()=>predictionMetrics([{...r,...bad}]));
+  }
+});
+
+test('momentum needs an observable prior VWAP and an actual close above the opening range',()=>{
+  const days=['2026-03-27','2026-03-30'].map(date=>({date,bars:{A:series()},spy:series(),qqq:series()}));
+  const today=days[1];
+  for(const index of [today.spy,today.qqq])index.fill(bar(102),9);
+  const stock=today.bars.A;
+  for(let i=0;i<35;i++)stock[i].volume=0;
+  stock.fill(bar(101),35,39);
+  stock.fill(bar(102),39);
+  stock[43]=bar(110);
+  const summary=()=>stockPortfolio(days,['A'],'momentum').summary;
+  assert.equal(summary().verified.trades,0);
+  stock[34]=bar(101);
+  stock[33]=bar();
+  assert.equal(summary().verified.wins,1);
+});

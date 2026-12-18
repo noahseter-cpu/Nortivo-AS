@@ -119,3 +119,9 @@ test('concurrent retries share one receipt and neither a late duplicate nor a st
  await approve(request);
  assert.equal((await connection()).automationRevision,3);
 });
+
+test('strategy save normalizes accepted whole share sizes for order dispatch',async t=>{
+  const ctx=await fixture(t);
+  const result=await handleStrategy(ctx,'product-strategy',{requestId:'leading-size',strategy:{...input,quantity:'00001'}});
+  assert.equal(result.strategy.quantity,'1');
+});

@@ -2,6 +2,7 @@
 // Default mode simulates stocks. Public exchange candles,
 // central-bank releases and SEC filings use public endpoints without login.
 import {readFile} from 'node:fs/promises';
+import {previewCryptoCandles} from './crypto-pulse-preview.mjs';
 import {existsSync} from 'node:fs';
 import { startCryptoClock } from '../netlify/product/crypto-paper.mjs';
 import { usMarketSession } from '../netlify/research/us-market-session.mjs';
@@ -47,7 +48,8 @@ const env={PRODUCT_PUBLIC_EVENTS:'true',SEC_USER_AGENT:'Nortivo Research support
 const offline=process.argv.includes('--offline');
 const researchOnly=process.argv.includes('--public-research');
 const tencent=process.argv.includes('--tencent');
-if(tencent&&(offline||researchOnly))throw Error('Choose a single preview mode');
+if([tencent,offline,researchOnly].filter(Boolean).length>1)throw Error('Choose a single preview mode');
+if(offline)env.PRODUCT_CRYPTO_FEED='fixture';
 const listings=tencent?await previewListings():null;
 // Browsers share cookies across loopback ports. Leave the simulated session alone.
 const sessionCookie=cookie(token,86400000,true);
@@ -71,6 +73,7 @@ const price=(symbol,t)=>Number(((stocks[symbol]||123)+Math.sin(t/6800)*0.35+Math
 async function fixture(address,options) {
   const u=new URL(address), symbol=u.searchParams.get('symbol'), t=Date.now();
   if(tencent&&u.pathname!=='/symbol_search')throw Error('Only stock quotes are available in this preview');
+  if(offline&&u.origin==='https://api.exchange.coinbase.com')return Response.json(previewCryptoCandles(u));
   if(!offline&&!researchOnly&&u.origin==='https://api.exchange.coinbase.com'&&/^\/products\/(BTC|ETH|SOL)-USD\/candles$/.test(u.pathname))
     return fetch(u,{method:'GET',signal:options?.signal,redirect:'error'});
   if(u.hostname==='finnhub.io'||u.hostname.endsWith('tradingeconomics.com'))return Response.json([]);
@@ -85,7 +88,7 @@ async function fixture(address,options) {
   }
   if(u.pathname==='/time_series'){
     const interval=u.searchParams.get('interval');
-    const step=({'1min':1,'5min':5,'15min':15,'1h':60,'1day':1440}[interval]||5)*60000;
+    const step=({'1min':1,'5min':5,'15min':15,'30min':30,'1h':60,'1day':1440}[interval]||5)*60000;
     if(interval==='1day'){
       const values=[];
       for(let day=Math.floor(t/86400000)*86400000;day>=Date.UTC(2026,0,1)&&values.length<180;day-=86400000){
@@ -107,7 +110,7 @@ async function fixture(address,options) {
   }
   throw Error('Provider unavailable in local preview');
 }
-const stopPaper=offline||researchOnly||tencent?()=>{}:startCryptoClock({store:store.product,env,fetcher:fixture});
+const stopPaper=researchOnly||tencent?()=>{}:startCryptoClock({store:store.product,env,fetcher:fixture});
 const api=createTerminalProApi({store,env,fetcher:fixture});
 const server=createServer(async(req,res)=>{
  try{

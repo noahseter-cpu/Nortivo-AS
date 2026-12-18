@@ -6,8 +6,9 @@ import { createProductLocalStore } from '../netlify/product/store-local.mjs';
 import crypto from 'node:crypto';
 import { approvalBytes } from '../netlify/product/broker-release.mjs';
 import { updateRecord, SYSTEM_OWNER } from '../netlify/product/providers-core.mjs';
-import { brokerControl, encryptBrokerToken } from '../netlify/product/broker.mjs';
-import { acquireAccountLease, releaseAccountLease, applyBrokerOrder, cancelOrder, enqueueOrder, processOrder } from '../netlify/product/execution.mjs';
+import { brokerControl, encryptBrokerToken, syncBroker } from '../netlify/product/broker.mjs';
+import { acquireAccountLease, releaseAccountLease, renewAccountLease, applyBrokerOrder, cancelOrder, enqueueOrder, processOrder, reconcileIntent } from '../netlify/product/execution.mjs';
+import { handleIntegrations } from '../netlify/product/providers.mjs';
 import { runAccountTick, createDurableWorker } from '../netlify/product/worker.mjs';
 
 const ownerId = '11111111-1111-4111-8111-111111111111';
@@ -562,4 +563,633 @@ check('a failed initial worker heartbeat permits a subsequent restart',async f=>
     await worker.start();
     assert.equal((await store.get('worker_health','executor'))?.value.status,'running');
   }finally{await worker.stop();}
+});
+
+check('uncertain sell degrades the worker and the next healthy lookup never resends it', async f => {
+  await halt(f);
+  f.positions = [{ symbol: 'AAPL', qty: '1' }];
+  await enqueueOrder(f.ctx(), { ...order, side: 'sell', reduceOnly: true });
+  const { store, env, clock, fetcher } = f.ctx();
+  const errors = [];
+  const worker = createDurableWorker({ store, env, clock, onError: e => errors.push(e),
+    fetcher: async (url, opts) => {
+      const result = await fetcher(url, opts);
+      if (opts.method === 'POST') throw new Error('Lost acknowledgment');
+      return result;
+    } });
+  try {
+    await worker.start();
+    assert.equal((await f.row()).value.status, 'unknown');
+    assert.deepEqual(errors, [{ ownerId, connectionId, code: 'BROKER_OUTCOME_UNKNOWN' }]);
+    const health = (await store.get('worker_health', 'executor')).value;
+    assert.deepEqual([health.status, health.failures], ['degraded', 1]);
+    await worker.tick();
+    assert.equal((await f.row()).value.status, 'accepted');
+    assert.equal((await store.get('worker_health', 'executor')).value.status, 'running');
+    assert.equal(f.posts.length, 1);
+  } finally { await worker.stop(); }
+});
+
+check('automated preflight outage is visible and does not replay the daily decision', async f => {
+  const { store, env, clock, fetcher } = f.ctx();
+  await assert.rejects(runAccountTick({ store, env, clock, ownerId, providers: f.providers,
+    fetcher: (url, opts) => url.endsWith('/assets/AAPL') ? new Response(null, { status: 503 }) : fetcher(url, opts) }),
+    { connectionFailures: [{ connectionId, code: 'BROKER_UNAVAILABLE' }] });
+  const saved = await read(f, 'strategy-first-1-2026-12-04');
+  assert.deepEqual([saved.status, saved.errorCode], ['rejected', 'BROKER_UNAVAILABLE']);
+  advance(f, 15000);
+  await f.tick();
+  assert.equal(f.posts.length, 0);
+});
+
+for (const replace of [false, true]) check('late worker completion cannot overwrite shutdown or successor, replace=' + replace, async f => {
+  await halt(f);
+  const { store, env, clock, fetcher } = f.ctx();
+  const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+  const worker = createDurableWorker({ store, env, clock, fetcher, instanceId: 'original' });
+  const successor = createDurableWorker({ store, env, clock, fetcher, instanceId: 'successor' });
+  const transact = store.transact.bind(store);
+  let delayed = false;
+  store.transact = async changes => {
+    if (!delayed && changes.some(c => c.ns === 'worker_health' && c.value.status === 'running')) {
+      delayed = true;
+      entered.resolve();
+      await resume.promise;
+    }
+    return transact(changes);
+  };
+  const start = worker.start();
+  try {
+    await entered.promise;
+    if (replace) await successor.start();
+    await worker.stop();
+    resume.resolve();
+    await start;
+    const health = (await store.get('worker_health', 'executor')).value;
+    assert.deepEqual([health.instanceId, health.status], replace ? ['successor', 'running'] : ['original', 'stopped']);
+    if (replace) assert.equal(health.stoppedAt, undefined);
+  } finally {
+    resume.resolve();
+    await worker.stop();
+    if (replace) await successor.stop();
+  }
+});
+
+for (const partial of [false, true]) check('missing receipt requires review until the original order returns, partial=' + partial, async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(), { ...order, quantity: '2' });
+  await f.dispatch();
+  if (partial) {
+    f.latest = { ...f.latest, status: 'partially_filled', filled_qty: '1', filled_avg_price: '99', updated_at: advance(f) };
+    await f.tick();
+  }
+  const original = (await f.row()).value;
+  for (let i = 0; i < 3; i++) {
+    await reconcileIntent(f.ctx(), await f.row(), async () => null, f.connection);
+    const missing = (await f.row()).value;
+    assert.equal(missing.status, 'manual_review');
+    assert.equal(missing.clientOrderId, original.clientOrderId);
+    assert.equal(missing.filledQuantity, original.filledQuantity);
+    assert.equal(missing.averageFillPrice, original.averageFillPrice);
+  }
+  if (partial) f.latest.filled_avg_price = '101'; // same timestamp, conflicting price
+  await f.tick();
+  const restored = (await f.row()).value;
+  assert.equal(restored.status, original.status);
+  assert.equal(restored.averageFillPrice, original.averageFillPrice);
+  assert.equal(restored.reason, undefined);
+  assert.equal(restored.missingAtBroker, undefined);
+  assert.equal(f.posts.length, 1);
+});
+
+check('same-stamp price repairs only the missing price, preserving fills and a pending cancellation', async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(), { ...order, quantity: '2' });
+  await f.dispatch();
+  f.latest = { ...f.latest, status: 'partially_filled', filled_qty: '1', updated_at: advance(f) };
+  await f.tick();
+  await cancelOrder(f.ctx(), cancel);
+  const original = (await f.row()).value;
+  assert.equal(original.averageFillPrice, null);
+  for (const price of ['102.50', '103.50']) {
+    f.latest = { ...f.latest, filled_avg_price: price };
+    await f.tick();
+    assert.deepEqual((await f.row()).value, { ...original, averageFillPrice: '102.50' });
+  }
+});
+
+for (const claimed of [false, true]) check('refresh race defers unsent order for full revalidation, claimed=' + claimed, async f => {
+  await halt(f);
+  const { intent } = await enqueueOrder(f.ctx(), order);
+  let refreshed = false, reads = 0;
+  const refresh = async () => { refreshed = true; await syncBroker(f.ctx(), connectionId); };
+  const quotes = f.providers.quotes;
+  f.providers.quotes = async args => {
+    reads++;
+    if (!claimed && !refreshed) await refresh();
+    return quotes(args);
+  };
+  const transact = f.store.transact.bind(f.store);
+  f.store.transact = async changes => {
+    const result = await transact(changes);
+    if (claimed && !refreshed && changes.some(c => c.ns === 'order_intents' && c.value.status === 'submitting')) await refresh();
+    return result;
+  };
+  const deferred = await f.dispatch();
+  assert.equal(refreshed, true);
+  assert.deepEqual(deferred, intent);
+  assert.equal(f.posts.length, 0);
+  advance(f, 15000);
+  await f.tick();
+  assert.equal(reads, 2);
+  assert.equal((await f.row()).value.status, 'accepted');
+  assert.equal(f.posts.length, 1);
+});
+
+check('a refresh and a changed risk setting are not a harmless refresh', async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(), order);
+  const quotes = f.providers.quotes;
+  f.providers.quotes = async args => {
+    await syncBroker(f.ctx(), connectionId);
+    await updateRecord(f.store, 'broker_connections', prefix + connectionId, ownerId, current => ({
+      ...current, risk: { ...current.risk, maxOrderNotional: '50' },
+    }));
+    return quotes(args);
+  };
+  const result = await f.dispatch();
+  assert.deepEqual([result.status, result.errorCode], ['rejected', 'EXECUTION_CHANGED']);
+  assert.equal(f.posts.length, 0);
+});
+
+check('concurrent and delayed cancellation retries issue one DELETE and remain bound to that order', async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(), order);
+  await f.dispatch();
+  await Promise.all([cancelOrder(f.ctx(), cancel), cancelOrder(f.ctx(), cancel)]);
+  assert.equal((await cancelOrder(f.ctx(), cancel)).replayed, true);
+  assert.equal(f.deleted.length, 1);
+  await enqueueOrder(f.ctx(), { ...order, requestId: 'other-order' });
+  await assert.rejects(cancelOrder(f.ctx(), { ...cancel, intentId: 'other-order' }), { code: 'IDEMPOTENCY_CONFLICT' });
+  assert.equal((await read(f, 'other-order')).status, 'pending');
+  f.latest = { ...f.latest, status: 'filled', filled_qty: '1', updated_at: advance(f) };
+  await applyBrokerOrder(f.ctx(), await f.row(), f.latest);
+  assert.equal((await cancelOrder(f.ctx(), cancel)).intent.status, 'filled');
+  assert.equal(f.deleted.length, 1);
+});
+
+check('lost cancellation response never causes another DELETE for the same request', async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(), order);
+  await f.dispatch();
+  f.beforeDeleteAck = () => { throw new Error('Lost response'); };
+  await assert.rejects(cancelOrder(f.ctx(), cancel), { code: 'BROKER_UNAVAILABLE' });
+  const replay = await cancelOrder(f.ctx(), cancel);
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.intent.status, 'manual_review');
+  assert.equal(f.deleted.length, 1);
+  f.beforeDeleteAck = null;
+  const fresh = await cancelOrder(f.ctx(), { ...cancel, requestId: 'fresh-review-cancel' });
+  assert.equal(fresh.intent.status, 'pending_cancel');
+  assert.equal(fresh.intent.reason, undefined);
+  assert.equal(f.deleted.length, 2);
+});
+
+check('an older starting worker cannot displace a new run with the same instance ID', async f => {
+  await halt(f);
+  const { store, env, clock, fetcher } = f.ctx();
+  const original = createDurableWorker({ store, env, clock, fetcher, instanceId: 'shared' });
+  const newer = createDurableWorker({ store, env, clock, fetcher, instanceId: 'shared' });
+  const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+  const transact = store.transact.bind(store);
+  let delayed = false;
+  store.transact = async changes => {
+    if (!delayed && changes.some(c => c.ns === 'worker_health' && c.value.status === 'starting')) {
+      delayed = true;
+      entered.resolve();
+      await resume.promise;
+    }
+    return transact(changes);
+  };
+  const start = original.start();
+  try {
+    await entered.promise;
+    advance(f);
+    await newer.start();
+    const health = await store.get('worker_health', 'executor');
+    assert.equal(health.value.status, 'running');
+    resume.resolve();
+    await start;
+    await original.stop();
+    assert.deepEqual(await store.get('worker_health', 'executor'), health);
+  } finally {
+    resume.resolve();
+    await original.stop();
+    await newer.stop();
+  }
+});
+
+check('an account refresh cannot extend an unsubmitted order beyond its original expiry', async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(), order);
+  const quotes = f.providers.quotes;
+  f.providers.quotes = async args => { await syncBroker(f.ctx(), connectionId); return quotes(args); };
+  assert.equal((await f.dispatch()).status, 'pending');
+  advance(f, 120000);
+  await f.tick();
+  assert.equal((await f.row()).value.status, 'expired');
+  assert.equal(f.posts.length, 0);
+});
+
+for (const close of ['2026-12-07T21:00:00Z','2026-12-24T18:00:00Z']) {
+  check('an open broker snapshot cannot authorize dispatch across the exchange close '+close, async f => {
+    await halt(f);
+    f.now = Date.parse(close) - 500;
+    await enqueueOrder(f.ctx(), order);
+    let calls = 0;
+    f.requireFeature = () => { if (++calls === 2) advance(f,500); };
+    const result = await f.dispatch();
+    assert.equal(calls,2);
+    assert.equal(f.posts.length,0);
+    assert.equal(result.errorCode,'MARKET_CLOSED');
+  });
+}
+
+check('a routine lease renewal during the claim preserves an unsent ticket for full review', async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(),order);
+  const lease = await acquireAccountLease(f.store,ownerId,'fixture-worker',f.now);
+  const write = f.store.transact.bind(f.store);
+  let raced = false;
+  f.store.transact = async changes => {
+    if (!raced && changes.some(c=>c.ns==='order_intents' && c.value.status==='submitting')) {
+      raced = true;
+      await renewAccountLease(f.store,ownerId,lease,f.now+10);
+    }
+    return write(changes);
+  };
+  const first = await processOrder(f.ctx(),await f.row(),lease,f.providers);
+  assert.equal(raced,true);
+  assert.equal(first.status,'pending');
+  assert.equal(f.posts.length,0);
+  advance(f);
+  await releaseAccountLease(f.store,ownerId,lease,f.now);
+  await f.tick();
+  assert.equal(f.posts.length,1);
+  assert.equal((await f.row()).value.status,'accepted');
+});
+
+check('a final in-flight lease heartbeat cannot strand a released account', async f => {
+  const lease = await acquireAccountLease(f.store,ownerId,'prior-worker',f.now);
+  const write = f.store.transact.bind(f.store);
+  let raced = false;
+  f.store.transact = async changes => {
+    if (!raced && changes.some(c => c.ns==='worker_leases' && c.value.expiresAt===f.now)) {
+      raced = true;
+      await renewAccountLease(f.store,ownerId,lease,f.now);
+    }
+    return write(changes);
+  };
+  await releaseAccountLease(f.store,ownerId,lease,f.now);
+  assert.equal(raced,true);
+  const next = await acquireAccountLease(f.store,ownerId,'new-worker',f.now);
+  assert.ok(next);
+  assert.ok(next.fence > lease.fence);
+  await releaseAccountLease(f.store,ownerId,lease,f.now);
+  assert.equal(await acquireAccountLease(f.store,ownerId,'other-worker',f.now),null);
+});
+
+for (const status of ['canceled','expired']) {
+  check('a contradictory '+status+' report with a successor cannot release a reserved sale',async f=>{
+    await halt(f);
+    f.positions=[{symbol:'AAPL',qty:'1'}];
+    const sale={...order,side:'sell',reduceOnly:true};
+    await enqueueOrder(f.ctx(),sale);
+    await f.dispatch();
+    f.latest={...f.latest,status,replaced_by:'successor-100',updated_at:advance(f)};
+    await enqueueOrder(f.ctx(),{...sale,requestId:'later-sale-900'});
+    const result=await f.tick().catch(error=>error.code);
+    assert.equal(f.posts.length,1);
+    assert.equal(result,'BROKER_EVENT_INVALID');
+    assert.equal((await f.row()).value.status,'accepted');
+  });
+}
+
+check('a late parent cancellation cannot clear a previously confirmed replacement chain', async f => {
+  await halt(f);
+  f.positions=[{symbol:'AAPL',qty:'1'}];
+  const sale={...order,side:'sell',reduceOnly:true};
+  await enqueueOrder(f.ctx(),sale);
+  await f.dispatch();
+  const parent=f.latest;
+  const replaced={...parent,status:'replaced',replaced_by:'successor-100',updated_at:advance(f)};
+  await applyBrokerOrder(f.ctx(),await f.row(),replaced);
+  const stale={...parent,status:'canceled',updated_at:advance(f)};
+  const response=await applyBrokerOrder(f.ctx(),await f.row(),stale).catch(e=>e.code);
+  await enqueueOrder(f.ctx(),{...sale,requestId:'later-sale-900'});
+  await f.tick();
+  assert.equal(f.posts.length,1);
+  assert.equal(response,'BROKER_EVENT_INVALID');
+  assert.equal((await f.row()).value.status,'replaced');
+});
+
+for (const phase of ['review','claimed']) check('lost lease during '+phase+' leaves the unsent ticket for a new worker', async f=>{
+  await halt(f);
+  const {intent}=await enqueueOrder(f.ctx(),order);
+  const lease=await acquireAccountLease(f.store,ownerId,'old-worker',f.now,30);
+  let reads=0;
+  f.requireFeature=()=>{if(++reads===(phase==='review'?1:2))advance(f,31);};
+  const result=await processOrder(f.ctx(),await f.row(),lease,f.providers).catch(error=>error.code);
+  assert.equal(f.posts.length,0);
+  assert.equal((await f.row()).value.status,'pending');
+  assert.equal((await f.row()).value.expiresAt,intent.expiresAt);
+  assert.equal(result,'WORKER_LEASE_LOST');
+  await f.tick();
+  assert.equal((await f.row()).value.status,'accepted');
+  assert.equal(f.posts.length,1);
+});
+
+for(const late of ['read','write'])check('an outstanding heartbeat cannot resurrect a released lease, late '+late,async f=>{
+  const lease=await acquireAccountLease(f.store,ownerId,'retiring-worker',f.now,100);
+  const arrived=Promise.withResolvers(),resume=Promise.withResolvers();
+  const held=late==='read'?'get':'transact';
+  const original=f.store[held].bind(f.store);
+  let delay=true;
+  f.store[held]=async(...args)=>{
+    if(delay){delay=false;arrived.resolve();await resume.promise;}
+    return original(...args);
+  };
+  const renewal=renewAccountLease(f.store,ownerId,lease,f.now+50).catch(error=>error.code);
+  await arrived.promise;
+  advance(f,late==='write'?101:70);
+  await releaseAccountLease(f.store,ownerId,lease,f.now);
+  resume.resolve();
+  assert.equal(await renewal,'WORKER_LEASE_LOST');
+  assert.ok(await acquireAccountLease(f.store,ownerId,'next-worker',f.now));
+});
+
+for (const type of ['held','pending','none']) check('fractional '+type+' exposure cannot be rounded away at the position cap',async f=>{
+  await halt(f);
+  await f.put('broker_connections',prefix+connectionId,{...f.connection,risk:{...risk,maxPositionNotional:'0.10'}});
+  if(type==='held')f.positions=[{symbol:'AAPL',qty:'0.00000001'}];
+  if(type==='pending')f.openOrders=[{id:'dust-001',symbol:'AAPL',side:'buy',qty:'0.00000001',filled_qty:'0',status:'accepted'}];
+  const {quote}=await f.providers.quotes();
+  f.providers.quotes=async()=>({quote:{...quote,price:'0.10'}});
+  await enqueueOrder(f.ctx(),order);
+  const result=await f.dispatch();
+  assert.equal(f.posts.length,type==='none'?1:0);
+  if(type!=='none')assert.equal(result.errorCode,'POSITION_LIMIT');
+});
+
+check('an unconfirmed replacement in the broker snapshot cannot free shares for a second sale',async f=>{
+  await halt(f);
+  f.positions=[{symbol:'AAPL',qty:'1'}];
+  f.openOrders=[{id:'outside-parent',symbol:'AAPL',side:'sell',qty:'1',filled_qty:'0',status:'replaced',replaced_by:'outside-successor'}];
+  await enqueueOrder(f.ctx(),{...order,side:'sell',reduceOnly:true});
+  const result=await f.dispatch();
+  assert.equal(f.posts.length,0);
+  assert.equal(result.waitingForPosition,true);
+  // The broker confirms the parent and successor have left the open order list.
+  f.openOrders=[];
+  await f.tick();
+  assert.equal(f.posts.length,1);
+});
+
+check('a text value for the broker tradable flag cannot enable a ticket',async f=>{
+  await halt(f);
+  await enqueueOrder(f.ctx(),order);
+  const ctx=f.ctx(),fetcher=ctx.fetcher;
+  ctx.fetcher=async(url,opts)=>{
+    const response=await fetcher(url,opts);
+    if(url.endsWith('/assets/AAPL'))return Response.json({...await response.json(),tradable:'false'});
+    return response;
+  };
+  const lease=await acquireAccountLease(f.store,ownerId,'review',f.now);
+  const result=await processOrder(ctx,await f.row(),lease,f.providers);
+  assert.equal(f.posts.length,0);
+  assert.equal(result.errorCode,'UNSUPPORTED_INSTRUMENT');
+});
+
+check('a broker clock ahead of the opening bell cannot release an early order',async f=>{
+  await halt(f);
+  f.now=Date.parse('2026-12-07T14:29:59Z');
+  await enqueueOrder(f.ctx(),order);
+  const ctx=f.ctx(),fetcher=ctx.fetcher;
+  ctx.fetcher=async(url,opts)=>url.endsWith('/clock')?
+    Response.json({is_open:true,timestamp:new Date(f.now+1000).toISOString()}):fetcher(url,opts);
+  const lease=await acquireAccountLease(f.store,ownerId,'review',f.now);
+  const result=await processOrder(ctx,await f.row(),lease,f.providers);
+  assert.equal(f.posts.length,0);
+  assert.equal(result.errorCode,'MARKET_CLOSED');
+});
+
+check('subscription expiry during the last submission reads prevents transmission',async f=>{
+  await halt(f);
+  await f.put('accounts',ownerId,{emailVerified:true,billing:{tier:'pro',paidUntil:f.now+500}});
+  await enqueueOrder(f.ctx(),order);
+  const get=f.store.get.bind(f.store);
+  let delayed=false;
+  f.store.get=async(...args)=>{
+    const row=await get(...args);
+    if(!delayed&&args[0]==='order_intents'&&row?.value.status==='submitting'){
+      delayed=true;
+      advance(f,500);
+    }
+    return row;
+  };
+  await f.tick();
+  assert.equal(delayed,true);
+  assert.equal(f.posts.length,0);
+  assert.equal((await f.row()).value.errorCode,'UPGRADE_REQUIRED');
+});
+
+check('a later parent update cannot silently redirect an established replacement',async f=>{
+  await halt(f);
+  await enqueueOrder(f.ctx(),order);
+  await f.dispatch();
+  const parent={...f.latest,status:'replaced',replaced_by:'first-successor',updated_at:advance(f)};
+  await applyBrokerOrder(f.ctx(),await f.row(),parent);
+  const changed={...parent,replaced_by:'unexpected-successor',updated_at:advance(f)};
+  await assert.rejects(applyBrokerOrder(f.ctx(),await f.row(),changed),{code:'BROKER_EVENT_INVALID'});
+  assert.equal((await f.row()).value.replacedBy,parent.replaced_by);
+});
+
+check('a previously saved whole share size with leading zeroes sends its canonical quantity',async f=>{
+  await f.put('strategies',prefix+strategy.id,{...strategy,quantity:'00001'});
+  await f.tick();
+  assert.equal(f.posts.length,1);
+  assert.equal(f.latest.qty,'1');
+});
+
+for (const [stamp,open] of [
+  ['2026-12-07T15:00:00Z',true],['2026-12-07T14:29:59Z',false],
+  ['2026-12-07T21:00:00Z',false],['2026-12-24T18:00:00Z',false],
+  ['2026-12-25T15:00:00Z',false],['2026-12-26T15:00:00Z',false]
+]) check('a live-mode simulated reduction requires a regular session even when the fixture clock reports open '+stamp,async f=>{
+  f.now=Date.parse(stamp);
+  await f.put('broker_connections',prefix+connectionId,{
+    ...f.connection,mode:'live',automationEnabled:false,
+    token:encryptBrokerToken({accessToken:'unused-live-test-fixture'},ownerId,connectionId,f.ctx().env,'live')
+  });
+  f.positions=[{symbol:'AAPL',qty:'1'}];
+  await enqueueOrder(f.ctx(),{...order,side:'sell',reduceOnly:true});
+  const result=await f.dispatch();
+  assert.equal(f.posts.length,Number(open));
+  if(!open)assert.equal(result.errorCode,'MARKET_CLOSED');
+});
+
+check('only boolean reduce-only settings can be saved as order terms',async f=>{
+  for(const value of ['true','false',0,1,null]){
+    await assert.rejects(enqueueOrder(f.ctx(),{...order,side:'sell',reduceOnly:value}),{code:'UNSUPPORTED_ORDER'});
+  }
+  assert.ok(!await f.row());
+});
+
+for(const action of ['queue','cancel'])check('persistent '+action+' contention leaves the unsent command recoverable',async f=>{
+  if(action==='cancel')await enqueueOrder(f.ctx(),order);
+  const transact=f.store.transact.bind(f.store);
+  let writes=0;
+  f.store.transact=async changes=>{
+    if(++writes>8)throw Error('unbounded retry');
+    return {status:'conflict'};
+  };
+  const run=()=>action==='queue'?enqueueOrder(f.ctx(),order):cancelOrder(f.ctx(),cancel);
+  await assert.rejects(run(),{code:'CONCURRENT_UPDATE'});
+  assert.equal(f.posts.length,0);
+  assert.equal((await f.row())?.value.status,action==='queue'?undefined:'pending');
+  f.store.transact=transact;
+  assert.equal((await run()).intent.status,action==='queue'?'pending':'canceled');
+});
+
+for(const status of ['pending_cancel','pending_replace'])check('a delayed partial fill cannot undo a newer '+status,async f=>{
+  await halt(f);
+  await enqueueOrder(f.ctx(),{...order,quantity:'3'});
+  await f.dispatch();
+  const older=advance(f);
+  const updated_at=advance(f);
+  await applyBrokerOrder(f.ctx(),await f.row(),{...f.latest,updated_at,status});
+  const fill={...f.latest,status:'partially_filled',filled_qty:'1',filled_avg_price:'100',updated_at:older};
+  await applyBrokerOrder(f.ctx(),await f.row(),fill);
+  const current=(await f.row()).value;
+  assert.equal(current.filledQuantity,'1');
+  assert.equal(current.brokerUpdatedAt,Date.parse(updated_at));
+  assert.equal(current.status,status);
+  await applyBrokerOrder(f.ctx(),await f.row(),{...fill,status:'filled',filled_qty:'3',updated_at:advance(f)});
+  assert.equal((await f.row()).value.status,'filled');
+});
+
+for (const phase of ['already final','final at lookup','already canceling']) check('unchanged cancellation still binds its request ID to the original order, '+phase, async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(), order);
+  await f.dispatch();
+  if (phase === 'already canceling') {
+    await cancelOrder(f.ctx(), { ...cancel, requestId: 'first-cancel-request' });
+  } else {
+    f.latest = { ...f.latest, status: 'filled', filled_qty: '1', updated_at: advance(f) };
+    if (phase === 'already final') await f.tick();
+  }
+  assert.equal((await cancelOrder(f.ctx(), cancel)).unchanged, true);
+  await enqueueOrder(f.ctx(), { ...order, requestId: 'another-order' });
+  await assert.rejects(cancelOrder(f.ctx(), { ...cancel, intentId: 'another-order' }), { code: 'IDEMPOTENCY_CONFLICT' });
+  assert.equal((await read(f, 'another-order')).status, 'pending');
+  assert.equal((await cancelOrder(f.ctx(), cancel)).replayed, true);
+  assert.equal(f.deleted?.length ?? 0, phase === 'already canceling' ? 1 : 0);
+});
+
+check('a pending replacement of a successor blocks another sale until its quantity is settled', async f => {
+  await halt(f);
+  f.positions = [{ symbol: 'AAPL', qty: '2' }];
+  const sell = { ...order, side: 'sell', reduceOnly: true };
+  await enqueueOrder(f.ctx(), sell);
+  await f.dispatch();
+  const child = { ...f.latest, id: 'successor-1', client_order_id: 'child-1', replaces: f.latest.id,
+    status: 'pending_replace', updated_at: advance(f) };
+  f.latest = { ...f.latest, status: 'replaced', replaced_by: child.id, updated_at: advance(f) };
+  f.successors = { [child.id]: child };
+  await f.tick();
+  const next = { ...sell, requestId: 'another-sale' };
+  await enqueueOrder(f.ctx(), next);
+  await f.tick();
+  assert.equal((await f.row()).value.successors[0].status, 'pending_replace');
+  assert.equal(f.posts.length, 1);
+  assert.equal((await read(f, next.requestId)).errorCode, 'EXECUTION_UNRESOLVED');
+  f.successors[child.id] = { ...child, status: 'accepted', updated_at: advance(f) };
+  await enqueueOrder(f.ctx(), { ...sell, requestId: 'confirmed-sale' });
+  await f.tick();
+  assert.equal(f.posts.length, 2);
+});
+
+check('a zero-padded partial fill on a canceled sale still counts against a stale holding', async f => {
+  await halt(f);
+  f.positions = [{ symbol: 'AAPL', qty: '2' }];
+  const sale = { ...order, side: 'sell', reduceOnly: true, quantity: '2' };
+  await enqueueOrder(f.ctx(), sale);
+  await f.dispatch();
+  f.latest = { ...f.latest, status: 'canceled', filled_qty: '01.00', updated_at: advance(f) };
+  const next = { ...sale, requestId: 'next-reduction' };
+  await enqueueOrder(f.ctx(), next);
+  await f.tick();
+  assert.equal(f.posts.length, 1);
+  assert.equal((await read(f, next.requestId)).waitingForPosition, true);
+  f.positions[0].qty = '1';
+  await f.tick();
+  assert.equal((await read(f, next.requestId)).errorCode, 'RISK_REDUCTION_UNVERIFIED');
+  assert.equal(f.posts.length, 1);
+});
+
+for (const field of ['connectionId', 'requestId']) check('broker API rejects a coercible array for order '+field, async f => {
+  await halt(f);
+  await assert.rejects(handleIntegrations(f.ctx(), 'product-broker-order', { ...order, [field]: [order[field]] }), { status: 400 });
+  assert.equal(await f.row(), null);
+});
+
+check('a cancellation cannot map a list of intent IDs to a single order key', async f => {
+  await halt(f);
+  await enqueueOrder(f.ctx(), order);
+  await assert.rejects(handleIntegrations(f.ctx(), 'product-broker-cancel', { ...cancel, intentId: [order.requestId] }), { status: 400 });
+  assert.equal((await f.row()).value.status, 'pending');
+});
+
+for (const id of ['strategy with spaces', 'a'.repeat(128)]) check('a saved strategy has a stable dispatch key even for an ID of length '+id.length, async f => {
+  const ctx = f.ctx();
+  const saved = await handleIntegrations(ctx, 'product-strategy', { requestId: 'save-strategy', strategyId: id, strategy });
+  await handleIntegrations(ctx, 'product-broker-consent', { requestId: 'enable-strategy', connectionId, risk,
+    automationEnabled: true, strategyId: id, strategyVersion: saved.strategy.version, expectedAutomationRevision: 0 });
+  await f.tick();
+  await f.tick();
+  assert.equal(f.posts.length, 1);
+  const rows = await f.store.list('order_intents', { ownerId });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].value.strategyId, id);
+  assert.match(rows[0].value.id, /^[A-Za-z0-9_-]{8,128}$/);
+});
+
+for (const source of ['external pending', 'external linked', 'local linked', 'other symbol']) check('unsettled broker replacement reserves only the affected sale, '+source, async f => {
+  await halt(f);
+  f.positions = [{ symbol: 'AAPL', qty: '2' }];
+  const sale = { ...order, side: 'sell', reduceOnly: true };
+  const replaced_by = 'next-sale-123';
+  if (source === 'local linked') {
+    await enqueueOrder(f.ctx(), sale);
+    await f.dispatch();
+    f.latest = { ...f.latest, replaced_by, updated_at: advance(f) };
+  } else {
+    f.openOrders = [{ id: 'outside-sale', symbol: source === 'other symbol' ? 'MSFT' : 'AAPL',
+      side: 'sell', qty: '1', filled_qty: '0',
+      ...(source === 'external linked' ? { status: 'accepted', replaced_by } : { status: 'pending_replace' }) }];
+  }
+  const next = { ...sale, requestId: 'sale-after-replace' };
+  const count = f.posts.length;
+  await enqueueOrder(f.ctx(), next);
+  await f.tick();
+  if (source === 'other symbol') {
+    assert.equal(f.posts.length, count+1);
+    return;
+  }
+  assert.equal(f.posts.length, count);
+  assert.equal((await read(f, next.requestId)).waitingForPosition, true);
+  advance(f, 120000);
+  await f.tick();
+  assert.equal((await read(f, next.requestId)).status, 'expired');
+  assert.equal(f.posts.length, count);
 });

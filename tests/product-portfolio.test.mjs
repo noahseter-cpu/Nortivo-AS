@@ -394,3 +394,110 @@ test('A reopened position does not use a manual mark from the previous position'
  assert.equal(summary(state,{quotes:quote('21')}).totalValue,'22');
  assert.equal(summary(apply(state,{type:'valuation_set',instrumentId:instrument.id,price:'20',currency:'USD',asOf:'2026-11-18T11:00:00Z'})).totalValue,'21');
 });
+
+for (const legacy of [false,true]) {
+ test('Same-day exit and repurchase keep prices tied to the original position, legacy='+legacy,()=>{
+  const mark={type:'valuation_set',instrumentId:instrument.id,price:'12',currency:'USD',asOf:'2026-11-17T09:00:00Z'};
+  let state=apply(opening(initial(),'1','10'),mark);
+  if (legacy) delete state.valuations[instrument.id].positionId;
+  assert.equal(summary(state).totalValue,'12');
+  state=tx(state,'sell',{instrumentId:instrument.id,quantity:'1',unitPrice:'20'});
+  error(()=>apply(state,mark),'INVALID_INSTRUMENT');
+  state=tx(state,'buy',{instrumentId:instrument.id,quantity:'1',unitPrice:'19'});
+  assert.equal(summary(state).totalValue,null);
+  assert.equal(summary(state).knownValue,'1');
+  assert.equal(summary(state).holdings[0].unrealizedPnl,null);
+  assert.equal(summary(state,{quotes:quote('21')}).totalValue,'22');
+  assert.equal(summary(apply(state,{...mark,price:'20'})).totalValue,'21');
+ });
+ test('A voided purchase cannot supply a manual price for a new position, legacy='+legacy,()=>{
+  let state=apply(opening(initial(),'1','10'),{type:'valuation_set',instrumentId:instrument.id,price:'12',currency:'USD',asOf:'2026-11-01T00:00:00Z'});
+  if (legacy) delete state.valuations[instrument.id].positionId;
+  state=apply(state,{type:'transaction_void',transactionId:state.transactions[0].id});
+  state=tx(state,'deposit',{amount:'20',currency:'USD'});
+  state=tx(state,'buy',{instrumentId:instrument.id,quantity:'1',unitPrice:'20'});
+  assert.equal(summary(state).totalValue,null);
+ });
+}
+
+test('Selling out the first lot of a still-open holding preserves its manual mark',()=>{
+ let state=apply(opening(initial(),'1','10'),{type:'valuation_set',instrumentId:instrument.id,price:'12',currency:'USD',asOf:'2026-11-17T09:00:00Z'});
+ state=tx(state,'deposit',{amount:'20',currency:'USD'});
+ state=tx(state,'buy',{instrumentId:instrument.id,quantity:'1',unitPrice:'20'});
+ state=tx(state,'sell',{instrumentId:instrument.id,quantity:'1',unitPrice:'18'});
+ assert.equal(summary(state).totalValue,'30');
+});
+
+for (const kind of ['withdrawal','void']) {
+  test('Concurrent same-ID '+kind+' replays after its first receipt check misses a competing write', async () => {
+    const ctx=context();
+    const run=(requestId,command)=>handlePortfolio(ctx,'product-portfolio',{requestId,command});
+    const {portfolio:{id:portfolioId}}=await run('concurrent-create',{type:'portfolio_create',name:'Retirement'});
+    const cash={type:'transaction_add',portfolioId,amount:'10',currency:'USD',date:'2026-11-16'};
+    const {portfolio}=await run('concurrent-deposit',{...cash,kind:'deposit'});
+    const change=kind==='void'?{type:'transaction_void',portfolioId,transactionId:portfolio.transactions[0].id}:{...cash,kind};
+    const read=ctx.store.get;
+    let committed;
+    ctx.store.get=async(ns,key)=>{
+      const value=await read(ns,key);
+      if(ns==='receipts'&&!value){
+        ctx.store.get=read;
+        committed=await run('concurrent-command',change);
+      }
+      return value;
+    };
+    const replay=await run('concurrent-command',change);
+    assert.equal(replay.replayed,true);
+    assert.deepEqual(replay.portfolio,committed.portfolio);
+    assert.equal(replay.summary.totalValue,'0');
+  });
+}
+
+test('large legal ledger quantities and converted totals preserve full precision through display',()=>{
+ const state=opening(initial(),'100000000','20000000');
+ const result=summary(state,{quotes:quote('21000000')});
+ assert.equal(result.totalValue,'2100000000000000');
+ assert.equal(result.displayCostBasis,'2000000000000000');
+ assert.equal(result.displayUnrealizedPnl,'100000000000000');
+ assert.equal(result.holdings[0].allocationPercent,'100');
+ const split=tx(state,'split',{instrumentId:instrument.id,ratio:'10000000'});
+ assert.equal(summary(split).holdings[0].quantity,'1000000000000000');
+});
+
+for(const [freshness,stamp,boundary] of [
+ ['current','2026-12-07T20:59:57Z','2026-12-07T21:00:00Z'],
+ ['delayed','2026-12-24T17:44:59Z','2026-12-24T18:00:00Z'],
+ ['market_closed','2026-12-04T21:00:00Z','2026-12-07T14:30:00Z']
+])test('a portfolio batch retires a '+freshness+' US feed observation at the exchange boundary',()=>{
+ const state=opening(initial()),quotes=quote(),cutoff=Date.parse(boundary);
+ Object.assign(quotes[instrument.id],{asOf:stamp,receivedAt:new Date(cutoff-1).toISOString(),freshness,
+   marketOpen:freshness!=='market_closed',delayMinutes:freshness==='delayed'?15:0});
+ assert.equal(summary(state,{quotes,now:cutoff-1}).totalValue,'1200');
+ assert.equal(summary(state,{quotes,now:cutoff}).totalValue,null);
+});
+
+test('A save rechecks market access when the account changes during the commit response',async()=>{
+ const ctx=context();
+ const {portfolio}=await handlePortfolio(ctx,'product-portfolio',{
+  requestId:'open-account-race',command:{type:'portfolio_create',name:'Account race'}
+ });
+ ctx.requireFeature=async(feature,account)=>{
+  if(account?.disabled)throw Object.assign(new Error('Account disabled'),{code:'UPGRADE_REQUIRED'});
+ };
+ ctx.providers={market:{quote:async()=>({quote:quote()[instrument.id]})}};
+ const transact=ctx.store.transact;
+ ctx.store.transact=async changes=>{
+  const saved=await transact(changes);
+  const account=await ctx.store.get('accounts',ctx.user.id);
+  const changed=await transact([{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:account.version,
+   value:{...account.value,disabled:true}}]);
+  assert.equal(changed.status,'applied');
+  return saved;
+ };
+ const result=await handlePortfolio(ctx,'product-portfolio',{
+  requestId:'save-account-race',command:{type:'opening_position',instrument,quantity:'1',portfolioId:portfolio.id}
+ });
+ assert.equal(result.summary.holdings[0].marketPrice,null);
+ assert.equal(result.summary.valuationStatus,'unavailable');
+ assert.equal(result.portfolio.transactions.length,1);
+});

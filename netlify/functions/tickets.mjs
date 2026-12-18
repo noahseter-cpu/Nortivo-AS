@@ -1,4 +1,4 @@
-import { clean, escapeHtml, json, parseBody, sendEmail, supabase, ticketNumber, validEmail } from './_utils.mjs';
+import { clean, escapeHtml, json, parseBody, readReplyHistory, sendEmail, supabase, ticketNumber, validEmail } from './_utils.mjs';
 import { errorResponse, language } from './_support-language.mjs';
 import { normalizeEmail, normalizeTicket, sharedRateLimit, sameOrigin, siteOrigin, ticketSession, ticketSubmission } from './_ticket-security.mjs';
 
@@ -23,11 +23,14 @@ export async function handler(event) {
 async function createTicket(event, body, locale) {
   // Autofill can populate this field too; never claim a ticket was saved when it was not.
   if (clean(body.company, 200)) return errorResponse(400, 'INVALID_FIELDS', locale);
-  const name = clean(body.name, 80);
+  // Check the submitted strings before fingerprinting. Truncating the
+  // message can make two different enquiries share the same receipt.
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
   const email = normalizeEmail(body.email);
-  const subject = clean(body.subject, 140);
-  const message = clean(body.message, 4000);
-  if (!name || !validEmail(email) || subject.length < 3 || message.length < 10) {
+  const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
+  if (!name || name.length > 80 || !validEmail(email) || subject.length < 3 || subject.length > 140 ||
+      message.length < 10 || message.length > 4000) {
     return errorResponse(400, 'INVALID_FIELDS', locale);
   }
   const submission = ticketSubmission(body.submissionId, {name, email, subject, message});
@@ -100,9 +103,6 @@ async function findTicket(event, locale) {
   const rows = await supabase(`tickets?${params}`);
   const ticket = rows?.[0];
   if (!ticket) return errorResponse(404, 'NOT_FOUND', locale);
-  const replyParams = new URLSearchParams({
-    select: 'body,created_at', ticket_id: `eq.${ticket.id}`, order: 'created_at.asc'
-  });
-  const replies = await supabase(`ticket_replies?${replyParams}`);
+  const replies = await readReplyHistory(ticket.id);
   return json(200, { ticket, replies });
 }

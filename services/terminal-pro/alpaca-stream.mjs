@@ -80,16 +80,32 @@ export function alpacaSource({publish,status,clock=Date.now,Socket=WebSocket,api
   }
   function acknowledge(frame){
     if(!authenticated||!Array.isArray(frame.trades)||!Array.isArray(frame.quotes))return;
-    const last=pending;
+    const last=pending,previous=active;
     pending=null;
     active=new Set(frame.trades);
     books=new Set(frame.quotes);
     if(last?.action==='unsubscribe'&&last.symbols.some(s=>active.has(s)||books.has(s)))return retry();
+    // Full updates can silently drop an existing trade stream. Immediately
+    // retract the relay's last sale while reconcile() resubscribes the symbol.
+    for(const s of previous){
+      const item=wanted.get(s);
+      if(item&&!active.has(s))status(item.id,'unavailable');
+    }
     if(last?.action==='subscribe')for(const s of last.symbols){
       if(!active.has(s))reject(s);
       else rejected.delete(s);
     }
-    for(const s of prices.keys())if(!active.has(s))prices.delete(s);
+    for(const [s,state] of prices){
+      if(!active.has(s)){prices.delete(s);continue;}
+      // A full subscription update can drop quotes while keeping trades.
+      // Retract the spread from the relay, with no new sale or timestamp.
+      if(!books.has(s)&&state.book){
+        state.book=null;
+        const item=wanted.get(s),trade=state.trade;
+        if(item&&trade&&clock()-trade.at<=freshTrade)
+          publish(item.id,{price:trade.price,at:trade.at,source});
+      }
+    }
     reconcile();
   }
   function error(code){
@@ -126,12 +142,15 @@ export function alpacaSource({publish,status,clock=Date.now,Socket=WebSocket,api
     }else if(event.T==='c'||event.T==='x'){
       const trade=state.trade,id=event.T==='c'?event.oi:event.i;
       const updated=stamp(event.t,now,freshTrade);
-      if(!trade||id==null||trade.id!==id||trade.exchange!==event.x||!updated||updated.sequence<state.tradeSequence)return;
+      if(!trade||id==null||trade.id!==id||trade.exchange!==event.x||!updated||updated.sequence<(trade.revisionSequence??state.tradeSequence))return;
       if(event.T==='x'||!positive(event.cp)||!validSize(event.cs)||!eligible(event.cc,event.z)){
         state.trade=null;
         status(item.id,'unavailable');
         return;
       }
+      // Corrections can arrive out of order. Retain their own watermark
+      // separately from the original print time used to order actual sales.
+      trade.revisionSequence=updated.sequence;
       trade.price=decimal(event.cp);
       trade.id=event.ci;
     }else return;

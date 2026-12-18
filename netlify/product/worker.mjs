@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
-import { fail } from '../terminal/security.mjs';
+import { fail, sha256 } from '../terminal/security.mjs';
 import { change, owned, updateRecord, SYSTEM_OWNER, listAllRecords, recordPages } from './providers-core.mjs';
 import { acquireAccountLease, releaseAccountLease, renewAccountLease, processOrder, reconcileIntent, enqueueOrder, requireOpenSession, inconsistentFill, verifiedHolding, TERMINAL_ORDER_STATES, awaitingDispatch, needsReplacementCheck } from './execution.mjs';
 import { createBrokerClient, syncBroker } from './broker.mjs';
 import { requireEntitlement } from './entitlements.mjs';
 import { createDataProviders } from './providers-data.mjs';
 import { usMarketSession } from '../research/us-market-session.mjs';
-import { signals } from './execution-strategy.mjs';
+import { signals, strategyQuantity } from './execution-strategy.mjs';
 
 export async function runAccountTick({ store, env, fetcher = fetch, ownerId, holder = crypto.randomUUID(), clock = Date.now, providers: suppliedProviders, isActive = () => true }) {
   const lease = await acquireAccountLease(store, ownerId, holder, clock()); if (!lease) return { status: 'leased_elsewhere' };
@@ -50,7 +50,11 @@ export async function runAccountTick({ store, env, fetcher = fetch, ownerId, hol
           accessLostAt: clock(),
         }));
       }
-      for (const row of intents.filter(r => r.value.connectionId === connection.id && awaitingDispatch(r.value))) { await processOrder(accountContext(), row, lease, providers); processed++; }
+      async function dispatch(row) {
+        await processOrder(accountContext(), row, lease, providers, { reportOutages: true });
+        processed++;
+      }
+      for (const row of intents.filter(r => r.value.connectionId === connection.id && awaitingDispatch(r.value))) await dispatch(row);
       if (!isActive()) return;
       const approved = await owned(store, 'broker_connections', connectionRow.key, ownerId);
       connection = approved.value;
@@ -101,16 +105,19 @@ export async function runAccountTick({ store, env, fetcher = fetch, ownerId, hol
         automationRevision: connection.automationRevision ?? 0, connectionVersion: approved.version,
         evaluation, validUntil: Math.min(Date.parse(session.closesAt), marketClock.next_close ? Date.parse(marketClock.next_close) : Infinity),
       };
-      // Stable across retries, including a crash after the queue transaction.
-      const id = `strategy-${strategy.id}-${strategy.version}-${signal.time.slice(0, 10)}`;
+      // Keep existing retry keys. Saved strategy IDs allow a wider alphabet
+      // and length than the queue, so encode only otherwise invalid keys.
+      const candidate = `strategy-${strategy.id}-${strategy.version}-${signal.time.slice(0, 10)}`;
+      const id = /^[A-Za-z0-9_-]{8,128}$/.test(candidate) ? candidate : `strategy-${sha256(candidate)}`;
       try {
+        const quantity = strategyQuantity(strategy.quantity);
         const order = await enqueueOrder(accountContext(), {
           requestId: id, connectionId: connection.id, instrumentId: strategy.instrumentId, side: signal.signal,
-          quantity: sell ? String(Math.min(Number(wholeShares), Number(strategy.quantity))) : strategy.quantity,
+          quantity: sell ? String(Math.min(Number(wholeShares), Number(quantity))) : quantity,
           type: 'market', timeInForce: 'day', reduceOnly: sell,
         }, { automated: true, decision });
         const intent = await owned(store, 'order_intents', `${ownerId}:${order.intent.id}`, ownerId);
-        if (intent.value.status === 'pending') { await processOrder(accountContext(), intent, lease, providers); processed++; }
+        if (intent.value.status === 'pending') await dispatch(intent);
       } catch (error) {
         if (error.code !== 'AUTOMATION_STOPPED') throw error;
       }
@@ -126,7 +133,7 @@ export async function runAccountTick({ store, env, fetcher = fetch, ownerId, hol
       if (blocked.has(identity)) continue;
       try { await processConnection(row); }
       catch (error) {
-        if (!accountId || !/^(?:BROKER_|PROVIDER_|LIVE_RELEASE_BLOCKED$|LIVE_CONSENT_REQUIRED$|NON_DISPLAY_PERMISSION_REQUIRED$|COMMERCIAL_PERMISSION_REQUIRED$|MARKET_CLOSED$|UNSUPPORTED_ORDER$|INVALID_STRATEGY$|INVALID_LIMIT_PRICE$)/.test(error?.code)) throw error;
+        if (!accountId || (!error?.dispatchOutage && !/^(?:BROKER_|PROVIDER_|LIVE_RELEASE_BLOCKED$|LIVE_CONSENT_REQUIRED$|NON_DISPLAY_PERMISSION_REQUIRED$|COMMERCIAL_PERMISSION_REQUIRED$|MARKET_CLOSED$|UNSUPPORTED_ORDER$|INVALID_STRATEGY$|INVALID_LIMIT_PRICE$)/.test(error?.code))) throw error;
         blocked.add(identity);
         connectionFailures.push({ connectionId: row.value.id, code: error.code });
         firstFailure ??= error;
@@ -141,8 +148,27 @@ export async function runAccountTick({ store, env, fetcher = fetch, ownerId, hol
 }
 
 export function createDurableWorker({ store, env, fetcher = fetch, clock = Date.now, instanceId = crypto.randomUUID(), onError = () => {} }) {
-  let stopped = true, busy = false, timer, heartbeatTimer, skippedTicks = 0, generation = 0;
-  async function heartbeat(extra = {}) { return updateRecord(store, 'worker_health', 'executor', SYSTEM_OWNER, current => ({ ...current, instanceId, lastHeartbeatAt: clock(), pid: process.pid, runtime: 'persistent_node', ...extra })); }
+  let stopped = true, busy = false, timer, heartbeatTimer, skippedTicks = 0, generation = null;
+  // Only a new start can take ownership of the shared readiness record. Every
+  // retry must still belong to this exact run, including across stop/start.
+  async function heartbeat(cycle, extra = {}) {
+    const starting = extra.status === 'starting', stopping = extra.status === 'stopped';
+    let previousCycle;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const row = await store.get('worker_health', 'executor');
+      if (cycle !== generation || stopped !== stopping) return false;
+      if (row && row.ownerId !== SYSTEM_OWNER) fail('NOT_FOUND', 'Worker health is unavailable.', 404);
+      const current = row?.value;
+      if (!starting && (current?.instanceId !== instanceId || current?.cycle !== cycle)) return false;
+      // Do not re-claim the record if another start won this write race.
+      if (starting && (current?.startedAt > extra.startedAt || (attempt && current?.cycle !== previousCycle))) return false;
+      previousCycle = current?.cycle;
+      const value = { ...(starting ? {} : current), instanceId, cycle, lastHeartbeatAt: clock(), pid: process.pid, runtime: 'persistent_node', ...extra };
+      const result = await store.transact([change('worker_health', 'executor', SYSTEM_OWNER, row, value)]);
+      if (result.status === 'applied') return true;
+    }
+    fail('CONCURRENT_UPDATE', 'Worker health changed during the heartbeat.', 409);
+  }
   async function tick() {
     if (stopped) return;
     if (busy) { skippedTicks++; return; }
@@ -168,24 +194,27 @@ export function createDurableWorker({ store, env, fetcher = fetch, clock = Date.
           } else onError({ ownerId, code: error.code || 'WORKER_FAILURE' });
         }
       }
-      if (isActive()) await heartbeat({ lastCompletedAt: clock(), accountsExamined: examined, failures,
+      if (isActive()) await heartbeat(cycle, { lastCompletedAt: clock(), accountsExamined: examined, failures,
         lastTickMs: clock() - started, maxAccountWaitMs: maxWaitMs, skippedTicks, status: failures ? 'degraded' : 'running' });
-    } catch (error) { if (!isActive()) return; onError({ code: error.code || 'WORKER_FAILURE' }); await heartbeat({ status: 'degraded', lastErrorCode: error.code || 'WORKER_FAILURE' }); }
+    } catch (error) { if (!isActive()) return; onError({ code: error.code || 'WORKER_FAILURE' }); await heartbeat(cycle, { status: 'degraded', lastErrorCode: error.code || 'WORKER_FAILURE' }); }
     finally { busy = false; }
   }
   return {
     async start() {
       if (!stopped) return; stopped = false;
-      const cycle = ++generation;
-      try { await heartbeat({ startedAt: clock(), status: 'starting' }); }
+      const cycle = generation = crypto.randomUUID();
+      let registered;
+      try { registered = await heartbeat(cycle, { startedAt: clock(), status: 'starting' }); }
       catch (error) { if (cycle === generation) stopped = true; throw error; }
-      if (stopped || cycle !== generation) return;
+      if (cycle !== generation) return;
+      if (!registered) { stopped = true; return; }
+      if (stopped) { await heartbeat(cycle, { status: 'stopped', stoppedAt: clock() }); return; }
       // Independent persisted heartbeats cannot claim a successful completed execution tick.
-      heartbeatTimer = setInterval(() => { heartbeat().catch(() => onError({ code: 'HEARTBEAT_FAILED' })); }, 10000);
+      heartbeatTimer = setInterval(() => { heartbeat(cycle).catch(() => onError({ code: 'HEARTBEAT_FAILED' })); }, 10000);
       timer = setInterval(() => { tick().catch(() => onError({ code: 'WORKER_FAILURE' })); }, 15000);
       await tick();
     },
-    async stop() { stopped = true; clearInterval(timer); clearInterval(heartbeatTimer); await heartbeat({ status: 'stopped', stoppedAt: clock() }); },
+    async stop() { stopped = true; clearInterval(timer); clearInterval(heartbeatTimer); await heartbeat(generation, { status: 'stopped', stoppedAt: clock() }); },
     tick,
   };
 }

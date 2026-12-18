@@ -49,6 +49,9 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('product-key:'||(c->>'ns')||':'||(c->>'key'),0));
   SELECT * INTO r FROM public.product_records WHERE ns=c->>'ns' AND key=c->>'key' FOR UPDATE;
   IF FOUND AND r.owner_id<>c->>'ownerId' THEN RAISE EXCEPTION 'Product owner mismatch'; END IF;
+  -- A check-only account participates in the same owner and revision
+  -- checks as a write, without consuming quota or advancing its version.
+  IF c ? 'checkOnly' AND (c->'checkOnly'<>'true'::jsonb OR c->>'ns'<>'accounts' OR c->'expectedVersion'='null'::jsonb OR c->'value'='null'::jsonb) THEN RAISE EXCEPTION 'Invalid account check'; END IF;
   existing_version:=CASE WHEN r.value IS NULL OR r.value='null'::jsonb THEN NULL ELSE r.version END;
   IF existing_version IS DISTINCT FROM (c->>'expectedVersion')::bigint THEN RETURN jsonb_build_object('status','conflict'); END IF;
  END LOOP;
@@ -56,6 +59,7 @@ BEGIN
   SELECT count(*),coalesce(sum(octet_length(value::text)),0) INTO stored_count,stored_bytes FROM public.product_records WHERE owner_id=owner;
   delta_count:=0;delta_bytes:=0;
   FOR c IN SELECT v FROM jsonb_array_elements(p_changes) v WHERE v->>'ownerId'=owner LOOP
+   IF c->'checkOnly'='true'::jsonb THEN CONTINUE; END IF;
    SELECT * INTO r FROM public.product_records WHERE ns=c->>'ns' AND key=c->>'key';
    IF NOT FOUND THEN delta_count:=delta_count+1;END IF;
    delta_bytes:=delta_bytes+octet_length((c->'value')::text)-coalesce(octet_length(r.value::text),0);
@@ -63,6 +67,7 @@ BEGIN
   IF stored_count+delta_count>50000 OR stored_bytes+delta_bytes>100000000 THEN RAISE EXCEPTION 'Account product resource limit'; END IF;
  END LOOP;
  FOR c IN SELECT v FROM jsonb_array_elements(p_changes) v ORDER BY v->>'ns',v->>'key' LOOP
+  IF c->'checkOnly'='true'::jsonb THEN CONTINUE; END IF;
   INSERT INTO public.product_records(ns,key,owner_id,value,version,expires_at) VALUES(c->>'ns',c->>'key',c->>'ownerId',c->'value',1,(c->>'expiresAt')::bigint)
   ON CONFLICT(ns,key) DO UPDATE SET value=excluded.value,version=product_records.version+1,expires_at=excluded.expires_at;
  END LOOP;

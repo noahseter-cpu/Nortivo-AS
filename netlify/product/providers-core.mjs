@@ -54,7 +54,9 @@ export function providerEvidenceScope(env, provider, feature) {
     return sha256(JSON.stringify(['owner-iex', env.APCA_API_KEY_ID, env.APCA_API_SECRET_KEY]));
   const [capability, key] = {
     twelve: [feature === 'fx' ? 'fx' : 'market', env.TWELVE_DATA_API_KEY],
-    finnhub: ['news', env.FINNHUB_API_KEY],
+    finnhub: [feature === 'analysts' ? 'analysts' : 'news', env.FINNHUB_API_KEY],
+    stocktwits: ['crowd', env.STOCKTWITS_USERNAME && env.STOCKTWITS_PASSWORD &&
+      [env.STOCKTWITS_USERNAME, env.STOCKTWITS_PASSWORD]],
     tradingeconomics: ['calendar', env.TRADING_ECONOMICS_API_KEY],
   }[provider] ?? [];
   if (!key) return null;
@@ -109,10 +111,14 @@ function retryDeadline(value, receivedAt) {
 
 export function createProviderTransport({ env, fetcher = fetch, store, clock = Date.now, customerReads = false }) {
   async function meter(provider, units, quota) {
-    const now = clock(), key = provider, windowStart = Math.floor(now / 60000) * 60000;
     const limit = Number(env[`PRODUCT_${provider.toUpperCase()}_CREDITS_PER_MINUTE`] || (provider === 'twelve' ? 55 : provider === 'tradingeconomics' ? 10 : 30));
     if (!Number.isInteger(limit) || limit < 1 || limit > 10000) fail('INTEGRATION_NOT_CONFIGURED', 'The shared provider credit limit is invalid.', 503);
-    await updateRecord(store, 'provider_meter', key, SYSTEM_OWNER, current => {
+    return updateRecord(store, 'provider_meter', provider, SYSTEM_OWNER, current => {
+      // A read or a version conflict may span the boundary. Recompute on
+      // every attempt and never rewind a newer bucket on another worker.
+      const now = clock(), windowStart = Math.floor(now / 60000) * 60000;
+      if (current?.windowStart > windowStart)
+        fail('PROVIDER_BACKOFF', 'The shared provider clock is ahead. Try again shortly.', 503);
       // The commercial stock and FX adapters share one Twelve Data credential.
       // Check its upstream cooldown and reserve the next credit atomically,
       // including across separate processes and local minute boundaries.
@@ -132,7 +138,34 @@ export function createProviderTransport({ env, fetcher = fetch, store, clock = D
       // A concurrent successful read cannot shorten a provider-wide cooldown.
       if (current?.provider === value.provider && (capability === 'owner_market' || ['PROVIDER_RATE_LIMIT','PROVIDER_AUTHORIZATION'].includes(current.errorCode))
         && current.retryAt > clock() && current.retryAt > (value.retryAt ?? 0)) return current;
-      return { ...current, ...value, errorCode: value.errorCode ?? null, retryQuota: value.retryQuota ?? null };
+      // Storage completion order is independent of observation order. Keep
+      // connectivity, quotes and daily history on separate clocks so that a
+      // late history write can add evidence without undoing a newer outage.
+      const same = current?.provider === value.provider;
+      const older = same && (current.lastAttemptAt > value.lastAttemptAt ||
+        current.lastAttemptAt === value.lastAttemptAt && current.reachable === false && value.reachable);
+      const next = older ? { ...current }
+        : { ...current, ...value, errorCode: value.errorCode ?? null, retryQuota: value.retryQuota ?? null };
+      if (same) {
+        for (const type of ['quote', 'history']) {
+          const time = type + 'SuccessAt';
+          if (value[time] == null) continue;
+          // A late response can have an earlier exchange timestamp. Across
+          // different listings, only break ties in the receipt clock.
+          const olderQuote = type === 'quote' && current.quoteFreshness !== 'unverified'
+            && current.quoteScope === value.quoteScope && current.quoteContract === value.quoteContract
+            && (current[time] === value[time] || current.quoteInstrumentId && current.quoteInstrumentId === value.quoteInstrumentId)
+            && current.quoteAsOf > value.quoteAsOf;
+          const newest = current[time] > value[time] || olderQuote ? current : value;
+          for (const key of Object.keys(newest)) if (key.startsWith(type)) next[key] = newest[key];
+        }
+      }
+      // A successful history or catalog lookup can restore connectivity but
+      // cannot attest to a working price feed after a provider outage.
+      if (capability === 'market' && value.reachable === false)
+        next.lastOutageAt = Math.max(current?.lastOutageAt ?? 0, value.lastAttemptAt);
+      if (next.reachable && next.quoteFreshness) next.freshness = next.quoteFreshness;
+      return next;
     });
   }
   async function request({ provider, capability, url, headers, rights, units = 1, ttl = 0, method = 'GET', body, normalize, maxBytes = 2_000_000, recordSuccess = true, isolateRead, contract, cacheDeadline, cacheWindow }) {
@@ -174,7 +207,24 @@ export function createProviderTransport({ env, fetcher = fetch, store, clock = D
       if (scoped && state?.value.readBackoff?.[requestDigest] > clock()) {
         fail('PROVIDER_READ_BACKOFF', 'This instrument request is recovering. Try again shortly.', 503);
       }
-      await meter(provider, units, quota); // Counts the actual upstream attempt; cache hits consume no credits.
+      // A reservation can also expire while its commit is in flight. Do not
+      // send against the prior minute's credits, even when that write won.
+      const reservation = await meter(provider, units, quota);
+      if (Math.floor(clock() / 60000) * 60000 !== reservation.windowStart) {
+        // No dispatch took place. Remove this attempt from the lifetime
+        // counter without refunding any other worker's next-minute credits.
+        await updateRecord(store, 'provider_meter', provider, SYSTEM_OWNER, current => {
+          if (!current?.totalUpstreamRequests)
+            fail('PROVIDER_BACKOFF', 'The provider credit window changed. Try again shortly.', 503);
+          const next = { ...current, totalUpstreamRequests: current.totalUpstreamRequests - 1 };
+          if (current.windowStart === reservation.windowStart) {
+            next.upstreamUnits -= units;
+            next.upstreamRequests--;
+          }
+          return next;
+        });
+        fail('PROVIDER_BACKOFF', 'The provider credit window changed. Try again shortly.', 503);
+      }
       let retryAt = 0, responseReady = false;
       // A failing history endpoint can degrade to quote-only. A transport
       // outage on the quote endpoint must still mark the market feed down.
@@ -203,7 +253,7 @@ export function createProviderTransport({ env, fetcher = fetch, store, clock = D
         const result = await normalize(payload, now);
         responseReady = true;
         const feedEvidence = ['news', 'calendar'].includes(capability) ? { dataScope: evidenceScope, dataContract: contract ?? null } : {};
-        const quoteEvidence = result.quote ? { quoteSuccessAt: now, quoteScope: evidenceScope, quoteContract: contract ?? null, quoteFreshness: result.quote.freshness } : {};
+        const quoteEvidence = result.quote ? { quoteInstrumentId: result.quote.instrumentId, quoteSuccessAt: now, quoteAsOf: Date.parse(result.quote.asOf), quoteScope: evidenceScope, quoteContract: contract ?? null, quoteFreshness: result.quote.freshness } : {};
         const historyEvidence = result.historyType === 'adjusted_daily' && Array.isArray(result.bars) ? {
           historySuccessAt: now, historyScope: evidenceScope, historyContract: contract ?? null, historyInstrumentId: result.instrumentId,
           ...dailyEvidence(result.bars, Date.parse(result.barsFetchedAt), rights.delayMinutes),
@@ -211,7 +261,20 @@ export function createProviderTransport({ env, fetcher = fetch, store, clock = D
         if (recordSuccess) await health(capability, { provider, reachable: true, lastSuccessAt: now, lastAttemptAt: now, failures: 0, retryAt: 0, ...feedEvidence, ...quoteEvidence, ...historyEvidence, freshness: result.quote?.freshness || result.freshness || (capability === 'market' ? state?.value.quoteFreshness || 'unavailable' : 'current') });
         if (seconds > 0 && Buffer.byteLength(JSON.stringify(result)) < 200000) {
           const until = Math.min(now + seconds * 1000, cacheDeadline?.(result, now) ?? Infinity);
-          if (until > now) await updateRecord(store, 'provider_cache', cacheKey, SYSTEM_OWNER, () => ({ requestDigest: windowDigest, result, until }));
+          if (until > now) {
+            const selected = await updateRecord(store, 'provider_cache', cacheKey, SYSTEM_OWNER, current => {
+              // Independent workers can finish either the read or the write
+              // out of order. Compare source times only within one request.
+              if (current?.requestDigest === windowDigest && current.until > clock()) {
+                const prior = current.result.quote ?? current.result, incoming = result.quote ?? result;
+                if (prior.freshness !== 'unverified' && (Date.parse(prior.asOf) > Date.parse(incoming.asOf) ||
+                    prior.asOf === incoming.asOf && Date.parse(prior.receivedAt) > Date.parse(incoming.receivedAt) ||
+                    Date.parse(prior.barsFetchedAt) > Date.parse(incoming.barsFetchedAt))) return current;
+              }
+              return { requestDigest: windowDigest, result, until };
+            });
+            if (selected.result !== result) return { ...selected.result, cacheHit: true };
+          }
         }
         return { ...result, cacheHit: false };
       } catch (error) {

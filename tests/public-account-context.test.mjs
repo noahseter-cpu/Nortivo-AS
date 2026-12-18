@@ -1,16 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {escapeHtml,readIntent,intentPath,internalPath,registrationAvailable,safeAuthDraft} from '../dist/assets/product-core.js';
 import {getPlanCatalog} from '../netlify/product/plans.mjs';
 
 const current=await readFile(new URL('../dist/assets/product-client.js',import.meta.url),'utf8');
-const baseline=execFileSync('git',['show','d71fca5:dist/assets/product-client.js'],{
-  cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8',maxBuffer:2*1024*1024,
-}).replace(/\r\n/g,'\n');
+// Frozen public account helpers from d71fca5:dist/assets/product-client.js.
+// This comparison must also work from a source archive or shallow checkout.
+const baseline=await readFile(new URL('./fixtures/public-account-d71fca5.txt',import.meta.url),'utf8');
 function definition(source,name){
   const lines=source.split(/\r?\n/);
   const declaration=new RegExp(`^(?:(?:async )?function ${name}\\(|const ${name}\\s*=)`);

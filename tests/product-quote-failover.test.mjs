@@ -195,7 +195,7 @@ test('top of book expires independently and a cancelled trade is never replayed'
 
 const listing={symbol:'AAPL',currency:'USD',mic_code:'XNAS'};
 for(const old of [false,true])test('Sunday snapshot agrees with HTTP at age '+(old?5:2)+' days',{timeout:5000},async t=>{
-  const {open,step,streams,ctx}=await relay(t,Date.parse('2026-12-13T17:00:00Z'));
+  const {open,step,streams,ctx,hub}=await relay(t,Date.parse('2026-12-13T17:00:00Z'));
   const client=await open('twelve',false);
   await step();
   const source=streams[0];
@@ -206,10 +206,56 @@ for(const old of [false,true])test('Sunday snapshot agrees with HTTP at age '+(o
   const quote=client.quotes().at(-1);
   const ref=normalizeQuote({...listing,close:'100',timestamp,is_market_open:false},instrument(id),{now:ctx.now,rights:permissions.market});
   assert.equal(ref.freshness,old?'stale':'market_closed');
+  assert.equal(hub.stats().staleChannels,Number(old));
+  assert.equal(hub.stats().ready,!old);
   t.diagnostic(JSON.stringify({received:quote?.asOf,stream:quote?.freshness,http:ref.freshness}));
   assert.ok(quote);
   if(quote){
     assert.equal(quote.executionEligible,false);
     assert.equal(quote.freshness,ref.freshness);
   }
+});
+
+test('the opening bell requires a new trade and a new book before either is current',{timeout:5000},async t=>{
+  const {open,step,streams,ctx,hub}=await relay(t,Date.parse('2026-12-11T14:29:59Z'));
+  const client=await open('alpaca-iex',false);
+  await step();
+  const source=streams[0];source.ready();
+  const book=()=>source.frame({T:'q',bp:101,ap:102,z:'C',S:'AAPL',t:new Date(ctx.now).toISOString()});
+  book();source.trade(101);await step();
+  await step(1200);
+  assert.equal(client.quotes().at(-1).freshness,'unverified');
+  assert.equal(hub.stats().ready,false);
+  source.trade(102);await step(200);
+  assert.equal(client.quotes().at(-1).freshness,'current');
+  assert.equal(client.quotes().at(-1).bid,undefined);
+  assert.equal(hub.stats().ready,true);
+  book();await step(200);
+  assert.equal(client.quotes().at(-1).bid,'101');
+});
+
+test('a dropped Alpaca trade subscription retracts the cached trade until a new sale arrives',{timeout:5000},async t=>{
+  const {open,step,streams,hub}=await relay(t);
+  const first=await open('alpaca-iex',false);
+  await step();
+  const source=streams[0];
+  source.ready();
+  source.trade(102);
+  await step();
+  assert.equal(first.quotes()[0].price,'102');
+  source.frame({T:'subscription',trades:[],quotes:['AAPL']});
+  await step(250);
+  const second=await open('alpaca-iex',false);
+  await step(250);
+  assert.equal(second.quotes().length,0);
+  assert.equal(first.frames.at(-1).state,'unavailable');
+  assert.equal(hub.stats().ready,false);
+  source.frame({T:'subscription',trades:['AAPL'],quotes:['AAPL']});
+  await step(250);
+  assert.equal(second.quotes().length,0);
+  source.trade(103);
+  await step(250);
+  assert.equal(second.quotes()[0].price,'103');
+  assert.equal(first.quotes().at(-1).price,'103');
+  assert.equal(hub.stats().ready,true);
 });

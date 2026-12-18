@@ -160,10 +160,11 @@ export async function trackForecast(ctx,a,getCloses,now,owner,deferIssue){
         // Never overwrite a newer check or a competing origin. The staged
         // record is now one revision newer, even for the first insert.
         const staged={version:(row?.version??0)+1};
-        deferIssue(isCurrent=>{
+        deferIssue((isCurrent,receipt)=>{
           appendForecast(series,proposal);
           const write=change('jobs',key,id,staged,state);
-          return ctx.store.transactIfCurrent([write],isCurrent).status;
+          // An AI response may claim this forecast only if both records commit.
+          return ctx.store.transactIfCurrent(receipt?[write,receipt]:[write],isCurrent).status;
         });
       }
       return summary;

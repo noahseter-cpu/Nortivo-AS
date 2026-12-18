@@ -202,7 +202,12 @@ test('missing or changed keys fail closed even after cached success, without aff
 });
 
 test('Git publication candidates exclude plaintext registry, runtime and local key; public bundles have no private source', () => {
-  const candidates = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/);
+  // In an exported tree there is no Git index. Inspect the actual package
+  // paths directly, even when the archive was unpacked inside a parent Git repo.
+  const candidates = existsSync(path.join(root,'.git'))
+    ? execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/)
+    : ['netlify/private/vibb-runtime.mjs','netlify/private/projects.mjs','.env.private-workspace.local','netlify/private/encrypted-content.mjs']
+      .filter(file=>existsSync(path.join(root,file)));
   for (const file of ['netlify/private/vibb-runtime.mjs', 'netlify/private/projects.mjs', '.env.private-workspace.local']) assert.ok(!candidates.includes(file), file);
   assert.ok(candidates.includes('netlify/private/encrypted-content.mjs'));
   assert.equal(existsSync(path.join(root, 'netlify/functions/_vibb-runtime.mjs')), false);

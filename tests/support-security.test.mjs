@@ -1,6 +1,8 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
 import { handler as access } from '../netlify/functions/ticket-access.mjs';
 import { handler as tickets } from '../netlify/functions/tickets.mjs';
 import { handler as defaultAdminTickets, createHandler as createAdminTickets } from '../netlify/functions/admin-tickets.mjs';
@@ -304,17 +306,154 @@ test('legacy shared-password login cannot issue an administrator session', async
   assert.doesNotMatch(rejected.body, /synthetic-password/);
 });
 
-test('admin replies require admin proof and support Norwegian email without schema change', async t => {
+test('admin replies require admin proof and support Norwegian email after a durable save and claim', async t => {
   assert.equal((await reply(event({ id: 'test-ticket-id', message: 'Synthetic response' }))).statusCode, 401);
   const mails = [];
   mockFetch(t, async (url, options = {}) => {
     if (url === 'https://api.resend.com/emails') { mails.push(JSON.parse(options.body)); return response({ id: 'synthetic-email' }); }
-    if (options.method === 'POST') assert.deepEqual(Object.keys(JSON.parse(options.body)).sort(), ['body', 'sender', 'ticket_id']);
-    return response(options.method ? null : [syntheticTicket]);
+    if (url.endsWith('/rpc/nortivo_prepare_ticket_reply')) {
+      const command = JSON.parse(options.body);
+      assert.equal(command.p_locale, 'nb');
+      assert.equal(command.p_message, 'Et syntetisk svar.');
+      assert.match(command.p_request_key, /^[a-f0-9]{64}$/);
+      return response({ state: 'pending', ticket: syntheticTicket });
+    }
+    assert.equal(options.method, 'PATCH');
+    return response([JSON.parse(options.body)]);
   });
   const request = event({ id: 'test-ticket-id', message: 'Et syntetisk svar.', language: 'nb' });
   request.headers = {...request.headers,...adminFixture.headers()};
   const result = await reply(request);
   assert.equal(result.statusCode, 200);
   assert.match(mails[0].text, /Saksnummer:/);
+  assert.ok(mails[0].text.includes('https://nortivo.no/nb/support/#find'));
+});
+
+test('support rejects non-text and overlength requests before discarding any part of a customer message',async()=>{
+  const valid={submissionId:crypto.randomUUID(),name:'Fixture',email:identity.email,subject:'New enquiry',message:'Please look into this request.'};
+  for(const invalid of [{name:['fixture']},{name:'n'.repeat(81)},{subject:'t'.repeat(141)},{message:{}},{message:'m'.repeat(4001)}]){
+    const result=await tickets(event({...valid,...invalid}));
+    assert.equal(result.statusCode,400);
+  }
+  assert.equal(serviceCalls().length,0);
+});
+
+test('administrator replies reject a truncated message before contacting the mail or ticket service',async()=>{
+  const request=event({id:syntheticTicket.id,message:'m'.repeat(4001)});
+  request.headers={...request.headers,...adminFixture.headers()};
+  const result=await reply(request);
+  assert.equal(result.statusCode,400);
+  assert.equal(serviceCalls().length,0);
+});
+
+test('support returns every older and newer reply in a stable order across bounded database pages',async t=>{
+  const rows=Array.from({length:203},(_,i)=>({body:'Synthetic reply '+i,created_at:'2026-12-12T12:00:00Z'}));
+  const pages=[];
+  mockFetch(t,async url=>{
+    if(!url.includes('ticket_replies?'))return response([syntheticTicket]);
+    const params=new URL(url).searchParams;
+    const start=Number(params.get('offset')),limit=Math.min(100,Number(params.get('limit')||100));
+    pages.push({start,order:params.get('order')});
+    return response(rows.slice(start,start+limit).map(row=>({...row,request_key:'hidden',delivery_state:'sending'})));
+  });
+  const result=await tickets(event({},{httpMethod:'GET',headers:{cookie:cookieHeader(ticketCookie(identity))},queryStringParameters:identity}));
+  assert.equal(result.statusCode,200);
+  assert.equal(data(result).replies.length,rows.length);
+  assert.deepEqual(data(result).replies,rows);
+  assert.deepEqual(pages.map(p=>p.start),[0,100,200]);
+  assert.ok(pages.every(p=>p.order==='created_at.asc,id.asc'));
+});
+
+test('admin reply commands reserve one durable reply and never resend after ambiguous acknowledgements', async t => {
+  const sql = name => readFile(new URL('../supabase/' + name, import.meta.url), 'utf8');
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec('create role anon; create role authenticated; create role service_role bypassrls;');
+  await db.exec((await sql('schema.sql')).replace('create extension if not exists pgcrypto;', ''));
+  const id = crypto.randomUUID();
+  await db.query("insert into tickets (id,ticket_number,name,email,subject,message) values ($1,'fixture','Sam','sam@example.invalid','Question','Help')", [id]);
+  await db.query("insert into ticket_replies (ticket_id,body) values ($1,'Historical')", [id]);
+  const migration = await sql('legacy-ticket-replies.sql');
+  await db.exec(migration);
+  await db.exec(migration);
+  const query = async (text, values = []) => (await db.query(text, values)).rows;
+  assert.deepEqual(await query('select body,delivery_state from ticket_replies'), [{body:'Historical',delivery_state:null}]);
+  for (const role of ['anon','authenticated','service_role']) {
+    const [grants] = await query("select has_function_privilege($1, 'public.nortivo_prepare_ticket_reply(uuid,text,text,text)','execute') as allowed", [role]);
+    assert.equal(grants.allowed, role === 'service_role');
+  }
+
+  let lose = '', calls = 0;
+  const commands = [];
+  mockFetch(t, async (url, options) => {
+    const input = JSON.parse(options.body);
+    if (url.endsWith('/rpc/nortivo_prepare_ticket_reply')) {
+      commands.push(input);
+      const [{result}] = await query('select public.nortivo_prepare_ticket_reply($1,$2,$3,$4) as result',
+        [input.p_ticket_id, input.p_request_key, input.p_message, input.p_locale]);
+      if (lose === 'save') throw Error('Lost save acknowledgement');
+      return response(result);
+    }
+    if (url === 'https://api.resend.com/emails') {
+      calls++;
+      if (lose === 'receipt') throw Error('Lost email acknowledgement');
+      return response(lose === 'invalid' ? {} : {id:'mock-email'});
+    }
+    const params = new URL(url).searchParams;
+    assert.equal(options.method, 'PATCH');
+    assert.equal(options.headers.Prefer, 'return=representation');
+    assert.equal(params.get('select'), 'delivery_state');
+    const rows = await query('update ticket_replies set delivery_state=$1 where ticket_id=$2 and request_key=$3 and delivery_state=$4 returning delivery_state',
+      [input.delivery_state,...['ticket_id','request_key','delivery_state'].map(key=>params.get(key).slice(3))]);
+    if (lose === input.delivery_state) throw Error('Lost state acknowledgement');
+    return response(rows);
+  });
+  const submit = body => {
+    const request = event({id,message:'Fixture response',...body});
+    request.headers = {...request.headers, ...adminFixture.headers()};
+    return reply(request);
+  };
+  const command = { requestId:crypto.randomUUID() };
+  assert.equal((await submit({requestId:'invalid'})).statusCode, 400);
+  assert.equal(commands.length, 0);
+  assert.equal((await submit({id:crypto.randomUUID()})).statusCode, 404);
+  await db.exec("alter table tickets add constraint test_reject_status check (status='open')");
+  assert.equal((await submit(command)).statusCode, 503);
+  assert.equal(calls, 0, 'no provider call before the complete save commits');
+  assert.deepEqual(await query('select body from ticket_replies'), [{body:'Historical'}], 'ticket update rollback includes the reply');
+  await db.exec('alter table tickets drop constraint test_reject_status');
+  lose = 'save';
+  assert.equal((await submit(command)).statusCode, 503);
+  assert.equal(calls, 0);
+  assert.equal((await query('select status from tickets'))[0].status, 'answered');
+  await db.exec("update tickets set status='closed'");
+  lose = '';
+  const simultaneous = await Promise.all([submit(command), submit(command)]);
+  assert.ok(simultaneous.some(result => data(result).delivery === 'accepted'));
+  assert.equal(data(await submit(command)).delivery, 'accepted');
+  assert.equal(calls, 1);
+  assert.equal((await query('select status from tickets'))[0].status, 'closed');
+  assert.equal((await query('select * from ticket_replies')).length, 2);
+  for (const change of [{message:'Altered'}, {language:'nb'}]) {
+    assert.equal((await submit({...command,...change})).statusCode, 409);
+  }
+  assert.equal(calls, 1);
+  for (const [loss, expectedState, expectedSends] of [
+    ['sending', 'sending', 0], ['receipt', 'unconfirmed', 1], ['invalid','unconfirmed',1], ['accepted', 'accepted', 1],
+  ]) {
+    const before = calls;
+    const next = {requestId:crypto.randomUUID(), message:'Test ' + loss};
+    lose = loss;
+    const first = await submit(next);
+    assert.equal(first.statusCode, 503);
+    lose = '';
+    const replay = data(await submit(next));
+    if (expectedState === 'accepted') assert.equal(replay.delivery, 'accepted');
+    else assert.equal(replay.code, 'DELIVERY_UNCONFIRMED');
+    assert.equal(calls - before, expectedSends);
+    assert.deepEqual(await query('select delivery_state from ticket_replies where body=$1',[next.message]), [{delivery_state:expectedState}]);
+  }
+  const before = calls;
+  for (let i=0; i<2; i++) assert.equal(data(await submit({})).delivery, 'accepted');
+  assert.equal(calls - before, 1, 'identical legacy commands collapse into a single send');
 });

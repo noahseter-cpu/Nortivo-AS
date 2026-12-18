@@ -473,3 +473,155 @@ test('An expired pending upgrade cannot return the invoice link even before prov
  await assert.rejects(submit(),e=>['BILLING_CHANGED','BILLING_REVIEW_REQUIRED'].includes(e.code));
  assert.equal(updates.length,1);
 });
+
+for(const reason of ['outage','new subscription','prepaid gap']){
+ test('Replaying an open checkout rechecks purchase eligibility after '+reason,async t=>{
+  const {f,ctx,send,body}=await checkoutFixture(t);
+  const session={id:'one_checkout',url:'https://checkout.invalid/open',status:'open',expires_at:(NOW+DAY)/1000};
+  let writes=0;
+  f.stripe.checkout={sessions:{create:async()=>{writes++;return session;},retrieve:async()=>session}};
+  await send(NOW);
+  const retry=ctx(NOW+100);
+  if(reason==='outage')retry.readiness.market={configured:false};
+  if(reason==='new subscription')f.subs.set(CURRENT,subscription(CURRENT,END));
+  if(reason==='prepaid gap'){
+   const row=await f.store.get('accounts',USER);
+   const billing={tier:'portfolio',paidFrom:END,paidUntil:END+DAY};
+   await f.store.transact([{ns:'accounts',key:USER,ownerId:USER,expectedVersion:row.version,value:{...row.value,billing}}]);
+  }
+  const code=reason==='outage'?'BILLING_NOT_READY':'SUBSCRIPTION_EXISTS';
+  await assert.rejects(handleBilling(retry,'product-checkout',body),{code});
+  assert.equal(writes,1);
+ });
+}
+
+for (const sameRequest of [true,false]) {
+ test('An open checkout cannot survive a price catalog change, same request='+sameRequest,async t=>{
+  const {f,ctx,send,body}=await checkoutFixture(t);
+  const session={id:'one_checkout',url:'https://checkout.invalid/open',status:'open',expires_at:(NOW+DAY)/1000};
+  let writes=0;
+  f.stripe.checkout={sessions:{create:async()=>{writes++;return session;},retrieve:async()=>session}};
+  await send(NOW);
+  const retry=ctx(NOW+100);
+  retry.env.STRIPE_PRICE_PORTFOLIO_MONTH='price_replacement';
+  const get=f.stripe.prices.retrieve;
+  f.stripe.prices.retrieve=async id=>({...await get(id==='price_replacement'?'price_pm':id),id});
+  const request=sameRequest?body:{...body,requestId:'alternative-checkout'};
+  await assert.rejects(handleBilling(retry,'product-checkout',request),{code:'CHECKOUT_EXPIRED'});
+  assert.equal(writes,1);
+ });
+}
+
+for(const sameRequest of [true,false]){
+ test('Legacy checkout verifies the provider line before reusing the link, same request='+sameRequest,async t=>{
+  const {f,ctx,send,body}=await checkoutFixture(t);
+  const session={id:'cs_existing',url:'https://checkout.invalid/legacy',status:'open',expires_at:END/1000,
+    customer:CUSTOMER,client_reference_id:USER,mode:'subscription'};
+  const price={...subscription(CURRENT,END).items.data[0].price,active:true};
+  let lines={data:[{quantity:1,price}],has_more:false},creates=0;
+  const value={sessionId:session.id,idempotencyKey:'earlier-key',plan:{tier:'portfolio',interval:'month'},expiresAt:END};
+  await f.store.transact([{ns:'billing_checkout',key:'test:'+USER,ownerId:USER,expectedVersion:null,value}]);
+  f.stripe.checkout={sessions:{
+   retrieve:async(id,params)=>{assert.equal(id,session.id);return {...session,line_items:params?.expand?.includes('line_items')?lines:undefined};},
+   create:async()=>{creates++;throw Error('Never replace an open session');}
+  }};
+  assert.equal((await send(NOW)).url,session.url);
+  const request=sameRequest?body:{...body,requestId:'another-request'};
+  const replay=()=>handleBilling(ctx(NOW+500),'product-checkout',request);
+  const [line]=lines.data;
+  for(lines of [undefined,{has_more:false,data:[{...line,price:{...price,id:'price_old'}}]},
+      {has_more:true,data:[line]},{has_more:false,data:[line,line]},{has_more:false,data:[{...line,quantity:2}]}]){
+   await assert.rejects(replay(),{code:'CHECKOUT_EXPIRED'});
+  }
+  lines={has_more:false,data:[{...line,price:{...price,unit_amount:1000}}]};
+  await assert.rejects(replay(),{code:'INVALID_BILLING_CATALOG'});
+  lines={has_more:false,data:[line]};
+  assert.equal((await replay()).url,session.url);
+  assert.equal(creates,0);
+ });
+}
+
+for (const [label,patch] of [
+ ['price',{pricing:{price_details:{price:'price_unapproved'}}}],
+ ['invoice',{invoice:'in_unrelated'}],
+ ['currency',{currency:'eur'}],
+ ['item',{subscription_item:'si_unrelated'}]
+]) test('A pending upgrade checks '+label+' on every invoice page before sharing a payment URL', async t=>{
+ const {f,submit,invoice,updates}=await upgradeFixture(t);
+ const approved={id:'line_one',amount:50,invoice:invoice.id,currency:'usd',pricing:{price_details:{price:'price_tm'}}};
+ invoice.lines={has_more:true,data:[approved]};
+ const pages=[];
+ f.stripe.invoices.listLineItems=async(id,{starting_after})=>{
+  pages.push(starting_after);
+  assert.equal(id,invoice.id);
+  return !starting_after?invoice.lines:{data:[{...approved,id:'line_two',...patch}],has_more:false};
+ };
+ await assert.rejects(submit(),{code:'BILLING_REVIEW_REQUIRED'});
+ assert.deepEqual(pages,[undefined,approved.id]);
+ await assert.rejects(submit(),{code:'BILLING_REVIEW_REQUIRED'});
+ assert.equal(updates.length,1);
+});
+
+test('Unconfirmed upgrade invoice pages block payment until a complete retry without a second update',async t=>{
+ const {f,submit,updates,invoice}=await upgradeFixture(t);
+ const line={id:'line_one',amount:100,currency:'usd',pricing:{price_details:{price:'price_tm'}}};
+ invoice.lines={data:[line],has_more:true};
+ await assert.rejects(submit(),{code:'BILLING_PENDING'});
+ f.stripe.invoices.listLineItems=async()=>({data:[line],has_more:false});
+ assert.equal((await submit()).paymentUrl,invoice.hosted_invoice_url);
+ assert.equal(updates.length,1);
+});
+
+for(const [field,value] of Object.entries({customer:'cus_unrelated',mode:'payment',client_reference_id:'other-user',livemode:true,currency:'eur'})){
+ test('Saved checkout cannot override a contradictory provider '+field+' on replay or reuse',async t=>{
+  const {f,send,body,ctx}=await checkoutFixture(t);
+  const session={id:'cs_local',url:'https://checkout.invalid/open',status:'open',expires_at:(NOW+DAY)/1000,
+    customer:CUSTOMER,mode:'subscription',client_reference_id:USER,livemode:false,currency:'usd'};
+  let creates=0;
+  f.stripe.checkout={sessions:{create:async()=>{creates++;return session;},retrieve:async()=>({...session,[field]:value})}};
+  assert.equal((await send(NOW)).url,session.url);
+  await assert.rejects(send(NOW+200),{code:'CHECKOUT_EXPIRED'});
+  await assert.rejects(handleBilling(ctx(NOW+300),'product-checkout',{...body,requestId:'new-session-request'}),{code:'CHECKOUT_EXPIRED'});
+  assert.equal(creates,1);
+ });
+}
+
+test('A resumed checkout checks the current provider session even after a lost creation receipt',async t=>{
+ const {f,send}=await checkoutFixture(t);
+ let creates=0;
+ const session={id:'local',url:'https://checkout.invalid/session',status:'open',expires_at:(NOW+DAY)/1000};
+ f.stripe.checkout={sessions:{
+  create:async()=>{if(!creates++)throw Error('Lost response');return session;},
+  retrieve:async()=>({...session,customer:'cus_unrelated'})
+ }};
+ await assert.rejects(send(NOW),/Lost response/);
+ await assert.rejects(send(NOW+100),{code:'CHECKOUT_EXPIRED'});
+});
+
+test('A checkout with an explicit wrong provider reference cannot be returned to the customer',async t=>{
+ const {f,send}=await checkoutFixture(t);
+ f.stripe.checkout={sessions:{create:async()=>({id:'local',url:'https://checkout.invalid/open',client_reference_id:'other-user'})}};
+ await assert.rejects(send(NOW),{code:'CHECKOUT_EXPIRED'});
+});
+
+test('Completed checkout retry cannot resurrect an archived price under its unchanged ID',async t=>{
+ const {f,ctx,send,body}=await checkoutFixture(t);
+ const session={id:'local',url:'https://checkout.invalid/session',status:'open',expires_at:(NOW+DAY)/1000};
+ let creates=0;
+ f.stripe.checkout={sessions:{create:async()=>{creates++;return session;},retrieve:async()=>session}};
+ await send(NOW);
+ const next=ctx(NOW+100),get=next.stripe.prices.retrieve;
+ next.stripe.prices.retrieve=async id=>({...await get(id),active:id!=='price_pm'});
+ await assert.rejects(handleBilling(next,'product-checkout',body),{code:'INVALID_BILLING_CATALOG'});
+ assert.equal(creates,1);
+});
+
+test('Matching amounts on another catalog ID cannot confirm the selected price',async t=>{
+ const {f,ctx,body}=await checkoutFixture(t);
+ let creates=0;
+ f.stripe.checkout={sessions:{create:async()=>{creates++;return {id:'local',url:'https://checkout.invalid/session'};}}};
+ const current=ctx(NOW),get=current.stripe.prices.retrieve;
+ current.stripe.prices.retrieve=async id=>({...await get(id),id:'price_unrelated'});
+ await assert.rejects(handleBilling(current,'product-checkout',body),{code:'INVALID_BILLING_CATALOG'});
+ assert.equal(creates,0);
+});

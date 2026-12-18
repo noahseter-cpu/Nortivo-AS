@@ -68,7 +68,10 @@ test('payoff uses the same net paths and preserves the planned scenario results'
   assert.equal(s.method,'block-resample-v2');
   assert.equal(s.positiveCount,1182);
   assert.equal(s.meanPct,-.842022);
-  assert.equal(s.worstDecilePct,-3.527299);
+  // The lowest 409 paths sum to -1443.259839946524. To include exactly
+  // 10% of 4096 paths use 60% of the next loss, not the entire 410th.
+  const tenth=(-1443.259839946524-.6*2.9328307446366946)/409.6;
+  assert.equal(s.worstDecilePct,Number(tenth.toFixed(6)));
   assert.equal(p.wins,s.positiveCount);
   assert.equal(p.wins+p.losses+p.flat,s.count);
   assert.ok(Math.abs((p.wins*p.averageWinPct+p.losses*p.averageLossPct)/s.count-s.meanPct)<1e-6);

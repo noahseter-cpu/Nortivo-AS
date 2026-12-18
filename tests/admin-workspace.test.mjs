@@ -61,7 +61,7 @@ function harness(fetchImplementation) {
   document.getElementById('status-filter').value='all';document.getElementById('sort-order').value='newest';
   const submit=new Element('button',{type:'submit'});document.getElementById('login-form').append(submit);
   const copy={};
-  const context=vm.createContext({...core,document,console,Intl,URL,AbortController,setTimeout,clearTimeout,
+  const context=vm.createContext({...core,crypto:globalThis.crypto,document,console,Intl,URL,AbortController,setTimeout,clearTimeout,
     fetch:fetchImplementation,Nortivo:{register:value=>Object.assign(copy,value),getLanguage:()=> 'en',translate:key=>copy.en?.[key]||key,applyTranslations(){}}});
   context.window=context;
   let source=readFileSync(new URL('../dist/assets/admin.js',import.meta.url),'utf8').replace(/^import .*\r?\n/,'');
@@ -98,7 +98,7 @@ test('an old operations read cannot clear a new configuration request after reau
 
 test('successful reply updates its ticket without shrinking the loaded older-page window',async()=>{
   const requests=[];const updated=ticket(205,'answered');
-  const h=harness(async(path,options={})=>{requests.push({path,options});return response(options.method==='POST'?{ok:true}:{ticket:updated,replies:[{body:'Synthetic reply',created_at:'2026-11-18T12:00:00Z'}]});});
+  const h=harness(async(path,options={})=>{requests.push({path,options});return response(options.method==='POST'?{ok:true, saved:true, delivery:'accepted'}:{ticket:updated,replies:[{body:'Synthetic reply',created_at:'2026-11-18T12:00:00Z'}]});});
   h.actions.acceptSession({ok:true,csrfToken:'a'.repeat(43)});
   const rows=Array.from({length:205},(_,index)=>ticket(index+1));
   h.actions.applyTickets({tickets:rows.slice(0,200),page:{limit:200,offset:0,hasMore:true,nextOffset:200}});

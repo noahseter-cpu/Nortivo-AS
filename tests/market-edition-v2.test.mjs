@@ -142,3 +142,47 @@ test('Crypto Compare loads the Andra layout for its coin picker and export menu'
   assert.match(css, /\.cp-pick\s*\{[^}]*display:\s*flex/);
   assert.match(css, /\.cp-exp__m\s*\{[^}]*position:\s*absolute/);
 });
+
+// Execute the shipped calculator with the chart offscreen. This keeps the
+// numbers and explanatory text under test even in a clean archive.
+async function labResult(tool, values) {
+  const inputs = Object.fromEntries(Object.entries(values).map(([id,value]) =>
+    [id,{ value: String(value), setAttribute() {} }]));
+  const result = {}, notice = {}, plot = { clientWidth: 0, clientHeight: 0, addEventListener() {} };
+  const root = {
+    getAttribute: () => tool,
+    querySelectorAll: () => [],
+    querySelector(selector) {
+      if (selector.includes('data-group')) return { getAttribute: () => '95' };
+      return ({'.lt-status':notice,'.dd__plot':plot,'.lt-result':result,'.lt-tool':{}})[selector] || null;
+    },
+  };
+  vm.runInNewContext(await read('assets/lab.js'), {
+    document: {querySelector: () => root, getElementById: id => inputs[id]},
+    window: { addEventListener() {} }, location: {hash:''},
+  });
+  return { html: result.innerHTML, notice: notice.textContent };
+}
+
+test('position sizing floors decimal risk exactly and discloses a position above cash', async()=>{
+  const fields = {'v-acct':1000,'v-risk':1,'v-entry':100,'v-stop':99.80,'v-vol':30,'v-days':5};
+  const exact = await labResult('var', fields);
+  assert.match(exact.html, /Shares<\/span><span class="kpi__level">50<\/span>/);
+  assert.match(exact.notice, /exceeds.*account/i);
+  assert.match(exact.html, /5-day/);
+  const below = await labResult('var', {...fields,'v-acct':999.99});
+  assert.match(below.html, /Shares<\/span><span class="kpi__level">49<\/span>/);
+  const small = await labResult('var', {...fields,'v-acct':100,'v-stop':50});
+  assert.match(small.notice, /one share/);
+});
+
+test('real return correctly identifies deflation and negative real growth',async()=>{
+  const fields = {'r-start':10000,'r-nom':5,'r-inf':-3,'r-tax':0,'r-yrs':1};
+  const deflation = await labResult('real',fields);
+  assert.match(deflation.html,/Purchasing power gained/);
+  assert.match(deflation.html,/8\.25%/);
+  assert.doesNotMatch(deflation.html,/overstates/);
+  const inflation = await labResult('real',{...fields,'r-nom':2,'r-inf':5});
+  assert.match(inflation.html,/Purchasing power lost/);
+  assert.doesNotMatch(inflation.html,/overstates/);
+});

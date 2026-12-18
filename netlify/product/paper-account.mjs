@@ -1,5 +1,8 @@
 // Single-symbol, long-only paper research. No provider, execution or account API.
-const valid=b=>b&&[b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0)
+// A date-shaped string alone can normalize to a different trading day.
+export const validSessionDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&
+  Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+const valid=b=>b&&b.complete!==false&&[b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0)
   &&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&Number.isFinite(b.volume)&&b.volume>=0;
 const hasOpen=b=>Number.isFinite(b?.open)&&b.open>0;
 const traded=b=>valid(b)&&b.volume>0;
@@ -92,7 +95,7 @@ export function simulateAccount(days,signal,{market,stress=false,delayed=false,r
   }
   for(let i=0;i<days.length;i++){
     const d=days[i];
-    if(!(coin?[96]:[210,390]).includes(d.bars.length)||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||
+    if(!(coin?[96]:[210,390]).includes(d.bars.length)||!validSessionDate(d.date)||
         (i&&d.date<=days[i-1].date))throw Error('Invalid session order or size');
     if(!i)continue;
     const before=balance,row=execute(d,days[i-1]);

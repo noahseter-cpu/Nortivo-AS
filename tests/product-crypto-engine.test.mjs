@@ -275,3 +275,16 @@ test('explicitly unfinished exchange candles are not accepted as closed simply b
   data.bars[81].complete=false;
   assert.throws(()=>compareCrypto(data,{},now),{code:'CRYPTO_HISTORY'});
 });
+
+for(const cash of [90.0049,90.005,90.0051]){
+  test('drawdown and visible paper equity use the same cent at '+cash,()=>{
+    const cfg=paperConfig({initialCash:100,maxDrawdownPct:10});
+    const ledger=initialLedger(cfg);
+    ledger.cash=cash;
+    advancePaper(ledger,cfg,{signal:'wait'},bar(1));
+    const stats=results(ledger,cfg);
+    assert.equal(stats.equity,cash<90.005?90:90.01);
+    assert.equal(stats.halted,stats.equity<=90);
+    assert.equal(stats.maxDrawdownPct,stats.halted?10:9.99);
+  });
+}

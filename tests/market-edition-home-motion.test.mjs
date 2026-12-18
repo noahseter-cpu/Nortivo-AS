@@ -224,8 +224,8 @@ test('reversing a chapter morph always shows at most one detailed figure', () =>
 test('published homepage ships the managed frame loop and only paints a visible figure layer', () => {
   const home = readFileSync(new URL('../dist/market-edition/index.html', import.meta.url), 'utf8');
   const renderer = readFileSync(new URL('../dist/market-edition/assets/home.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
-  assert.ok(home.includes('home.js?v=nortivo-motion-17'));
-  assert.ok(home.includes('home.css?v=nortivo-motion-19'));
+  assert.ok(home.includes('home.js?v=nortivo-motion-18'));
+  assert.ok(home.includes('home.css?v=nortivo-motion-20'));
   assert.ok(home.includes('space.js?v=nortivo-motion-5'));
   assert.ok(renderer.includes(createHomeFrameLoop.toString().replaceAll('\r\n','\n')));
   assert.doesNotMatch(renderer, /requestAnimationFrame\(re\)/);

@@ -1,7 +1,7 @@
 import {readWithin} from './adviser-deadline.mjs';
 import {fail} from '../terminal/security.mjs';
 import {instrument} from './providers-data.mjs';
-import {rightsFor} from './providers-core.mjs';
+import {providerEvidenceScope,rightsFor} from './providers-core.mjs';
 import {stockFundamentals,bridgewaterPosition} from './stock-fundamentals.mjs';
 import {managerPositions} from './stock-managers.mjs';
 import {companyEvidence} from './stock-company.mjs';
@@ -81,7 +81,7 @@ function releases(events,received,now){
       estimated:Boolean(event.estimatedTime),near:!event.estimatedTime&&diff<=60*minute,
       actual:known?event.actual:null,consensus:known?event.consensus:null});
   }
-  return rows.sort((a,b)=>Number(b.near)-Number(a.near)||Date.parse(a.time)-Date.parse(b.time)).slice(0,5);
+  return rows.sort((a,b)=>Number(b.near)-Number(a.near)||Date.parse(a.time)-Date.parse(b.time));
 }
 export async function marketWatch(ctx,body,providers=ctx.providers,{extended=false}={}){
   const listing=instrument(body?.instrumentId);
@@ -93,7 +93,9 @@ export async function marketWatch(ctx,body,providers=ctx.providers,{extended=fal
     const absent=status=>({status,items:[],source:provider,asOf:null});
     try{
       await ctx.requireFeature(name+'.read');
-      const allowed=()=>rightsFor(ctx.env,name,provider).nonDisplay;
+      const scope=providerEvidenceScope(ctx.env,provider,name);
+      const allowed=()=>rightsFor(ctx.env,name,provider).nonDisplay&&
+        scope===providerEvidenceScope(ctx.env,provider,name);
       if(!allowed())return absent('restricted');
       const data=await read(),now=clock(),received=Date.parse(data?.asOf);
       if(!allowed())return absent('restricted');
@@ -143,6 +145,17 @@ export async function marketWatch(ctx,body,providers=ctx.providers,{extended=fal
     const b=bridgewaterPosition(listing.id,now);
     if(b)managers.push(b);
     if(headlines.status==='checked')headlines.scan=scanHeadlines(headlines.items,now);
+    if(calendar.status==='checked'){
+      // Estimated releases can precede a timed release in the display list.
+      // The first new one-hour warning must expire even a truncated snapshot.
+      let validThrough=Infinity;
+      for(const event of calendar.items){
+        const at=Date.parse(event.time);
+        if(!event.estimated&&!event.near)validThrough=Math.min(validThrough,at-60*minute-1);
+        validThrough=Math.min(validThrough,at+30*minute);
+      }
+      if(Number.isFinite(validThrough))calendar.validThrough=validThrough;
+    }
     if(press?.status==='checked'){
       press.items=news(press.items.map(row=>({...row,symbols:[listing.symbol],source:press.source})),listing.symbol,now,now);
       press.scan=scanHeadlines(press.items,now);
@@ -150,6 +163,7 @@ export async function marketWatch(ctx,body,providers=ctx.providers,{extended=fal
     Object.assign(extra,{managers,company,press,opinions});
   }
   headlines.items=headlines.items.slice(0,5);
+  calendar.items=calendar.items.slice(0,5);
   const flags=[];
   if(headlines.items.some(h=>h.recentFlag))flags.push('headline');
   if(calendar.items.some(e=>e.near))flags.push('macro');

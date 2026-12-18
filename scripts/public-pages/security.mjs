@@ -5,7 +5,7 @@ import {reportDraft} from './security-report.mjs';
 
 const ids=['cybersecurity','website-security','account-security','website-design','asset-recovery'];
 const dataHub='/hedge-fund-data/';
-export const KORVNT_PRESENTATION_VERSION='summit-3';
+export const KORVNT_PRESENTATION_VERSION='summit-4';
 const arrow='<span class="ks-arrow" aria-hidden="true">→</span>';
 // Andra Markets V2 site/index.html uses this arrow for its editorial actions.
 const editorialArrow='<svg class="arr" viewBox="0 0 64 10" aria-hidden="true" focusable="false"><path d="M0 5h62M57 1l5 4-5 4" fill="none" stroke="currentColor" stroke-width="1"/></svg>';

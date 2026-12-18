@@ -455,3 +455,71 @@ test('budget outages fail closed on uncached data and keep bounded cached respon
   assert.doesNotMatch(miss.body, /private storage failure|mock-public/);
   assert.equal(calls, 1);
 });
+
+function fixedFeed(mock) {
+  return createMarketEditionData({
+    env, clock: () => time, budgetStore: permitBudget,
+    fetcher: async value => {
+      const url = new URL(value);
+      const payload = mock(url.pathname.split('/').at(-1), url.searchParams.get('symbol'));
+      return payload instanceof Response ? payload : Response.json(payload);
+    },
+  });
+}
+
+test('a company cannot inherit a different symbol’s profile or annual statements', async () => {
+  const other = fixedFeed(path => path === 'profile' ? [{ symbol: 'MSFT', companyName: 'Microsoft' }] : []);
+  assert.equal((await other(event('fundamentals?t=AAPL'))).statusCode, 502);
+  const mixed = fixedFeed(path => {
+    if (path === 'profile') return [{ symbol: 'AAPL', companyName: 'Apple' }];
+    if (path === 'income-statement') return [
+      { symbol: 'MSFT', date: '2025-09-30', revenue: 999 },
+      { symbol: 'AAPL', date: '2026-09-30', revenue: 42 },
+      { symbol: 'AAPL', date: '2027-09-30', revenue: 111 },
+    ];
+    return [];
+  });
+  const response = await mixed(event('fundamentals?t=AAPL'));
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(json(response).years.map(year => year.revenue), [42]);
+});
+
+test('one day of caching cannot mask a peer lookup outage or replace results with blank metrics', async () => {
+  let outage = true;
+  const handle = fixedFeed(path => {
+    if (path === 'stock-peers') return [{ symbol: 'MSFT' }];
+    if (outage) return new Response(null, { status: 403 });
+    return path === 'profile' ? [{ companyName: 'Recovered', marketCap: 45 }] : [];
+  });
+  assert.equal((await handle(event('peers?t=AAPL'))).statusCode, 502);
+  outage = false;
+  const fresh = await handle(event('peers?t=AAPL'));
+  assert.equal(fresh.headers['X-Cache'], 'MISS');
+  assert.equal(json(fresh).peers[0].marketCap, 45);
+});
+
+test('future quotes and millisecond timestamps are never published as epoch seconds', async () => {
+  for (const t of [time, time / 1000 + 60]) {
+    const result = await fixedFeed(() => ({ c: 245, t }))(event('quote?t=AAPL'));
+    assert.equal(result.statusCode, 502);
+    assert.equal(result.headers['Cache-Control'], 'private, no-store');
+  }
+});
+
+test('company analysts, headlines and ticker search stay within the requested identity and time range', async () => {
+  const rating = { strongBuy: 5, buy: 2, hold: 1, sell: 0, strongSell: 0 };
+  const now = time / 1000;
+  const handle = fixedFeed(path => {
+    if (path === 'recommendation') return [
+      { symbol: 'MSFT', period: '2026-11-01', ...rating },
+      { symbol: 'AAPL', period: '2026-12-01', ...rating },
+      { symbol: 'AAPL', period: '2027-01-01', ...rating },
+    ];
+    if (path === 'company-news') return [now - 60, now - 9 * 86400, now + 60, now - 30]
+      .map(datetime => ({ headline: 'Filing ' + datetime, datetime, url: 'https://example.test/' }));
+    return { result: ['AAPL', 'BAD/SYMBOL'].map(symbol => ({ type: 'Common Stock', symbol, description: 'Company' })) };
+  });
+  assert.deepEqual(json(await handle(event('analysts?t=AAPL'))).months, [{ period: '2026-12-01', ...rating }]);
+  assert.deepEqual(json(await handle(event('news?t=AAPL'))).items.map(item => item.time), [now - 30, now - 60]);
+  assert.deepEqual(json(await handle(event('search?q=a'))).results.map(row => row.t), ['AAPL']);
+});

@@ -77,3 +77,22 @@ test('Crypto Pulse and Liquidations have archive navigation and same-origin data
     assert.ok(replay.ev.every(event => /^[A-Z0-9]{1,25}$/.test(event[3])));
   }
 });
+
+test('offline paper candles are complete, deterministic and stable across adjacent windows',async()=>{
+  const {previewCryptoCandles}=await import('../scripts/crypto-pulse-preview.mjs');
+  const {normalizeCryptoCandles}=await import('../netlify/product/crypto-data.mjs');
+  const end=Date.parse('2026-12-16T12:00:00Z');
+  for(const pair of ['BTC','ETH','SOL'])for(const seconds of [300,900,3600]){
+    const url=new URL('https://api.exchange.coinbase.com/products/'+pair+'-USD/candles');
+    const read=at=>{
+      url.searchParams.set('end',new Date(at).toISOString());
+      url.searchParams.set('granularity',seconds);
+      return normalizeCryptoCandles(previewCryptoCandles(url),seconds*1000,at);
+    };
+    const step=seconds*1000,a=read(end),b=read(end+step);
+    assert.equal(a.length,299);
+    assert.equal(a.at(-1).time,end-step);
+    assert.deepEqual(a.slice(1),b.slice(0,-1));
+    assert.equal(b.at(-1).open,a.at(-1).close);
+  }
+});

@@ -14,6 +14,7 @@ function cooldown(value, now) {
 export function tencentSource({publish, status, fetcher=fetch, clock=Date.now, session=usMarketSession}) {
   let pending, next=0, failures=0, stopped=false, blocked;
   const channels=new Map(), inactive=new Map();
+  let ambiguous=new Set();
   const closeMs=60000, maxInactive=100;
   const backoff=n=>Math.min(60000,1000*2**Math.min(6,n));
   function notify(channel,state,until){
@@ -25,6 +26,15 @@ export function tencentSource({publish, status, fetcher=fetch, clock=Date.now, s
     if(stopped)return;
     const now=clock();
     const active=new Map(instruments.map(i=>[i.id,i]));
+    // Demand can change while a batch is in flight or a close is cached.
+    // A bare ticker must resolve to one venue at dispatch and delivery.
+    ambiguous=new Set();
+    const venues=new Map();
+    for(const {symbol,venue} of active.values()){
+      const key=tencentUsSymbol(symbol);
+      if(venues.has(key) && venues.get(key)!==venue)ambiguous.add(key);
+      venues.set(key,venue);
+    }
     if(!active.size && !channels.size && !inactive.size)return;
     const {open,nextOpen}=session(now);
     // Cache only market data, never listeners or their grants. Switching tabs
@@ -37,10 +47,10 @@ export function tencentSource({publish, status, fetcher=fetch, clock=Date.now, s
       if(active.get(id)===channel.item)continue;
       channels.delete(id);
       const {item,point,closeUntil}=channel;
-      if(open || blocked || channel.state || !(closeUntil>now) || closeUntil>now+closeMs)continue;
+      if(open || blocked || channel.state || !point || !(closeUntil>now) || closeUntil>now+closeMs)continue;
       // A weekend close is usable, but an older trading session is not.
       if(point.at>now || point.at<now-7*86400000 || session(point.at).nextOpen!==nextOpen)continue;
-      inactive.set(id,{symbol:item.symbol,venue:item.venue,point,closeUntil});
+      inactive.set(id,{symbol:item.symbol,venue:item.venue,venueConfirmed:channel.venueConfirmed,point,closeUntil});
       if(inactive.size>maxInactive)inactive.delete(inactive.keys().next().value);
     }
     if(!active.size){
@@ -53,12 +63,19 @@ export function tencentSource({publish, status, fetcher=fetch, clock=Date.now, s
       const prior=channels.get(id);
       if(prior){
         if(open)prior.closeUntil=0;
+        if(prior.point && !prior.venueConfirmed && ambiguous.has(tencentUsSymbol(item.symbol))){
+          prior.closeUntil=0;
+          prior.point=null;
+          notify(prior,'unavailable',now);
+        }
         continue;
       }
       const channel={item,misses:0,retryAt:0,lastRead:-Infinity};
       const saved=inactive.get(id);
       inactive.delete(id);
-      if(saved && saved.symbol===item.symbol && saved.venue===item.venue){
+      if(saved && saved.symbol===item.symbol && saved.venue===item.venue &&
+          (saved.venueConfirmed || !ambiguous.has(tencentUsSymbol(item.symbol)))){
+        channel.venueConfirmed=saved.venueConfirmed;
         channel.point=saved.point;
         channel.closeUntil=saved.closeUntil;
         publish(id,channel.point);
@@ -75,12 +92,7 @@ export function tencentSource({publish, status, fetcher=fetch, clock=Date.now, s
     eligible.sort((a,b)=>a.lastRead-b.lastRead);
     const wanted=eligible.slice(0,50);
     for(const channel of wanted)channel.lastRead=now;
-    const instrumentsBySymbol=new Map();
-    for(const {symbol,venue} of active.values()){
-      const key=tencentUsSymbol(symbol);
-      if(!instrumentsBySymbol.has(key))instrumentsBySymbol.set(key,new Set());
-      instrumentsBySymbol.get(key).add(venue);
-    }
+    const atDispatch=ambiguous;
     pending=new AbortController();
     next=now+1000;
     try {
@@ -96,7 +108,7 @@ export function tencentSource({publish, status, fetcher=fetch, clock=Date.now, s
         if(channels.get(id)!==channel)continue;
         const q=result.get(symbol), previous=channel.point;
         const at=q?.time*1000;
-        if(!q || (q.venue ? q.venue!==venue : instrumentsBySymbol.get(tencentUsSymbol(symbol)).size!==1) ||
+        if(!q || (q.venue ? q.venue!==venue : atDispatch.has(tencentUsSymbol(symbol)) || ambiguous.has(tencentUsSymbol(symbol))) ||
            at>received || at>Date.parse(q.receivedAt) || at<received-7*86400000 || at<previous?.at || !decimal(q.price)){
           channel.retryAt=received+backoff(++channel.misses);
           notify(channel,'unavailable',channel.retryAt);
@@ -105,6 +117,7 @@ export function tencentSource({publish, status, fetcher=fetch, clock=Date.now, s
         const recovering=Boolean(channel.state);
         channel.state=null;
         channel.misses=channel.retryAt=0;
+        channel.venueConfirmed=Boolean(q.venue);
         channel.closeUntil=open?0:Date.parse(q.receivedAt)+closeMs;
         channel.point={price:q.price,previousClose:q.prevClose,changePercent:q.changePct,at,receivedAt:q.receivedAt,source:'Tencent'};
         if(!recovering && previous?.at===at && previous.price===q.price &&

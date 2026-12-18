@@ -191,3 +191,55 @@ test('stock cost screen and realized winners agree at the exact spread boundary'
     assert.equal(Math.sign(bracketReplay({price,target:6,exit:exit+tick}).stock.pnl),Math.sign(tick));
   }
 });
+
+test('a missing decision prefix or prior session cannot leave a winning study qualified',()=>{
+  const {eligible,runs}=study({missing:8});
+  assert.equal(runs[0].journal.at(-1).reason,'incomplete-prefix');
+  assert.equal(runs[0].summary.missing,1);
+  assert.equal(eligible,false);
+  const sessions=dates.map(date=>({date,bars:{AAPL:tape()},spy:tape(),qqq:tape()}));
+  sessions[0].qqq[350]=null;
+  const prior=stockPortfolio(sessions,['AAPL'],'breakout');
+  assert.equal(prior.journal[0].reason,'missing-previous');
+  assert.equal(prior.summary.missing,1);
+});
+
+test('an unfinished exit cannot become a verified winner in any of the three intraday replays',()=>{
+  const prev='2026-03-27',date='2026-03-30',bars=tape(),prior=tape();
+  bars[19]={...bar(110),complete:false};
+  const rule=xs=>xs.length===16?{stop:98,target:105}:null;
+  const paper=simulateAccount([{date:prev,symbol:'A',bars:prior},{date,symbol:'A',bars}],rule,{market:'stocks'});
+  const trainer=trainIntraday([{date,previousDate:prev,bars:{A:bars},previous:{A:prior}}],{v1:rule},{market:'stocks'});
+  const stock=replayStockDay({stock:bars,spy:prior,qqq:prior,prev:{stock:{},spy:{},qqq:{}}},ctx=>rule(ctx.stock),700);
+  for(const trade of [paper.journal[0],trainer.accounts.v1[0],stock])assert.equal(trade.sell,19);
+  assert.deepEqual([paper.verified.wins,trainer.results.v1.verified.wins,stock.gap],[0,0,true]);
+  assert.equal(learnPrior({v1:trainer.accounts.v1},'2026-03-31').stats[0].n,0);
+});
+
+test('a provisional signal bar is never shown as complete to a stock or crypto intraday rule',()=>{
+  for(const market of ['stocks','crypto']){
+    const date='2026-03-30',previousDate=market==='stocks'?'2026-03-27':'2026-03-29';
+    const bars=tape().slice(0,market==='stocks'?390:96),prior=structuredClone(bars);
+    bars[15].complete=false;
+    const rule=xs=>xs.length===16?{stop:98,target:105}:null;
+    const paper=simulateAccount([{date:previousDate,symbol:'A',bars:prior},{date,symbol:'A',bars}],rule,{market});
+    const trainer=trainIntraday([{date,previousDate,bars:{A:bars},previous:{A:prior}}],{v1:rule},{market});
+    assert.deepEqual([paper.trades,trainer.results.v1.trades],[0,0]);
+  }
+});
+
+test('the adaptive selector rejects undated, impossible or duplicate training days and impossible balances',()=>{
+  const good={date:'2026-03-27',shares:1,net:3,before:700};
+  for(const bad of [{date:undefined},{date:'2026-02-31'},{before:0},{net:NaN}]){
+    assert.throws(()=>learnPrior({v1:[{...good,...bad}]},'2026-03-30'));
+  }
+  assert.throws(()=>learnPrior({v1:[good,good]},'2026-03-30'));
+  assert.throws(()=>learnPrior({v1:[good]},'2026-04-31'));
+});
+
+test('a nonexistent prior date cannot alias a subsequent March session',()=>{
+  const date='2026-03-04',previousDate='2026-02-31',bars=tape();
+  assert.throws(()=>trainIntraday([{date,previousDate,bars:{A:bars},previous:{A:bars}}],{v1:()=>null},{market:'stocks'}));
+  assert.throws(()=>simulateAccount([previousDate,date].map(date=>({date,bars,symbol:'A'})),()=>null,{market:'stocks'}));
+  assert.throws(()=>stockPortfolio([previousDate,date].map(date=>({date,bars:{A:bars},spy:bars,qqq:bars})),['A'],'hold'));
+});

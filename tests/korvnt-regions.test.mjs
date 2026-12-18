@@ -148,3 +148,13 @@ test('the rolling ticker and its accessible breakdown use the same region button
     }
   }
 });
+
+test('regional observations cannot stay fresh in cache past their permitted day',async()=>{
+  let time=now,calls=0;
+  const handler=createKorvntRegions({clock:()=>time,fetcher:async()=>Response.json(countryData(sample('US',++calls,86_399)))});
+  const request=()=>handler(new Request(endpoint));
+  assert.equal((await request()).status,200);
+  time+=1000;assert.equal((await request()).status,200);
+  assert.equal(calls,1);
+  time++;assert.equal((await request()).status,503);assert.equal(calls,2);
+});

@@ -1,17 +1,22 @@
 // Offline event loop. The tape stays outside strategies. All arms run on
 // the same history. The live-in-simulation choice is made before the open.
 import { usMarketSession } from '../research/us-market-session.mjs';
-import { ticketBalance,ticketUnits,verifiedTicket } from './paper-account.mjs';
+import { ticketBalance,ticketUnits,verifiedTicket,validSessionDate } from './paper-account.mjs';
 
 const validOpen=b=>Number.isFinite(b?.open)&&b.open>0;
-const clean=b=>b&&[b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0)
+const clean=b=>b&&b.complete!==false&&[b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0)
   &&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&Number.isFinite(b.volume)&&b.volume>=0;
 const expose=b=>Object.freeze({open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume});
 const sum=a=>a.reduce((n,x)=>n+x,0);
 const avg=a=>sum(a)/a.length;
 
 export function learnPrior(records,day){
+  if(!validSessionDate(day))throw Error('Invalid training date');
   const stats=Object.entries(records).map(([version,history])=>{
+    // Each arm can settle at most one ticket per session. Repeating a
+    // profitable date would inflate both the hit count and the sample size.
+    if(history.some((x,i)=>!validSessionDate(x.date)||(i&&x.date<=history[i-1].date)))
+      throw Error('Invalid or repeated training date');
     if(history.some(x=>x.date>=day))throw Error('Unsettled label in training');
     // Older journals have only raw sizes. After the first unknown cash
     // flow those sizes are unsafe until an independently funded row appears.
@@ -19,13 +24,17 @@ export function learnPrior(records,day){
     let legacyFundingKnown=true;
     for(const row of history){
       if(!(row.shares>0))continue;
-      if(row.uncertain){legacyFundingKnown=false;continue;}
+      if(row.uncertain||row.gap){legacyFundingKnown=false;continue;}
       if(Object.hasOwn(row,'verifiedFill')){
         if(row.verifiedFill)labels.push(row.verifiedFill);
       }else if(legacyFundingKnown)labels.push(row);
     }
     const filled=labels.slice(-30);
-    const values=filled.map(x=>x.net/x.before),n=values.length;
+    const values=filled.map(x=>{
+      if(!Number.isFinite(x.before)||x.before<=0||!Number.isFinite(x.net)||!Number.isFinite(x.net/x.before))
+        throw Error('Invalid settled training result');
+      return x.net/x.before;
+    }),n=values.length;
     const mean=n?avg(values):0;
     const se=n>1?Math.sqrt(sum(values.map(v=>(v-mean)**2))/(n*(n-1))):0;
     return {version,n,mean,se,score:mean-se,withoutBest:sum(values)-Math.max(0,...values)};
@@ -60,8 +69,7 @@ export function trainIntraday(sessions,rules,{market,stress=false,delayed=false,
   let prevDate='',examined=0,skipped=0;
   for(let d=0;d<sessions.length;d++){
     const {date,bars,previous,previousDate}=sessions[d];
-    if(!/^\d{4}-\d\d-\d\d$/.test(date)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(previousDate)
-       ||!(Date.parse(previousDate)<Date.parse(date)))throw Error('Invalid prior date');
+    if(!validSessionDate(date)||!validSessionDate(previousDate)||previousDate>=date)throw Error('Invalid prior date');
     if(date<=prevDate)throw Error('Sessions must be chronological');
     const {choice,stats}=learnPrior(versions,date);
     const names=Object.keys(bars).sort(),size=bars[names[0]]?.length;

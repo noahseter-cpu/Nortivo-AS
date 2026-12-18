@@ -384,3 +384,28 @@
   .iv-field .iv-brand b { letter-spacing: .2em; }
   .iv-field .iv-lang a[aria-current] { display: none; }
 }
+
+/* Open the menu above the page without moving the content, even in landscape. */
+@media (max-width: 660px), (pointer: coarse) and (max-width: 960px) {
+  .iv-field .iv-header .iv-lang a { min-width: 44px; justify-content: center; }
+  .iv-field .iv-header .iv-lang { gap: 0; }
+  .iv-field .iv-header .iv-mobile-nav {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    max-height: calc(100dvh - var(--masthead-height));
+    width: 100%;
+    max-width: none;
+    padding: 0 max(20px, 5vw) max(20px,env(safe-area-inset-bottom));
+    background: #0b0c0e;
+    border-bottom: 1px solid var(--quiet-line);
+    box-shadow: 0 14px 36px #0009;
+    overscroll-behavior: contain;
+  }
+  .iv-field .iv-header .iv-mobile-nav > a { font-size: 15px; min-height: 48px; }
+  .iv-field :is(input,textarea,select):not([type=radio],[type=checkbox]) { font-size: max(16px,1rem); }
+}
+@media (max-width: 440px) {
+  .iv-field .iv-header .iv-lang a[aria-current] { display: none; }
+  .iv-field .iv-header .iv-tools { gap: 2px; }
+}

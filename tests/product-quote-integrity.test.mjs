@@ -435,3 +435,336 @@ test('a pre-open observation does not become executable at the bell',async t=>{
   ctx.now=Date.parse('2026-12-11T14:30:00Z');
   assert.equal((await api.quotes(stock)).quote.executionEligible,false);
 });
+
+for(const [receipt,source,ready] of [
+  ['2026-12-11T17:00:00Z','2026-12-08T21:00:00Z',false], // Old close during trading.
+  ['2026-12-11T17:00:00Z','2026-12-11T17:00:00Z',false], // Provider reports closed during trading.
+  ['2026-12-13T17:00:00Z','2026-12-10T21:00:00Z',false], // Thursday predates the latest close.
+  ['2026-12-13T17:00:00Z','2026-12-11T21:00:00Z',true],
+  ['2026-12-28T14:29:59Z','2026-12-24T18:00:00Z',true], // Holiday and early close.
+  ['2026-12-28T14:29:59Z','2026-12-24T18:00:01Z',false],
+  ['2026-03-09T13:29:59Z','2026-03-06T21:00:00Z',true], // DST change.
+]) test('closed quote from '+source+' at '+receipt+' has session-aware readiness',async t=>{
+  const {api,ctx}=await fixture(t,()=>reply(Date.parse(source),false));
+  ctx.now=Date.parse(receipt);
+  assert.equal((await api.quotes(stock)).quote.executionEligible,false);
+  assert.equal((await getIntegrationReadiness(ctx)).market.customerExecutionFeed,ready);
+  if(ready&&receipt.endsWith('29:59Z')){
+    ctx.now+=1000;
+    assert.equal((await getIntegrationReadiness(ctx)).market.customerExecutionFeed,false);
+  }
+});
+
+test('the execution feed expires from the quote time even when storage was updated recently',async t=>{
+  const {api,ctx}=await fixture(t,({now})=>reply(now-14000));
+  await api.quotes(stock);
+  ctx.now+=1000;
+  assert.equal((await getIntegrationReadiness(ctx)).market.customerExecutionFeed,true);
+  ctx.now++;
+  assert.equal((await getIntegrationReadiness(ctx)).market.customerExecutionFeed,false);
+});
+
+function pauseOnce(store,method,match){
+  const started=Promise.withResolvers(),resume=Promise.withResolvers();
+  const original=store[method].bind(store);
+  store[method]=async(...args)=>{
+    if(match(...args)){
+      store[method]=original;
+      started.resolve();await resume.promise;
+    }
+    return original(...args);
+  };
+  return {started:started.promise,release:resume.resolve};
+}
+const msft={instrumentId:'XNAS:MSFT:USD'};
+const msftReply=now=>Response.json({...listing,symbol:'MSFT',close:'100',timestamp:Math.floor(now/1000),is_market_open:true});
+
+for(const method of ['get','transact'])test('a delayed '+method+' cannot rewind the provider minute',async t=>{
+  const {api,ctx,calls}=await fixture(t,({now})=>msftReply(now));
+  ctx.env.PRODUCT_TWELVE_CREDITS_PER_MINUTE='1';
+  ctx.now=start+59990;
+  const hold=pauseOnce(ctx.store,method,arg=>(method==='get'?arg:arg[0].ns)==='provider_meter');
+  const pending=assert.rejects(api.quotes(stock),{code:'PROVIDER_RATE_LIMIT'});
+  await hold.started;ctx.now+=20;
+  await api.quotes(msft);
+  hold.release();await pending;
+  await assert.rejects(api.quotes(stock),{code:'PROVIDER_RATE_LIMIT'});
+  const meter=(await ctx.store.get('provider_meter','twelve')).value;
+  assert.equal(meter.windowStart,start+60000);
+  assert.equal(meter.upstreamUnits,1);
+  assert.equal(calls.length,1);
+});
+
+for(const outage of [false,true])test('an older provider write cannot replace '+(outage?'an outage':'a newer quote'),async t=>{
+  const {api,ctx}=await fixture(t,({now,searchParams})=>searchParams.get('symbol')==='AAPL'
+    ?reply(now-(outage?0:20000)):outage?new Response(null,{status:503}):msftReply(now));
+  const hold=pauseOnce(ctx.store,'transact',changes=>changes[0].ns==='provider_health');
+  const first=api.quotes(stock);
+  await hold.started;ctx.now+=1000;
+  if(outage)await assert.rejects(api.quotes(msft),{code:'PROVIDER_UNAVAILABLE'});
+  else await api.quotes(msft);
+  hold.release();await first;
+  const state=(await ctx.store.get('provider_health','market')).value;
+  assert.equal(state.lastAttemptAt,ctx.now);
+  assert.equal(state.reachable,!outage);
+  assert.equal((await getIntegrationReadiness(ctx)).market.customerExecutionFeed,!outage);
+  if(outage)assert.ok(state.retryAt>ctx.now);
+  else assert.equal(state.quoteSuccessAt,ctx.now);
+});
+
+test('quotes received in the same millisecond retain the newer source timestamp',async t=>{
+  const {api,ctx}=await fixture(t,({now,searchParams})=>searchParams.get('symbol')==='AAPL'
+    ?reply(now-20000):msftReply(now));
+  const hold=pauseOnce(ctx.store,'transact',changes=>changes[0].ns==='provider_health');
+  const first=api.quotes(stock);
+  await hold.started;
+  await api.quotes(msft);
+  hold.release();await first;
+  assert.equal((await ctx.store.get('provider_health','market')).value.quoteAsOf,ctx.now);
+  assert.equal((await getIntegrationReadiness(ctx)).market.customerExecutionFeed,true);
+});
+
+test('a quote and daily history arriving out of order keep both evidence clocks',async t=>{
+  const {api,ctx}=await fixture(t,({pathname,now})=>pathname==='/quote'
+    ?reply(now):daily(sessionsThrough('2026-12-04')));
+  const hold=pauseOnce(ctx.store,'transact',changes=>changes[0].ns==='provider_health');
+  const history=api.history(stock);
+  await hold.started;ctx.now+=1000;
+  await api.quotes(stock);
+  hold.release();await history;
+  const state=(await ctx.store.get('provider_health','market')).value;
+  assert.equal(state.historySuccessAt,start);
+  assert.equal(state.quoteSuccessAt,ctx.now);
+  const ready=await getIntegrationReadiness(ctx);
+  assert.equal(ready.strategy.supported,true);
+  assert.equal(ready.market.customerExecutionFeed,true);
+});
+
+test('an expired reservation or a clock rollback cannot dispatch against another minute',async t=>{
+  const {api,ctx,calls}=await fixture(t,({now})=>reply(now));
+  ctx.now=start+59000;
+  const hold=pauseOnce(ctx.store,'transact',changes=>changes[0].ns==='provider_meter');
+  const pending=assert.rejects(api.quotes(stock),{code:'PROVIDER_BACKOFF'});
+  await hold.started;ctx.now+=1000;
+  hold.release();await pending;
+  assert.equal(calls.length,0);
+  const abandoned=(await ctx.store.get('provider_meter','twelve')).value;
+  assert.equal(abandoned.totalUpstreamRequests,0);
+  assert.equal(abandoned.upstreamUnits,0);
+  assert.equal(abandoned.upstreamRequests,0);
+  await api.quotes(stock);
+  ctx.now-=1000;
+  await assert.rejects(api.quotes(msft),{code:'PROVIDER_BACKOFF'});
+  assert.equal(calls.length,1);
+});
+
+test('refunding a missed dispatch preserves reservations made in the next minute',async t=>{
+  const {api,ctx,calls}=await fixture(t,({now})=>msftReply(now));
+  ctx.env.PRODUCT_TWELVE_CREDITS_PER_MINUTE='1';
+  ctx.now=start+59000;
+  const committed=Promise.withResolvers(),resume=Promise.withResolvers();
+  const write=ctx.store.transact.bind(ctx.store);
+  ctx.store.transact=async changes=>{
+    const result=await write(changes);
+    if(changes[0].ns==='provider_meter'){
+      ctx.store.transact=write;
+      committed.resolve();await resume.promise;
+    }
+    return result;
+  };
+  const pending=assert.rejects(api.quotes(stock),{code:'PROVIDER_BACKOFF'});
+  await committed.promise;ctx.now+=1000;
+  await api.quotes(msft);
+  resume.resolve();await pending;
+  await assert.rejects(api.quotes(stock),{code:'PROVIDER_RATE_LIMIT'});
+  const row=(await ctx.store.get('provider_meter','twelve')).value;
+  assert.equal(row.totalUpstreamRequests,1);
+  assert.equal(row.upstreamUnits,1);
+  assert.equal(row.windowStart,ctx.now);
+  assert.equal(calls.length,1);
+});
+
+for(const delay of ['cache commit','response'])test('a late '+delay+' cannot roll a newer cached observation back',async t=>{
+  const held=Promise.withResolvers(),release=Promise.withResolvers();
+  const {api,ctx}=await fixture(t,async({now})=>{
+    if(delay==='response'){held.resolve();await release.promise;}
+    return reply(now);
+  });
+  const hold=delay==='cache commit'?pauseOnce(ctx.store,'transact',changes=>changes[0].ns==='provider_cache'):
+    {started:held.promise,release:release.resolve};
+  const first=api.quotes(stock);
+  await hold.started;
+  ctx.now+=4000;
+  // Independent request pools can share the same backing store.
+  const other=createDataProviders(ctx.env,async()=>reply(ctx.now),ctx.store,()=>ctx.now);
+  const current=await other.quotes(stock);
+  ctx.now+=500;
+  hold.release();
+  const original=await first;
+  const cached=await api.quotes(stock);
+  const latest=Date.parse(current.quote.asOf);
+  assert.equal(latest,ctx.now-500);
+  assert.equal(cached.cacheHit,true);
+  assert.equal(Date.parse(cached.quote.asOf),latest);
+  assert.equal(Date.parse(original.quote.asOf),latest);
+  assert.equal(cached.quote.receivedAt,current.quote.receivedAt);
+  assert.equal((await ctx.store.get('provider_health','market')).value.quoteAsOf,latest);
+});
+
+test('a successful daily history request cannot restore a failed quote feed',async t=>{
+  const {api,ctx}=await fixture(t,({pathname,searchParams,now})=>pathname==='/quote'
+    ?searchParams.get('symbol')==='MSFT'?new Response(null,{status:503}):reply(now)
+    :daily(sessionsThrough('2026-12-04')));
+  await api.quotes(stock);
+  ctx.now+=1000;
+  await assert.rejects(api.quotes(msft),{code:'PROVIDER_UNAVAILABLE'});
+  assert.equal((await getIntegrationReadiness(ctx)).market.customerExecutionFeed,false);
+  ctx.now+=3000;
+  await api.history(stock);
+  const after=await getIntegrationReadiness(ctx);
+  assert.equal(after.strategy.supported,true);
+  assert.equal(after.market.customerExecutionFeed,false);
+  ctx.now+=12000;
+  await api.quotes(stock);
+  assert.equal((await getIntegrationReadiness(ctx)).market.customerExecutionFeed,true);
+});
+
+test('a late exchange rate response cannot replace a newer cached rate',async t=>{
+  const held=Promise.withResolvers(),release=Promise.withResolvers();
+  const rate=(now,rate)=>Response.json({symbol:'USD/NOK',rate,timestamp:now/1000});
+  const {api,ctx}=await fixture(t,async({now})=>{
+    held.resolve();await release.promise;
+    return rate(now,'10');
+  });
+  const first=api.fx('USD','NOK');
+  await held.promise;
+  ctx.now+=4000;
+  const other=createDataProviders(ctx.env,async()=>rate(ctx.now,'11'),ctx.store,()=>ctx.now);
+  const newer=await other.fx('USD','NOK');
+  release.resolve();
+  assert.equal((await first).rate,newer.rate);
+  assert.equal((await api.fx('USD','NOK')).rate,newer.rate);
+});
+
+for(const feed of ['news','calendar','catalog'])test(feed+' checks the originating provider configuration at delivery',async t=>{
+  const {api,ctx}=await fixture(t,()=>{
+    ctx.env.PRODUCT_PROVIDER_RIGHTS_JSON='{}';
+    return Response.json(feed==='catalog'?{data:[]}:[]);
+  });
+  Object.assign(ctx.env,{FINNHUB_API_KEY:'fixture-news',TRADING_ECONOMICS_API_KEY:'fixture-calendar',
+    PRODUCT_PROVIDER_RIGHTS_JSON:JSON.stringify({market,news:{...market,provider:'finnhub'},
+      calendar:{...market,markets:['global'],provider:'tradingeconomics'}})});
+  await assert.rejects(api[feed]({q:'AAPL'}),{code:'COMMERCIAL_PERMISSION_REQUIRED'});
+});
+
+test('a permission change cannot deliver a cached article excerpt',async t=>{
+  const {api,ctx,calls}=await fixture(t,()=>Response.json([{source:'Fixture',headline:'Example',
+    url:'https://example.org/a',summary:'Excerpt',datetime:start/1000}]));
+  Object.assign(ctx.env,{FINNHUB_API_KEY:'fixture-news',PRODUCT_NEWS_EXCERPTS_APPROVED:'true',
+    PRODUCT_PROVIDER_RIGHTS_JSON:JSON.stringify({news:{...market,provider:'finnhub'}})});
+  assert.equal((await api.news()).items[0].summary,'Excerpt');
+  const get=ctx.store.get;
+  ctx.store.get=async (...args)=>{
+    const response=await get(...args);
+    if(args[0]==='provider_cache')ctx.env.PRODUCT_NEWS_EXCERPTS_APPROVED='false';
+    return response;
+  };
+  const news=await api.news();
+  assert.equal(news.items[0].summary,null);
+  assert.equal(calls.length,1);
+});
+
+test('a premarket observation cannot stand in for a delayed regular-session quote',async t=>{
+  const {api,ctx}=await fixture(t,({now})=>reply(now-900000));
+  ctx.now=Date.parse('2026-12-07T14:31:00Z');
+  ctx.env.PRODUCT_PROVIDER_RIGHTS_JSON=JSON.stringify({market:{...market,delayMinutes:15}});
+  const {quote}=await api.quotes(stock);
+  assert.equal(quote.freshness,'unverified');
+  assert.equal(quote.executionEligible,false);
+});
+
+for(const edge of ['age','closing bell'])test('delayed readiness expires at the '+edge,async t=>{
+  const {api,ctx}=await fixture(t,({now})=>reply(now-900000));
+  if(edge==='closing bell')ctx.now=Date.parse('2026-12-07T20:59:59Z');
+  ctx.env.PRODUCT_PROVIDER_RIGHTS_JSON=JSON.stringify({market:{...market,delayMinutes:15}});
+  assert.equal((await api.quotes(stock)).quote.freshness,'delayed');
+  assert.equal((await getIntegrationReadiness(ctx)).market.freshness,'delayed');
+  ctx.now+=edge==='age'?120001:1000;
+  const state=await getIntegrationReadiness(ctx);
+  assert.equal(state.market.freshness,'stale');
+  assert.equal(state.market.customerExecutionFeed,false);
+});
+
+test('IEX health uses the actual trade age rather than the latest request time',async t=>{
+  const db=await createLocalStore(':memory:');t.after(()=>db.close());
+  const {createOwnerGrant}=await import('../netlify/product/owner.mjs');
+  const ctx={store:db.product,now:start,user:{kind:'user'},
+    account:{emailVerified:true,access:createOwnerGrant(start-1000)},
+    env:{APCA_API_KEY_ID:'fixture-only',APCA_API_SECRET_KEY:'fixture-only',PRODUCT_OWNER_MARKET_PROVIDER:'nortivo'}};
+  const api=createNortivoDataProviders({...ctx,clock:()=>ctx.now,fetcher:async url=>{
+    if(new URL(url).pathname==='/v2/assets/AAPL')return Response.json({class:'us_equity',exchange:'NASDAQ',symbol:'AAPL',name:'Fixture',status:'active'});
+    return Response.json({symbol:'AAPL',trade:{p:101,s:10,t:new Date(start-119000).toISOString(),i:42}});
+  }});
+  assert.equal((await api.quotes(stock)).quote.freshness,'current');
+  ctx.now+=1000;
+  assert.equal((await getIntegrationReadiness(ctx)).market.freshness,'current');
+  ctx.now++;
+  const state=await getIntegrationReadiness(ctx);
+  assert.equal(state.market.freshness,'stale');
+  assert.equal(state.market.customerExecutionFeed,false);
+});
+
+test('conflicting economic releases sharing a timestamp cannot be selected by row order',async()=>{
+  const {normalizeEconomicCalendar}=await import('../netlify/product/providers-data.mjs');
+  const a={CalendarId:'1',Event:'CPI',Date:new Date(start-60000).toISOString(),
+    LastUpdate:new Date(start-30000).toISOString(),Actual:'1.2%'};
+  const b={...a,Actual:'2.5%'},revision={...a,LastUpdate:new Date(start-1000).toISOString(),Actual:'1.4%'};
+  for(const editions of [[a,b],[b,a],[a,b,b]]){
+    assert.throws(()=>normalizeEconomicCalendar(editions,start),{code:'PROVIDER_INVALID_DATA'});
+    for(const rows of [[revision,...editions],[...editions,revision]])
+      assert.equal(normalizeEconomicCalendar(rows,start)[0].actual,'1.4%');
+  }
+  assert.equal(normalizeEconomicCalendar([a,a],start)[0].actual,'1.2%');
+});
+
+for(const [problem,interval,rows] of [
+  ['5-minute spacing under a 30-minute label','30min',[['14:30'],['14:35']]],
+  ['duplicate session under distinct daily timestamps','1day',[['00:00'],['09:30']]],
+  ['unrepresentable volume','5min',[['14:30','9'.repeat(315)]]],
+]){
+  test('HTTP chart rejects '+problem+' and preserves only the non-executable quote',async t=>{
+    const {api}=await fixture(t,({pathname,now})=>pathname==='/quote'?reply(now):Response.json({
+      meta:{...listing,interval,exchange_timezone:'America/New_York'},
+      values:rows.map(([hm,volume='100'])=>({datetime:'2026-12-07 '+hm+':00',open:'100',high:'101',low:'99',close:'100',volume}))
+    }));
+    const result=await api.quotes({...stock,resolution:interval});
+    assert.equal(result.chartStatus,'unavailable');
+    assert.equal(result.quote.executionEligible,false);
+    assert.equal(result.quote.price,'100');
+    assert.deepEqual(result.bars,[]);
+  });
+}
+test('a 30-minute chart permits empty intervals without synthesizing missing bars',async t=>{
+  const {api}=await fixture(t,({pathname,now})=>pathname==='/quote'?reply(now):Response.json({
+    meta:{...listing,interval:'30min'},
+    values:['14:30','13:30'].map(hm=>({datetime:'2026-12-07 '+hm+':00',open:'100',high:'101',low:'99',close:'100',volume:'80'}))
+  }));
+  const result=await api.quotes({...stock,resolution:'30min'});
+  assert.equal(result.chartStatus,'available');
+  assert.equal(result.bars.length,2);
+});
+
+for(const [name,times,expected] of [
+  ['a shortened opening interval',['14:30','15:00','16:00'],'available'],
+  ['repeated half-hour candles',['14:30','15:00','15:30','16:00'],'unavailable'],
+  ['regular hour bars anchored at the open',['14:30','15:30','16:30'],'available']
+])test('hourly chart handles '+name,async t=>{
+  const {api,ctx}=await fixture(t,({pathname,now})=>pathname==='/quote'?reply(now):Response.json({
+    meta:{...listing,interval:'1h'},
+    values:times.map(hm=>({datetime:'2026-12-07 '+hm+':00',open:'100',high:'101',low:'99',close:'100',volume:'80'}))
+  }));
+  ctx.now=Date.parse('2026-12-07T17:00:00Z');
+  const result=await api.quotes({...stock,resolution:'1h'});
+  assert.equal(result.chartStatus,expected);
+  assert.equal(result.bars.length,expected==='available'?times.length:0);
+});

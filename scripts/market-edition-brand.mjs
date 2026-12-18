@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { addCompanyHistoryFigure, addMarketSection, addNoteOutline, addOpeningAllocation, correctSimulatorCover, groupDashboardSeries, simulatorWatermark, researchDesign, restoreToolFigures } from './market-edition-research-design.mjs';
 import { adaptCompanyNavigation, companyLayout } from './market-edition-company-navigation.mjs';
 import { optimizeHomepageRenderer } from './market-edition-home-motion.mjs';
@@ -5,7 +6,7 @@ import { organizeMarketHome, styleMarketHomeJourneys } from './market-edition-ho
 import { optimizeSharedSpace, optimizeSharedSpaceStyle, optimizeHomepageStyle } from './market-edition-scroll-style.mjs';
 import { optimizeHedgeFundMap, optimizeLibraryMap, optimizeToolsAtoms } from './market-edition-map-motion.mjs';
 import { isolateMarketWidgetController, isolateMarketWidgetHtml, stabilizeMarketWidgetStyle } from './market-edition-widget-isolation.mjs';
-import { adaptEditionV2Consent, adaptEditionV2Html, adaptEditionV2Leagues, adaptEditionV2Quiz } from './market-edition-v2.mjs';
+import { adaptEditionV2Consent, adaptEditionV2Html, adaptEditionV2Lab, adaptEditionV2Leagues, adaptEditionV2Quiz } from './market-edition-v2.mjs';
 import { presentPublicInterior } from './market-edition-public-interiors.mjs';
 import { adaptRankedTerminal } from './market-edition-ranked-terminal.mjs';
 import { adaptMarketEditionCompanyQuote, stabilizeMarketEditionQuoteStyles } from './market-edition-company-quote.mjs';
@@ -305,6 +306,7 @@ export function brandMarketAsset(text, relativePath) {
     if (!output.includes('inset: 16px 18px auto auto')) output += simulatorWatermark;
     output = output.replace(/url\((?:\.\.\/\.\.\/)?andra-horse\.png\)/g, `url(../..${logo})`);
   }
+  if (relativePath === 'assets/lab.js') output = adaptEditionV2Lab(output);
   if (relativePath === 'assets/company.js') output = addCompanyHistoryFigure(adaptCompanyNavigation(output));
   if (relativePath === 'assets/portfolio-game.js') output = addOpeningAllocation(output);
   if (relativePath === 'assets/tools-figure.js') output = restoreToolFigures(output);
@@ -326,7 +328,7 @@ export function brandMarketAsset(text, relativePath) {
     output = output.replace('s.setAttribute("data-href",Ue+o.it.u)', 's.setAttribute("data-href",(document.body.dataset.companyBase||Ue)+o.it.u)');
   }
   if (relativePath === 'assets/consent.js') {
-    output = output.replace('b=p.getAttribute("data-base")||""', 'b=p.dataset.companyBase||p.getAttribute("data-base")||""');
+    output = readFileSync(new URL('./market-edition-consent.js', import.meta.url), 'utf8');
   }
   if (relativePath === 'assets/connections.js') {
     output = output.replace('t&&t.getAttribute("data-tv-symbol")&&e(t.getAttribute("data-tv-symbol"))',

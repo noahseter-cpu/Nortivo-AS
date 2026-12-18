@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { fail } from '../terminal/security.mjs';
 import { units, decimal, canonical, multiply, divide, divideRounded } from './decimal.mjs';
-import { instrument as listingFor, CURRENT_QUOTE_MAX_AGE_MS, FX_MAX_AGE_MS } from './providers-data.mjs';
+import { usMarketSession } from '../research/us-market-session.mjs';
+import { instrument as listingFor, CURRENT_QUOTE_MAX_AGE_MS, FX_MAX_AGE_MS, quoteSessionFreshness } from './providers-data.mjs';
 import { IEX_TRADE_MAX_AGE_MS } from '../../services/market-data/providers/alpaca.mjs';
 
 export const CURRENCIES = Object.freeze(['USD', 'NOK', 'EUR', 'GBP', 'CHF', 'SEK', 'DKK', 'CAD', 'JPY']);
@@ -162,7 +163,13 @@ export function calculateLedger(state) {
     }
     const quantity = units(txn.quantity), principal = txn.unitPrice === null ? null : multiply(quantity, units(txn.unitPrice));
     if (txn.kind === 'buy' || txn.kind === 'opening') {
-      if (!holding.quantity && holding.closedOn) holding.reopenedOn = txn.date;
+      if (!holding.quantity) {
+        // Persist the first transaction identity across partial sales and splits.
+        // Replay changes it only when a distinct position is opened.
+        holding.positionId = txn.id;
+        holding.openedAt = txn.recordedAt;
+        if (holding.closedOn) holding.reopenedOn = txn.date;
+      }
       const cost = principal === null ? null : principal + fees;
       if (txn.kind === 'buy') moveCash(cur, -cost);
       else openingBaseline = true;
@@ -200,7 +207,9 @@ export function applyPortfolioCommand(state, command, { now = Date.now() } = {})
     if (command.currency !== instrument.currency) fail('INVALID_CURRENCY', 'The manual value must use the instrument currency.', 400);
     const asOf = command.asOf;
     if (timestamp(asOf) === null || timestamp(asOf) > now) fail('INVALID_DATE', 'Enter the actual valuation timestamp with its timezone.', 400);
-    const value = { price: canonical(command.price, { signed: false, field: 'valuation price' }), currency: instrument.currency, asOf: new Date(asOf).toISOString(), source: 'manual', recordedAt: time(now) };
+    const holding = calculateLedger(next).holdings.get(instrument.id);
+    if (!holding?.quantity) fail('INVALID_INSTRUMENT', 'Choose an open holding.', 400);
+    const value = { positionId: holding.positionId, price: canonical(command.price, { signed: false, field: 'valuation price' }), currency: instrument.currency, asOf: new Date(asOf).toISOString(), source: 'manual', recordedAt: time(now) };
     next.valuations[command.instrumentId] = value;
   } else if (command.type === 'opening_position' || command.type === 'transaction_add') {
     const txn = normalizeTransaction(command, next, now, command.type === 'opening_position');
@@ -217,9 +226,18 @@ export function applyPortfolioCommand(state, command, { now = Date.now() } = {})
     }
     next.amendments.push(amendment);
   } else fail('INVALID_PORTFOLIO_COMMAND', 'Choose a supported portfolio action.', 400);
-  calculateLedger(next); // Replay the full effective ledger before accepting any correction.
+  if (command.type !== 'valuation_set') calculateLedger(next); // Replay before accepting any correction.
   next.updatedAt = time(now);
   return next;
+}
+
+function withinQuoteSession(quote, at, now) {
+  // US providers attach the market state at receipt. A slow batch can
+  // straddle a close or a reopening while still satisfying the age limit.
+  if (typeof quote.marketOpen !== 'boolean') return true;
+  if (quote.freshness === 'market_closed') return !quote.marketOpen && quoteSessionFreshness(at, now) === 'market_closed';
+  const current = usMarketSession(now), observed = usMarketSession(at);
+  return quote.marketOpen && current.open && observed.open && current.closesAt === observed.closesAt;
 }
 
 function quoteLifetime(quote) {
@@ -255,13 +273,20 @@ export function summarizePortfolio(state, { quotes = {}, fx = {}, now = Date.now
     const identified = consistentListing(instrument);
     if (identified && quote && quote.instrumentId === id && quote.currency === instrument.currency &&
         (quote.symbol == null || quote.symbol === instrument.symbol) && (quote.venue == null || quote.venue === instrument.venue) &&
-        quoteTime !== null && quoteTime >= from && quoteTime <= now && now - quoteTime <= quoteLifetime(quote)) {
+        quoteTime !== null && quoteTime >= from && quoteTime <= now && now - quoteTime <= quoteLifetime(quote) &&
+        withinQuoteSession(quote, quoteTime, now)) {
       try { price = units(quote.price, { positive: true }); source = quote.source || 'provider'; status = quote.freshness; asOf = quote.asOf; } catch { /* unusable provider price */ }
     }
     // A mark entered for a fully exited position is not evidence for a
     // new purchase. Keep the original mark in history for ledger corrections.
     const manualFrom = holding.reopenedOn ? Math.max(from, Date.parse(holding.reopenedOn + 'T00:00:00Z')) : from;
-    if (price === null && identified && manual?.currency === instrument.currency && manualTime !== null && manualTime >= manualFrom && manualTime <= now) {
+    // Older saved marks lack a position ID. Keep them only when their entry
+    // time places them after acquisition, with no ambiguous same-time reopen.
+    const matchesPosition = manual?.positionId != null ? manual.positionId === holding.positionId :
+      manual?.recordedAt > holding.openedAt || (manual?.recordedAt === holding.openedAt &&
+        !holding.closedOn && !state.amendments.some(a => a.type === 'void' &&
+          state.transactions.some(t => t.id === a.transactionId && t.instrumentId === id)));
+    if (price === null && identified && matchesPosition && manual?.currency === instrument.currency && manualTime !== null && manualTime >= manualFrom && manualTime <= now) {
       price = units(manual.price, { signed: false }); source = 'manual'; status = 'manual'; asOf = manual.asOf;
     }
     if (holding.quantity > 0n && !identified) warnings.push(`${id} has conflicting listing details. Check the instrument before using its valuation.`);
@@ -273,9 +298,9 @@ export function summarizePortfolio(state, { quotes = {}, fx = {}, now = Date.now
       if (price === null) missingPrices.push(id);
       if (displayValue === null) missingParts++; else { total += displayValue; pricedParts++; }
     }
-    return { instrument, quantity: decimal(holding.quantity), costBasis: basis === null ? null : decimal(basis), costCurrency: instrument.currency,
+    return { instrument, quantity: holding.quantity, costBasis: basis, costCurrency: instrument.currency,
       marketPrice: price === null ? null : decimal(price), marketValue: marketValue === null ? null : decimal(marketValue), marketCurrency: instrument.currency,
-      displayValue: displayValue === null ? null : decimal(displayValue), unrealizedPnl: basis === null || marketValue === null ? null : decimal(marketValue - basis),
+      displayValue, unrealizedPnl: basis === null || marketValue === null ? null : decimal(marketValue - basis),
       realizedPnl: holding.realizedKnown ? decimal(holding.realized) : null, valuationSource: source, asOf, status,
       lots: holding.lots.map(lot => ({ transactionId: lot.transactionId, quantity: decimal(lot.quantity), costBasis: lot.cost === null ? null : decimal(lot.cost), purchaseDate: lot.purchaseDate })), allocationPercent: null };
   });
@@ -286,13 +311,21 @@ export function summarizePortfolio(state, { quotes = {}, fx = {}, now = Date.now
   });
   const valuationStatus = !missingParts ? 'complete' : pricedParts ? 'partial' : 'unavailable';
   let displayBasis = 0n, displayGain = 0n, basisComplete = true, gainComplete = true;
-  for (const holding of holdings.filter(h => units(h.quantity) > 0n)) {
-    const basis = holding.costBasis === null ? null : convert(units(holding.costBasis), holding.costCurrency);
-    if (basis === null) basisComplete = false; else displayBasis += basis;
-    if (basis === null || holding.displayValue === null) gainComplete = false;
-    else displayGain += units(holding.displayValue) - basis;
+  // Position totals can exceed the 15-digit input bound even when each
+  // price, quantity and exchange rate is valid. Format only at the boundary.
+  for (const holding of holdings) {
+    if (holding.quantity > 0n) {
+      const basis = holding.costBasis === null ? null : convert(holding.costBasis, holding.costCurrency);
+      if (basis === null) basisComplete = false; else displayBasis += basis;
+      if (basis === null || holding.displayValue === null) gainComplete = false;
+      else displayGain += holding.displayValue - basis;
+    }
+    if (valuationStatus === 'complete' && total > 0n && holding.displayValue !== null)
+      holding.allocationPercent = decimal(multiply(divide(holding.displayValue, total), units('100')));
+    holding.quantity = decimal(holding.quantity);
+    if (holding.costBasis !== null) holding.costBasis = decimal(holding.costBasis);
+    if (holding.displayValue !== null) holding.displayValue = decimal(holding.displayValue);
   }
-  if (valuationStatus === 'complete' && total > 0n) for (const holding of holdings) if (holding.displayValue !== null) holding.allocationPercent = decimal(multiply(divide(units(holding.displayValue), total), units('100')));
   if (ledger.openingBaseline) warnings.push('Opening positions are a manually entered baseline; they do not establish past cash flows or investment performance.');
   if (holdings.some(h => h.costBasis === null)) warnings.push('Some purchase costs are unknown; gain/loss is unavailable for those lots.');
   if (ledger.unknownRealized) warnings.push('Realized gain/loss is incomplete because sold lots include unknown purchase costs.');

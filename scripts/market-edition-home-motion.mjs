@@ -463,6 +463,8 @@ function initializeHomeMenu() {
 }
 
 export function optimizeHomepageRenderer(source) {
+  // Position the mobile horizon below the stacked actions. Contact keeps its original scene.
+  source = source.replace('Q=(h?-.12:-.3)', 'Q=(h&&R===0?(h0<690?-.43:-.34):h?-.12:-.3)');
   const replacements = [
     [
       'var I=document.getElementById("menu-btn"),r=document.getElementById("sheet");if(!I||!r)return;'

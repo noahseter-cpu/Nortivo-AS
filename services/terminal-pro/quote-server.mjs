@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { verifyStreamGrant,streamSecretReady } from '../../netlify/product/stream-grant.mjs';
-import { CURRENT_QUOTE_MAX_AGE_MS,closedQuoteFreshness } from '../../netlify/product/providers-data.mjs';
+import { CURRENT_QUOTE_MAX_AGE_MS,quoteSessionFreshness } from '../../netlify/product/providers-data.mjs';
 import { decimal } from '../../netlify/product/providers-core.mjs';
 import { usMarketSession } from '../../netlify/research/us-market-session.mjs';
 import { alpacaSource } from './alpaca-stream.mjs';
@@ -39,20 +39,28 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
     }
     return main;
   }
-  function quoteFor(ch,point,now,open){
+  function freshnessFor(point,now,market){
+    // Synthetic clocks have no exchange holiday calendar. Their ticks must
+    // still age out and must never be classified as live market prices.
+    if(point.feed==='fixture')return point.at>now?'unverified':
+      now-point.at>CURRENT_QUOTE_MAX_AGE_MS?'stale':'simulated';
+    const freshness=quoteSessionFreshness(point.at,now,market,session);
+    return freshness==='current'&&point.feed==='tencent'?'unverified':freshness;
+  }
+  function quoteFor(ch,point,now,market){
     const {id:instrumentId,symbol,venue}=ch.item;
     const fallback=point.feed!==ch.feed;
     const verified=point.feed!=='tencent'&&point.feed!=='fixture';
-    const freshness=point.feed==='fixture'?'simulated':!open?closedQuoteFreshness(now-point.at):
-      now-point.at>CURRENT_QUOTE_MAX_AGE_MS?'stale':!verified?'unverified':'current';
+    const freshness=freshnessFor(point,now,market);
     const bid=decimal(point.bid),ask=decimal(point.ask);
     const book=freshness==='current'&&bid&&ask&&Number(bid)<=Number(ask)&&
-      Number.isSafeInteger(point.bookAt)&&point.bookAt<=now&&now-point.bookAt<=5000;
+      Number.isSafeInteger(point.bookAt)&&now-point.bookAt<=5000&&
+      quoteSessionFreshness(point.bookAt,now,market,session)==='current';
     return {instrumentId,symbol,venue,currency:'USD',price:point.price,
       previousClose:point.previousClose,changePercent:point.changePercent,
       asOf:new Date(point.at).toISOString(),receivedAt:point.receivedAt,source:point.source,
       ...(book?{bid,ask,bookAsOf:new Date(point.bookAt).toISOString()}:{}),
-      freshness,fallback,delayMinutes:verified?0:null,marketOpen:open,executionEligible:false};
+      freshness,fallback,delayMinutes:verified?0:null,marketOpen:market.open,executionEligible:false};
   }
   function send(ws,message) {
     if(ws.readyState!==1)return;
@@ -234,7 +242,7 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
   server.on('upgrade',upgrade);
   let pingAt=clock()+15000,heartbeatAt=clock()+heartbeatMs;
   function tick(){
-    const now=clock();
+    let now=clock();
     for(const [nonce,expiry] of spent)if(now>=expiry)spent.delete(nonce);
     for(const [ws,client] of clients){
       if(client.expiresAt<=now){close(ws,4401);continue;}
@@ -247,13 +255,13 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
     if(now>=pingAt)pingAt=now+15000;
     if(now>=heartbeatAt)heartbeatAt=now+heartbeatMs;
     if(capacityChanged)restoreWatches(now);
-    const open=channels.size>0&&session(now).open;
+    const wasOpen=channels.size>0&&session(now).open;
     const groups=new Map();
     for(const name of sources.keys())groups.set(name,new Map());
     for(const ch of channels.values())groups.get(ch.feed).set(ch.item.id,ch.item);
     if(backupEnabled){
       const shared=groups.get('tencent'),needed=new Set();
-      const candidates=[...channels.values()].filter(ch=>wantsBackup(ch)&&needBackup(ch,now,open));
+      const candidates=[...channels.values()].filter(ch=>wantsBackup(ch)&&needBackup(ch,now,wasOpen));
       const priority=ch=>[...ch.listeners].some(ws=>entitled(ws)&&clients.get(ws).key===ch.key);
       candidates.sort((a,b)=>Number(priority(b))-Number(priority(a)));
       for(const ch of candidates){
@@ -269,10 +277,17 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
       for(const id of backups.keys())if(!needed.has(id))backups.delete(id);
     }
     for(const [feed,source] of sources)source.sync([...groups.get(feed).values()]);
+    // sync() can publish a newer point or cross the opening bell. Evaluate
+    // its timestamp and the viewer grant at delivery, not tick entry.
+    now=clock();
+    const market=channels.size?session(now):null,open=market?.open;
     for(const channel of channels.values()){
+      // Session checks are shared by viewers on the same primary or fallback.
+      const quotes=new Map();
       for(const ws of channel.listeners){
         const client=clients.get(ws);
         if(!client)continue;
+        if(client.expiresAt<=now){close(ws,4401);continue;}
         const point=selectedPoint(channel,ws,now,open);
         const sent=client.sent.get(channel.key);
         if(!point){
@@ -285,9 +300,10 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
         }
         // Never turn a source change into an apparent price reversal in time.
         if(sent?.stamp>point.at)continue;
-        const quote=quoteFor(channel,point,now,open);
+        if(!quotes.has(point))quotes.set(point,quoteFor(channel,point,now,market));
+        const quote=quotes.get(point);
         const key=[point.feed,point.at,point.price,point.previousClose,point.changePercent,
-          quote.freshness,quote.bid,quote.ask,quote.bookAsOf].join('|');
+          quote.marketOpen,quote.freshness,quote.bid,quote.ask,quote.bookAsOf].join('|');
         const push=!['fixture','tencent'].includes(point.feed);
         const pace=push&&client.key===channel.key?200:1000;
         if(sent?.key===key||sent&&!sent.empty&&now-sent.at<pace&&sent.freshness===quote.freshness)continue;
@@ -308,19 +324,24 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
   function snapshot(id){
     if(!local||env.PRODUCT_LOCAL_TENCENT!=='true')return null;
     const ch=channels.get('tencent/'+id);
-    return ch?.point&&!ch.problem?quoteFor(ch,ch.point,clock(),session(clock()).open):null;
+    const now=clock();
+    return ch?.point&&!ch.problem?quoteFor(ch,ch.point,now,session(now)):null;
   }
   function stats(){
-    const now=clock(),open=channels.size>0&&session(now).open;
-    let pendingWatches=0,staleChannels=0,unavailableChannels=0;
+    const now=clock(),market=channels.size?session(now):null;
+    let pendingWatches=0,staleChannels=0,unavailableChannels=0,unverifiedChannels=0;
     for(const client of clients.values())if(client.grant)pendingWatches+=1+client.grant.watch.length-client.keys.size;
     for(const ch of channels.values()){
       if(ch.problem||!ch.point&&now-ch.created>=5000)unavailableChannels++;
-      else if(open&&ch.point&&now-ch.point.at>CURRENT_QUOTE_MAX_AGE_MS)staleChannels++;
+      else if(ch.point){
+        const freshness=freshnessFor(ch.point,now,market);
+        if(freshness==='stale')staleChannels++;
+        if(freshness==='unverified')unverifiedChannels++;
+      }
     }
     // Monitor primary feeds even when a particular viewer can use a fallback.
-    const ready=primaryConfigured&&!staleChannels&&!unavailableChannels;
-    return {...counters,clients:clients.size,channels:channels.size,pendingWatches,staleChannels,unavailableChannels,ready};
+    const ready=primaryConfigured&&!staleChannels&&!unavailableChannels&&!unverifiedChannels;
+    return {...counters,clients:clients.size,channels:channels.size,pendingWatches,staleChannels,unavailableChannels,unverifiedChannels,ready};
   }
   return {shutdown,tick,snapshot,stats};
 }

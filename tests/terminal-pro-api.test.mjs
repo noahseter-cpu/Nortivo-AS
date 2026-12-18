@@ -140,8 +140,10 @@ test('explicit customer checks isolate commercial health from the private owner 
   const {createOwnerGrant} = await import('../netlify/product/owner.mjs');
   const local=await createLocalStore(':memory:');
   t.after(()=>local.close());
-  const now=Date.now(), calls=[];
-  const ctx={store:local.product,now:now-2000,clock:Date.now,user:{kind:'user',id:randomUUID()},account:{emailVerified:true,access:createOwnerGrant(now)},
+  // The synthetic provider reports an open market. Keep its observation,
+  // request and delivery inside the same session even on weekends.
+  const now=Date.parse('2026-12-11T17:00:00Z'), calls=[];
+  const ctx={store:local.product,now:now-2000,clock:()=>now,user:{kind:'user',id:randomUUID()},account:{emailVerified:true,access:createOwnerGrant(now)},
     env:{PRODUCT_OWNER_MARKET_PROVIDER:'nortivo',TWELVE_DATA_API_KEY:'fixture',
       PRODUCT_PROVIDER_RIGHTS_JSON:JSON.stringify({market:{provider:'twelve',externalDisplay:true,markets:['US'],
         documentRef:'fixture-only',validUntil:'2099-01-01T00:00:00Z',delayMinutes:0,nonDisplay:true}})},

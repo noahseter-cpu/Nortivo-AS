@@ -53,6 +53,11 @@ function siteUrl(value) {
 
 const rows = value => Array.isArray(value) ? value.filter(item => item && typeof item === 'object' && !Array.isArray(item)) : [];
 const first = value => rows(value)[0] ?? {};
+function matchesTicker(row, symbol) {
+  // Some feeds omit symbol on a single-company response. An explicit mismatch must never be relabelled.
+  const normalize = value => value.trim().toUpperCase().replace(/-([A-Z])$/, '.$1');
+  return row.symbol === undefined || (typeof row.symbol === 'string' && normalize(row.symbol) === normalize(symbol));
+}
 const isoDay = date => new Date(date).toISOString().slice(0, 10);
 const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && isoDay(value) === value;
 const ratio = (top, bottom) => top != null && bottom ? top / bottom * 100 : null;
@@ -217,7 +222,16 @@ function createProviders({ env, fetcher, clock, preview }) {
 function createRoutes(provider, clock) {
   const timestamp = () => new Date(clock()).toISOString();
   const finn = (path, query) => provider('finnhub', path, query);
-  const fmp = (path, symbol, extras = {}) => provider('fmp', path, { symbol, ...extras });
+  const fmp = async (path, symbol, extras = {}) => {
+    const data = await provider('fmp', path, { symbol, ...extras });
+    if (!Array.isArray(data)) throw new ApiError('upstream', 'Unexpected company data format.', 502);
+    if (path === 'stock-peers') return data;
+    const matches = rows(data).filter(row => matchesTicker(row, symbol));
+    if (data.length && !matches.length) throw new ApiError('upstream', 'No matching company data was returned.', 502);
+    if (extras.period !== 'annual') return matches;
+    const today = isoDay(clock());
+    return matches.filter(row => validDay(row.date) && row.date <= today);
+  };
   const annual = { period: 'annual', limit: '5' };
 
   return {
@@ -226,6 +240,9 @@ function createRoutes(provider, clock) {
       const price = numberOf(data?.c);
       if (price == null || price <= 0) throw new ApiError('not_found', 'No quote for that ticker.', 404);
       const time = numberOf(data.t);
+      if (!matchesTicker(data, t) || (time > 0 && (!Number.isSafeInteger(time) || time * 1000 > clock() + 5000))) {
+        throw new ApiError('upstream', 'The quote has an invalid ticker or observation time.', 502);
+      }
       return {
         t, price, change: numberOf(data.d), changePct: numberOf(data.dp), prevClose: numberOf(data.pc),
         time: time > 0 ? time : null, asOf: timestamp(),
@@ -292,6 +309,8 @@ function createRoutes(provider, clock) {
           basic.companyName ? [basic] : fmp('profile', symbol),
           fmp('key-metrics-ttm', symbol), fmp('ratios-ttm', symbol), fmp('income-statement', symbol, annual),
         ]);
+        const results = [profileResult, metricsResult, ratiosResult, incomeResult];
+        if (results.every(result => result.status === 'rejected')) throw profileResult.reason;
         const profile = profileResult.status === 'fulfilled' ? first(profileResult.value) : basic;
         const metrics = metricsResult.status === 'fulfilled' ? first(metricsResult.value) : {};
         const ratios = ratiosResult.status === 'fulfilled' ? first(ratiosResult.value) : {};
@@ -306,17 +325,22 @@ function createRoutes(provider, clock) {
     },
     async news(t) {
       const now = clock();
-      const data = await finn('company-news', { symbol: t, from: isoDay(now - 7 * day), to: isoDay(now) });
+      const from = isoDay(now - 7 * day);
+      const data = await finn('company-news', { symbol: t, from, to: isoDay(now) });
+      const firstSecond = Date.parse(from) / 1000;
       const items = rows(data).slice(0, 100).map(row => ({
         title: limitedText(row.headline, 500), source: limitedText(row.source) ?? 'Finnhub',
         url: siteUrl(row.url), time: numberOf(row.datetime),
-      })).filter(row => row.title && row.url && row.time > 0).slice(0, 20);
+      })).filter(row => row.title && row.url && Number.isSafeInteger(row.time) && row.time >= firstSecond && row.time * 1000 <= now)
+        .sort((a, b) => b.time - a.time).slice(0, 20);
       return { t, items, asOf: timestamp() };
     },
     async analysts(t) {
       const counters = ['strongBuy', 'buy', 'hold', 'sell', 'strongSell'];
       const data = await finn('stock/recommendation', { symbol: t });
-      const months = rows(data).filter(row => validDay(row.period) && counters.every(key => Number.isSafeInteger(row[key]) && row[key] >= 0))
+      const today = isoDay(clock());
+      const months = rows(data).filter(row => matchesTicker(row, t) && validDay(row.period) && row.period <= today &&
+        counters.every(key => Number.isSafeInteger(row[key]) && row[key] >= 0))
         .sort((left, right) => right.period.localeCompare(left.period)).slice(0, 4)
         .map(row => ({ period: row.period, ...Object.fromEntries(counters.map(key => [key, row[key]])) }));
       return { t, months, asOf: timestamp() };
@@ -325,7 +349,7 @@ function createRoutes(provider, clock) {
       const data = await finn('search', { q: value });
       const results = rows(data?.result).filter(row => row.type === 'Common Stock' || row.type === '')
         .map(row => ({ t: limitedText(row.symbol, 32), name: limitedText(row.description) }))
-        .filter(row => row.t && row.name).slice(0, 10);
+        .filter(row => row.t && ticker.test(row.t) && row.name).slice(0, 10);
       return { q: value.toLowerCase(), results, asOf: timestamp() };
     },
   };

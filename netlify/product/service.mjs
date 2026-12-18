@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { TerminalError,fail,header,sessionSecret,token,sha256,csrfToken,equalToken,cookieToken,cookie,requireSameOrigin,requestOrigin,parseBody,clientIdentifier,response,isLocalRuntime,GUEST_TTL,SESSION_TTL,GUEST_SESSION_TTL,workspaceSession,workspaceRateLimiter,authorizeWorkspaceRecord,authorizeWorkspaceAdmin,secureWorkspaceResponse } from '../terminal/security.mjs';
 import { ensureAccount,handlePublicAuth,handleAccount,emailReady,emailReadiness } from './auth.mjs';
 import { confirmIssuedPasswordSession } from '../terminal/auth.mjs';
-import { deriveEntitlements,requireEntitlement } from './entitlements.mjs';
+import { billingAt,deriveEntitlements,requireEntitlement } from './entitlements.mjs';
 import { isOwnerContext } from './owner.mjs';
 import { handleMfa,requireStepUp,mfaConfigured } from './mfa.mjs';
 import { getPlanCatalog } from './plans.mjs';
@@ -65,8 +65,26 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   async function productSnapshot(actor,sessionToken=raw){
    if(actor.kind==='guest')return {user:{id:actor.id,kind:'guest',emailVerified:false},selectedPlan:null,billing:{status:'none',ready:false},entitlements:{features:[],tier:'none',paidUntil:null,reason:'sample_read_only'},readiness:await readinessFor({...ctx,user:actor,account:undefined,entitlements:undefined}),portfolios:[],broker:{connections:[],liveReleaseEnabled:false},ai:{remainingRequests:0,requestLimit:0,remainingTokens:0,tokenLimit:0,resetAt:null},onboarding:{step:'register',returnPath:'/en/portfolio/'},capabilities,csrfToken:csrfToken(sessionToken,secret)};
    const a=await accountFor(actor),c={...ctx,user:actor,account:a.value};c.entitlements=deriveEntitlements(a.value,time);c.providers=integrationModule.getProviders(c);c.requireFeature=feature=>requireEntitlement(a.value,feature,time);c.requireStepUp=scope=>requireStepUp(c,scope);
-   const {listPortfolios}=await import('./portfolio-service.mjs'),readiness=readinessFor(c),[data,portfolioData,mfa]=await Promise.all([integrationModule.getIntegrationSnapshot(c,{readiness,broker:brokerFor(c)}),listPortfolios(c,{fetchPrices:false}),store.get('mfa',actor.id)]),entitlements=deriveEntitlements(a.value,time),portfolios=Array.isArray(portfolioData)?portfolioData:portfolioData.portfolios||[];
-   return {quoteStream:Boolean(streamSettings(c)),terminalLayout:terminalLayout(a.value),user:{id:actor.id,kind:'user',email:actor.email,name:actor.name||'',emailVerified:Boolean(a.value.emailVerified)},selectedPlan:a.value.selectedPlan||null,billing:{mode:stripeMode(env),status:'none',...a.value.billing,ready:billingReady(c,a.value.selectedPlan?.tier||'portfolio').ready},entitlements,readiness:data.readiness,ai:data?.ai||{remainingRequests:0,requestLimit:0,remainingTokens:0,tokenLimit:0,resetAt:null},portfolios,broker:data?.broker||{connections:[],liveReleaseEnabled:false},onboarding:{step:!a.value.emailVerified?'verify':entitlements.tier==='none'?'checkout':portfolios.length?'ready':'first-holding',returnPath:a.value.returnPath||'/en/portfolio/'},capabilities:{...capabilities,admin:isOwnerContext(c)||Boolean((env.PRODUCT_ADMIN_USER_IDS||'').split(',').map(v=>v.trim()).includes(actor.id)),mfaEnabled:Boolean(mfa?.value.enabled)},csrfToken:csrfToken(sessionToken,secret)};
+   const {listPortfolios}=await import('./portfolio-service.mjs');
+   const integrations=()=>integrationModule.getIntegrationSnapshot(c,{readiness:readinessFor(c),broker:brokerFor(c)});
+   const [initial,portfolioData,mfa]=await Promise.all([
+    integrations(),listPortfolios(c,{fetchPrices:false}),store.get('mfa',actor.id)
+   ]);
+   const portfolios=Array.isArray(portfolioData)?portfolioData:portfolioData.portfolios||[];
+   // A pending plan may take effect during the parallel reads. Resolve the
+   // response at one instant and refresh only the plan-sensitive snapshot.
+   let data=initial,asOf=now(),entitlements=deriveEntitlements(a.value,asOf);
+   if(entitlements.tier!==c.entitlements.tier||data.ai?.resetAt&&data.ai.resetAt<=asOf){
+    readinessReads.delete(c.account);
+    c.entitlements=entitlements;
+    c.now=asOf;
+    data=await integrations();
+    asOf=now();
+    entitlements=deriveEntitlements(a.value,asOf);
+    if(entitlements.tier!==c.entitlements.tier||data.ai?.resetAt&&data.ai.resetAt<=asOf)
+     fail('ACCOUNT_CHANGED','Your plan changed during loading. Refresh your account.',409);
+   }
+   return {quoteStream:Boolean(streamSettings(c)),terminalLayout:terminalLayout(a.value),user:{id:actor.id,kind:'user',email:actor.email,name:actor.name||'',emailVerified:Boolean(a.value.emailVerified)},selectedPlan:a.value.selectedPlan||null,billing:{mode:stripeMode(env),status:'none',...billingAt(a.value.billing,asOf),ready:billingReady(c,a.value.selectedPlan?.tier||'portfolio').ready},entitlements,readiness:data.readiness,ai:data?.ai||{remainingRequests:0,requestLimit:0,remainingTokens:0,tokenLimit:0,resetAt:null},portfolios,broker:data?.broker||{connections:[],liveReleaseEnabled:false},onboarding:{step:!a.value.emailVerified?'verify':entitlements.tier==='none'?'checkout':portfolios.length?'ready':'first-holding',returnPath:a.value.returnPath||'/en/portfolio/'},capabilities:{...capabilities,admin:isOwnerContext(c)||Boolean((env.PRODUCT_ADMIN_USER_IDS||'').split(',').map(v=>v.trim()).includes(actor.id)),mfaEnabled:Boolean(mfa?.value.enabled)},csrfToken:csrfToken(sessionToken,secret)};
   }
   async function issue(actor){
    const ttl=actor.kind==='guest'?GUEST_SESSION_TTL:SESSION_TTL,newToken=token(),newHash=sha256(newToken);
@@ -87,11 +105,14 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   if(group==='disabled')fail('DEMO_READ_ONLY','Sample replay is read-only. Use your subscribed workspace for account actions.',403);
   if(group==='replay'){if(method!=='GET')fail('METHOD_NOT_ALLOWED','Use GET.',405);if(['market','news','calendar'].includes(action)&&params.mode==='provider')fail('PRODUCT_ACTION_REQUIRED','Use the account market-data controls.',403);return legacyHandler(event);}
   if(user.kind!=='user')fail('ACCOUNT_REQUIRED','Create or sign in to an account.',403);
-  ctx.requireFeature=feature=>requireEntitlement(ctx.account,feature,time);ctx.requireStepUp=scope=>requireStepUp(ctx,scope);
+  ctx.requireFeature=(feature,account=ctx.account)=>requireEntitlement(account,feature,now());ctx.requireStepUp=scope=>requireStepUp(ctx,scope);
   if(group==='stream')return response(200,await issueStreamGrant(ctx,body));
   if(group==='workspace'){
-   if(ctx.entitlements.tier!=='pro')fail('UPGRADE_REQUIRED','Terminal layouts require Pro.',403);
-   return response(200,method==='GET'?terminalLayout(ctx.account):await saveTerminalLayout(ctx,body));
+   const requireLayoutAccess=account=>{
+    if(deriveEntitlements(account,now()).tier!=='pro')fail('UPGRADE_REQUIRED','Terminal layouts require Pro.',403);
+   };
+   requireLayoutAccess(ctx.account);
+   return response(200,method==='GET'?terminalLayout(ctx.account):await saveTerminalLayout(ctx,body,requireLayoutAccess));
   }
   if(action==='product-change-password'){
    await rate('product-auth',ip,24,900000);
@@ -108,7 +129,8 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
    await rate('product-billing',user.id,30,300000);
    if(action==='product-checkout'||action==='product-change')await readinessFor(ctx);
    if(group==='confirmedBilling')await requireBillingConfirmation(ctx);
-   return response(200,await handleBilling(ctx,action,body));
+   const result=await handleBilling(ctx,action,body);
+   return response(200,result.billing?{...result,billing:billingAt(result.billing,ctx.clock())}:result);
   }
   let result;
   if(group==='portfolio'){const {handlePortfolio}=await import('./portfolio-service.mjs');result=await handlePortfolio(ctx,action,body,params);}

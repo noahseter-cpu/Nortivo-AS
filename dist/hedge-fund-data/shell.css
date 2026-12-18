@@ -333,7 +333,7 @@ html:has(.hf-tool) { font-size: 100%; }
   height:100%;
   box-sizing:border-box;
 }
-#hf-scrub { opacity:0; cursor:crosshair; margin:0; touch-action:pan-y; }
+#hf-scrub { opacity:0; cursor:crosshair; margin:0; touch-action:pan-y pinch-zoom; }
 .hf-plot:has(#hf-scrub:focus-visible) { outline:1px solid var(--hf-accent); }
 #hf-pause path+path, [data-still] #hf-pause path:first-child { display:none; }
 [data-still] #hf-pause path+path { display:block; }
@@ -450,6 +450,11 @@ html:has(.hf-tool) { font-size: 100%; }
   #hf-reading { text-align:left; margin-right:auto; }
   .hf-hub .ls__row { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+@media (max-width:1000px) {
+  .hf-intro .go, .hf-instrument { min-height:44px; }
+  .hf-control button { width:44px; }
+  #hf-window button[data-weeks] { min-width:44px; }
+}
 @media (max-width:840px) {
   .hf-atlas { grid-template-columns:minmax(0,1fr); gap:16px; }
   .hf-readout { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 12px; }
@@ -472,7 +477,7 @@ html:has(.hf-tool) { font-size: 100%; }
   .hf-hub .go { font-size:.69rem; letter-spacing:.09em; gap:10px; }
   .hf-hub .go .arr { width:33px; }
   .hf-intro h1 { font-size:clamp(2.1rem,10.6vw,3.1rem); }
-  .hf-intro .go { min-height:39px; }
+  .hf-total { align-items:center; }
   .hf-hub main { padding-top:16px; }
   .hf-atlas { margin-top:0; }
   .hf-control { border-top:1px solid var(--hf-rule); border-bottom:0; }
@@ -484,7 +489,8 @@ html:has(.hf-tool) { font-size: 100%; }
   #hf-source { text-wrap:pretty; }
   .hf-figure figcaption { font-size:.78rem; padding-top:12px; gap:10px; }
   #hf-window button { font-size:.775rem; }
-  #hf-window > div { gap:15px; }
+  #hf-window > div { gap:14px; }
+  #hf-window > div:not(.hf-view) { gap:0; }
   .hf-hub .ls__t { grid-template-columns:24px 1fr; gap:6px; grid-template-rows:auto auto auto 32px 1fr auto; }
   .hf-hub .ls__t::after { width:9px; height:9px; right:0; top:22px; }
   .hf-hub .ls__t small { min-height:2.6em; font-size:.86rem; }
@@ -501,7 +507,9 @@ html:has(.hf-tool) { font-size: 100%; }
   .hf-hub .ls__t small { text-wrap:balance; }
 }
 @media (max-width:365px) {
-  #hf-window button { font-size:.705rem; }
+  #hf-window button { font-size:.75rem; }
+  #hf-window:not([hidden]) { gap:4px; }
+  #hf-window .hf-view { gap:7px; }
   .hf-total { gap:4px; }
   .hf-hub .ls__t { grid-template-columns:1fr; }
   #hf-open { padding-inline:8px; }

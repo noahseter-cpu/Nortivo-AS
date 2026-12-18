@@ -11,6 +11,7 @@ export class VisibleRefresh {
   }
   schedule(generation){
     this.timer=this.setTimer(async()=>{
+      if(generation!==this.generation||this.scope===null)return;
       this.timer=null;
       try{await this.refresh({scope:this.scope,isCurrent:()=>generation===this.generation&&this.scope!==null});}
       finally{if(generation===this.generation&&this.scope!==null)this.schedule(generation);}

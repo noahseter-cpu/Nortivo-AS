@@ -2,7 +2,8 @@ import { DAY, iso, instant, invalid, one, str, missing } from './common.mjs';
 export function windowFor(params, now) {
   const to = params.has('to') ? instant(params.get('to')) : now;
   const from = params.has('from') ? instant(params.get('from')) : to - DAY;
-  if (from >= to || to - from > 31 * DAY) invalid();
+  // Both bounds are inclusive. Replay may select an event at the exact start.
+  if (from > to || to - from > 31 * DAY) invalid();
   return { from: iso(from), to: iso(to) };
 }
 export function moduleEnabled(o, family) {

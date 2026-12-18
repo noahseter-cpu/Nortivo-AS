@@ -11,6 +11,9 @@ export function adaptEditionV2Html(source, relativePath) {
     .replace(oldAccountAttributes, match => match.includes('data-league-api') ? ' data-league-api=""' : '')
     .replace(oldPublishableKey, '');
 
+  if (relativePath.startsWith('lab/')) {
+    html = html.replace(/(\bassets\/lab\.js)\?v=[a-zA-Z0-9-]+/g, '$1?v=nortivo-lab-2');
+  }
   if (relativePath === 'account/index.html') {
     html = html
       .replace(/<script\b[^>]*\/assets\/account\.js[^>]*>\s*<\/script>/i, '')
@@ -125,4 +128,30 @@ export async function recoverComparisonHistory(sourceFiles) {
     html: compare.replace(/(<script\b[^>]*\bid="cp-data"[^>]*>)[\s\S]*?(<\/script>)/i,
       (_, start, end) => start + JSON.stringify(config).replaceAll('<', '\\u003c') + end),
   };
+}
+
+// Inputs have already been range checked. Keep decimal distances exact until
+// the final whole-share floor, including when the risk budget is just short.
+function exactLabShares(account, riskPercent, entry, stop) {
+  const values = [account, riskPercent, entry, stop].map(String);
+  const places = Math.max(...values.map(value => (value.split('.')[1] || '').length));
+  const unit = BigInt(10) ** BigInt(places);
+  const [cash, risk, price, exit] = values.map(value => {
+    const [whole, fraction = ''] = value.split('.');
+    return BigInt(whole) * unit + BigInt(fraction.padEnd(places, '0'));
+  });
+  return Number(cash * risk / (BigInt(100) * unit * (price - exit)));
+}
+
+export function adaptEditionV2Lab(source) {
+  if (source.includes('function exactLabShares(')) return source;
+  if (!source.includes('i=Math.floor(f/(r-a))')) return source;
+  return source
+    .replace('function Be(){', exactLabShares.toString() + '\nfunction Be(){')
+    .replace('i=Math.floor(f/(r-a))', 'i=exactLabShares(e,t,r,a)')
+    .replace('i||(N.textContent="The money at risk', 'l>e?N.textContent="Position value exceeds the account balance. This size requires additional buying power.":i||(N.textContent="The money at risk')
+    .replace('"Average loss on the worst "+(100-d)+"% of days"', '"Average loss in the worst "+(100-d)+"% of "+s+"-day periods"')
+    .replace('the stop caps the planned loss at ', 'planned loss at the stop ')
+    .replace('Return less inflation, which overstates it', 'Return less inflation before compounding')
+    .replace('["Purchasing power lost",n(v-h,0),v>0?n((1-h/v)*100,0)', '[h>v?"Purchasing power gained":"Purchasing power lost",n(Math.abs(v-h),0),v>0?n(Math.abs(1-h/v)*100,0)');
 }

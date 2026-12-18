@@ -43,10 +43,10 @@ async function fixture(t) {
     };
     return { raw, id, email, upgrade };
   }
-  async function request({ host=invest, origin=host, mode, thread, before, body, session, csrf }={}) {
+  async function request({ host=invest, origin=host, mode, thread, before, beforeAt, body, session, csrf }={}) {
     const url = new URL('/.netlify/functions/terminal',host);
     const queryStringParameters = { action:'community-forum', ...(mode ? {mode} : {}), ...(thread ? {thread} : {}),
-      ...(before ? {before} : {}) };
+      ...(before ? {before} : {}), ...(beforeAt != null ? {beforeAt} : {}) };
     url.search = new URLSearchParams(queryStringParameters);
     const result = await handlers.get(host)({
       rawUrl:url.href, queryStringParameters, httpMethod:body ? 'POST' : 'GET',
@@ -60,7 +60,7 @@ async function fixture(t) {
     const result = await request({session:person.raw,mode:'session'});
     return { session:person.raw, csrf:result.body.csrf };
   }
-  return {person,request,identity};
+  return {person,request,identity,repository};
 }
 
 test('public Nortivo discussions and verified Invest writing use the same private forum storage', async t => {
@@ -132,4 +132,90 @@ test('forum schema is limited to the service role and report references accept k
   assert.equal(forumSource('2026-02-30.equities'),null);
   assert.equal(forumSource('2026-12-09.unknown'),null);
   assert.equal(forumSource('https://example.invalid'),null);
+});
+
+test('Forum requires a positive typed receipt from storage before acknowledging a post or thread',async t=>{
+  const {person,request,identity,repository}=await fixture(t);
+  const writer=await identity(await person(true));
+  const id=randomUUID();
+  const body={op:'create',id,title:'Test post',body:'Fixture only.'};
+  for(const payload of [{},{error:'offline'},{ok:true,thread:randomUUID()}]){
+    repository.forumRpc=async()=>payload;
+    assert.equal((await request({body,...writer})).status,503);
+  }
+  repository.forumRpc=async()=>({entries:[],thread:{id:randomUUID()}});
+  assert.equal((await request({mode:'thread',thread:id})).status,503);
+  repository.forumRpc=async()=>({entries:[],next:'unknown'});
+  assert.equal((await request()).status,503);
+});
+
+test('moderators can page past 20 distinct reported posts without a repeat or an invalid cursor',async t=>{
+  const {person,identity,repository,request}=await fixture(t);
+  const writer=await person(true),reporter=await person(true);
+  const owner=await person(true,true),moderator=await identity(owner);
+  await owner.upgrade();
+  const ids=[];
+  for(let i=0;i<23;i++){
+    const id=randomUUID();
+    const saved=await repository.forumRpc(writer.id,'create',{id,author:'Member 123456789abc',title:'Local test',body:'Isolated report number '+i});
+    assert.equal(saved.ok,true);
+    assert.equal((await repository.forumRpc(reporter.id,'report',{id})).ok,true);
+    ids.push(id);
+  }
+  const first=(await request({mode:'reports',...moderator})).body;
+  assert.equal(first.entries.length,20);
+  assert.equal(first.next,first.entries[19].id);
+  const last=(await request({mode:'reports',before:first.next,...moderator})).body;
+  assert.equal(last.next,undefined);
+  assert.deepEqual([...first.entries,...last.entries].map(x=>x.id).sort(),ids.sort());
+  assert.equal((await request({mode:'reports',before:'bad-cursor',...moderator})).status,400);
+  await request({body:{op:'hide',id:first.next},...moderator});
+  assert.equal((await request({mode:'reports',before:first.next,...moderator})).body.error,'cursor');
+});
+
+test('a new report on the page boundary does not replay the first moderation page',async t=>{
+  const {person,identity,repository,request}=await fixture(t);
+  const writer=await person(true), reporter=await person(true), other=await person(true);
+  const owner=await person(true,true), moderator=await identity(owner);
+  await owner.upgrade();
+  const ids=[];
+  for(let i=0;i<23;i++){
+    const id=randomUUID();
+    assert.equal((await repository.forumRpc(writer.id,'create',{id,author:'Member 123456789abc',title:'Local test',body:'Example '+i})).ok,true);
+    assert.equal((await repository.forumRpc(reporter.id,'report',{id})).ok,true);
+    ids.push(id);
+  }
+  const first=(await request({mode:'reports',...moderator})).body;
+  assert.ok(first.next);
+  assert.equal((await repository.forumRpc(other.id,'report',{id:first.next})).ok,true);
+  const cursor={mode:'reports',before:first.next,beforeAt:first.nextAt,...moderator};
+  const last=(await request(cursor)).body;
+  assert.equal(last.entries.length,3);
+  assert.deepEqual([...first.entries,...last.entries].map(x=>x.id).sort(),ids.sort());
+  assert.equal((await request({...cursor,beforeAt:'broken'})).status,400);
+  assert.equal((await request({...cursor,beforeAt:'0'.repeat(20)})).body.error,'cursor');
+  assert.equal((await request({...cursor,before:undefined})).status,400);
+});
+
+test('moderation counts all distinct reporters, even when timestamps tie or one post dominates', async t=>{
+  const db=new PGlite();
+  t.after(()=>db.close());
+  await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;');
+  for(const file of ['terminal.sql','community-forum.sql','community-forum.sql'])
+    await db.exec(await readFile(new URL('../supabase/'+file,import.meta.url),'utf8'));
+  await db.exec(`
+    INSERT INTO public.terminal_users(id,kind,created_at,expires_at)
+      SELECT md5(i::text)::uuid,'guest',1,2 FROM generate_series(1,255) i;
+    INSERT INTO public.nortivo_forum_posts(id,author_id,author_label,title,body)
+      SELECT md5('post'||i)::uuid,md5('1')::uuid,'Member 123456789abc','Test','Example' FROM generate_series(1,22) i;
+    INSERT INTO public.nortivo_forum_reports(post_id,reporter_id,reported_at)
+      SELECT id,md5('2')::uuid,'2026-01-01' FROM public.nortivo_forum_posts;
+    INSERT INTO public.nortivo_forum_reports(post_id,reporter_id,reported_at)
+      SELECT md5('post1')::uuid,md5(i::text)::uuid,'2026-01-02' FROM generate_series(3,255) i;`);
+  const reports=async before=>(await db.query("SELECT public.nortivo_forum_rpc(md5('1')::uuid,'reports',$1) AS result",[{before}])).rows[0].result;
+  const first=await reports(null);
+  assert.equal(first.entries[0].reports,254);
+  const second=await reports(first.next);
+  assert.equal(second.entries.length,2);
+  assert.equal(new Set([...first.entries,...second.entries].map(post=>post.id)).size,22);
 });

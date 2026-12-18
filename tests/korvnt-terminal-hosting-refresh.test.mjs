@@ -51,3 +51,21 @@ test('status refresh preserves the displayed record, time, selected detail, draf
   s.pendingRecords=null;await update({scope:'other/map',isCurrent:()=>true});assert.equal(s.pendingRecords,null);assert.equal(renders,1);
   assert.match(app,/latest:async\(\)=>\{stop\(\);refresh\.stop\(\);s\.at=null;if\(!s\.demo\)s\.anchor=null;await snapshot\(\)/);
 });
+
+test('a cancelled timer cannot issue a read or drop the active timer in another workspace',async()=>{
+  const timers=[];let calls=0;
+  const refresh=new VisibleRefresh({setTimer:fn=>timers.push(fn),clearTimer(){},refresh(){calls++;}});
+  refresh.update({enabled:true,scope:'one'});
+  refresh.update({enabled:true,scope:'two'});
+  await timers[0]();
+  assert.equal(calls,0);assert.equal(refresh.timer,2);
+  await timers[1]();assert.equal(calls,1);assert.equal(refresh.timer,3);
+});
+
+test('switching the time range invalidates an in-flight refresh and its pending count',async()=>{
+  const app=await readFile(new URL('../services/korvnt-terminal/web/app.mjs',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('const refreshScope='),app.indexOf('function syncRefresh('));
+  const s={org:'one',view:'map',type:'',focusAsset:'',hours:6};
+  const scope=vm.runInNewContext(source+'\nrefreshScope',{s});
+  const old=scope();s.hours=720;assert.notEqual(scope(),old);
+});

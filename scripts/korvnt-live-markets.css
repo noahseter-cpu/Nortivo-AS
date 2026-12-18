@@ -124,6 +124,7 @@ html:not(.ck-tv) .lm-korvnt #lm-chart { scroll-margin-top:calc(var(--hf-masthead
 }
 .lm-prices button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
 .lm-prices .lm-unavailable { color:#edceaa; padding-block:12px; }
+.lm-prices .lm-step { display:none; }
 .lm-prices .lm-list {
   position:relative;
   display:flex;
@@ -262,17 +263,34 @@ html:not(.ck-tv) .lm-korvnt #lm-chart { scroll-margin-top:calc(var(--hf-masthead
   .lm-comparing .lm-summary { width:100%; max-width:580px; }
 }
 @media (max-width:925px) {
+  .lm-compare select { font-size:16px; }
+  .lm-compare button { width:44px; }
+  .lm-rail { display:flex; align-items:stretch; }
+  .lm-rail .lm-list { min-width:0; flex:auto; }
+  .lm-rail .lm-step:not([hidden]) {
+    flex:0 0 44px;
+    display:grid;
+    place-items:center;
+    background:#080a0cfa;
+    border-block:1px solid #ffffff20;
+    color:var(--lm-primary);
+  }
+  .lm-rail .lm-step:active { background:#272321; }
   .lm-prices .lm-list button { flex-basis:calc(100% / 7); text-align:center; }
 }
 @media (max-width:712px) {
   .lm-prices .lm-list button { flex-basis:20%; }
 }
-@media (max-width:510px) {
-  .lm-prices .lm-list button { flex-basis:calc(100% / 3); }
+@media (max-width:610px) {
+  .lm-prices .lm-list button { flex-basis:calc(100% / 3); padding-inline:4px; }
+}
+@media (max-width:364px) {
+  .lm-prices .lm-list button { flex-basis:50%; }
 }
 @media (max-width:650px) {
   .lm-trace { height:clamp(168px,28svh,255px); }
   .lm-price-head { gap:10px; padding-bottom:12px; }
+  .lm-controls { width:100%; justify-content:space-between; flex-wrap:wrap; gap:6px; }
   .lm-price-head :is(h2,h3) { font-size:.95rem; }
   .lm-comparing .lm-price-head :is(h2,h3) { font-size:.8rem; gap:6px; line-height:1.3; }
   .lm-comparing .lm-price-head :is(h2,h3)::before { width:15px; }
@@ -287,10 +305,14 @@ html:not(.ck-tv) .lm-korvnt #lm-chart { scroll-margin-top:calc(var(--hf-masthead
 @media (max-width:395px) {
   .lm-controls { gap:4px; }
   .lm-ranges { gap:1px; }
-  .lm-ranges button { min-width:clamp(36px,11.3vw,44px); }
+  .lm-ranges button { min-width:44px; }
   .lm-compare select { padding-inline:8px 24px; }
   .lm-compare label svg { right:7px; }
   .lm-comparing .lm-price-head :is(h2,h3) { font-size:.74rem; gap:5px; }
+}
+@media (max-width:365px) {
+  .lm-comparing .lm-ranges { flex:1 0 100%; }
+  .lm-comparing .lm-ranges button { flex:1; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .lm-prices :is(button,select) { transition:background-color .14s ease-out,border-color .14s ease-out; }
