@@ -42,15 +42,15 @@
 .iv-terminal-go {
   display: inline-flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
   min-height: 44px;
-  margin-top: 22px;
-  font: 400 .8125rem/1.4 var(--market-body-font);
-  letter-spacing: .14em;
+  margin-top: 20px;
+  font: 400 .78rem/1.4 var(--market-body-font);
+  letter-spacing: .12em;
   text-decoration: none;
   text-transform: uppercase;
 }
-.iv-long-arrow { flex: none; width: 56px; height: 10px; }
+.iv-long-arrow { flex: none; width: 42px; height: 10px; }
 
 .iv-workspace-preview {
   display: block;
@@ -144,7 +144,7 @@
   .iv-market-opening::before { background-position: center, center calc(100% - 16vw), center 38%; }
   .iv-home .iv-market-intro h1 { font-size: clamp(40px,11.7vw,56px); }
   .iv-home .iv-market-intro p { max-width: 30ch; margin-top: 14px; font-size: clamp(16px,4.4vw,18px); }
-  .iv-market-opening .iv-terminal-go { width: min(100%, 320px); justify-content: space-between; margin-top: 22px; }
+  .iv-market-opening .iv-terminal-go { width: auto; max-width: 100%; justify-content: center; margin-top: 18px; }
   .iv-preview-caption { font-size: .82rem; min-height: 48px; }
   .iv-home .iv-invest-directory { row-gap: 22px; }
   .iv-home .iv-invest-directory section { padding-top: 16px; }
