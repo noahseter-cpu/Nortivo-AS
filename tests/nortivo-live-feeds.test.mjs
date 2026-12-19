@@ -522,3 +522,58 @@ test('tencent upstream is Tencent-primary with Yahoo bars and falls back to Yaho
   assert.equal(fallback.quote.price, '150.5');
   assert.ok(fallback.bars.length > 0);
 });
+
+test('Yahoo query1 failure retries on query2, and a transient outage reuses the last good quote for under 15 seconds only', async () => {
+  const env = { PRODUCT_DATA_ENGINE: 'nortivo', PRODUCT_TEST_MODE: 'true' };
+  const hosts = [];
+  const fetcher = async url => {
+    const u = new URL(String(url));
+    hosts.push(u.hostname);
+    if (u.hostname === 'query1.finance.yahoo.com') return new Response('busy', { status: 503 });
+    if (u.hostname === 'query2.finance.yahoo.com') return Response.json(yahooIntraday());
+    return new Response('down', { status: 503 });
+  };
+  const failover = createNortivoEngineProviders(env, fetcher, undefined, () => NOW);
+  const viaSecond = await failover.quotes({ instrumentId: 'XNAS:AAPL:USD' });
+  assert.equal(viaSecond.quote.price, '150.5');
+  assert.deepEqual(hosts.slice(0, 2), ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']);
+
+  let now = NOW, healthy = true;
+  const flaky = createNortivoEngineProviders(env, async url => {
+    const u = new URL(String(url));
+    if (!healthy) return new Response('down', { status: 503 });
+    if (u.hostname.startsWith('query')) return Response.json(yahooIntraday());
+    return new Response('missing', { status: 404 });
+  }, undefined, () => now);
+  const good = await flaky.quotes({ instrumentId: 'XNAS:AAPL:USD' });
+  assert.equal(good.transientFallback, undefined);
+  healthy = false;
+  now = NOW + 10_000;                       // new cache bucket, last good print is 10 s old
+  const shielded = await flaky.quotes({ instrumentId: 'XNAS:AAPL:USD' });
+  assert.equal(shielded.transientFallback, true);
+  assert.equal(shielded.quote.price, good.quote.price);
+  now = NOW + 20_000;                       // the saved observation is now too old to reuse
+  await assert.rejects(() => flaky.quotes({ instrumentId: 'XNAS:AAPL:USD' }));
+});
+
+test('product-quotes prices a whole watchlist with one Tencent request in hybrid mode', async t => {
+  const legacy = await createLocalStore(':memory:');
+  t.after(() => legacy.close());
+  const calls = { tencent: 0, yahoo: 0 };
+  const env = { PRODUCT_DATA_ENGINE: 'nortivo', PRODUCT_TEST_MODE: 'true', NORTIVO_ENGINE_UPSTREAM: 'hybrid' };
+  const fetcher = async url => {
+    const u = new URL(String(url));
+    if (u.hostname === 'qt.gtimg.cn') { calls.tencent++; return new Response(makeTencentLine('AAPL') + makeTencentLine('MSFT', { price: '420.10' })); }
+    if (u.hostname.startsWith('query')) { calls.yahoo++; return Response.json(yahooIntraday()); }
+    return new Response('missing', { status: 404 });
+  };
+  const providers = createDataProviders(env, fetcher, legacy.product, () => NOW);
+  const ctx = { env, store: legacy.product, now: NOW, clock: () => NOW, user: { id: randomUUID() }, account: {},
+    entitlements: { tier: 'pro' }, providers, requireFeature: async () => {} };
+  const out = await handleIntegrations(ctx, 'product-quotes', null, { instrumentIds: 'XNAS:AAPL:USD,XNAS:MSFT:USD' });
+  assert.equal(out.quotes.length, 2);
+  assert.equal(calls.tencent, 1);
+  assert.equal(calls.yahoo, 0);
+  assert.ok(out.quotes.every(item => item.quote.bid && item.quote.ask));
+  await assert.rejects(() => handleIntegrations(ctx, 'product-quotes', null, { instrumentIds: 'XNAS:AAPL:USD,NOPE' }), { code: 'UNSUPPORTED_INSTRUMENT' });
+});

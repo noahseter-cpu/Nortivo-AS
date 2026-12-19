@@ -25,6 +25,7 @@ const DAY_MS = 86_400_000;
 const SEC_TICKERS_URL = 'https://www.sec.gov/files/company_tickers_exchange.json';
 const NORGES_BANK_FX_URL = 'https://data.norges-bank.no/api/data/EXR/B.USD+EUR+GBP+SEK+DKK+CHF+CAD+JPY.NOK.SP?format=sdmx-json&lastNObservations=1';
 const YAHOO_CHART_BASE = 'https://query1.finance.yahoo.com/v8/finance/chart/';
+const YAHOO_CHART_HOSTS = Object.freeze([YAHOO_CHART_BASE, 'https://query2.finance.yahoo.com/v8/finance/chart/']);
 const TENCENT_KLINE_BASE = 'https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get';
 
 const YAHOO_EXCHANGES = Object.freeze({
@@ -657,6 +658,8 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
   const cryptoProvider = createNortivoCryptoProvider({ fetcher, clock, userAgent });
   const pending = makeInFlightMap(fetcher);
   const tencentMemo = new Map();
+  const lastGoodQuote = new Map();
+  let tencentRttMs = 150;
   const l1 = getL1Cache(fetcher, 256);
   const fxRefs = getFxRefCache(fetcher);
   const startedAt = clock();
@@ -880,22 +883,33 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
 
   async function fetchYahooChart(symbol, range, interval) {
     return callUpstream('yahoo', async () => {
-      const url = `${YAHOO_CHART_BASE}${encodeURIComponent(yahooSymbol(symbol))}?range=${encodeURIComponent(range)}&interval=${encodeURIComponent(interval)}`;
-      const res = await fetcher(url, {
-        method: 'GET',
-        headers: { 'User-Agent': userAgent, Accept: 'application/json' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(5500),
-      });
-      if (res.status === 429) {
-        try { await res.body?.cancel?.(); } catch {}
-        fail('PROVIDER_RATE_LIMIT', 'The market feed is temporarily rate-limited.', 429);
+      // query1 first; a rate limit, 5xx or network failure retries once on the sister host.
+      let failure;
+      for (const base of YAHOO_CHART_HOSTS) {
+        const url = `${base}${encodeURIComponent(yahooSymbol(symbol))}?range=${encodeURIComponent(range)}&interval=${encodeURIComponent(interval)}`;
+        let res;
+        try {
+          res = await fetcher(url, {
+            method: 'GET',
+            headers: { 'User-Agent': userAgent, Accept: 'application/json' },
+            redirect: 'error',
+            signal: AbortSignal.timeout(4500),
+          });
+        } catch (err) { failure = err; continue; }
+        if (res.status === 429 || res.status >= 500) {
+          try { await res.body?.cancel?.(); } catch {}
+          failure = res.status === 429
+            ? new TerminalError('PROVIDER_RATE_LIMIT', 'The market feed is temporarily rate-limited.', 429)
+            : new TerminalError('PROVIDER_UNAVAILABLE', 'The market feed did not respond successfully.', 503);
+          continue;
+        }
+        if (!res.ok) {
+          try { await res.body?.cancel?.(); } catch {}
+          fail('PROVIDER_UNAVAILABLE', 'The market feed did not respond successfully.', 503);
+        }
+        return res.json();
       }
-      if (!res.ok) {
-        try { await res.body?.cancel?.(); } catch {}
-        fail('PROVIDER_UNAVAILABLE', 'The market feed did not respond successfully.', 503);
-      }
-      return res.json();
+      throw failure instanceof TerminalError ? failure : new TerminalError('PROVIDER_UNAVAILABLE', 'The market feed did not respond successfully.', 503);
     });
   }
 
@@ -956,7 +970,7 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       const captured = clock();
       const upstreamMode = String(env.NORTIVO_ENGINE_UPSTREAM || 'auto').toLowerCase();
       const isSpotFast = !params.resolution && (upstreamMode === 'hybrid' || upstreamMode === 'tencent') && usMarketSession(captured).open;
-      const bucketMs = isSpotFast ? 2_000 : 15_000;
+      const bucketMs = isSpotFast ? 1_000 : 15_000;
       const digest = sha256(JSON.stringify(['ntv-quote', selected.id, params.resolution || 'spot', Math.floor(captured / bucketMs), scope]));
       const cached = await getCached(digest);
       if (cached) {
@@ -965,6 +979,8 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
         return { ...cached, quote };
       }
 
+      // Concurrent viewers of the same symbol share one upstream read.
+      return coalesce('q:' + digest, async () => {
       const spec = params.resolution ? RESOLUTION_SPECS[params.resolution] : null;
       let result = null;
       let lastError = null;
@@ -1012,10 +1028,13 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
 
       if (!result) {
         // Hybrid mode: soft Tencent L1 enrichment runs beside Yahoo and never trips the breaker.
-        // The response waits at most 150 ms for it; a late result is memoised (5 s) for the next call.
+        // The response only waits for it when Tencent has recently answered quickly (rolling RTT);
+        // otherwise it merges the memoised last observation (6 s) and lets the fetch warm the next tick.
+        const softStart = performance.now();
         const soft = upstreamMode === 'hybrid'
           ? readTencentQuoteBatch([selected.symbol], { fetcher, clock, metadata: true, signal: AbortSignal.timeout(2500) })
             .then(batch => {
+              tencentRttMs = tencentRttMs * 0.7 + (performance.now() - softStart) * 0.3;
               const tq = batch.get(selected.symbol);
               const ok = tq && (!tq.venue || tq.venue === selected.venue) ? tq : null;
               if (ok) tencentMemo.set(selected.symbol, { tq: ok, at: clock() });
@@ -1030,12 +1049,13 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
           });
           if (soft) {
             let grace;
-            const late = new Promise(done => { grace = setTimeout(() => done(undefined), 150); });
+            const graceMs = tencentRttMs <= 180 ? 80 : 0;
+            const late = graceMs ? new Promise(done => { grace = setTimeout(() => done(undefined), graceMs); }) : Promise.resolve(undefined);
             let tq = await Promise.race([soft, late]);
             clearTimeout(grace);
             if (tq === undefined) {
               const memo = tencentMemo.get(selected.symbol);
-              tq = memo && clock() - memo.at < 5000 ? memo.tq : null;
+              tq = memo && clock() - memo.at < 6000 ? memo.tq : null;
             }
             if (tq) normalized.quote = assessQuote(mergeTencentL1(normalized.quote, tq, clock()), clock(), rights);
           }
@@ -1088,6 +1108,16 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
         }
       }
 
+      if (!result && !params.resolution) {
+        // Transient shield: a quote-only read may reuse this instance's last good observation for 15 s.
+        // Its freshness is re-assessed, so an old print is still labelled stale, never passed off as live.
+        const saved = lastGoodQuote.get(selected.id);
+        if (saved && clock() - saved.at < 15_000) {
+          const current = verifyScope('market', scope, rights.delayMinutes);
+          return { ...saved.result, quote: assessQuote(saved.result.quote, clock(), current), transientFallback: true, cacheHit: false };
+        }
+      }
+
       if (!result) {
         const now = clock();
         const code = lastError instanceof TerminalError ? lastError.code : 'PROVIDER_UNAVAILABLE';
@@ -1110,8 +1140,10 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       const cacheDeadline = quote.marketOpen && quote.delayMinutes === 0
         ? (quote.freshness === 'current' ? Date.parse(quote.asOf) + CURRENT_QUOTE_MAX_AGE_MS + 1 : now + 1000)
         : now + Math.min(rights.cacheSeconds || 60, 60) * 1000;
-      await setCached(digest, finalResult, isSpotFast ? 2 : Math.min(rights.cacheSeconds || 15, 60), cacheDeadline);
+      await setCached(digest, finalResult, isSpotFast ? 1 : Math.min(rights.cacheSeconds || 15, 60), cacheDeadline);
+      if (!params.resolution) lastGoodQuote.set(selected.id, { result: finalResult, at: now });
       return { ...finalResult, cacheHit: false };
+      });
     },
 
     async history(params = {}) {
@@ -1446,7 +1478,31 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       const t0 = performance.now();
       const quotes = [];
       const errors = [];
+      // One Tencent request can price the whole watchlist; anything it misses falls back per symbol.
+      const fast = new Map();
+      const mode = String(env.NORTIVO_ENGINE_UPSTREAM || 'auto').toLowerCase();
+      if (!resolution && unique.length >= 2 && (mode === 'hybrid' || mode === 'tencent')) {
+        try {
+          const rights = requireRights('market');
+          const scope = providerEvidenceScope(env, NORTIVO_ENGINE_PROVIDER, 'market');
+          const picked = [];
+          for (const id of unique) { try { picked.push(instrument(id)); } catch {} }
+          const symbols = [...new Set(picked.map(p => p.symbol))];
+          if (symbols.length >= 2 && symbols.length <= 50) {
+            const batch = await callUpstream('tencent', () => readTencentQuoteBatch(symbols, { fetcher, clock, metadata: true }));
+            const now = clock();
+            const current = verifyScope('market', scope, rights.delayMinutes);
+            for (const sel of picked) {
+              try {
+                const quote = assessQuote(buildTencentQuote(batch.get(sel.symbol), sel, now, rights), now, current);
+                fast.set(sel.id, { quote, bars: [], source: NORTIVO_ENGINE_NAME, cacheHit: false });
+              } catch {}
+            }
+          }
+        } catch {}
+      }
       await runBounded(unique, 8, async id => {
+        if (fast.has(id)) { quotes.push(fast.get(id)); return; }
         try {
           quotes.push(await this.quotes({ instrumentId: id, resolution }));
         } catch (err) {

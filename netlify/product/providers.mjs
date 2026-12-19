@@ -185,6 +185,13 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
         bars:chart?.bars ?? [],streamOnly:!chart?.bars?.length,
         ...(chart ? {history:chart.history,barsFetchedAt:chart.barsFetchedAt} : {})};
     }
+    // Watchlist refresh: one batched read for up to 12 comma-separated instrument IDs.
+    if (typeof params.instrumentIds === 'string' && !params.instrumentId && typeof providers.quotesBatch === 'function') {
+      const ids = [...new Set(params.instrumentIds.split(',').map(value => value.trim()).filter(Boolean))];
+      if (!ids.length || ids.length > 12) fail('INVALID_BATCH', 'Provide 1–12 instrument IDs.', 400);
+      for (const id of ids) instrument(id);
+      return providers.quotesBatch({ instrumentIds: ids });
+    }
     return providers.quotes(params);
   }
   if (action === 'product-news') { await ctx.requireFeature('news.read'); return providers.news(params); }
