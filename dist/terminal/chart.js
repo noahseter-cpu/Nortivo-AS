@@ -62,16 +62,27 @@ function chartPalette(container) {
   const style = getComputedStyle(container);
   const token = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
   return {
-    text: token('--app-text', '#f2f1ed'), muted: token('--app-muted', '#b5b8c0'),
-    grid: token('--app-grid', '#24282f'), border: token('--app-border', '#30343c'),
-    surface: token('--app-raised', '#181b21'), ink: token('--app-bg', '#08090b'),
-    positive: token('--app-positive', '#78b99a'), negative: token('--app-negative', '#dc8c91'),
-    warning: token('--app-warning', '#e3c58d'),
-    fast: token('--chart-ema-fast', '#f2f1ed'), slow: token('--chart-ema-slow', '#96a9c1'),
-    vwap: token('--chart-vwap', '#d4b987'),
-    font: token('--app-font', 'Manrope, sans-serif'),
+    text: token('--app-text', '#f2f1ed'), muted: token('--app-muted', '#9aa3b2'),
+    grid: token('--chart-grid', 'rgba(255, 255, 255, 0.048)'),
+    axis: token('--chart-axis', 'rgba(255, 255, 255, 0.1)'),
+    border: token('--app-border', '#2a303b'),
+    surface: token('--app-raised', '#131822'), ink: token('--app-bg', '#06080c'),
+    positive: token('--chart-up', token('--app-positive', '#00d48a')),
+    positiveHi: token('--chart-up-hi', '#34f5ae'),
+    negative: token('--chart-down', token('--app-negative', '#f23645')),
+    negativeHi: token('--chart-down-hi', '#ff6b78'),
+    warning: token('--app-warning', '#f59e0b'),
+    fast: token('--chart-ema-fast', '#38bdf8'), slow: token('--chart-ema-slow', '#818cf8'),
+    vwap: token('--chart-vwap', '#f59e0b'), entry: token('--chart-entry', '#38bdf8'),
+    font: token('--app-font', 'Inter, Manrope, sans-serif'),
     numbers: token('--app-numbers', 'IBM Plex Mono, monospace'),
   };
+}
+function fillRoundedPill(c, x, y, w, h, r = 4) {
+  c.beginPath();
+  if (typeof c.roundRect === 'function') c.roundRect(x, y, w, h, r);
+  else c.rect(x, y, w, h);
+  c.fill();
 }
 export class MarketChart {
   constructor(container, options) {
@@ -223,64 +234,168 @@ export class MarketChart {
       return;
     }
     const pixelWidth=Math.floor(w*dpr),pixelHeight=Math.floor(h*dpr);if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;this.ctx.setTransform(dpr,0,0,dpr,0,0);const c=this.ctx;c.clearRect(0,0,w,h);
-    const right=61,left=7,top=12,bottom=25,volumeH=h*.15,priceBottom=h-bottom-volumeH-10,pw=w-right-left,ph=priceBottom-top;
+    const right=61,left=7,top=22,bottom=25,volumeH=h*.16,priceBottom=h-bottom-volumeH-10,pw=w-right-left,ph=priceBottom-top;
     let renderBars=this.bars;
     if(!this.offset&&(this.liveCandle||this.livePrev.length))renderBars=[...this.bars,...this.livePrev,...(this.liveCandle?[this.liveCandle]:[])];
     else if(!this.offset&&this.liveLastBar&&this.bars.length)renderBars=[...this.bars.slice(0,-1),this.liveLastBar];
     const end=Math.max(1,renderBars.length-this.offset),start=Math.max(0,end-this.count),visible=renderBars.slice(start,end);
-    this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,visible};
     const p=this.palette;
-    const labelFont=`12px ${p.font}`;
+    const labelFont=`11px ${p.numbers}`;
     c.font=labelFont;c.textBaseline='middle';
-    if(!visible.length){c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);this.drawCrosshair();return;}
+    if(!visible.length){this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,min:0,max:1,visible};c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);this.drawCrosshair();return;}
     const tick=!this.offset && this.market.quote?.streamed ? this.market.quote.priceMinor : visible.at(-1).close;
     const low=Math.min(tick,...visible.map(b=>b.low)),high=Math.max(tick,...visible.map(b=>b.high)),range=Math.max(this.priceScale,high-low),min=low-range*.09,max=high+range*.09;
-    const y=p=>top+(max-p)/(max-min)*ph,x=i=>left+(i+.5)*pw/visible.length;
-    c.strokeStyle=p.grid;c.lineWidth=.7;c.textAlign='left';
-    for(let i=0;i<=6;i++){const yy=top+ph*i/6;c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.fillStyle=p.muted;c.fillText(((max-(max-min)*i/6)/this.priceScale).toFixed(this.priceDecimals),w-right+6,yy);}
+    this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,min,max,visible};
+    const y=v=>top+(max-v)/(max-min)*ph,x=i=>left+(i+.5)*pw/visible.length;
+    // Crisp Axiom/Padre hairline price grid + axis rails.
+    c.strokeStyle=p.grid;c.lineWidth=1;c.textAlign='left';
+    for(let i=0;i<=6;i++){
+      const yy=Math.round(top+ph*i/6)+.5;
+      c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();
+      c.fillStyle=p.muted;
+      c.fillText(((max-(max-min)*i/6)/this.priceScale).toFixed(this.priceDecimals),w-right+6,yy);
+    }
     const daily=this.timeframe==='1d',day=time=>this.options.day?.(time)??time.slice(0,10);
     const tickCount=Math.max(2,Math.min(6,Math.floor(pw/110))),step=Math.max(1,Math.ceil(visible.length/tickCount));
     let nextTick=left;
     for(let i=0;i<visible.length;i+=step){
-      const xx=x(i),label=daily?day(visible[i].time):this.options.time(visible[i].time);
+      const xx=Math.round(x(i))+.5,label=daily?day(visible[i].time):this.options.time(visible[i].time);
       const half=c.measureText(label).width/2;
       const center=Math.max(left+half,Math.min(w-right-half,xx));
       if(center-half<nextTick || center+half>w-right)continue;
-      c.strokeStyle=p.grid;c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();
+      c.strokeStyle=p.grid;c.lineWidth=1;c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();
       c.fillStyle=p.muted;c.textAlign='center';c.fillText(label,center,h-10);
       nextTick=center+half+10;
     }
+    // Axis separator hairlines (right price rail + bottom time rail).
+    c.strokeStyle=p.axis;c.lineWidth=1;c.beginPath();
+    c.moveTo(Math.round(w-right)+.5,top);c.lineTo(Math.round(w-right)+.5,h-bottom);
+    c.moveTo(left,Math.round(h-bottom)+.5);c.lineTo(w-right,Math.round(h-bottom)+.5);
+    c.stroke();
     // Daily bars already carry dates on the axis. Intraday dividers can be closer
     // together than their captions when the widget is in a rail or zoomed out.
     let nextDay=left;
     if(!daily)visible.forEach((bar,i)=>{
       if(!i||bar.time.slice(0,10)===visible[i-1].time.slice(0,10))return;
-      const xx=x(i)-pw/visible.length/2;
-      c.strokeStyle=p.border;c.setLineDash([3,4]);c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();c.setLineDash([]);
+      const xx=Math.round(x(i)-pw/visible.length/2)+.5;
+      c.strokeStyle=p.axis;c.setLineDash([3,4]);c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();c.setLineDash([]);
       if(xx+5<nextDay)return;
       const label=day(bar.time),end=xx+5+c.measureText(label).width;
       if(end>w-right)return;
-      c.fillStyle=p.muted;c.textAlign='left';c.fillText(label,xx+5,top+9);
+      c.fillStyle=p.muted;c.textAlign='left';c.fillText(label,xx+5,top+8);
       nextDay=end+8;
     });
-    const maxVolume=Math.max(1,...visible.map(b=>b.volume)),cw=Math.max(1,Math.min(12,pw/visible.length*.67));
-    visible.forEach((bar,i)=>{const xx=x(i),tone=bar.close>bar.open?p.positive:bar.close<bar.open?p.negative:p.muted;c.strokeStyle=tone;c.fillStyle=tone;c.lineWidth=1;c.beginPath();c.moveTo(xx,y(bar.high));c.lineTo(xx,y(bar.low));c.stroke();c.fillRect(xx-cw/2,y(Math.max(bar.open,bar.close)),cw,Math.max(1,Math.abs(y(bar.open)-y(bar.close))));c.globalAlpha=.4;c.fillRect(xx-cw/2,h-bottom-(bar.volume/maxVolume)*volumeH,cw,(bar.volume/maxVolume)*volumeH);c.globalAlpha=1;if(bar.provisional){c.setLineDash([2,2]);c.lineWidth=1;c.strokeRect(xx-cw/2-1,y(Math.max(bar.open,bar.close))-1,cw+2,Math.max(1,Math.abs(y(bar.open)-y(bar.close)))+2);c.setLineDash([]);}});
-    [['ema9',p.fast],['ema20',p.slow],['vwap',p.vwap]].forEach(([key,color])=>{if(!this.settings.indicators?.[key])return;c.strokeStyle=color;c.lineWidth=1.2;c.beginPath();let pen=false;this.series[key].slice(start,end).forEach((value,i)=>{if(value===null){pen=false;return;}if(key==='vwap'&&i&&visible[i].time.slice(0,10)!==visible[i-1].time.slice(0,10))pen=false;if(!pen){c.moveTo(x(i),y(value));pen=true;}else c.lineTo(x(i),y(value));});c.stroke();});
-    const last={...visible.at(-1),close:tick};const yy=y(last.close);c.setLineDash([3,4]);c.strokeStyle=p.muted;c.globalAlpha=.5;c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.globalAlpha=1;c.setLineDash([]);c.fillStyle=last.close>last.open?p.positive:last.close<last.open?p.negative:p.text;c.fillRect(w-right,yy-10,right,20);c.fillStyle=p.ink;c.textAlign='center';c.font=`12px ${p.numbers}`;c.fillText((last.close/this.priceScale).toFixed(this.priceDecimals),w-right/2,yy);
+    // Luminous Axiom/Padre candlesticks + translucent volume bars with crisp top caps.
+    const maxVolume=Math.max(1,...visible.map(b=>b.volume)),cw=Math.max(2,Math.min(14,pw/visible.length*.74));
+    visible.forEach((bar,i)=>{
+      const xx=x(i),wickX=Math.round(xx)+.5;
+      const up=bar.close>=bar.open,flat=bar.close===bar.open;
+      const tone=flat?p.muted:up?p.positive:p.negative;
+      const hi=flat?p.muted:up?p.positiveHi:p.negativeHi;
+      const bodyTop=y(Math.max(bar.open,bar.close)),bodyBot=y(Math.min(bar.open,bar.close)),bodyH=Math.max(1.5,bodyBot-bodyTop);
+      const bx=xx-cw/2,vh=(bar.volume/maxVolume)*volumeH,vy=h-bottom-vh;
+      // Crisp wick
+      c.strokeStyle=hi;c.lineWidth=cw>=5?1.25:1;
+      c.beginPath();c.moveTo(wickX,y(bar.high));c.lineTo(wickX,y(bar.low));c.stroke();
+      // Candle body (fillRect preserves chart performance test contract) + luminous rim
+      c.fillStyle=tone;
+      c.fillRect(bx,bodyTop,cw,bodyH);
+      if(cw>=4&&bodyH>=3){
+        c.strokeStyle=hi;c.lineWidth=.8;c.globalAlpha=.72;
+        c.strokeRect(bx+.4,bodyTop+.4,cw-.8,bodyH-.8);
+        c.globalAlpha=1;
+      }
+      // Translucent volume histogram + crisp top cap
+      c.fillStyle=tone;c.globalAlpha=.26;
+      c.fillRect(bx,vy,cw,vh);
+      if(vh>=2){
+        c.strokeStyle=hi;c.lineWidth=1.2;c.globalAlpha=.55;
+        c.beginPath();c.moveTo(bx,vy);c.lineTo(bx+cw,vy);c.stroke();
+      }
+      c.globalAlpha=1;
+      if(bar.provisional){
+        c.strokeStyle=hi;c.globalAlpha=.35;c.lineWidth=2;
+        c.strokeRect(bx-1.5,bodyTop-1.5,cw+3,bodyH+3);
+        c.globalAlpha=1;
+      }
+    });
+    // Smooth glowing indicator ribbons (EMA 9, EMA 20, VWAP).
+    [['ema9',p.fast],['ema20',p.slow],['vwap',p.vwap]].forEach(([key,color])=>{
+      if(!this.settings.indicators?.[key])return;
+      c.strokeStyle=color;c.lineWidth=1.55;c.lineJoin='round';c.lineCap='round';c.globalAlpha=.9;c.beginPath();
+      let pen=false;
+      this.series[key].slice(start,end).forEach((value,i)=>{
+        if(value===null){pen=false;return;}
+        if(key==='vwap'&&i&&visible[i].time.slice(0,10)!==visible[i-1].time.slice(0,10))pen=false;
+        if(!pen){c.moveTo(x(i),y(value));pen=true;}else c.lineTo(x(i),y(value));
+      });
+      c.stroke();c.globalAlpha=1;
+    });
+    // Padre-style Avg. Entry position horizontal line when holding the symbol.
+    const entryVal=Number(this.settings?.avgEntryPrice);
+    if(Number.isFinite(entryVal)&&entryVal>0){
+      const entryMinor=entryVal*this.priceScale;
+      if(entryMinor>=min&&entryMinor<=max){
+        const ey=Math.round(y(entryMinor))+.5;
+        c.setLineDash([5,4]);c.strokeStyle=p.entry;c.lineWidth=1.2;c.globalAlpha=.85;
+        c.beginPath();c.moveTo(left,ey);c.lineTo(w-right,ey);c.stroke();
+        c.setLineDash([]);c.globalAlpha=1;
+        const tag=`AVG ${entryVal.toFixed(this.priceDecimals)}`;
+        const tw=c.measureText(tag).width+12;
+        c.fillStyle=p.entry;fillRoundedPill(c,left+4,ey-9,tw,18,4);
+        c.fillStyle=p.ink;c.textAlign='left';c.font=`600 10px ${p.numbers}`;c.fillText(tag,left+10,ey+.5);
+        c.font=labelFont;
+      }
+    }
+    // Vivid color-matched live price dashed line + beacon + right-axis pill.
+    const last={...visible.at(-1),close:tick};
+    const lastUp=last.close>=last.open,liveTone=last.close===last.open?p.text:lastUp?p.positive:p.negative,liveHi=lastUp?p.positiveHi:p.negativeHi;
+    const yy=y(last.close),yySnap=Math.round(yy)+.5;
+    c.setLineDash([4,4]);c.strokeStyle=liveTone;c.lineWidth=1.1;c.globalAlpha=.72;
+    c.beginPath();c.moveTo(left,yySnap);c.lineTo(w-right,yySnap);c.stroke();
+    c.globalAlpha=1;c.setLineDash([]);
+    // Glowing live close beacon on latest candle (uses ellipse to avoid marker arc collision).
+    if(!this.offset&&visible.length&&typeof c.ellipse==='function'){
+      const lx=x(visible.length-1);
+      c.fillStyle=liveTone;c.globalAlpha=.24;c.beginPath();c.ellipse(lx,yy,6.5,6.5,0,0,Math.PI*2);c.fill();
+      c.fillStyle=liveHi;c.globalAlpha=1;c.beginPath();c.ellipse(lx,yy,2.6,2.6,0,0,Math.PI*2);c.fill();
+    }
+    c.fillStyle=liveTone;c.fillRect(w-right+1,yy-10,right-2,20);
+    c.fillStyle=lastUp?p.ink:'#ffffff';c.textAlign='center';c.font=`600 11px ${p.numbers}`;
+    c.fillText((last.close/this.priceScale).toFixed(this.priceDecimals),w-right/2,yy+.5);
+    // TradingView / Axiom top-left inline OHLCV & indicator HUD (shown when not hovered).
+    if(pw>260){
+      const hudBar=last,chgPct=hudBar.open?((hudBar.close-hudBar.open)/hudBar.open)*100:0;
+      const fmtP=v=>(v/this.priceScale).toFixed(this.priceDecimals);
+      const hud=`O ${fmtP(hudBar.open)}  H ${fmtP(hudBar.high)}  L ${fmtP(hudBar.low)}  C ${fmtP(hudBar.close)} (${chgPct>=0?'+':''}${chgPct.toFixed(2)}%)`;
+      c.textAlign='left';c.font=`500 10.5px ${p.numbers}`;
+      c.fillStyle=liveHi;c.fillText(hud,left+4,11);
+      const hudEnd=left+4+c.measureText(hud).width+12;
+      let cursorX=hudEnd;
+      const lastIdx=end-1;
+      for(const [key,label,color] of [['ema9','EMA9',p.fast],['ema20','EMA20',p.slow],['vwap','VWAP',p.vwap]]){
+        if(!this.settings.indicators?.[key]||cursorX+84>w-right)continue;
+        const val=this.series[key]?.[lastIdx];
+        if(val==null)continue;
+        const txt=`${label} ${fmtP(val)}`;
+        c.fillStyle=color;c.fillText(txt,cursorX,11);
+        cursorX+=c.measureText(txt).width+10;
+      }
+    }
     if(this.markerIndex>=start && this.markerIndex<end){
       const idx=this.markerIndex-start,xx=x(idx);
       c.strokeStyle=p.warning;c.setLineDash([4,3]);c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();c.setLineDash([]);
       c.fillStyle=p.warning;c.beginPath();c.arc(xx,y(visible[idx].close),5,0,Math.PI*2);c.stroke();
       const label=this.marker.label||this.options.t('event');c.font=labelFont;
       const tw=Math.min(pw-15,c.measureText(label).width+16),lx=Math.min(w-right-tw,Math.max(8,xx-tw/2));
-      c.fillStyle=p.surface;c.fillRect(lx,top+5,tw,25);c.strokeStyle=p.warning;c.strokeRect(lx,top+5,tw,25);
-      c.fillStyle=p.text;c.textAlign='center';c.fillText(label.slice(0,42),lx+tw/2,top+18,Math.max(1,tw-12));
+      c.fillStyle=p.surface;fillRoundedPill(c,lx,top+5,tw,24,6);c.strokeStyle=p.warning;c.strokeRect(lx,top+5,tw,24);
+      c.fillStyle=p.text;c.textAlign='center';c.fillText(label.slice(0,42),lx+tw/2,top+17,Math.max(1,tw-12));
     }
     this.drawCrosshair(true);
     this.canvas.setAttribute('aria-label',`${this.market.symbol} ${this.options.t('chart')} ${this.timeframe}, ${visible.length} ${this.options.t('bars')}, ${this.options.t('lastPrice')} ${(last.close/this.priceScale).toFixed(this.priceDecimals)} ${this.market.currency||'USD'}. ${this.options.t('chartKeyboard')}`);
   }
   drawCrosshair(plotChanged=false){
-    const {w,h,dpr,left,right,top,bottom,pw,visible}=this.plot;
+    const {w,h,dpr,left,right,top,bottom,pw,ph,min,max,visible}=this.plot;
     const withinPlot=this.crosshair&&this.crosshair.x>left&&this.crosshair.x<w-right&&this.crosshair.y<h-bottom;
     if(!visible.length||this.drag||!withinPlot){
       if(this.hoveredBar){
@@ -292,7 +407,7 @@ export class MarketChart {
       return;
     }
 
-    // Hover needs only two strokes. Keep the price and volume bitmap in place.
+    // Hover needs only one stroke call for crosshair lines; axis pills use fill only.
     if(!this.overlay){
       this.overlay=this.canvas.ownerDocument.createElement('canvas');
       this.overlay.setAttribute('aria-hidden','true');
@@ -303,16 +418,30 @@ export class MarketChart {
     const pixelWidth=this.canvas.width,pixelHeight=this.canvas.height;
     if(this.overlay.width!==pixelWidth)this.overlay.width=pixelWidth;
     if(this.overlay.height!==pixelHeight)this.overlay.height=pixelHeight;
-    const c=this.overlayCtx;
+    const c=this.overlayCtx,p=this.palette;
     c.setTransform(dpr,0,0,dpr,0,0);
     c.clearRect(0,0,w,h);
     const {x:cx,y:cy}=this.crosshair;
     const idx=Math.min(visible.length-1,Math.floor((cx-left)/pw*visible.length));
-    const bar=visible[idx],xx=left+(idx+.5)*pw/visible.length;
-    c.strokeStyle=this.palette.muted;c.lineWidth=.7;c.setLineDash([3,3]);c.beginPath();
-    c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.moveTo(left,cy);c.lineTo(w-right,cy);c.stroke();
+    const bar=visible[idx],xx=Math.round(left+(idx+.5)*pw/visible.length)+.5,cySnap=Math.round(cy)+.5;
+    c.strokeStyle=p.muted;c.lineWidth=.8;c.setLineDash([3,3]);c.beginPath();
+    c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.moveTo(left,cySnap);c.lineTo(w-right,cySnap);c.stroke();
+    c.setLineDash([]);
+    // TradingView / Axiom Y-axis hovered price badge + X-axis hovered time badge.
+    c.font=`600 10.5px ${p.numbers}`;c.textBaseline='middle';c.textAlign='center';
+    if(ph>0&&cy>=top&&cy<=top+ph){
+      const hoverVal=max-((cy-top)/ph)*(max-min);
+      c.fillStyle=p.surface;fillRoundedPill(c,w-right+1,cy-10,right-2,20,4);
+      c.fillStyle=p.text;c.fillText((hoverVal/this.priceScale).toFixed(this.priceDecimals),w-right/2,cy+.5);
+    }
+    const timeLabel=this.timeframe==='1d'?(this.options.day?.(bar.time)??bar.time.slice(0,10)):this.options.time(bar.time);
+    const measuredW=c.measureText?.(timeLabel)?.width;
+    const tw=Math.max(48,(Number.isFinite(measuredW)?measuredW:timeLabel.length*6.5)+14),tx=Math.max(left,Math.min(w-right-tw,xx-tw/2));
+    c.fillStyle=p.surface;fillRoundedPill(c,tx,h-bottom+2,tw,19,4);
+    c.fillStyle=p.text;c.fillText(timeLabel,tx+tw/2,h-bottom+11.5);
     if(plotChanged||bar!==this.hoveredBar){
-      this.tip.textContent=`${this.options.date(bar.time)} · O ${(bar.open/this.priceScale).toFixed(this.priceDecimals)}  H ${(bar.high/this.priceScale).toFixed(this.priceDecimals)}  L ${(bar.low/this.priceScale).toFixed(this.priceDecimals)}  C ${(bar.close/this.priceScale).toFixed(this.priceDecimals)} · V ${bar.volume.toLocaleString()}${bar.provisional?' · Live':''}`;
+      const chg=bar.open?((bar.close-bar.open)/bar.open)*100:0;
+      this.tip.textContent=`${this.options.date(bar.time)} · O ${(bar.open/this.priceScale).toFixed(this.priceDecimals)}  H ${(bar.high/this.priceScale).toFixed(this.priceDecimals)}  L ${(bar.low/this.priceScale).toFixed(this.priceDecimals)}  C ${(bar.close/this.priceScale).toFixed(this.priceDecimals)} (${chg>=0?'+':''}${chg.toFixed(2)}%) · V ${bar.volume.toLocaleString()}${bar.provisional?' · Live':''}`;
       this.tip.classList.add('visible');
       this.hoveredBar=bar;
     }
