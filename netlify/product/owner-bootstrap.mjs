@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { createInitialState } from '../terminal/engine.mjs';
 import { createSupabaseStore } from '../terminal/store.mjs';
 import { TerminalError, fail, header, sha256, requireSameOrigin, parseBody, response } from '../terminal/security.mjs';
-import { SYSTEM_OWNER, change } from './providers-core.mjs';
+import { SYSTEM_OWNER, change, DEFAULT_WATCHLIST } from './providers-core.mjs';
 import { createOwnerGrant } from './owner.mjs';
 import { openRuntimeValue } from './runtime-envelope.mjs';
 
@@ -84,7 +84,7 @@ export function createOwnerBootstrapHandler({ env = process.env, store: supplied
         const ownerId = found?.id || config.userId, created = !found;
         const value = account ? { ...account.value, access: createOwnerGrant(time) } : {
           emailVerified: true, verifiedAt: time, verificationMethod: 'operator_provisioned', createdAt: time,
-          selectedPlan: null, locale: 'en', returnPath: '/en/terminal/', billing: { status: 'none', paidUntil: null }, access: createOwnerGrant(time),
+          selectedPlan: null, locale: 'en', returnPath: '/en/terminal/', billing: { status: 'none', paidUntil: null }, access: createOwnerGrant(time), watchlist: [...DEFAULT_WATCHLIST],
         };
         const changes = [
           change('accounts', ownerId, ownerId, account, value),

@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { createLocalStore } from '../netlify/terminal/store-local.mjs';
 import { commandDigest } from '../netlify/terminal/security.mjs';
 import { createDataProviders, normalizeCatalog, normalizeQuote, normalizeEconomicCalendar, normalizeCandles } from '../netlify/product/providers-data.mjs';
-import { createProviderTransport, rightsFor, SYSTEM_OWNER, change, listAllRecords } from '../netlify/product/providers-core.mjs';
+import { createProviderTransport, rightsFor, SYSTEM_OWNER, change, listAllRecords, DEFAULT_WATCHLIST } from '../netlify/product/providers-core.mjs';
 import { getIntegrationReadiness, handleIntegrations } from '../netlify/product/providers.mjs';
 import { reserveAi, settleAi, getAiUsage, explainAi, buildAiEvidence } from '../netlify/product/ai.mjs';
 import { createOwnerGrant } from '../netlify/product/owner.mjs';
@@ -372,6 +372,16 @@ test('restart scan finds unresolved orders after a thousand retained historical 
   const lease = await acquireAccountLease(ctx.store, USER, 'paged-worker', NOW), pending = await ctx.store.get('order_intents', `${USER}:aaa-pending`);
   const result = await processOrder(ctx, pending, lease, { quotes: async () => { throw new Error('Must not request entry data while unresolved'); } });
   assert.equal(result.errorCode, 'EXECUTION_UNRESOLVED');
+});
+test('new accounts start with NVIDIA first in a top-5 US watchlist that users can edit down to empty', async t => {
+  assert.deepEqual([...DEFAULT_WATCHLIST], ['XNAS:NVDA:USD', 'XNAS:AAPL:USD', 'XNAS:MSFT:USD', 'XNAS:GOOGL:USD', 'XNAS:AMZN:USD']);
+  const ctx = await fixture(t); await put(ctx, 'accounts', USER, ctx.account);
+  assert.deepEqual((await handleIntegrations({ ...ctx, account: { ...ctx.account } }, 'product-watchlist', null)).instrumentIds, [...DEFAULT_WATCHLIST]);
+  assert.deepEqual((await handleIntegrations({ ...ctx, account: { ...ctx.account, watchlist: [] } }, 'product-watchlist', null)).instrumentIds, []);
+  const seeded = { ...ctx.account, watchlist: [...DEFAULT_WATCHLIST] };
+  await put(ctx, 'accounts', USER, seeded); ctx.account = seeded;
+  const removed = await handleIntegrations(ctx, 'product-watchlist', { requestId: 'watchlist-rm-msft-001', type: 'remove', instrumentId: 'XNAS:MSFT:USD' });
+  assert.deepEqual(removed.instrumentIds, ['XNAS:NVDA:USD', 'XNAS:AAPL:USD', 'XNAS:GOOGL:USD', 'XNAS:AMZN:USD']);
 });
 
 function dispatchFixture(ctx, selected, { positions = [], openOrders = [] } = {}) {

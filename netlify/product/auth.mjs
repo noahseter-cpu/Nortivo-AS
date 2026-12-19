@@ -4,12 +4,12 @@ import { token,sha256,fail,commandDigest } from '../terminal/security.mjs';
 import { createInitialState } from '../terminal/engine.mjs';
 import { validatedJourney } from './plans.mjs';
 import { consumeMfa } from './mfa.mjs';
-import { providerEvidenceScope, updateRecord, SYSTEM_OWNER, listAllRecords } from './providers-core.mjs';
+import { providerEvidenceScope, updateRecord, SYSTEM_OWNER, listAllRecords, DEFAULT_WATCHLIST } from './providers-core.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RESET_LINK_TTL = 30 * 60_000;
 const RESET_RESEND_INTERVAL = 2 * 60_000;
 export const emailReady=env=>Boolean(env.RESEND_API_KEY&&(env.AUTH_FROM_EMAIL||env.SUPPORT_FROM_EMAIL));
-export async function ensureAccount(ctx) {let r=await ctx.store.get('accounts',ctx.user.id);if(!r){const value={emailVerified:false,createdAt:ctx.user.created_at,selectedPlan:null,locale:'en',returnPath:'/en/portfolio/',billing:{status:'none',paidUntil:null}};await ctx.store.transact([{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:null,value}]);r=await ctx.store.get('accounts',ctx.user.id);}if(r?.ownerId!==ctx.user.id)fail('RECORD_OWNER','Account ownership could not be verified.',403);if(r.value.disabled || ctx.user.disabled || (ctx.user.expires_at != null && (!Number.isSafeInteger(Number(ctx.user.expires_at)) || Number(ctx.user.expires_at) <= ctx.now)))fail('AUTH_REQUIRED','This account is unavailable.',401);return r;}
+export async function ensureAccount(ctx) {let r=await ctx.store.get('accounts',ctx.user.id);if(!r){const value={emailVerified:false,createdAt:ctx.user.created_at,selectedPlan:null,locale:'en',returnPath:'/en/portfolio/',billing:{status:'none',paidUntil:null},watchlist:[...DEFAULT_WATCHLIST]};await ctx.store.transact([{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:null,value}]);r=await ctx.store.get('accounts',ctx.user.id);}if(r?.ownerId!==ctx.user.id)fail('RECORD_OWNER','Account ownership could not be verified.',403);if(r.value.disabled || ctx.user.disabled || (ctx.user.expires_at != null && (!Number.isSafeInteger(Number(ctx.user.expires_at)) || Number(ctx.user.expires_at) <= ctx.now)))fail('AUTH_REQUIRED','This account is unavailable.',401);return r;}
 export function emailReadiness(env, state, now) {
   const configured = emailReady(env);
   const checked = configured && state?.dataScope === providerEvidenceScope(env, 'email')
@@ -95,7 +95,7 @@ export async function handlePublicAuth(ctx,action,body,issue) {
   if(!emailReady(ctx.env)&&!(ctx.testEmail&&ctx.env.PRODUCT_TEST_MODE==='true'))fail('EMAIL_NOT_CONFIGURED','Account registration will open when verification email is available.',503);
   if(found){await verifyPassword(password,null);return registrationReply;}
   const user={id:crypto.randomUUID(),kind:'user',email,name,password_hash:await hashPassword(password),created_at:ctx.now,expires_at:null};
-  const account={emailVerified:false,createdAt:ctx.now,...validatedJourney(body),billing:{status:'none',paidUntil:null}};
+  const account={emailVerified:false,createdAt:ctx.now,...validatedJourney(body),billing:{status:'none',paidUntil:null},watchlist:[...DEFAULT_WATCHLIST]};
   await ctx.legacyStore.productIdentity({operation:'create',user,state:createInitialState({now:ctx.now}),changes:[{ns:'accounts',key:user.id,ownerId:user.id,expectedVersion:null,value:account}]});
   try {await sendToken({...ctx,user},'verify',user,account);}catch {await recordDeliveryFailure({...ctx,user},'verify');}
   return registrationReply;

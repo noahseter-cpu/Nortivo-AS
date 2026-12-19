@@ -598,3 +598,51 @@ test('owner accounts use Nortivo\'s Engine instead of the legacy IEX adapter whe
   const legacyCtx = { ...engineCtx, env: { PRODUCT_OWNER_MARKET_PROVIDER: 'nortivo', ...creds } };
   assert.equal(usesOwnerMarket(legacyCtx), true);
 });
+
+test('product-crypto routes live crypto reads and persistent paper spot trading with idempotency', async t => {
+  const legacy = await createLocalStore(':memory:');
+  t.after(() => legacy.close());
+  const userId = randomUUID();
+  const env = { PRODUCT_DATA_ENGINE: 'nortivo' };
+  const fakeProviders = {
+    cryptoCatalog: () => ({ count: 15, pairs: ['BTC-USD', 'ETH-USD'] }),
+    cryptoQuotes: async ({ pair }) => ({ pair, price: '50000.00', bid: '49990.00', ask: '50010.00', spreadBps: 4, venueCount: 3, source: "Nortivo's Engine (Consolidated Crypto)", asOf: new Date(NOW).toISOString() }),
+    cryptoQuotesBatch: async ({ pairs }) => ({ quotes: (pairs || ['BTC-USD']).map(pair => ({ pair, price: '50000.00' })), availableCount: 1 }),
+    cryptoCandles: async ({ pair, interval }) => ({ pair, interval, bars: [{ time: new Date(NOW - 60000).toISOString(), open: '49900', high: '50100', low: '49800', close: '50000', volume: '12' }] }),
+  };
+  const baseCtx = { env, store: legacy.product, now: NOW, clock: () => NOW, user: { id: userId, kind: 'user' }, account: { emailVerified: true }, entitlements: { tier: 'pro' }, providers: fakeProviders, requireFeature: async () => {}, rate: async () => {} };
+
+  const cat = await handleIntegrations({ ...baseCtx, method: 'GET' }, 'product-crypto', null, { operation: 'catalog' });
+  assert.equal(cat.count, 15);
+  const batch = await handleIntegrations({ ...baseCtx, method: 'GET' }, 'product-crypto', null, { operation: 'batch', pairs: 'BTC-USD,ETH-USD' });
+  assert.equal(batch.quotes.length, 2);
+  const candles = await handleIntegrations({ ...baseCtx, method: 'GET' }, 'product-crypto', null, { operation: 'candles', pair: 'BTC-USD', interval: '5m' });
+  assert.equal(candles.bars.length, 1);
+
+  const initial = await handleIntegrations({ ...baseCtx, method: 'GET' }, 'product-crypto', null, { operation: 'spot_state' });
+  assert.equal(initial.mode, 'paper');
+  assert.equal(initial.wallet.cashUsd, 100000);
+  assert.equal(initial.wallet.positions.length, 0);
+
+  const buyReq = { requestId: 'crypto-buy-001', operation: 'spot_buy', pair: 'BTC-USD', notionalUsd: 5000 };
+  const bought = await handleIntegrations({ ...baseCtx, method: 'POST' }, 'product-crypto', buyReq);
+  assert.equal(bought.fill.side, 'buy');
+  assert.equal(bought.fill.price, 50010);
+  assert.equal(bought.fill.feeUsd, 5);
+  assert.equal(bought.wallet.cashUsd, 94995);
+  assert.equal(bought.wallet.positions.length, 1);
+  // Idempotent replay returns exact same result without double-spending
+  const replay = await handleIntegrations({ ...baseCtx, method: 'POST' }, 'product-crypto', buyReq);
+  assert.equal(replay.wallet.cashUsd, 94995);
+
+  const sold = await handleIntegrations({ ...baseCtx, method: 'POST' }, 'product-crypto', { requestId: 'crypto-sell-001', operation: 'spot_sell', pair: 'BTC-USD', sellAll: true });
+  assert.equal(sold.fill.side, 'sell');
+  assert.equal(sold.wallet.positions.length, 0);
+  assert.ok(sold.wallet.cashUsd > 99900 && sold.wallet.cashUsd < 100000);
+
+  await assert.rejects(() => handleIntegrations({ ...baseCtx, method: 'POST' }, 'product-crypto', { requestId: 'crypto-sell-002', operation: 'spot_sell', pair: 'BTC-USD', sellAll: true }), { code: 'INSUFFICIENT_POSITION' });
+
+  const reset = await handleIntegrations({ ...baseCtx, method: 'POST' }, 'product-crypto', { requestId: 'crypto-reset-001', operation: 'spot_reset' });
+  assert.equal(reset.wallet.cashUsd, 100000);
+  assert.equal(reset.wallet.fills.length, 0);
+});

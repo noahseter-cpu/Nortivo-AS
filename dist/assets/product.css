@@ -966,3 +966,19 @@ html:has(.p-public-account),body:has(.p-public-account),.product-app:has(.p-publ
   .p-auth-entry .p-auth-tabs { gap: 8px 18px; margin-bottom: 16px; }
   .p-auth-entry .p-footer { gap: 2px 14px; }
 }
+.pt-terminal-shell .pt-crypto-layout{display:grid;grid-template-columns:minmax(220px,260px) minmax(0,1fr) minmax(290px,340px);gap:10px;align-items:start}
+.pt-terminal-shell .pt-crypto-list .table-wrap{max-height:640px;overflow:auto}
+.pt-terminal-shell .pt-crypto-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.pt-terminal-shell .pt-crypto-stats>div{display:flex;flex-direction:column;gap:2px;padding:7px 8px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface)}
+.pt-terminal-shell .pt-crypto-stats span{font-size:11px;color:var(--app-muted)}
+.pt-terminal-shell .pt-crypto-stats strong{font-size:13px}
+.pt-terminal-shell .pt-crypto-side{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.pt-terminal-shell .pt-crypto-side button{min-height:34px;font-weight:600}
+.pt-terminal-shell .pt-crypto-side button.selected{background:var(--app-selected);border-color:var(--app-border-strong);color:var(--app-text)}
+.pt-terminal-shell .pt-crypto-book{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--app-muted);margin-bottom:10px}
+.pt-terminal-shell .pt-crypto-presets{display:flex;flex-wrap:wrap;gap:6px}
+.pt-terminal-shell .pt-crypto-presets button{min-height:28px;padding:3px 9px;font-size:12px}
+.pt-terminal-shell .pt-crypto-fills{margin-top:10px}
+.pt-terminal-shell .pt-crypto-fills summary{cursor:pointer;font-size:12px;color:var(--app-muted);padding:4px 0}
+@media (max-width:1280px){.pt-terminal-shell .pt-crypto-layout{grid-template-columns:minmax(210px,250px) minmax(0,1fr)}.pt-terminal-shell .pt-crypto-trade{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media (max-width:860px){.pt-terminal-shell .pt-crypto-layout,.pt-terminal-shell .pt-crypto-trade{grid-template-columns:minmax(0,1fr)}}

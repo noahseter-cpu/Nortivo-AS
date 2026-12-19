@@ -5,6 +5,7 @@ export const SYSTEM_OWNER = '00000000-0000-4000-8000-000000000001';
 export const NORTIVO_ENGINE_PROVIDER = 'nortivo_engine';
 export const NORTIVO_ENGINE_NAME = "Nortivo's Engine";
 export const NORTIVO_ENGINE_URL = 'https://nortivo.no';
+export const DEFAULT_WATCHLIST = Object.freeze(['XNAS:NVDA:USD', 'XNAS:AAPL:USD', 'XNAS:MSFT:USD', 'XNAS:GOOGL:USD', 'XNAS:AMZN:USD']);
 const ENGINE_CAPABILITIES = new Set(['market', 'fx', 'news', 'calendar']);
 const ENGINE_DEFAULT_COVERAGE = Object.freeze({
   market: "Nortivo's Engine · First-party US equity & ETF quotes, OHLCV bars, and adjusted daily history (multi-source public feeds; not a consolidated US SIP feed).",

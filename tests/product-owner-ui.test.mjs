@@ -150,3 +150,20 @@ test('chart panel offers the 1s/2s/5s live tick speed beside the timeframes for 
   h.run(`terminalMode='sample'`);
   assert.doesNotMatch(h.run('productionChartPanel()'), /chart-tick-rate/);
 });
+
+test('crypto overview widget and dedicated crypto desk render candlestick chart, tick selector, and paper spot trade form', () => {
+  const h = harness();
+  h.run(`snapshot={entitlements:{tier:'pro',features:[]}};terminalMode='provider';terminalView='crypto';
+    cryptoQuotes=[{pair:'BTC-USD',price:'50000.00',bid:'49990.00',ask:'50010.00',spreadBps:4,change24hPct:2.4,venueCount:3,asOf:'2026-12-19T18:00:00Z'}];
+    cryptoChartData={pair:'BTC-USD',interval:'5m',bars:[{time:'2026-12-19T17:55:00Z',open:'49900',high:'50100',low:'49850',close:'50000',volume:'15'}],quote:cryptoQuotes[0]};`);
+  const widget = h.run('terminalCryptoWidget()');
+  assert.match(widget, /pt-crypto-widget/);
+  assert.match(widget, /BTC/);
+  assert.match(widget, /data-product="crypto-select"/);
+  const page = h.run('terminalPage()');
+  assert.match(page, /pt-crypto-layout/);
+  assert.match(page, /chart-surface/);
+  assert.match(page, /chart-tick-rate/);
+  assert.match(page, /data-product="crypto-timeframe"/);
+  assert.match(page, /id="crypto-trade-form"/);
+});

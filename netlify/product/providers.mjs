@@ -1,7 +1,7 @@
 import { fail, commandDigest, isLocalRuntime } from '../terminal/security.mjs';
 import { IEX_TRADE_MAX_AGE_MS } from '../../services/market-data/providers/alpaca.mjs';
 import { createDataProviders, instrument, quoteSessionFreshness, delayedQuoteFreshness, HISTORY_CONTRACT, QUOTE_CONTRACT, NEWS_CONTRACT, CALENDAR_CONTRACT } from './providers-data.mjs';
-import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, NORTIVO_ENGINE_URL, ownerMarketActive } from './providers-core.mjs';
+import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, NORTIVO_ENGINE_URL, ownerMarketActive, DEFAULT_WATCHLIST } from './providers-core.mjs';
 import { liveRelease } from './broker-release.mjs';
 import { getAiUsage, explainAi, AI_MODELS } from './ai.mjs';
 import { getBrokerStatus, connectBroker, brokerControl, syncBroker, brokerConfigured, brokerPaperApproved } from './broker.mjs';
@@ -135,7 +135,7 @@ export async function getIntegrationSnapshot(ctx, { readiness, broker } = {}) {
 export async function handleIntegrations(ctx, action, body = {}, params = {}) {
   const providers = getProviders(ctx);
   if (action === 'product-watchlist') {
-    if (!body) return { instrumentIds: ctx.account?.watchlist || [] };
+    if (!body) return { instrumentIds: Array.isArray(ctx.account?.watchlist) ? ctx.account.watchlist : [...DEFAULT_WATCHLIST] };
     await ctx.requireFeature('market.read');
     requestId(body.requestId); instrument(body.instrumentId);
     if (!['add', 'remove'].includes(body.type)) fail('INVALID_WATCHLIST_ACTION', 'Choose add or remove.', 400);
@@ -219,7 +219,36 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
     const {analyzeStock}=await import('./stock-analysis.mjs');
     return analyzeStock(ctx,body,providers);
   }
-  if (action === 'product-crypto'){
+  if (action === 'product-crypto') {
+    const op = body?.operation ?? params?.operation;
+    if (['catalog', 'quote', 'batch', 'candles', 'analytics'].includes(op)) {
+      await ctx.requireFeature('market.read');
+      if (typeof providers.cryptoQuotes !== 'function') {
+        fail('INTEGRATION_NOT_CONFIGURED', "Live crypto data requires Nortivo's Engine.", 503);
+      }
+      if (op === 'catalog') return providers.cryptoCatalog();
+      if (op === 'quote') return providers.cryptoQuotes({ pair: body?.pair ?? params?.pair, instrumentId: body?.instrumentId ?? params?.instrumentId });
+      if (op === 'batch') {
+        const rawPairs = body?.pairs ?? (typeof params?.pairs === 'string' && params.pairs.trim()
+          ? params.pairs.split(',').map(v => v.trim()).filter(Boolean) : undefined);
+        return providers.cryptoQuotesBatch({ pairs: rawPairs });
+      }
+      if (op === 'candles') {
+        const rawLimit = body?.limit ?? params?.limit;
+        const limit = rawLimit !== undefined && rawLimit !== '' ? Number(rawLimit) : undefined;
+        return providers.cryptoCandles({ pair: body?.pair ?? params?.pair, instrumentId: body?.instrumentId ?? params?.instrumentId, interval: body?.interval ?? params?.interval ?? '5m', ...(Number.isInteger(limit) ? { limit } : {}) });
+      }
+      if (op === 'analytics') return providers.cryptoAnalytics({ pair: body?.pair ?? params?.pair, instrumentId: body?.instrumentId ?? params?.instrumentId, interval: body?.interval ?? params?.interval ?? '1d', benchmarkPair: body?.benchmarkPair ?? params?.benchmarkPair });
+    }
+    if (['spot_state', 'spot_buy', 'spot_sell', 'spot_reset'].includes(op)) {
+      if (op === 'spot_state' && ctx.method !== 'GET') fail('METHOD_NOT_ALLOWED', 'Use GET.', 405);
+      if (op !== 'spot_state' && ctx.method !== 'POST') fail('METHOD_NOT_ALLOWED', 'Use POST.', 405);
+      if (typeof providers.cryptoQuotes !== 'function') {
+        fail('INTEGRATION_NOT_CONFIGURED', "Live crypto trading requires Nortivo's Engine.", 503);
+      }
+      const { cryptoSpotAction } = await import('./crypto-spot.mjs');
+      return cryptoSpotAction(ctx, body, providers, op);
+    }
     const {cryptoAction}=await import('./crypto-paper.mjs');
     return cryptoAction(ctx,body);
   }
