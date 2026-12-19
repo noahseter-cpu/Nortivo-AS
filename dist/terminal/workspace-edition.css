@@ -2,12 +2,12 @@
 #app > .pt-terminal-shell:not(.pt-entry-shell) {
   --app-panel-radius: 12px;
   --app-control-radius: 8px;
-  --app-positive: #00d48a;
+  --app-positive: #26d97f;
   --app-negative: #f23645;
-  --chart-up: #00d48a;
-  --chart-up-hi: #34f5ae;
+  --chart-up: #26d97f;
+  --chart-up-hi: #42e895;
   --chart-down: #f23645;
-  --chart-down-hi: #ff6b78;
+  --chart-down-hi: #ff5866;
   --chart-grid: rgba(255, 255, 255, .04);
   --chart-axis: rgba(255, 255, 255, .08);
   --chart-ema-fast: #38bdf8;

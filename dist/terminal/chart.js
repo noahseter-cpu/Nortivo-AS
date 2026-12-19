@@ -67,10 +67,10 @@ function chartPalette(container) {
     axis: token('--chart-axis', 'rgba(255, 255, 255, 0.1)'),
     border: token('--app-border', '#2a303b'),
     surface: token('--app-raised', '#131822'), ink: token('--app-bg', '#06080c'),
-    positive: token('--chart-up', token('--app-positive', '#00d48a')),
-    positiveHi: token('--chart-up-hi', '#34f5ae'),
+    positive: token('--chart-up', token('--app-positive', '#26d97f')),
+    positiveHi: token('--chart-up-hi', '#42e895'),
     negative: token('--chart-down', token('--app-negative', '#f23645')),
-    negativeHi: token('--chart-down-hi', '#ff6b78'),
+    negativeHi: token('--chart-down-hi', '#ff5866'),
     warning: token('--app-warning', '#f59e0b'),
     fast: token('--chart-ema-fast', '#38bdf8'), slow: token('--chart-ema-slow', '#818cf8'),
     vwap: token('--chart-vwap', '#f59e0b'), entry: token('--chart-entry', '#38bdf8'),
@@ -136,7 +136,10 @@ export class MarketChart {
     if(!this.pendingPointer)return;
     const r=this.canvas.getBoundingClientRect(),pointer=this.pendingPointer;this.pendingPointer=null;
     this.crosshair={x:pointer.x-r.left,y:pointer.y-r.top};
-    if(this.drag)this.offset=Math.max(0,Math.min(Math.max(0,this.bars.length-5),this.drag.offset+Math.round((pointer.x-this.drag.x)/Math.max(3,(r.width-62)/this.count))));
+    if(this.drag){
+      const pitch=this.plot?.pitch||Math.max(3,(r.width-61)/Math.max(1,this.count));
+      this.offset=Math.max(0,Math.min(Math.max(0,this.bars.length-5),this.drag.offset+Math.round((pointer.x-this.drag.x)/pitch)));
+    }
   }
   defaultCount(){const width=this.container.getBoundingClientRect().width;return width<540?34:width<730?56:width<900?64:78;}
   getViewState(){return {symbol:this.symbol,timeframe:this.timeframe,offset:this.offset,count:this.count,userZoomed:this.userZoomed,markerKey:this.marker?.time||null};}
@@ -202,12 +205,16 @@ export class MarketChart {
       const prev=this.liveCandle&&this.liveCandle._bucketMs===bucketMs?this.liveCandle:null;
       const fOpen=f?scaled(f.open):null,fHigh=f?scaled(f.high):null,fLow=f?scaled(f.low):null;
       const fVol=f&&Number.isFinite(Number(f.volume))?Number(f.volume):null;
+      const tradeSize=Number.isFinite(Number(meta.tradeSize))&&Number(meta.tradeSize)>0?Number(meta.tradeSize):0;
+      const nextVol=fVol!=null?Math.max(fVol,prev?.volume??0):(prev?.volume??0)+tradeSize;
       this.liveCandle={time:new Date(bucketMs).toISOString(),open:fOpen??prev?.open??priceMinor,
         high:Math.max(prev?.high??priceMinor,priceMinor,fHigh??0),low:Math.min(prev?.low??priceMinor,priceMinor,fLow??Infinity),
-        close:priceMinor,volume:fVol??prev?.volume??0,provisional:true,_bucketMs:bucketMs};
+        close:priceMinor,volume:nextVol,provisional:true,_bucketMs:bucketMs};
     }else{
       this.liveCandle=null;
-      this.liveLastBar={...last,high:Math.max(last.high,priceMinor),low:Math.min(last.low,priceMinor),close:priceMinor,provisional:true};
+      const tradeSize=Number.isFinite(Number(meta.tradeSize))&&Number(meta.tradeSize)>0?Number(meta.tradeSize):0;
+      const baseVol=this.liveLastBar?.time===last.time?this.liveLastBar.volume:last.volume;
+      this.liveLastBar={...last,high:Math.max(last.high,priceMinor),low:Math.min(last.low,priceMinor),close:priceMinor,volume:(baseVol||0)+tradeSize,provisional:true};
     }
     return before!==snapshot();
   }
@@ -234,7 +241,7 @@ export class MarketChart {
       return;
     }
     const pixelWidth=Math.floor(w*dpr),pixelHeight=Math.floor(h*dpr);if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;this.ctx.setTransform(dpr,0,0,dpr,0,0);const c=this.ctx;c.clearRect(0,0,w,h);
-    const right=61,left=7,top=22,bottom=25,volumeH=h*.16,priceBottom=h-bottom-volumeH-10,pw=w-right-left,ph=priceBottom-top;
+    const right=61,left=7,top=22,bottom=25,volumeH=h*.20,priceBottom=h-bottom-volumeH-8,pw=w-right-left,ph=priceBottom-top;
     let renderBars=this.bars;
     if(!this.offset&&(this.liveCandle||this.livePrev.length))renderBars=[...this.bars,...this.livePrev,...(this.liveCandle?[this.liveCandle]:[])];
     else if(!this.offset&&this.liveLastBar&&this.bars.length)renderBars=[...this.bars.slice(0,-1),this.liveLastBar];
@@ -242,12 +249,14 @@ export class MarketChart {
     const p=this.palette;
     const labelFont=`11px ${p.numbers}`;
     c.font=labelFont;c.textBaseline='middle';
-    if(!visible.length){this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,min:0,max:1,visible};c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);this.drawCrosshair();return;}
+    if(!visible.length){this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,pitch:pw,slotCount:1,min:0,max:1,visible};c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);this.drawCrosshair();return;}
+    const rightPad=!this.offset&&visible.length>=6?Math.max(2,Math.min(4,Math.round(visible.length*.12))):0;
+    const slotCount=visible.length+rightPad,pitch=pw/slotCount;
     const tick=!this.offset && this.market.quote?.streamed ? this.market.quote.priceMinor : visible.at(-1).close;
-    const low=Math.min(tick,...visible.map(b=>b.low)),high=Math.max(tick,...visible.map(b=>b.high)),range=Math.max(this.priceScale,high-low),min=low-range*.09,max=high+range*.09;
-    this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,min,max,visible};
-    const y=v=>top+(max-v)/(max-min)*ph,x=i=>left+(i+.5)*pw/visible.length;
-    // Crisp Axiom/Padre hairline price grid + axis rails.
+    const low=Math.min(tick,...visible.map(b=>b.low)),high=Math.max(tick,...visible.map(b=>b.high)),range=Math.max(this.priceScale,high-low),min=low-range*.08,max=high+range*.08;
+    this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,pitch,slotCount,min,max,visible};
+    const y=v=>top+(max-v)/(max-min)*ph,x=i=>left+(i+.5)*pitch;
+    // Crisp hairline price grid + axis rails.
     c.strokeStyle=p.grid;c.lineWidth=1;c.textAlign='left';
     for(let i=0;i<=6;i++){
       const yy=Math.round(top+ph*i/6)+.5;
@@ -277,7 +286,7 @@ export class MarketChart {
     let nextDay=left;
     if(!daily)visible.forEach((bar,i)=>{
       if(!i||bar.time.slice(0,10)===visible[i-1].time.slice(0,10))return;
-      const xx=Math.round(x(i)-pw/visible.length/2)+.5;
+      const xx=Math.round(x(i)-pitch/2)+.5;
       c.strokeStyle=p.axis;c.setLineDash([3,4]);c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();c.setLineDash([]);
       if(xx+5<nextDay)return;
       const label=day(bar.time),end=xx+5+c.measureText(label).width;
@@ -285,44 +294,31 @@ export class MarketChart {
       c.fillStyle=p.muted;c.textAlign='left';c.fillText(label,xx+5,top+8);
       nextDay=end+8;
     });
-    // Luminous Axiom/Padre candlesticks + translucent volume bars with crisp top caps.
-    const maxVolume=Math.max(1,...visible.map(b=>b.volume)),cw=Math.max(2,Math.min(14,pw/visible.length*.74));
+    // Pump.fun / TradingView proportional flat-sharp candlesticks — uncapped 80% body width,
+    // tight 20% spacing at every zoom level, crisp centered wicks, matching volume histogram.
+    const maxVolume=Math.max(1,...visible.map(b=>b.volume));
+    const cw=Math.max(2,Math.min(Math.max(2,pitch-2),Math.round(pitch*.80)));
     visible.forEach((bar,i)=>{
       const xx=x(i),wickX=Math.round(xx)+.5;
       const up=bar.close>=bar.open,flat=bar.close===bar.open;
       const tone=flat?p.muted:up?p.positive:p.negative;
-      const hi=flat?p.muted:up?p.positiveHi:p.negativeHi;
-      const bodyTop=y(Math.max(bar.open,bar.close)),bodyBot=y(Math.min(bar.open,bar.close)),bodyH=Math.max(1.5,bodyBot-bodyTop);
-      const bx=xx-cw/2,vh=(bar.volume/maxVolume)*volumeH,vy=h-bottom-vh;
-      // Crisp wick
-      c.strokeStyle=hi;c.lineWidth=cw>=5?1.25:1;
+      const bodyTop=y(Math.max(bar.open,bar.close)),bodyBot=y(Math.min(bar.open,bar.close)),bodyH=Math.max(flat?2:1.5,bodyBot-bodyTop);
+      const bx=Math.round(xx-cw/2),vh=(bar.volume/maxVolume)*volumeH,vy=h-bottom-vh;
+      // Centered crisp wick in matching candle color
+      c.strokeStyle=tone;c.lineWidth=cw>=10?1.25:1;
       c.beginPath();c.moveTo(wickX,y(bar.high));c.lineTo(wickX,y(bar.low));c.stroke();
-      // Candle body (fillRect preserves chart performance test contract) + luminous rim
+      // Sharp solid candle body (fillRect preserves chart performance test contract)
       c.fillStyle=tone;
       c.fillRect(bx,bodyTop,cw,bodyH);
-      if(cw>=4&&bodyH>=3){
-        c.strokeStyle=hi;c.lineWidth=.8;c.globalAlpha=.72;
-        c.strokeRect(bx+.4,bodyTop+.4,cw-.8,bodyH-.8);
-        c.globalAlpha=1;
-      }
-      // Translucent volume histogram + crisp top cap
-      c.fillStyle=tone;c.globalAlpha=.26;
+      // Clean translucent volume histogram matching exact candle width & spacing
+      c.fillStyle=tone;c.globalAlpha=.24;
       c.fillRect(bx,vy,cw,vh);
-      if(vh>=2){
-        c.strokeStyle=hi;c.lineWidth=1.2;c.globalAlpha=.55;
-        c.beginPath();c.moveTo(bx,vy);c.lineTo(bx+cw,vy);c.stroke();
-      }
       c.globalAlpha=1;
-      if(bar.provisional){
-        c.strokeStyle=hi;c.globalAlpha=.35;c.lineWidth=2;
-        c.strokeRect(bx-1.5,bodyTop-1.5,cw+3,bodyH+3);
-        c.globalAlpha=1;
-      }
     });
-    // Smooth glowing indicator ribbons (EMA 9, EMA 20, VWAP).
+    // Smooth indicator ribbons (EMA 9, EMA 20, VWAP).
     [['ema9',p.fast],['ema20',p.slow],['vwap',p.vwap]].forEach(([key,color])=>{
       if(!this.settings.indicators?.[key])return;
-      c.strokeStyle=color;c.lineWidth=1.55;c.lineJoin='round';c.lineCap='round';c.globalAlpha=.9;c.beginPath();
+      c.strokeStyle=color;c.lineWidth=1.5;c.lineJoin='round';c.lineCap='round';c.globalAlpha=.9;c.beginPath();
       let pen=false;
       this.series[key].slice(start,end).forEach((value,i)=>{
         if(value===null){pen=false;return;}
@@ -347,31 +343,44 @@ export class MarketChart {
         c.font=labelFont;
       }
     }
-    // Vivid color-matched live price dashed line + beacon + right-axis pill.
+    // Synchronous Pump.fun / TradingView fine dotted live price line + right-axis price pill + countdown + volume badge.
     const last={...visible.at(-1),close:tick};
     const lastUp=last.close>=last.open,liveTone=last.close===last.open?p.text:lastUp?p.positive:p.negative,liveHi=lastUp?p.positiveHi:p.negativeHi;
     const yy=y(last.close),yySnap=Math.round(yy)+.5;
-    c.setLineDash([4,4]);c.strokeStyle=liveTone;c.lineWidth=1.1;c.globalAlpha=.72;
+    c.setLineDash([1.5,2.5]);c.strokeStyle=liveTone;c.lineWidth=1;c.globalAlpha=.88;
     c.beginPath();c.moveTo(left,yySnap);c.lineTo(w-right,yySnap);c.stroke();
     c.globalAlpha=1;c.setLineDash([]);
-    // Glowing live close beacon on latest candle (uses ellipse to avoid marker arc collision).
-    if(!this.offset&&visible.length&&typeof c.ellipse==='function'){
-      const lx=x(visible.length-1);
-      c.fillStyle=liveTone;c.globalAlpha=.24;c.beginPath();c.ellipse(lx,yy,6.5,6.5,0,0,Math.PI*2);c.fill();
-      c.fillStyle=liveHi;c.globalAlpha=1;c.beginPath();c.ellipse(lx,yy,2.6,2.6,0,0,Math.PI*2);c.fill();
-    }
+    // Live price badge on right axis (fillRect preserves chart performance test count).
     c.fillStyle=liveTone;c.fillRect(w-right+1,yy-10,right-2,20);
     c.fillStyle=lastUp?p.ink:'#ffffff';c.textAlign='center';c.font=`600 11px ${p.numbers}`;
     c.fillText((last.close/this.priceScale).toFixed(this.priceDecimals),w-right/2,yy+.5);
-    // TradingView / Axiom top-left inline OHLCV & indicator HUD (shown when not hovered).
+    // Live bar-close countdown pill tucked directly beneath live price pill when intraday bar is live.
+    const barWidthMs=TIMEFRAME_MS[this.timeframe];
+    if(!this.offset&&barWidthMs&&barWidthMs<=3600000&&last.provisional){
+      const bucketStart=last._bucketMs||Date.parse(last.time);
+      const remSec=Math.max(0,Math.ceil((bucketStart+barWidthMs-Date.now())/1000));
+      if(Number.isFinite(remSec)&&remSec<=3600){
+        const mm=String(Math.floor(remSec/60)).padStart(2,'0'),ss=String(remSec%60).padStart(2,'0');
+        c.fillStyle=p.surface;fillRoundedPill(c,w-right+1,yy+11,right-2,16,3);
+        c.fillStyle=liveHi;c.textAlign='center';c.font=`600 10px ${p.numbers}`;
+        c.fillText(`${mm}:${ss}`,w-right/2,yy+19.5);
+      }
+    }
+    const fmtV=v=>!Number.isFinite(v)||v<=0?'':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(2)+'K':v<10?v.toFixed(2):String(Math.round(v));
+    const lastVolTxt=fmtV(last.volume);
+    if(lastVolTxt&&h-bottom-18>yy+28){
+      c.fillStyle=liveTone;fillRoundedPill(c,w-right+1,h-bottom-19,right-2,18,3);
+      c.fillStyle=lastUp?p.ink:'#ffffff';c.textAlign='center';c.font=`600 10px ${p.numbers}`;
+      c.fillText(lastVolTxt,w-right/2,h-bottom-10);
+    }
+    // TradingView / Pump.fun top-left inline OHLCV & indicator HUD.
     if(pw>260){
       const hudBar=last,chgPct=hudBar.open?((hudBar.close-hudBar.open)/hudBar.open)*100:0;
       const fmtP=v=>(v/this.priceScale).toFixed(this.priceDecimals);
-      const fmtV=v=>!Number.isFinite(v)||v<=0?'':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':String(Math.round(v));
-      const volPart=fmtV(hudBar.volume)?`  V ${fmtV(hudBar.volume)}`:'';
+      const volPart=lastVolTxt?`  V ${lastVolTxt}`:'';
       const hud=`O ${fmtP(hudBar.open)}  H ${fmtP(hudBar.high)}  L ${fmtP(hudBar.low)}  C ${fmtP(hudBar.close)} (${chgPct>=0?'+':''}${chgPct.toFixed(2)}%)${volPart}`;
       c.textAlign='left';c.font=`500 10.5px ${p.numbers}`;
-      c.fillStyle=liveHi;c.fillText(hud,left+4,11);
+      c.fillStyle=liveTone;c.fillText(hud,left+4,11);
       const hudEnd=left+4+c.measureText(hud).width+12;
       let cursorX=hudEnd;
       const lastIdx=end-1;
@@ -397,7 +406,7 @@ export class MarketChart {
     this.canvas.setAttribute('aria-label',`${this.market.symbol} ${this.options.t('chart')} ${this.timeframe}, ${visible.length} ${this.options.t('bars')}, ${this.options.t('lastPrice')} ${(last.close/this.priceScale).toFixed(this.priceDecimals)} ${this.market.currency||'USD'}. ${this.options.t('chartKeyboard')}`);
   }
   drawCrosshair(plotChanged=false){
-    const {w,h,dpr,left,right,top,bottom,pw,ph,min,max,visible}=this.plot;
+    const {w,h,dpr,left,right,top,bottom,pw,ph,pitch,min,max,visible}=this.plot;
     const withinPlot=this.crosshair&&this.crosshair.x>left&&this.crosshair.x<w-right&&this.crosshair.y<h-bottom;
     if(!visible.length||this.drag||!withinPlot){
       if(this.hoveredBar){
@@ -424,8 +433,9 @@ export class MarketChart {
     c.setTransform(dpr,0,0,dpr,0,0);
     c.clearRect(0,0,w,h);
     const {x:cx,y:cy}=this.crosshair;
-    const idx=Math.min(visible.length-1,Math.floor((cx-left)/pw*visible.length));
-    const bar=visible[idx],xx=Math.round(left+(idx+.5)*pw/visible.length)+.5,cySnap=Math.round(cy)+.5;
+    const stepW=pitch||(pw/visible.length);
+    const idx=Math.max(0,Math.min(visible.length-1,Math.floor((cx-left)/stepW)));
+    const bar=visible[idx],xx=Math.round(left+(idx+.5)*stepW)+.5,cySnap=Math.round(cy)+.5;
     c.strokeStyle=p.muted;c.lineWidth=.8;c.setLineDash([3,3]);c.beginPath();
     c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.moveTo(left,cySnap);c.lineTo(w-right,cySnap);c.stroke();
     c.setLineDash([]);

@@ -125,18 +125,20 @@ export default function languageRedirect(request, context = {}, env = globalThis
     return new URL(application.path,url);
   }
   if (investment && url.pathname === '/' + language + '/terminal/' && context.next) {
+    const origins=['wss://ws-feed.exchange.coinbase.com','wss://stream.binance.com:9443'];
     const configured=env?.get?.('PRODUCT_QUOTE_STREAM_URL');
     if(configured) {
-      let endpoint;
-      try { endpoint=new URL(configured); } catch { return; }
-      if(endpoint.protocol!=='wss:' || endpoint.pathname!=='/v1/quotes' || endpoint.search || endpoint.hash || endpoint.username || endpoint.password)return;
-      return context.next().then(source=>{
-        const headers=new Headers(source.headers);
-        const policy=headers.get('Content-Security-Policy') || "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'";
-        headers.set('Content-Security-Policy',policy.replace("connect-src 'self'","connect-src 'self' "+endpoint.origin));
-        return new Response(source.body,{status:source.status,headers});
-      });
+      try {
+        const endpoint=new URL(configured);
+        if(endpoint.protocol==='wss:' && endpoint.pathname==='/v1/quotes' && !endpoint.search && !endpoint.hash && !endpoint.username && !endpoint.password)origins.unshift(endpoint.origin);
+      } catch {}
     }
+    return context.next().then(source=>{
+      const headers=new Headers(source.headers);
+      const policy=headers.get('Content-Security-Policy') || "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'";
+      headers.set('Content-Security-Policy',policy.replace("connect-src 'self'","connect-src 'self' "+origins.join(' ')));
+      return new Response(source.body,{status:source.status,headers});
+    });
   }
   if (investment) {
     if (platformPaths.has(url.pathname)) { const page = platformPage(url.pathname),path=`/${language}/${page}/`; if (url.pathname === path) return; url.pathname=path; return redirect(url, explicit); }

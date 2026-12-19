@@ -260,3 +260,20 @@ test('live ticks build a provisional candle without touching provider bars, roll
   assert.equal(chart.liveCandle,null);
   chart.destroy();
 });
+
+test('deep zoom scales candle bodies proportionally (~80% of pitch) with zero artificial 14px gap and accumulates live trade volume',t=>{
+  const f=fixture(t);
+  const widths=[];
+  f.canvas.getContext().fillRect=(x,y,w)=>{if(w>1&&w!==59)widths.push(w);};
+  const chart=f.create();
+  chart.count=16;
+  chart.userZoomed=true;
+  chart.draw();
+  const maxBodyWidth=Math.max(...widths);
+  assert.ok(maxBodyWidth>=35,`Expected zoomed candle body width >= 35px, got ${maxBodyWidth}`);
+  const t0=Date.parse(bars.at(-1).time)+300000;
+  chart.updateStreamPrice(106.5,{asOf:new Date(t0+5000).toISOString(),marketOpen:true,tradeSize:1.25});
+  chart.updateStreamPrice(106.8,{asOf:new Date(t0+9000).toISOString(),marketOpen:true,tradeSize:2.5});
+  assert.equal(chart.liveCandle.volume,3.75);
+  chart.destroy();
+});
