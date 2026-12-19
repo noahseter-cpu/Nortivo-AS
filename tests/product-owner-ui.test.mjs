@@ -231,11 +231,15 @@ test('Axiom & Padre upgrades render telemetry strip, P1-P3 presets, Instant Trad
   assert.match(holdings, /Stock/);
   assert.match(holdings, /BTC/);
   assert.match(holdings, /Crypto/);
-  assert.match(holdings, /Holdings value/);
+  assert.match(holdings, /Invested value/);
+  assert.match(holdings, /pt-h-alloc-svg/);
+  assert.match(holdings, /pt-h-spark/);
+  assert.match(holdings, /pt-h-gauge/);
+  assert.match(holdings, /data-product="holding-quick-sell"/);
 
   // Crypto vector coin emblems & Watchlist Stocks/Crypto inline tabs
   const { cryptoGlyph } = await import('../dist/terminal/issuer-logos.mjs');
-  for (const coin of ['BTC-USD','ETH-USD','SOL-USD','XRP-USD','DOGE-USD','ADA-USD','AVAX-USD','LINK-USD','DOT-USD','LTC-USD','BCH-USD','UNI-USD','AAVE-USD','SUI-USD','NEAR-USD']) {
+  for (const coin of ['BTC-USD','ETH-USD','SOL-USD','XRP-USD','BNB-USD','DOGE-USD','ADA-USD','AVAX-USD','LINK-USD','DOT-USD','LTC-USD','BCH-USD','UNI-USD','ATOM-USD','SUI-USD']) {
     const svg = cryptoGlyph(coin);
     assert.match(svg, /pt-crypto-logo/);
     assert.doesNotMatch(svg, /style=/);

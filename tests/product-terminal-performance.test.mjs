@@ -560,3 +560,30 @@ test('every frontend CRYPTO_CATALOG pair is accepted by backend cryptoInstrument
     assert.equal(cryptoInstrument(pair).pair, pair);
   }
 });
+
+test('dynamic Holdings widget renders Revolut hero, sparklines, allocation SVG, P&L gauge, and quick-trade pills with zero inline styles', () => {
+  const h = harness(() => { throw Error('unexpected fetch'); });
+  h.run(`
+    terminalMode='provider';terminalView='overview';
+    snapshot={user:{id:'u1',kind:'user',emailVerified:true},entitlements:{tier:'pro',features:['market.read']}};
+    cryptoQuotes=[{pair:'BTC-USD',price:'96500',change24hPct:3.2},{pair:'ETH-USD',price:'3420',change24hPct:-1.1},{pair:'SOL-USD',price:'212',change24hPct:6.4}];
+    cryptoSpotWallet={cashUsd:100000,startingCashUsd:100000,realizedPnlUsd:0,positions:[]};
+    globalThis.emptyHtml=terminalHoldingsWidget();
+    cryptoSpotWallet={cashUsd:90000,startingCashUsd:100000,realizedPnlUsd:420.5,positions:[{pair:'BTC-USD',symbol:'BTC',quantity:0.1,avgCostUsd:90000}]};
+    globalThis.activeHtml=terminalHoldingsWidget();
+  `);
+  // Empty state shows Pump.fun / Revolut Quick-Deploy launchpad with 1-click buy pills
+  assert.match(h.context.emptyHtml, /pt-h-launchpad/);
+  assert.match(h.context.emptyHtml, /data-product="holding-quick-buy"/);
+  assert.match(h.context.emptyHtml, /\+\$250/);
+  assert.match(h.context.emptyHtml, /\+\$1K/);
+  assert.doesNotMatch(h.context.emptyHtml, /\sstyle=/i, 'Must stay CSP style-src self compliant.');
+  // Active state shows Revolut hero + allocation bar + sparklines + Pump.fun P&L gauge + Axiom quick-sell chips
+  assert.match(h.context.activeHtml, /pt-h-alloc-svg/);
+  assert.match(h.context.activeHtml, /pt-h-spark/);
+  assert.match(h.context.activeHtml, /pt-h-gauge/);
+  assert.match(h.context.activeHtml, /data-product="holding-quick-sell"/);
+  assert.match(h.context.activeHtml, /data-product="holdings-pnl-mode"/);
+  assert.match(h.context.activeHtml, /data-product="holdings-privacy"/);
+  assert.doesNotMatch(h.context.activeHtml, /\sstyle=/i, 'Must stay CSP style-src self compliant.');
+});

@@ -1269,63 +1269,492 @@ dialog.p-dialog:has(.et-adviser) {
   background: var(--app-warning);
   box-shadow: none;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-holdings-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, .07);
-  background: rgba(255, 255, 255, .02);
+/* Next-gen Revolut × Axiom × Pump.fun Holdings Widget */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-summary > div {
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-live-orb {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--app-positive);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--app-positive) 78%, transparent);
+  margin-inline-end: 7px;
+  vertical-align: middle;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-eye {
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .11);
+  background: rgba(255, 255, 255, .035);
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-eye:hover,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-eye.is-hidden {
+  border-color: rgba(255, 255, 255, .24);
+  background: rgba(255, 255, 255, .08);
+  color: var(--app-text);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero {
+  display: grid;
+  gap: 10px;
+  padding: 13px 14px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  background: radial-gradient(120% 100% at 96% 0%, rgba(255, 255, 255, .045), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .024), transparent);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero.positive {
+  background: radial-gradient(110% 110% at 98% 0%, color-mix(in srgb, var(--app-positive) 13%, transparent), transparent 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, .02), transparent);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero.negative {
+  background: radial-gradient(110% 110% at 98% 0%, color-mix(in srgb, var(--app-negative) 13%, transparent), transparent 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, .02), transparent);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-val {
   display: grid;
   gap: 2px;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-summary small {
-  color: var(--app-muted);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-}
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-summary strong {
-  font-size: 14px;
-  font-weight: 680;
-  color: var(--app-text);
-}
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-summary em {
-  font-style: normal;
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-sublabel {
   font-size: 11.5px;
-  font-weight: 600;
+  color: var(--app-muted);
+  font-weight: 500;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holding-asset {
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-val strong {
+  font-size: 23px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -.028em;
+  color: var(--app-text);
+  transition: color .25s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-pill,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-ready-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-}
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-asset-tag {
-  padding: 1px 6px;
+  gap: 4px;
+  padding: 5px 10px;
   border-radius: 999px;
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: .02em;
+  font-size: 12px;
+  font-weight: 660;
   border: 1px solid rgba(255, 255, 255, .12);
-  color: var(--app-muted);
+  background: rgba(255, 255, 255, .05);
+  color: var(--app-text);
+  white-space: nowrap;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-asset-crypto {
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-ready-pill {
   border-color: color-mix(in srgb, var(--app-positive) 36%, transparent);
-  background: color-mix(in srgb, var(--app-positive) 10%, transparent);
+  background: color-mix(in srgb, var(--app-positive) 11%, transparent);
+  color: var(--app-positive);
+  font-size: 11px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-pill.positive,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-pnl-pill.positive {
+  border-color: color-mix(in srgb, var(--app-positive) 38%, transparent);
+  background: color-mix(in srgb, var(--app-positive) 14%, transparent);
   color: var(--app-positive);
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-asset-stock {
-  border-color: rgba(255, 255, 255, .16);
-  background: rgba(255, 255, 255, .045);
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-pill.negative,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-pnl-pill.negative {
+  border-color: color-mix(in srgb, var(--app-negative) 40%, transparent);
+  background: color-mix(in srgb, var(--app-negative) 14%, transparent);
+  color: var(--app-negative);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-pill em,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-pnl-pill em {
+  font-style: normal;
+  opacity: .9;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-pill:hover,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-pnl-pill:hover {
+  filter: brightness(1.12);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  color: var(--app-muted);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-meta b {
+  font-weight: 630;
+  color: var(--app-text);
+  margin-inline-start: 3px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-meta b.positive { color: var(--app-positive); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-meta b.negative { color: var(--app-negative); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-alloc {
+  display: grid;
+  gap: 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-alloc-svg {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .05);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--app-muted);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-leg-item b {
+  color: var(--app-text);
+  font-weight: 600;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-dot-svg {
+  width: 7px;
+  height: 7px;
+  flex: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-filters {
+  display: flex;
+  gap: 5px;
+  padding: 8px 12px 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .025);
+  color: var(--app-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-tab span {
+  opacity: .75;
+  font-size: 10.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-tab.is-active {
+  background: rgba(255, 255, 255, .11);
+  border-color: rgba(255, 255, 255, .24);
   color: var(--app-text);
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holding-pct {
-  display: block;
-  font-size: 10.5px;
-  opacity: .85;
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-list {
+  display: grid;
+  gap: 8px;
+  padding: 6px 12px 10px;
+  max-height: 360px;
+  overflow: auto;
 }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-list-trade {
+  padding: 10px 0 2px;
+  max-height: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-card {
+  display: grid;
+  gap: 7px;
+  padding: 10px 11px 9px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .036), rgba(255, 255, 255, .016));
+  transition: border-color .16s ease, background .16s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-card:hover {
+  border-color: rgba(255, 255, 255, .18);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .024));
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-card-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-asset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-id {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-id strong {
+  font-size: 13px;
+  font-weight: 680;
+  color: var(--app-text);
+  line-height: 1.2;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-id small {
+  font-size: 10.5px;
+  color: var(--app-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark-wrap,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-spark {
+  display: inline-flex;
+  align-items: center;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark {
+  width: 56px;
+  height: 22px;
+  overflow: visible;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark-line {
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-pos .pt-h-spark-line { stroke: #26d97f; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-pos .pt-h-spark-area { fill: rgba(38, 217, 127, .14); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-pos .pt-h-spark-dot { fill: #34f5ae; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-neg .pt-h-spark-line { stroke: #f23645; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-neg .pt-h-spark-area { fill: rgba(242, 54, 69, .14); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-neg .pt-h-spark-dot { fill: #ff6b78; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-flat .pt-h-spark-line { stroke: rgba(203, 213, 225, .6); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-flat .pt-h-spark-area { fill: rgba(203, 213, 225, .07); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-spark.is-flat .pt-h-spark-dot { fill: #cbd5e1; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-metrics {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-val {
+  font-size: 13px;
+  font-weight: 680;
+  color: var(--app-text);
+  transition: color .28s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-pnl-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(255, 255, 255, .05);
+  color: var(--app-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-gauge-row {
+  display: block;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-gauge {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-gauge-track { fill: rgba(255, 255, 255, .06); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-gauge-zero { fill: rgba(255, 255, 255, .28); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-gauge-fill.is-pos { fill: #26d97f; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-gauge-fill.is-neg { fill: #f23645; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-gauge-fill.is-flat { fill: rgba(255, 255, 255, .2); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-cost {
+  font-size: 10.5px;
+  color: var(--app-muted);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-quick-acts {
+  display: inline-flex;
+  gap: 4px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qs {
+  min-height: 22px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--app-negative) 32%, rgba(255, 255, 255, .08));
+  background: color-mix(in srgb, var(--app-negative) 9%, transparent);
+  color: #ff8c96;
+  font-size: 10.5px;
+  font-weight: 660;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qs:hover {
+  background: color-mix(in srgb, var(--app-negative) 26%, transparent);
+  border-color: color-mix(in srgb, var(--app-negative) 65%, transparent);
+  color: #fff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qs.is-max {
+  border-color: color-mix(in srgb, var(--app-negative) 52%, transparent);
+  background: color-mix(in srgb, var(--app-negative) 16%, transparent);
+  color: #ffb0b7;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qs.is-neutral {
+  border-color: rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .04);
+  color: var(--app-text);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qs.is-neutral:hover {
+  background: rgba(255, 255, 255, .1);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-empty-filter {
+  margin: 0;
+  padding: 14px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--app-muted);
+}
+
+/* Live Quick-Deploy Launchpad (0 open positions) */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launchpad {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 11px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--app-muted);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-link-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .04);
+  color: var(--app-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-link-btn:hover {
+  border-color: rgba(255, 255, 255, .28);
+  background: rgba(255, 255, 255, .09);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-list {
+  display: grid;
+  gap: 7px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-card {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .075);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .032), rgba(255, 255, 255, .012));
+  transition: border-color .15s ease, background .15s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-card:hover {
+  border-color: rgba(255, 255, 255, .16);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .02));
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-quote {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-quote b {
+  font-size: 12.5px;
+  font-weight: 660;
+  color: var(--app-text);
+  transition: color .25s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-quote em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 640;
+  color: var(--app-muted);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-quote em.positive { color: var(--app-positive); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-quote em.negative { color: var(--app-negative); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, .055);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-buy-hint {
+  font-size: 10.5px;
+  color: var(--app-muted);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-buy-pills {
+  display: inline-flex;
+  gap: 5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qb {
+  min-height: 23px;
+  padding: 2px 9px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--app-positive) 34%, rgba(255, 255, 255, .08));
+  background: color-mix(in srgb, var(--app-positive) 10%, transparent);
+  color: var(--app-positive);
+  font-size: 11px;
+  font-weight: 680;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qb:hover {
+  background: color-mix(in srgb, var(--app-positive) 26%, transparent);
+  border-color: color-mix(in srgb, var(--app-positive) 68%, transparent);
+  color: #fff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qb.is-hot {
+  background: color-mix(in srgb, var(--app-positive) 18%, transparent);
+  border-color: color-mix(in srgb, var(--app-positive) 52%, transparent);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .is-tick-up { color: #34f5ae !important; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .is-tick-down { color: #ff6b78 !important; }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-links {
   display: inline-flex;
   gap: 6px;
