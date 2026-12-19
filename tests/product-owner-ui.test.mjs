@@ -140,3 +140,13 @@ test('real chart shows escaped source coverage beside its original quote timesta
   assert.match(html, /As of:/);
   assert.doesNotMatch(html, /<not consolidated>/);
 });
+
+test('chart panel offers the 1s/2s/5s live tick speed beside the timeframes for Pro provider data only', () => {
+  const h = harness();
+  h.run(`resolution='1m';snapshot={entitlements:{tier:'pro',features:[]}};terminalMode='provider';selectedInstrument={id:'XNAS:AAPL:USD',symbol:'AAPL',venue:'XNAS',currency:'USD',name:'Apple'};`);
+  const html = h.run('productionChartPanel()');
+  assert.match(html, /class="chart-tick-rate"/);
+  for (const ms of [1000, 2000, 5000]) assert.match(html, new RegExp(`data-product="tick-rate"[^>]*data-rate="${ms}"`));
+  h.run(`terminalMode='sample'`);
+  assert.doesNotMatch(h.run('productionChartPanel()'), /chart-tick-rate/);
+});

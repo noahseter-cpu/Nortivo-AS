@@ -294,6 +294,10 @@
 .pt-terminal-shell .timeframes button{min-height:27px;padding:3px 7px;font-size:12px;border-color:transparent;background:transparent;font-weight:400}
 .pt-terminal-shell .timeframes button.active,.pt-terminal-shell .timeframes button.selected{background:var(--app-selected);border-color:var(--app-border-strong);color:var(--app-text);font-weight:700}
 .pt-terminal-shell .timeframes .icon{width:30px;min-width:30px;padding:4px}
+.pt-terminal-shell .chart-tick-rate{display:inline-flex;align-items:center;gap:2px;margin-left:auto}
+.pt-terminal-shell .chart-tick-label{font-size:11px;color:var(--app-muted);margin-right:3px;white-space:nowrap}
+.pt-terminal-shell .chart-tick-rate button{min-height:26px;padding:3px 6px;font-size:12px;border-color:transparent;background:transparent;font-weight:400;color:var(--app-muted)}
+.pt-terminal-shell .chart-tick-rate button.selected{background:var(--app-selected);border-color:var(--app-border-strong);color:var(--app-text);font-weight:700}
 .pt-terminal-shell .chart-indicators{padding:0;border:0;gap:4px;flex-wrap:wrap}
 .pt-terminal-shell .pt-indicator{min-height:26px;padding:3px 5px;background:transparent;border-color:transparent;font-size:12px;font-weight:400;color:var(--app-muted);gap:5px}
 .pt-terminal-shell .pt-indicator.selected{background:transparent;border-color:transparent;color:var(--app-text)}
@@ -552,7 +556,7 @@
   .pt-terminal-shell .left-column{grid-column:1;grid-row:2}
   .pt-terminal-shell .right-column{grid-column:2;grid-row:2;display:flex;flex-direction:column}
   .product-app .pt-terminal-shell button,.product-app .p-button{min-height:44px}
-  .pt-terminal-shell .timeframes button,.pt-terminal-shell .timeframes .icon,.pt-terminal-shell .pt-indicator,.pt-terminal-shell .chart-footer button,.pt-terminal-shell .chart-controls button{min-height:44px}
+  .pt-terminal-shell .timeframes button,.pt-terminal-shell .timeframes .icon,.pt-terminal-shell .chart-tick-rate button,.pt-terminal-shell .pt-indicator,.pt-terminal-shell .chart-footer button,.pt-terminal-shell .chart-controls button{min-height:44px}
   .pt-terminal-shell .profile,.pt-terminal-shell button.icon{width:44px;min-width:44px;height:44px;min-height:44px}
   .product-app .pt-system>summary{min-height:44px}
   .pt-system nav a,.pt-system nav button{min-height:44px}
@@ -658,6 +662,7 @@
   .pt-terminal-shell .chart-quote{gap:8px}
   .pt-terminal-shell .chart-price{font-size:18px}
   .pt-terminal-shell .chart-meta{width:100%;align-items:flex-start;gap:8px}
+  .pt-terminal-shell .chart-tick-rate{margin-left:0}
   .pt-terminal-shell .timeframes{max-width:100%;overflow-x:auto;gap:2px;order:2}
   .pt-terminal-shell .timeframes button,.pt-terminal-shell .timeframes .icon{min-height:44px;min-width:36px;padding:6px 7px}
   .pt-terminal-shell .pt-indicator{min-height:44px;padding:6px 7px}
