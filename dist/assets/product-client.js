@@ -1,9 +1,9 @@
-import {issuerGlyph,cryptoGlyph} from '/terminal/issuer-logos.mjs?v=8';
+import {issuerGlyph,cryptoGlyph} from '/terminal/issuer-logos.mjs?v=9';
 import {WIDGETS,METRICS,widgetNames,normalizeLayout} from '/terminal/widget-layout.mjs';
 import {bindWidgetMovement} from '/terminal/widget-movement.mjs';
 import {createQuoteStream,normalizeStreamQuote} from './terminal-stream.mjs';
 import {siteOrigin} from './site-context.js';
-import {MarketChart} from '/terminal/chart.js?v=8';
+import {MarketChart} from '/terminal/chart.js?v=9';
 import {chartStatistics} from '/terminal/chart-statistics.mjs';
 import {bindWorkspacePreview,workspacePreviewDialog,workspacePreviewDimensions,workspacePreviewUrl} from './invest/workspace-preview.mjs';
 import {researchCompanies} from './invest/research-directory.mjs';
@@ -172,7 +172,42 @@ function terminalBottomDock(){
 function patchHoldingsWidget(){
   if(!root||terminalView!=='overview')return;
   const host=el('[data-desk-widget="positions"]',root);
-  if(host&&!host.contains(document.activeElement))host.outerHTML=deskWidget('positions',terminalHoldingsWidget());
+  if(!host)return;
+  const snap=holdingsSnapshot();
+  if(host.dataset?.holdingsSig===snap.sig){
+    if(!snap.all.length)return;
+    const totalValNode=el('[data-holding-total-val]',host),totalPnlNode=el('[data-holding-total-pnl]',host);
+    if(totalValNode){
+      const nextVal=money(snap.totalVal.toFixed(2),'USD');
+      if(totalValNode.textContent!==nextVal)totalValNode.textContent=nextVal;
+    }
+    if(totalPnlNode){
+      const pnlKey=`${snap.totalPnl.toFixed(2)}|${snap.totalPct==null?'':snap.totalPct.toFixed(2)}`;
+      if(totalPnlNode.dataset.rendered!==pnlKey){
+        totalPnlNode.dataset.rendered=pnlKey;
+        totalPnlNode.innerHTML=`${snap.totalPnl>0?'+':''}${money(snap.totalPnl.toFixed(2),'USD')}${snap.totalPct!=null?` <em>(${snap.totalPct>0?'+':''}${terminalPercent(snap.totalPct)}%)</em>`:''}`;
+        totalPnlNode.classList.toggle('positive',snap.totalPnl>0);
+        totalPnlNode.classList.toggle('negative',snap.totalPnl<0);
+      }
+    }
+    for(const r of snap.all){
+      const row=host.querySelector(`[data-holding-row="${r.id}"]`);
+      if(!row)continue;
+      const vNode=row.querySelector('[data-holding-val]'),pNode=row.querySelector('[data-holding-pnl]');
+      if(vNode){const next=money(r.val.toFixed(2),r.currency);if(vNode.textContent!==next)vNode.textContent=next;}
+      if(pNode){
+        const rowKey=`${r.pnl.toFixed(2)}|${r.pnlPct==null?'':r.pnlPct.toFixed(2)}`;
+        if(pNode.dataset.rendered!==rowKey){
+          pNode.dataset.rendered=rowKey;
+          pNode.innerHTML=`${r.pnl>0?'+':''}${money(r.pnl.toFixed(2),r.currency)}${r.pnlPct!=null?`<small class="pt-holding-pct">${r.pnlPct>0?'+':''}${terminalPercent(r.pnlPct)}%</small>`:''}`;
+          pNode.classList.toggle('positive',r.pnl>0);
+          pNode.classList.toggle('negative',r.pnl<0);
+        }
+      }
+    }
+    return;
+  }
+  if(!host.contains(document.activeElement))host.outerHTML=deskWidget('positions',terminalHoldingsWidget());
 }
 function patchLiveDock(){
   if(!root)return;
@@ -195,7 +230,50 @@ let cryptoQuotes=[],cryptoSelectedPair='BTC-USD',cryptoChartData=null,cryptoReso
 let directCryptoWs=null,directCryptoWsKey='',directCryptoWsRetry=null,directCryptoWsFail=0,directCryptoWsLive=false,lastDirectRowPatch=0;
 const cryptoChartCache=new Map();
 const CHART_WARM_TTL=300000;
+const SESSION_CHART_CACHE_KEY='nortivo.terminal.chartCache.v1';
+const SESSION_LAST_INST_KEY='nortivo.terminal.lastInstrument.v1';
+const SESSION_CHART_TTL=600000;
+function readLastInstrument(){
+  try{
+    const raw=JSON.parse(sessionStorage.getItem(SESSION_LAST_INST_KEY)||'null');
+    if(raw&&typeof raw.id==='string'&&/^(XNAS|XNYS|ARCX|BATS):[A-Z][A-Z0-9.-]*:USD$/.test(raw.id)&&typeof raw.symbol==='string')return raw;
+  }catch{}
+  return null;
+}
+function saveLastInstrument(inst){
+  if(!inst?.id||!/^(XNAS|XNYS|ARCX|BATS):[A-Z][A-Z0-9.-]*:USD$/.test(inst.id))return;
+  try{sessionStorage.setItem(SESSION_LAST_INST_KEY,JSON.stringify({id:inst.id,symbol:inst.symbol,name:inst.name||inst.symbol,venue:inst.venue||inst.id.split(':')[0],currency:inst.currency||'USD'}));}catch{}
+}
 let stockPrewarmKey='',cryptoPrewarmKey='',stockTfWarmKey='',cryptoTfWarmKey='',watchlistTab='stocks';
+let warmupTimer=null,warmupToken=0;
+function stopChartWarmup(){warmupToken++;if(warmupTimer){clearTimeout(warmupTimer);warmupTimer=null;}}
+function readSessionChartCache(key){
+  try{
+    const raw=sessionStorage.getItem(SESSION_CHART_CACHE_KEY);
+    if(!raw)return null;
+    const map=JSON.parse(raw);
+    const hit=map?.[key];
+    if(!hit||!Array.isArray(hit.bars)||!hit.bars.length||Date.now()-hit.receivedAt>SESSION_CHART_TTL)return null;
+    return hit;
+  }catch{return null;}
+}
+function writeSessionChartCache(key,payload){
+  if(!payload?.bars?.length)return;
+  try{
+    let map={};
+    try{map=JSON.parse(sessionStorage.getItem(SESSION_CHART_CACHE_KEY)||'{}')||{};}catch{map={};}
+    const now=Date.now();
+    for(const k of Object.keys(map)){if(!map[k]||now-map[k].receivedAt>SESSION_CHART_TTL)delete map[k];}
+    map[key]={bars:payload.bars.slice(-220),quote:payload.quote||null,source:payload.source||'',venue:payload.venue||'',pair:payload.pair||'',interval:payload.interval||'',receivedAt:now};
+    const keys=Object.keys(map).sort((a,b)=>(map[b].receivedAt||0)-(map[a].receivedAt||0));
+    while(keys.length>10){delete map[keys.pop()];}
+    sessionStorage.setItem(SESSION_CHART_CACHE_KEY,JSON.stringify(map));
+  }catch{}
+}
+function clearSessionChartCache(){try{sessionStorage.removeItem(SESSION_CHART_CACHE_KEY);sessionStorage.removeItem(SESSION_LAST_INST_KEY);}catch{}}
+function canDirectFetchCrypto(){
+  return typeof window!=='undefined'&&typeof navigator!=='undefined'&&typeof AbortSignal?.timeout==='function'&&location.origin===siteOrigin('invest');
+}
 let reminders=[],reminderTimer=null;
 let surface='workspace',accountTab='account';
 let authDraft={email:'',name:''},sessionExpired=false,sessionVersion=0,intentTouched=Boolean(new URLSearchParams(location.search).has('tier')||new URLSearchParams(location.search).has('interval')||storedIntent().tier);
@@ -214,7 +292,7 @@ function storedIntent(){try{return JSON.parse(sessionStorage.getItem('nortivo.pr
 function persistIntent(){intentTouched=true;intent=readIntent(new URLSearchParams(intent),locale);try{sessionStorage.setItem('nortivo.product.intent',JSON.stringify(intent));}catch{}return intent;}
 function productHref(name,changes={}){return intentPath(name,{...intent,...changes,locale});}
 function retainAuthDraft(){const form=el('#product-auth-form',dialog?.open?dialog:root);if(!form)return;const data=Object.fromEntries(new FormData(form));authDraft={...authDraft,...Object.fromEntries(Object.entries(safeAuthDraft(data)).filter(([key])=>key in data))};}
-function clearPrivateWorkspace(){guestCsrfToken=null;quoteStream?.disconnect();stopDirectCryptoStream();watchPrices.clear();cryptoQuotes=[];cryptoChartData=null;cryptoChartCache.clear();cryptoSpotWallet=null;cryptoLoading=false;cryptoSequence++;stockPrewarmKey='';cryptoPrewarmKey='';stockTfWarmKey='';cryptoTfWarmKey='';watchlistTab='stocks';sampleLayout=null;billingConfirmation=null;sessionVersion++;invalidateMarketReads();snapshot=null;session=null;portfolio=null;summary=null;portfolios=[];watchlist=[];marketData=null;news=[];events=[];brokerStatus=null;strategies=[];orderIntents=[];reminders=[];aiAnswer=null;selectedPortfolioId=null;selectedInstrument=null;sampleState=null;terminalSelections.provider=null;terminalSelections.sample=null;}
+function clearPrivateWorkspace(){guestCsrfToken=null;quoteStream?.disconnect();stopDirectCryptoStream();stopChartWarmup();clearSessionChartCache();watchPrices.clear();cryptoQuotes=[];cryptoChartData=null;cryptoChartCache.clear();cryptoSpotWallet=null;cryptoLoading=false;cryptoSequence++;stockPrewarmKey='';cryptoPrewarmKey='';stockTfWarmKey='';cryptoTfWarmKey='';watchlistTab='stocks';sampleLayout=null;billingConfirmation=null;sessionVersion++;invalidateMarketReads();snapshot=null;session=null;portfolio=null;summary=null;portfolios=[];watchlist=[];marketData=null;news=[];events=[];brokerStatus=null;strategies=[];orderIntents=[];reminders=[];aiAnswer=null;selectedPortfolioId=null;selectedInstrument=null;sampleState=null;terminalSelections.provider=null;terminalSelections.sample=null;}
 function expireSession(){if(sessionExpired)return;retainAuthDraft();if(user()?.email&&!authDraft.email)authDraft.email=user().email;persistIntent();sessionExpired=true;clearPrivateWorkspace();terminalMode='provider';destroyChart();if(dialog?.open)closeDialog();if(isTerminal())renderTerminalEntry();authScreen('login');}
 
 const el=(selector,scope=document)=>scope.querySelector(selector);
@@ -1118,7 +1196,7 @@ async function openEngineTool(tool){
   const instruments=[...watchlist,...fallbackStocks];
   const version=sessionVersion;
   const active=()=>version===sessionVersion&&engineAccess()&&surface==='workspace';
-  const {openEngine}=await import('/terminal/engine-tools.mjs?v=8');
+  const {openEngine}=await import('/terminal/engine-tools.mjs?v=9');
   if(active()&&!dialog.open)openEngine({dialog,showDialog,L,esc,date,post,api,errorText,instrument,instruments,tool,active,
     usageChanged:()=>{api('product-ai-usage').then(data=>{if(active()&&snapshot)snapshot.ai=data;}).catch(()=>{});}});
 }
@@ -1126,7 +1204,7 @@ function cryptoLauncher(){
   return engineAccess()?terminalButton(L('Crypto lab','Kryptolab'),'crypto-lab','chart-candle'):'';
 }
 function terminalResearchPanel(){const eligible=pro(),state=dataState(snapshot?.readiness?.market,eligible),available=['current','delayed','closed'].includes(state);return panel(L('Test a strategy','Test en strategi'),`<p class="p-meta">${L('Review historical rules and explicit trading costs before comparing results. A backtest is separate from live account performance.','Kontroller historiske regler og uttrykkelige handelskostnader før du sammenligner resultater. En historisk test er adskilt fra faktisk kontoavkastning.')}</p><div class="p-actions">${button(L('Run backtest','Kjør historisk test'),'backtest','',!eligible||!available?'disabled':'')}${button(L('Scan markets','Skann markeder'),'scan','',!eligible||!available?'disabled':'')}</div>${!available?unavailable('market',eligible):''}<div id="research-result" aria-live="polite"></div>`);}
-function terminalHoldingsWidget(){
+function holdingsSnapshot(){
   const sample=terminalMode==='sample',currency=currentConnection()?.balances?.currency||'USD';
   const stockRows=(sample?sampleState?.positions||[]:currentConnection()?.positions||[]).map(row=>{
     const sym=row.symbol||row.instrumentId||'—';
@@ -1148,10 +1226,15 @@ function terminalHoldingsWidget(){
   const totalVal=all.reduce((s,r)=>s+(Number.isFinite(r.val)?r.val:0),0);
   const totalPnl=all.reduce((s,r)=>s+(Number.isFinite(r.pnl)?r.pnl:0),0);
   const totalCost=totalVal-totalPnl,totalPct=totalCost>0?(totalPnl/totalCost)*100:null;
+  const sig=`${sample?'s':'p'}|${currentConnection()?'c':'n'}|${all.map(r=>`${r.kind}:${r.id}:${r.qty.toFixed(6)}`).join(',')}`;
+  return {sample,stockRows,cryptoRows,all,totalVal,totalPnl,totalPct,sig};
+}
+function terminalHoldingsWidget(){
+  const snap=holdingsSnapshot(),{sample,stockRows,cryptoRows,all,totalVal,totalPnl,totalPct,sig}=snap;
   const counts=[];
   if(stockRows.length)counts.push(`${stockRows.length} ${L(stockRows.length===1?'stock':'stocks',stockRows.length===1?'aksje':'aksjer')}`);
   if(cryptoRows.length)counts.push(`${cryptoRows.length} ${L('crypto','krypto')}`);
-  return `<section class="panel pt-holdings-widget"><div class="panel-heading"><h2>${terminalIcon('activity')}${L('Holdings','Beholdning')}</h2><div class="heading-actions"><span class="badge">${counts.length?counts.join(' · '):L('Stocks & Crypto','Aksjer og krypto')}</span>${terminalIconButton(L('Open Trade desk','Åpne handel'),'terminal-view','arrow-right',`data-view="trade"`)}</div></div>${all.length?`<div class="pt-holdings-summary"><div><small>${L('Holdings value','Beholdningsverdi')}</small><strong class="number">${money(totalVal.toFixed(2),'USD')}</strong></div><div><small>${L('Unrealized P&L','Urealisert P&L')}</small><strong class="number ${totalPnl>0?'positive':totalPnl<0?'negative':''}">${totalPnl>0?'+':''}${money(totalPnl.toFixed(2),'USD')}${totalPct!=null?` <em>(${totalPct>0?'+':''}${terminalPercent(totalPct)}%)</em>`:''}</strong></div></div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Asset','Eiendel')}</th><th class="right">${L('Qty','Ant.')}</th><th class="right">${L('Value','Verdi')}</th><th class="right">P&amp;L</th></tr></thead><tbody>${all.map(r=>`<tr data-product="${r.kind==='crypto'?'crypto-select':'market-select'}" ${r.kind==='crypto'?`data-pair="${esc(r.id)}"`:`data-instrument="${esc(r.id)}"`}><td><span class="pt-holding-asset">${r.kind==='stock'?terminalInstrumentGlyph(r.symbol):terminalCryptoGlyph(r.symbol)}<strong>${esc(r.symbol)}</strong><span class="pt-asset-tag pt-asset-${r.kind}">${r.kind==='crypto'?L('Crypto','Krypto'):L('Stock','Aksje')}</span></span></td><td class="right number">${decimal(String(Number(r.qty.toFixed(r.kind==='crypto'?4:2))))}</td><td class="right number">${money(r.val.toFixed(2),r.currency)}</td><td class="right number ${r.pnl>0?'positive':r.pnl<0?'negative':''}">${r.pnl>0?'+':''}${money(r.pnl.toFixed(2),r.currency)}${r.pnlPct!=null?`<small class="pt-holding-pct">${r.pnlPct>0?'+':''}${terminalPercent(r.pnlPct)}%</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="pt-compact-empty"><strong>${L('Your stock & crypto holdings in one view','Aksje- og kryptobeholdningen din på ett sted')}</strong><p>${sample?L('No open virtual positions in this sample snapshot.','Ingen åpne virtuelle posisjoner i dette eksempelet.'):L('Buy crypto with your $100k paper wallet or connect a broker to track live stock and crypto P&L here.','Kjøp krypto med papirlommeboken på $100k eller koble til en megler for å følge direkte resultat her.')}</p><div class="p-actions">${!sample?terminalButton(L('Trade crypto','Handle krypto'),'terminal-view','activity','primary',`data-view="crypto"`):''}${!sample&&!currentConnection()?terminalButton(L('Connect broker','Koble megler'),'broker','plus'):''}</div></div>`}<div class="pt-watch-footer"><span>${L('Live stocks & 24/7 crypto P&L','Direkte aksjer og 24/7 krypto P&L')}</span><div class="pt-holdings-links">${terminalButton(L('Crypto','Krypto'),'terminal-view','','',`data-view="crypto"`)}${terminalButton(L('Trade','Handel'),'terminal-view','','',`data-view="trade"`)}</div></div></section>`;
+  return `<section class="panel pt-holdings-widget" data-holdings-sig="${esc(sig)}"><div class="panel-heading"><h2>${terminalIcon('activity')}${L('Holdings','Beholdning')}</h2><div class="heading-actions"><span class="badge">${counts.length?counts.join(' · '):L('Stocks & Crypto','Aksjer og krypto')}</span>${terminalIconButton(L('Open Trade desk','Åpne handel'),'terminal-view','arrow-right',`data-view="trade"`)}</div></div>${all.length?`<div class="pt-holdings-summary"><div><small>${L('Holdings value','Beholdningsverdi')}</small><strong class="number" data-holding-total-val>${money(totalVal.toFixed(2),'USD')}</strong></div><div><small>${L('Unrealized P&L','Urealisert P&L')}</small><strong class="number ${totalPnl>0?'positive':totalPnl<0?'negative':''}" data-holding-total-pnl>${totalPnl>0?'+':''}${money(totalPnl.toFixed(2),'USD')}${totalPct!=null?` <em>(${totalPct>0?'+':''}${terminalPercent(totalPct)}%)</em>`:''}</strong></div></div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Asset','Eiendel')}</th><th class="right">${L('Qty','Ant.')}</th><th class="right">${L('Value','Verdi')}</th><th class="right">P&amp;L</th></tr></thead><tbody>${all.map(r=>`<tr data-holding-row="${esc(r.id)}" data-product="${r.kind==='crypto'?'crypto-select':'market-select'}" ${r.kind==='crypto'?`data-pair="${esc(r.id)}"`:`data-instrument="${esc(r.id)}"`}><td><span class="pt-holding-asset">${r.kind==='stock'?terminalInstrumentGlyph(r.symbol):terminalCryptoGlyph(r.symbol)}<strong>${esc(r.symbol)}</strong><span class="pt-asset-tag pt-asset-${r.kind}">${r.kind==='crypto'?L('Crypto','Krypto'):L('Stock','Aksje')}</span></span></td><td class="right number">${decimal(String(Number(r.qty.toFixed(r.kind==='crypto'?4:2))))}</td><td class="right number" data-holding-val>${money(r.val.toFixed(2),r.currency)}</td><td class="right number ${r.pnl>0?'positive':r.pnl<0?'negative':''}" data-holding-pnl>${r.pnl>0?'+':''}${money(r.pnl.toFixed(2),r.currency)}${r.pnlPct!=null?`<small class="pt-holding-pct">${r.pnlPct>0?'+':''}${terminalPercent(r.pnlPct)}%</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="pt-compact-empty"><strong>${L('Your stock & crypto holdings in one view','Aksje- og kryptobeholdningen din på ett sted')}</strong><p>${sample?L('No open virtual positions in this sample snapshot.','Ingen åpne virtuelle posisjoner i dette eksempelet.'):L('Buy crypto with your $100k paper wallet or connect a broker to track live stock and crypto P&L here.','Kjøp krypto med papirlommeboken på $100k eller koble til en megler for å følge direkte resultat her.')}</p><div class="p-actions">${!sample?terminalButton(L('Trade crypto','Handle krypto'),'terminal-view','activity','primary',`data-view="crypto"`):''}${!sample&&!currentConnection()?terminalButton(L('Connect broker','Koble megler'),'broker','plus'):''}</div></div>`}<div class="pt-watch-footer"><span>${L('Live stocks & 24/7 crypto P&L','Direkte aksjer og 24/7 krypto P&L')}</span><div class="pt-holdings-links">${terminalButton(L('Crypto','Krypto'),'terminal-view','','',`data-view="crypto"`)}${terminalButton(L('Trade','Handel'),'terminal-view','','',`data-view="trade"`)}</div></div></section>`;
 }
 // A signed-in workspace stores only widget IDs and order. No market,
 // broker or strategy records are changed when a widget is removed.
@@ -1512,10 +1595,10 @@ function chartEmptyText(quote,symbol){
 }
 const CRYPTO_CATALOG=Object.freeze([
   ['BTC-USD','BTC','Bitcoin'],['ETH-USD','ETH','Ethereum'],['SOL-USD','SOL','Solana'],
-  ['XRP-USD','XRP','XRP'],['ADA-USD','ADA','Cardano'],['AVAX-USD','AVAX','Avalanche'],
-  ['LINK-USD','LINK','Chainlink'],['DOGE-USD','DOGE','Dogecoin'],['DOT-USD','DOT','Polkadot'],
-  ['LTC-USD','LTC','Litecoin'],['BCH-USD','BCH','Bitcoin Cash'],['UNI-USD','UNI','Uniswap'],
-  ['AAVE-USD','AAVE','Aave'],['SUI-USD','SUI','Sui'],['NEAR-USD','NEAR','NEAR'],
+  ['XRP-USD','XRP','XRP'],['BNB-USD','BNB','BNB'],['ADA-USD','ADA','Cardano'],
+  ['AVAX-USD','AVAX','Avalanche'],['DOGE-USD','DOGE','Dogecoin'],['LINK-USD','LINK','Chainlink'],
+  ['DOT-USD','DOT','Polkadot'],['LTC-USD','LTC','Litecoin'],['BCH-USD','BCH','Bitcoin Cash'],
+  ['UNI-USD','UNI','Uniswap'],['ATOM-USD','ATOM','Cosmos'],['SUI-USD','SUI','Sui'],
 ].map(([pair,symbol,name])=>Object.freeze({pair,symbol,name})));
 function cryptoMeta(pair){return CRYPTO_CATALOG.find(item=>item.pair===pair)||{pair:pair||'BTC-USD',symbol:(pair||'BTC-USD').split('-')[0],name:(pair||'BTC-USD').split('-')[0]};}
 function cryptoPriceDecimals(value){const n=Number(value);if(!Number.isFinite(n)||n<=0)return 2;if(n>=100)return 2;if(n>=1)return 3;if(n>=0.01)return 4;return 6;}
@@ -1626,8 +1709,8 @@ function syncDirectCryptoStream(){
   if(typeof WebSocket!=='function'||!isTerminal()||!pro()||terminalMode!=='provider'||surface!=='workspace'||document.hidden||(snapshot?.quoteStream&&terminalView!=='crypto')){
     stopDirectCryptoStream();return;
   }
-  const pairs=[...new Set([cryptoSelectedPair,...CRYPTO_CATALOG.slice(0,6).map(i=>i.pair)])];
-  const useBinance=directCryptoWsFail%2===1;
+  const useBinance=cryptoSelectedPair==='BNB-USD'||directCryptoWsFail%2===1;
+  const pairs=[...new Set([cryptoSelectedPair,...CRYPTO_CATALOG.slice(0,6).map(i=>i.pair)])].filter(p=>useBinance||p!=='BNB-USD');
   const key=(useBinance?'bn:':'cb:')+pairs.join(',');
   if(directCryptoWs&&directCryptoWsKey===key&&directCryptoWs.readyState<=1)return;
   stopDirectCryptoStream();
@@ -1686,9 +1769,96 @@ function syncDirectCryptoStream(){
     }
   }catch{directCryptoWsLive=false;}
 }
+async function fetchDirectCryptoCandles(pair,tf,limit=250){
+  if(!canDirectFetchCrypto())return null;
+  const gran=({'1m':60,'5m':300,'15m':900,'1h':3600,'1d':86400})[tf];
+  const widthMs=({'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'1d':86400000})[tf];
+  if(!gran||!widthMs)return null;
+  const now=Date.now();
+  const fmtBar=(tMs,o,h,l,c,v)=>{
+    const open=Number(o),high=Number(h),low=Number(l),close=Number(c),vol=Number(v||0);
+    if(!Number.isFinite(open)||!Number.isFinite(high)||!Number.isFinite(low)||!Number.isFinite(close)||open<=0||close<=0||high<Math.max(open,close)||low>Math.min(open,close)||low<=0)return null;
+    return {time:new Date(tMs).toISOString(),open:String(open),high:String(high),low:String(low),close:String(close),volume:String(Number.isFinite(vol)&&vol>=0?vol:0),complete:true};
+  };
+  if(pair!=='BNB-USD'){
+  try{
+    const res=await fetch(`https://api.exchange.coinbase.com/products/${encodeURIComponent(pair)}/candles?granularity=${gran}`,{credentials:'omit',signal:AbortSignal.timeout(3000)});
+    if(res.ok){
+      const rows=await res.json();
+      if(Array.isArray(rows)&&rows.length){
+        const byTime=new Map();
+        for(const row of rows){
+          if(!Array.isArray(row)||row.length<6)continue;
+          const tMs=Number(row[0])*1000;
+          if(!Number.isSafeInteger(tMs)||tMs+widthMs>now)continue;
+          const bar=fmtBar(tMs,row[3],row[2],row[1],row[4],row[5]);
+          if(bar)byTime.set(tMs,bar);
+        }
+        const bars=[...byTime.entries()].sort((a,b)=>a[0]-b[0]).map(([,b])=>b).slice(-limit);
+        if(bars.length)return {bars,source:'Coinbase Exchange',venue:'coinbase'};
+      }
+    }
+  }catch{}
+  }
+  try{
+    const sym=pair.replace('-USD','USDT');
+    const res=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(tf)}&limit=${Math.min(500,limit+2)}`,{credentials:'omit',signal:AbortSignal.timeout(3000)});
+    if(res.ok){
+      const rows=await res.json();
+      if(Array.isArray(rows)&&rows.length){
+        const byTime=new Map();
+        for(const row of rows){
+          if(!Array.isArray(row)||row.length<6)continue;
+          const tMs=Number(row[0]);
+          if(!Number.isSafeInteger(tMs)||tMs+widthMs>now)continue;
+          const bar=fmtBar(tMs,row[1],row[2],row[3],row[4],row[5]);
+          if(bar)byTime.set(tMs,bar);
+        }
+        const bars=[...byTime.entries()].sort((a,b)=>a[0]-b[0]).map(([,b])=>b).slice(-limit);
+        if(bars.length)return {bars,source:'Binance.vision',venue:'binance'};
+      }
+    }
+  }catch{}
+  return null;
+}
+async function fetchDirectCryptoBatch(){
+  if(!canDirectFetchCrypto())return null;
+  try{
+    const map=new Map(CRYPTO_CATALOG.map(i=>[i.pair.replace('-USD','USDT'),i.pair]));
+    const syms=encodeURIComponent(JSON.stringify([...map.keys()]));
+    const res=await fetch(`https://data-api.binance.vision/api/v3/ticker/24hr?symbols=${syms}`,{credentials:'omit',signal:AbortSignal.timeout(3500)});
+    if(!res.ok)return null;
+    const rows=await res.json();
+    if(!Array.isArray(rows)||!rows.length)return null;
+    const nowIso=new Date().toISOString();
+    const quotes=[];
+    for(const r of rows){
+      const pair=map.get(r?.symbol);
+      const price=Number(r?.lastPrice);
+      if(!pair||!Number.isFinite(price)||price<=0)continue;
+      const bid=Number(r?.bidPrice),ask=Number(r?.askPrice),chg=Number(r?.priceChangePercent);
+      const b=Number.isFinite(bid)&&bid>0?bid:price,a=Number.isFinite(ask)&&ask>0?ask:price;
+      const spreadBps=b>0&&a>=b?((a-b)/((a+b)/2))*10000:null;
+      quotes.push({pair,price:String(price),bid:String(b),ask:String(a),spreadBps,change24hPct:Number.isFinite(chg)?chg:null,asOf:nowIso,source:"Nortivo's Engine (Direct Feed)"});
+    }
+    return quotes.length?quotes:null;
+  }catch{return null;}
+}
 async function loadCryptoQuotes(version=sessionVersion){
   if(!pro()||terminalMode!=='provider')return;
   try{
+    const direct=await fetchDirectCryptoBatch();
+    if(direct&&version===sessionVersion&&terminalMode==='provider'){
+      for(const q of direct){
+        const idx=cryptoQuotes.findIndex(item=>item.pair===q.pair);
+        if(idx>=0){
+          const prev=cryptoQuotes[idx];
+          if(!directCryptoWsLive||Date.now()-Date.parse(prev.asOf||0)>8000)cryptoQuotes[idx]=q;
+        }else cryptoQuotes.push(q);
+      }
+      patchCryptoRows();
+      return;
+    }
     const data=await api('product-crypto',{params:{operation:'batch'}});
     if(version!==sessionVersion||terminalMode!=='provider')return;
     cryptoQuotes=data.quotes||[];
@@ -1701,51 +1871,78 @@ async function loadCryptoSpot(version=sessionVersion){
     const data=await api('product-crypto',{params:{operation:'spot_state'}});
     if(version!==sessionVersion||terminalMode!=='provider')return;
     cryptoSpotWallet=data.wallet||null;
-    if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused())renderTerminal();
-    else if(terminalView==='overview'&&surface==='workspace'&&!dialog?.open)patchHoldingsWidget();
+    if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused()){
+      if(!refreshCryptoTradeOnly())renderTerminal();
+    }else if(terminalView==='overview'&&surface==='workspace'&&!dialog?.open)patchHoldingsWidget();
   }catch{}
 }
+function runGentleWarmup(tasks,version=sessionVersion){
+  stopChartWarmup();
+  if(!pro()||terminalMode!=='provider'||!isTerminal()||surface!=='workspace'||dialog?.open||document.hidden||!tasks.length)return;
+  const token=++warmupToken;
+  let index=0;
+  const step=()=>{
+    warmupTimer=null;
+    if(token!==warmupToken||version!==sessionVersion||terminalMode!=='provider'||surface!=='workspace'||dialog?.open||document.hidden||index>=tasks.length)return;
+    const task=tasks[index++];
+    Promise.resolve().then(task).catch(()=>{}).finally(()=>{
+      if(token===warmupToken&&version===sessionVersion&&index<tasks.length){
+        warmupTimer=setTimeout(step,350);
+      }
+    });
+  };
+  warmupTimer=setTimeout(step,900);
+}
 function prewarmCryptoCharts(tf=cryptoResolution,version=sessionVersion){
-  if(!pro()||terminalMode!=='provider')return;
-  const runKey=`${version}|${tf}`;
+  if(!pro()||terminalMode!=='provider'||!canDirectFetchCrypto())return;
+  const runKey=`${version}|${cryptoSelectedPair}|${tf}`;
   if(cryptoPrewarmKey===runKey)return;
   cryptoPrewarmKey=runKey;
-  const topPairs=CRYPTO_CATALOG.slice(0,6).map(item=>item.pair);
-  for(const pair of topPairs){
+  const tasks=[];
+  for(const altTf of ['1m','5m','15m']){
+    if(altTf===tf)continue;
+    const key=`${cryptoSelectedPair}|${altTf}`,hit=cryptoChartCache.get(key);
+    if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL)continue;
+    tasks.push(async()=>{
+      const candles=await fetchDirectCryptoCandles(cryptoSelectedPair,altTf,250);
+      if(version!==sessionVersion||terminalMode!=='provider'||!candles?.bars?.length)return;
+      const entry={pair:cryptoSelectedPair,interval:altTf,bars:candles.bars,quote:cryptoQuoteFor(cryptoSelectedPair),source:candles.source,venue:candles.venue};
+      cryptoChartCache.set(key,{data:entry,receivedAt:Date.now()});
+      writeSessionChartCache(`crypto|${key}`,entry);
+      while(cryptoChartCache.size>40)cryptoChartCache.delete(cryptoChartCache.keys().next().value);
+    });
+  }
+  for(const pair of CRYPTO_CATALOG.slice(0,4).map(item=>item.pair)){
+    if(pair===cryptoSelectedPair)continue;
     const key=`${pair}|${tf}`,hit=cryptoChartCache.get(key);
     if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL)continue;
-    void api('product-crypto',{params:{operation:'candles',pair,interval:tf,limit:250}}).then(candles=>{
+    tasks.push(async()=>{
+      const candles=await fetchDirectCryptoCandles(pair,tf,250);
       if(version!==sessionVersion||terminalMode!=='provider'||!candles?.bars?.length)return;
-      cryptoChartCache.set(key,{data:{pair,interval:tf,bars:candles.bars,quote:cryptoQuoteFor(pair),source:candles.source,venue:candles.venue},receivedAt:Date.now()});
+      const entry={pair,interval:tf,bars:candles.bars,quote:cryptoQuoteFor(pair),source:candles.source,venue:candles.venue};
+      cryptoChartCache.set(key,{data:entry,receivedAt:Date.now()});
+      writeSessionChartCache(`crypto|${key}`,entry);
       while(cryptoChartCache.size>40)cryptoChartCache.delete(cryptoChartCache.keys().next().value);
-    }).catch(()=>{});
+    });
   }
+  if(tasks.length)runGentleWarmup(tasks,version);
 }
-function prewarmCryptoTimeframes(pair=cryptoSelectedPair,version=sessionVersion){
-  if(!pro()||terminalMode!=='provider'||!pair)return;
-  const runKey=`${version}|${pair}`;
-  if(cryptoTfWarmKey===runKey)return;
-  cryptoTfWarmKey=runKey;
-  for(const tf of ['1m','5m','15m','1h','1d']){
-    if(tf===cryptoResolution)continue;
-    const key=`${pair}|${tf}`,hit=cryptoChartCache.get(key);
-    if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL)continue;
-    void api('product-crypto',{params:{operation:'candles',pair,interval:tf,limit:250}}).then(candles=>{
-      if(version!==sessionVersion||terminalMode!=='provider'||!candles?.bars?.length)return;
-      cryptoChartCache.set(key,{data:{pair,interval:tf,bars:candles.bars,quote:cryptoQuoteFor(pair),source:candles.source,venue:candles.venue},receivedAt:Date.now()});
-      while(cryptoChartCache.size>40)cryptoChartCache.delete(cryptoChartCache.keys().next().value);
-    }).catch(()=>{});
-  }
-}
+function prewarmCryptoTimeframes(){}
 async function loadCryptoChart(pair=cryptoSelectedPair,tf=cryptoResolution){
   if(!pro()||terminalMode!=='provider')return;
-  const version=sessionVersion,seq=++cryptoSequence,cacheKey=`${pair}|${tf}`,cached=cryptoChartCache.get(cacheKey);
+  stopChartWarmup();
+  const version=sessionVersion,seq=++cryptoSequence,cacheKey=`${pair}|${tf}`;
+  let cached=cryptoChartCache.get(cacheKey);
+  if(!cached){
+    const saved=readSessionChartCache(`crypto|${cacheKey}`);
+    if(saved){cached={data:saved,receivedAt:saved.receivedAt};cryptoChartCache.set(cacheKey,cached);}
+  }
   const warm=cached&&Date.now()-cached.receivedAt<CHART_WARM_TTL?cached.data:null;
   if(warm){
     cryptoChartData={...warm,quote:cryptoQuoteFor(pair)||warm.quote};
     cryptoLoading=false;
     if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&!refreshCryptoDesk())renderTerminal();
-    if(Date.now()-cached.receivedAt<25000){prewarmCryptoCharts(tf,version);prewarmCryptoTimeframes(pair,version);return;}
+    if(Date.now()-cached.receivedAt<30000){prewarmCryptoCharts(tf,version);return;}
   }else{
     cryptoLoading=true;
     if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open){
@@ -1754,16 +1951,25 @@ async function loadCryptoChart(pair=cryptoSelectedPair,tf=cryptoResolution){
   }
   try{
     const existingQ=cryptoQuoteFor(pair);
-    const quoteFresh=existingQ&&Number.isFinite(Number(existingQ.price))&&(directCryptoWsLive||Date.now()-Date.parse(existingQ.asOf||0)<12000);
-    const [candles,quote]=await Promise.all([
-      api('product-crypto',{params:{operation:'candles',pair,interval:tf,limit:250}}),
-      quoteFresh?Promise.resolve(existingQ):api('product-crypto',{params:{operation:'quote',pair}}).catch(()=>existingQ),
-    ]);
+    const directCandles=await fetchDirectCryptoCandles(pair,tf,250);
+    if(version!==sessionVersion||seq!==cryptoSequence||terminalMode!=='provider')return;
+    let candles=directCandles,quote=existingQ;
+    if(!candles){
+      const quoteFresh=existingQ&&Number.isFinite(Number(existingQ.price))&&(directCryptoWsLive||Date.now()-Date.parse(existingQ.asOf||0)<12000);
+      [candles,quote]=await Promise.all([
+        api('product-crypto',{params:{operation:'candles',pair,interval:tf,limit:250}}),
+        quoteFresh?Promise.resolve(existingQ):api('product-crypto',{params:{operation:'quote',pair}}).catch(()=>existingQ),
+      ]);
+    }else if(!existingQ?.price){
+      const lastBar=candles.bars.at(-1);
+      if(lastBar)quote={pair,price:String(lastBar.close),bid:String(lastBar.close),ask:String(lastBar.close),asOf:lastBar.time,source:candles.source};
+    }
     if(version!==sessionVersion||seq!==cryptoSequence||terminalMode!=='provider')return;
     const next={pair,interval:tf,bars:candles.bars||[],quote:quote||cryptoQuoteFor(pair),source:candles.source,venue:candles.venue};
     cryptoChartData=next;
     if(next.bars.length){
       cryptoChartCache.set(cacheKey,{data:next,receivedAt:Date.now()});
+      writeSessionChartCache(`crypto|${cacheKey}`,next);
       while(cryptoChartCache.size>40)cryptoChartCache.delete(cryptoChartCache.keys().next().value);
     }
     if(quote?.pair){
@@ -1773,7 +1979,6 @@ async function loadCryptoChart(pair=cryptoSelectedPair,tf=cryptoResolution){
     cryptoLoading=false;
     if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&!refreshCryptoDesk())renderTerminal();
     prewarmCryptoCharts(tf,version);
-    prewarmCryptoTimeframes(pair,version);
   }catch{
     if(version===sessionVersion&&seq===cryptoSequence){
       cryptoLoading=false;
@@ -1838,10 +2043,29 @@ function refreshProviderOverview(){
   const displayed=reusable?current:next,nextDetails=el('.chart-data',displayed);
   if(nextDetails&&tableState){nextDetails.open=tableState.open;if(tableState.open)syncChartDataTable(nextDetails);const target=el('.p-table-wrap',nextDetails);if(target&&tableState.open){if(tableState.top)target.scrollTop=tableState.top;if(tableState.left)target.scrollLeft=tableState.left;}}
   if(watch){
-    const nextWatch=parse(deskWidget('watchlist',marketListPanel()));watch.replaceWith(nextWatch);
-    const nextList=el('.table-wrap',nextWatch);if(nextList){if(listTop)nextList.scrollTop=listTop;if(listLeft)nextList.scrollLeft=listLeft;}
+    const nextWatch=parse(deskWidget('watchlist',marketListPanel()));
+    if(watch.outerHTML!==nextWatch.outerHTML){
+      watch.replaceWith(nextWatch);
+      const nextList=el('.table-wrap',nextWatch);if(nextList){if(listTop)nextList.scrollTop=listTop;if(listLeft)nextList.scrollLeft=listLeft;}
+    }
   }
-  context.replaceWith(parse(terminalModebar()));
+  const nextModebar=parse(terminalModebar());
+  if(nextModebar.outerHTML!==context.outerHTML){
+    const curActions=el('.pt-mode-actions',context),nextActions=el('.pt-mode-actions',nextModebar);
+    const curBadges=[...context.querySelectorAll('.pt-context > .badge')].map(n=>n.outerHTML).join('');
+    const nextBadges=[...nextModebar.querySelectorAll('.pt-context > .badge')].map(n=>n.outerHTML).join('');
+    if(curActions&&nextActions&&curActions.innerHTML===nextActions.innerHTML&&curBadges===nextBadges){
+      const curAcc=el('#terminal-chart-access',context),nextAcc=el('#terminal-chart-access',nextModebar);
+      if(curAcc&&nextAcc&&curAcc.textContent!==nextAcc.textContent)curAcc.textContent=nextAcc.textContent;
+      const curSt=el('.pt-context .p-status',context),nextSt=el('.pt-context .p-status',nextModebar);
+      if(curSt&&nextSt){
+        if(curSt.textContent!==nextSt.textContent)curSt.textContent=nextSt.textContent;
+        if(curSt.dataset.state!==nextSt.dataset.state)curSt.dataset.state=nextSt.dataset.state;
+      }
+    }else{
+      context.replaceWith(nextModebar);
+    }
+  }
   // The same renderers remain authoritative for prices, freshness, access and
   // selected-instrument news. Unrelated account/broker panels stay in place.
   const feed=el('.pt-terminal-news',root);
@@ -1924,7 +2148,8 @@ function refreshTerminalAccountPanels() {
   const metrics = terminalMetrics();
   const panels = [
     ...METRICS.map((id,i)=>['[data-desk-widget="'+id+'"]',()=>metrics[i],id]),
-    ...['positions','strategies'].map(id=>['[data-desk-widget="'+id+'"]',()=>extraWidget(id),id]),
+    ['[data-desk-widget="positions"]',terminalHoldingsWidget,'positions'],
+    ['[data-desk-widget="strategies"]',()=>extraWidget('strategies'),'strategies'],
     ['.pt-watchlist', marketListPanel, 'watchlist'],
     ['.pt-modebar', terminalModebar],
     ['.pt-engine', terminalEnginePanel, 'engine'],
@@ -1935,6 +2160,7 @@ function refreshTerminalAccountPanels() {
   const focused = document.activeElement;
   for (const [index, [selector, render, id]] of panels.entries()) {
     const panel = current[index];
+    if (id === 'positions' && panel.dataset?.holdingsSig === holdingsSnapshot().sig) { patchHoldingsWidget(); continue; }
     const html = deskWidget(id,render());
     if (html === panel.outerHTML) continue;
     const focusData = panel.contains(focused) ? focused?.dataset : null;
@@ -2004,28 +2230,46 @@ function loadMarketNews(symbol=''){
   newsPending={symbol,version,promise};return promise;
 }
 function prewarmWatchlistCharts(requestedResolution=resolution,version=sessionVersion){
-  if(!pro()||terminalMode!=='provider'||!isTerminal()||surface!=='workspace'||dialog?.open||watchlist.length<2)return;
-  const runKey=`${version}|${requestedResolution}|${watchlist.slice(0,6).map(i=>i.id).join(',')}`;
+  if(!pro()||terminalMode!=='provider'||!isTerminal()||surface!=='workspace'||dialog?.open||document.hidden||!selectedInstrument)return;
+  const runKey=`${version}|${selectedInstrument.id}|${requestedResolution}|${watchlist.slice(0,4).map(i=>i.id).join(',')}`;
   if(stockPrewarmKey===runKey)return;
   stockPrewarmKey=runKey;
+  const tasks=[];
+  for(const tf of ['1m','15m']){
+    if(tf===requestedResolution)continue;
+    const key=marketReadKey(selectedInstrument.id,tf),hit=marketReadCache.get(key);
+    if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL)continue;
+    const apiRes=({'1m':'1min','5m':'5min','15m':'15min','1h':'1h','1d':'1day'})[tf]||'5min';
+    const instId=selectedInstrument.id;
+    tasks.push(async()=>{
+      const data=await api('product-quotes',{params:{instrumentId:instId,resolution:apiRes}});
+      if(version!==sessionVersion||terminalMode!=='provider'||!data?.bars?.length)return;
+      marketReadCache.set(key,{data,receivedAt:Date.now()-MARKET_READ_TTL-100});
+      writeSessionChartCache(`stock|${instId}|${tf}`,data);
+      while(marketReadCache.size>40)marketReadCache.delete(marketReadCache.keys().next().value);
+    });
+  }
   const apiResolution=({'1m':'1min','5m':'5min','15m':'15min','1h':'1h','1d':'1day'})[requestedResolution]||'5min';
-  for(const item of watchlist.slice(0,6)){
+  for(const item of watchlist.slice(0,4)){
     if(!item?.id||item.id===selectedInstrument?.id)continue;
     const key=marketReadKey(item.id,requestedResolution),hit=marketReadCache.get(key);
     if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL)continue;
-    void api('product-quotes',{params:{instrumentId:item.id,resolution:apiResolution}}).then(data=>{
+    tasks.push(async()=>{
+      let data=await api('product-quotes',{params:{instrumentId:item.id,resolution:apiResolution}});
       if(version!==sessionVersion||terminalMode!=='provider')return;
       if(data?.quote?.instrumentId&&data.quote.instrumentId!==item.id)return;
       if(data?.quote&&(data.streamOnly||data.quote.streamed||data.source==='Tencent')){
         data={...data,quote:normalizeStreamQuote({...data.quote,streamed:true,executionEligible:false})};
       }
       if(data?.bars?.length){
-        marketReadCache.set(key,{data,receivedAt:Date.now()});
-        while(marketReadCache.size>24)marketReadCache.delete(marketReadCache.keys().next().value);
+        marketReadCache.set(key,{data,receivedAt:Date.now()-MARKET_READ_TTL-100});
+        writeSessionChartCache(`stock|${item.id}|${requestedResolution}`,data);
+        while(marketReadCache.size>40)marketReadCache.delete(marketReadCache.keys().next().value);
       }
       if(data?.quote?.instrumentId)updateWatchRow(data.quote.instrumentId,normalizeStreamQuote({...data.quote,streamed:true,executionEligible:false}));
-    }).catch(()=>{});
+    });
   }
+  if(tasks.length)runGentleWarmup(tasks,version);
 }
 async function refreshWatchlistBatch(version=sessionVersion){
   if(!pro()||terminalMode!=='provider'||watchlist.length<1)return;
@@ -2043,38 +2287,26 @@ async function refreshWatchlistBatch(version=sessionVersion){
     }
   }catch{}
 }
-function prewarmInstrumentTimeframes(instrumentId,version=sessionVersion){
-  if(!pro()||terminalMode!=='provider'||!isTerminal()||surface!=='workspace'||dialog?.open||!instrumentId)return;
-  const runKey=`${version}|${instrumentId}`;
-  if(stockTfWarmKey===runKey)return;
-  stockTfWarmKey=runKey;
-  for(const tf of ['1m','5m','15m','1h','1d']){
-    if(tf===resolution)continue;
-    const key=marketReadKey(instrumentId,tf),hit=marketReadCache.get(key);
-    if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL)continue;
-    const apiRes=({'1m':'1min','5m':'5min','15m':'15min','1h':'1h','1d':'1day'})[tf]||'5min';
-    void api('product-quotes',{params:{instrumentId,resolution:apiRes}}).then(data=>{
-      if(version!==sessionVersion||terminalMode!=='provider')return;
-      if(data?.bars?.length){
-        marketReadCache.set(key,{data,receivedAt:Date.now()-MARKET_READ_TTL-100});
-        while(marketReadCache.size>40)marketReadCache.delete(marketReadCache.keys().next().value);
-      }
-    }).catch(()=>{});
-  }
-}
+function prewarmInstrumentTimeframes(){}
 async function selectMarket(instrument){
+  stopChartWarmup();
   const oldId=selectedInstrument?.id,oldSymbol=selectedInstrument?.symbol,mode=terminalMode,requestedResolution=resolution,version=sessionVersion,sequence=++marketSequence;
   if(mode==='provider'&&oldId&&oldId!==instrument?.id&&marketData?.quote?.instrumentId===oldId){
     watchPrices.set(oldId,withChange(marketData.quote,watchPrices.get(oldId)));
   }
-  terminalSelections[mode]={...instrument};selectedInstrument=instrument;newsSymbol=instrument.symbol;aiAnswer=null;quoteStream?.sync();
+  terminalSelections[mode]={...instrument};selectedInstrument=instrument;if(mode==='provider')saveLastInstrument(instrument);newsSymbol=instrument.symbol;aiAnswer=null;quoteStream?.sync();
   if(mode==='sample'){
     marketLoading=false;
     if(!refreshSampleChart())renderTerminal();
     return;
   }
   if(oldSymbol!==instrument.symbol)news=[];
-  const key=marketReadKey(instrument.id,requestedResolution),cached=marketReadCache.get(key);
+  const key=marketReadKey(instrument.id,requestedResolution);
+  let cached=marketReadCache.get(key);
+  if(!cached){
+    const saved=readSessionChartCache(`stock|${instrument.id}|${requestedResolution}`);
+    if(saved){cached={data:saved,receivedAt:Date.now()-MARKET_READ_TTL-100};marketReadCache.set(key,cached);}
+  }
   const recent=cached&&Date.now()-cached.receivedAt<MARKET_READ_TTL?cached.data:null;
   const warm=!recent&&cached?.data?.bars?.length&&Date.now()-cached.receivedAt<CHART_WARM_TTL?cached.data:null;
   const last=marketData?.quote?.instrumentId===instrument.id?marketData.quote:watchPrice(instrument.id);
@@ -2095,9 +2327,9 @@ async function selectMarket(instrument){
     const data=await readMarket(instrument.id,requestedResolution);
     if(version!==sessionVersion||sequence!==marketSequence||terminalMode!==mode||selectedInstrument?.id!==instrument.id||resolution!==requestedResolution)return;
     if(data?.quote?.instrumentId)watchPrices.set(data.quote.instrumentId,withChange(data.quote,watchPrices.get(data.quote.instrumentId)));
+    if(data?.bars?.length)writeSessionChartCache(`stock|${instrument.id}|${requestedResolution}`,data);
     if(marketData!==data||marketLoading){marketData=mergeQuoteHistory(data);marketLoading=false;queueTerminalRender({chartOnly:true});}
     prewarmWatchlistCharts(requestedResolution,version);
-    prewarmInstrumentTimeframes(instrument.id,version);
   }catch(error){
     if(version===sessionVersion&&sequence===marketSequence&&terminalMode===mode){
       marketLoading=false;
@@ -2120,14 +2352,13 @@ async function loadTerminalData({initial=false}={}){
       if(!selectedInstrument&&watchlist.length&&terminalMode==='provider'&&isTerminal()&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused())void selectMarket(watchlist[0]);
       if(watchlist.length>1&&pro()&&terminalMode==='provider'&&isTerminal()&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused()){
         void refreshWatchlistBatch(version);
-        prewarmWatchlistCharts(resolution,version);
       }
     })
   ];
   if(pro()&&terminalMode==='provider'&&isTerminal()&&surface==='workspace'&&!dialog?.open){
     syncDirectCryptoStream();
     if(terminalView==='crypto')void loadCryptoWorkspace();
-    else {void loadCryptoQuotes(version);void loadCryptoSpot(version);prewarmCryptoCharts(cryptoResolution,version);prewarmCryptoTimeframes(cryptoSelectedPair,version);}
+    else {void loadCryptoQuotes(version);void loadCryptoSpot(version);}
   }
   const chartRead=selectedInstrument&&terminalMode!=='sample'?selectMarket(selectedInstrument):null;
   void loadContext();
@@ -2379,13 +2610,13 @@ function startQuotePolling() {
           if (chart?.hasPendingLive?.()) void loadCryptoChart(pair, cryptoResolution);
           fastFailures = 0;
           fastCount++;
-          const batchEvery = directCryptoWsLive ? 8000 : 4000;
+          const batchEvery = directCryptoWsLive ? 45000 : 8000;
           if (Date.now() - lastCryptoBatch >= batchEvery) {
             lastCryptoBatch = Date.now();
             await loadCryptoQuotes(version);
           }
           // Keep stock watchlist quotes fresh in the background even while viewing Crypto.
-          if (!quoteStream?.active && watchlist.length && Date.now() - lastWatchBatch >= 6000) {
+          if (!quoteStream?.active && watchlist.length && Date.now() - lastWatchBatch >= 20000) {
             lastWatchBatch = Date.now();
             void refreshWatchlistBatch(version);
           }
@@ -2418,7 +2649,7 @@ function startQuotePolling() {
             await refreshWatchlistBatch(version);
             fastFailures = 0;
           }
-          const cryptoBatchEvery = directCryptoWsLive ? 10000 : 5000;
+          const cryptoBatchEvery = directCryptoWsLive ? 45000 : 10000;
           if (Date.now() - lastCryptoBatch >= cryptoBatchEvery) {
             lastCryptoBatch = Date.now();
             await loadCryptoQuotes(version);
@@ -2458,11 +2689,11 @@ function bindProductSwitcher() {
 
 function bindEvents(){
   if(isTerminal()&&typeof bindWidgetMovement==='function')bindTerminalWidgets();
-  bindProductSwitcher();startQuotePolling();startReminderChecks();if(isTerminal())root.addEventListener('toggle',event=>{if(event.target.matches('.chart-data'))syncChartDataTable(event.target);},true);document.addEventListener('keydown',event=>{if(!isTerminal()||surface!=='workspace'||dialog?.open||event.ctrlKey||event.metaKey||event.altKey||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;if(event.key==='/'){event.preventDefault();el('[data-product=terminal-search]',root)?.click();}else if(event.key==='Escape'&&terminalChartExpanded){terminalChartExpanded=false;renderTerminal();}else if(event.key==='Escape'&&instantTradeOpen){instantTradeOpen=false;saveTerminalPrefs();renderTerminal();}});document.addEventListener('click',async event=>{const target=event.target.closest('[data-product]');if(!target||target.disabled)return;const action=target.dataset.product;if(action==='language'){event.preventDefault();await changeLanguage();if(publicAccountEntry())root.querySelector('.p-header-actions .p-language')?.focus({preventScroll:true});return;}if(action==='show-password'){const input=target.previousElementSibling,show=input.type==='password';input.type=show?'text':'password';target.textContent=show?L('Hide','Skjul'):L('Show','Vis');target.setAttribute('aria-pressed',String(show));return;}const concurrent=['terminal-entry','terminal-view','watchlist-tab','terminal-search','terminal-appearance','set-theme','set-font','set-density','terminal-preset','toggle-instant-trade','chart-indicator','terminal-expand-chart','terminal-chart-data','close-dialog','login','signup','forgot','instrument-select','market-select','product-timeframe','tick-rate','crypto-select','crypto-timeframe','crypto-side','crypto-preset','crypto-sell-pct','crypto-sell-init','account','billing','integration-status'].includes(action);if(operationBusy&&!concurrent)return;const ownsLock=!concurrent;if(ownsLock)operationBusy=true;try{switch(action){case'crypto-lab':case'stock-check':case'intraday-check':await openEngineTool(action);break;case'terminal-widgets':await editTerminalWidgets();break;case'terminal-appearance':openAppearanceDialog();break;case'set-theme':{const t=target.dataset.theme;if(TERMINAL_THEMES.some(x=>x.id===t)){terminalAppearance={...terminalAppearance,theme:t};saveTerminalPrefs();applyTerminalAppearance();const shell=el('.pt-terminal-shell',root);if(shell)shell.dataset.terminalTheme=t;if(chart&&chartMarket())chart.update(chartMarket(),{timeframe:terminalView==='crypto'?cryptoResolution:resolution,indicators:{...chartIndicators},avgEntryPrice:activeAvgEntryPrice()});if(dialog?.open&&el('.pt-appearance-modal',dialog))openAppearanceDialog();}break;}case'set-font':{const f=target.dataset.font;if(TERMINAL_FONTS.some(x=>x.id===f)){terminalAppearance={...terminalAppearance,font:f};saveTerminalPrefs();applyTerminalAppearance();const shell=el('.pt-terminal-shell',root);if(shell)shell.dataset.terminalFont=f;if(dialog?.open&&el('.pt-appearance-modal',dialog))openAppearanceDialog();}break;}case'set-density':{const d=target.dataset.density==='compact'?'compact':'comfortable';terminalAppearance={...terminalAppearance,density:d};saveTerminalPrefs();applyTerminalAppearance();const shell=el('.pt-terminal-shell',root);if(shell)shell.dataset.terminalDensity=d;if(dialog?.open&&el('.pt-appearance-modal',dialog))openAppearanceDialog();break;}case'terminal-preset':{const p=target.dataset.preset;if(Object.hasOwn(TERMINAL_PRESETS,p)){activePreset=p;saveTerminalPrefs();if(dialog?.open&&el('.pt-appearance-modal',dialog))openAppearanceDialog();else{refreshCryptoTradeOnly();refreshInstantTradeDock();}}break;}case'toggle-instant-trade':{instantTradeOpen=!instantTradeOpen;saveTerminalPrefs();refreshInstantTradeDock();if(instantTradeOpen&&terminalView==='crypto'&&pro()&&terminalMode==='provider'&&!cryptoSpotWallet)void loadCryptoSpot();break;}case'watchlist-tab':{const next=target.dataset.tab==='crypto'?'crypto':'stocks';if(watchlistTab!==next){watchlistTab=next;refreshWatchlistPanel();}break;}case'instant-buy':{const amt=Number(target.dataset.amount);if(!(amt>0))break;if(terminalView==='crypto'){const res=await post('product-crypto',{operation:'spot_buy',pair:cryptoSelectedPair,notionalUsd:amt});cryptoSpotWallet=res.wallet||cryptoSpotWallet;if(res.quote?.pair){const idx=cryptoQuotes.findIndex(i=>i.pair===res.quote.pair);if(idx>=0)cryptoQuotes[idx]=res.quote;}if(!refreshCryptoDesk())renderTerminal();patchHoldingsWidget();notify(`${L('Bought','Kjøpte')} ${decimal(String(res.fill.quantity))} ${res.fill.symbol} @ $${cryptoPriceText(res.fill.price)} (${L('paper','papir')})`);}else{const connection=currentConnection();if(!connection||!connectionCanTrade()){notify(L('Connect an authorized broker account to place equity orders.','Koble til en godkjent meglerkonto for å legge inn aksjeordrer.'));break;}if(!selectedInstrument)break;const px=Number(marketData?.quote?.price||watchPrice(selectedInstrument.id)?.price||0);const qty=px>0?Math.max(1,Math.floor(amt/px)):1;brokerOrder(false,{instrumentId:selectedInstrument.id,side:'buy',quantity:String(qty),type:'market'});}break;}case'instant-sell-pct':{const pct=Number(target.dataset.pct);if(!(pct>0&&pct<=100))break;if(terminalView==='crypto'){const held=(cryptoSpotWallet?.positions||[]).find(p=>p.pair===cryptoSelectedPair);if(!held){notify(L('No open crypto position to sell.','Ingen åpen kryptoposisjon å selge.'));break;}const q=cryptoQuoteFor(cryptoSelectedPair),live=Number(q?.bid||q?.price||held.avgCostUsd),heldVal=live*held.quantity;const body=pct>=100?{operation:'spot_sell',pair:cryptoSelectedPair,sellAll:true}:{operation:'spot_sell',pair:cryptoSelectedPair,notionalUsd:Math.max(1,Number((heldVal*pct/100).toFixed(2)))};const res=await post('product-crypto',body);cryptoSpotWallet=res.wallet||cryptoSpotWallet;if(!refreshCryptoDesk())renderTerminal();patchHoldingsWidget();notify(`${L('Sold','Solgte')} ${decimal(String(res.fill.quantity))} ${res.fill.symbol} @ $${cryptoPriceText(res.fill.price)} (${L('paper','papir')})`);}else{const connection=currentConnection();if(!connection||!connectionCanTrade()||!selectedInstrument)break;const held=(connection.positions||[]).find(p=>p.instrumentId===selectedInstrument.id||p.symbol===selectedInstrument.symbol);const totalQty=Math.floor(Number(held?.quantity||0));if(totalQty<1){notify(L('No open stock shares held in this instrument.','Ingen aksjer eid i dette instrumentet.'));break;}const qty=Math.max(1,Math.min(totalQty,Math.round(totalQty*pct/100)));brokerOrder(true,{instrumentId:selectedInstrument.id,side:'sell',quantity:String(qty),type:'market'});}break;}case'crypto-sell-pct':{const pct=Number(target.dataset.pct),input=el('#crypto-trade-form [name=notionalUsd]',root);const held=(cryptoSpotWallet?.positions||[]).find(p=>p.pair===cryptoSelectedPair);if(input&&held&&pct>0){const q=cryptoQuoteFor(cryptoSelectedPair),live=Number(q?.bid||q?.price||held.avgCostUsd),val=live*held.quantity;input.value=Math.max(1,Number((val*pct/100).toFixed(2)));input.focus();}break;}case'crypto-sell-init':{const input=el('#crypto-trade-form [name=notionalUsd]',root);if(input&&target.dataset.amount){input.value=target.dataset.amount;input.focus();}break;}case'terminal-entry':terminalMode='provider';selectedInstrument=null;terminalView='overview';renderTerminal();break;case'terminal-view':if(Object.hasOwn(terminalTitles(),target.dataset.view)){const prevView=terminalView;terminalView=target.dataset.view;terminalChartExpanded=false;if(terminalView==='crypto'&&terminalMode==='provider'&&pro()){const cached=cryptoChartCache.get(`${cryptoSelectedPair}|${cryptoResolution}`);if(cached&&Date.now()-cached.receivedAt<CHART_WARM_TTL)cryptoChartData={...cached.data,quote:cryptoQuoteFor(cryptoSelectedPair)||cached.data.quote};}if(prevView!==terminalView)swapTerminalView();if(terminalView==='crypto'&&terminalMode==='provider'&&pro())void loadCryptoWorkspace();}break;case'crypto-select':{const pair=target.dataset.pair;if(pair){const wasCrypto=terminalView==='crypto';cryptoSelectedPair=pair;if(!wasCrypto){terminalView='crypto';terminalChartExpanded=false;}const hit=cryptoChartCache.get(`${pair}|${cryptoResolution}`);if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL){cryptoChartData={...hit.data,quote:cryptoQuoteFor(pair)||hit.data.quote};cryptoLoading=false;}if(wasCrypto){if(!refreshCryptoDesk())swapTerminalView();}else swapTerminalView();if(terminalMode==='provider'&&pro()){syncDirectCryptoStream();void loadCryptoChart(pair,cryptoResolution);if(!cryptoQuotes.length)void loadCryptoQuotes();if(!cryptoSpotWallet)void loadCryptoSpot();}}break;}case'crypto-timeframe':{const tf=target.dataset.resolution;if(['1m','5m','15m','1h','1d'].includes(tf)&&tf!==cryptoResolution){cryptoResolution=tf;const hit=cryptoChartCache.get(`${cryptoSelectedPair}|${tf}`);if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL){cryptoChartData={...hit.data,quote:cryptoQuoteFor(cryptoSelectedPair)||hit.data.quote};cryptoLoading=false;}if(!refreshCryptoDesk())swapTerminalView();if(terminalMode==='provider'&&pro())void loadCryptoChart(cryptoSelectedPair,tf);}break;}case'crypto-side':{cryptoSpotSide=target.dataset.side==='sell'?'sell':'buy';if(!refreshCryptoTradeOnly())swapTerminalView();break;}case'crypto-preset':{const input=el('#crypto-trade-form [name=notionalUsd]',root);if(input&&target.dataset.amount){input.value=target.dataset.amount;input.focus();}break;}case'crypto-sell-all':{const pair=target.dataset.pair||cryptoSelectedPair;const res=await post('product-crypto',{operation:'spot_sell',pair,sellAll:true});cryptoSpotWallet=res.wallet||cryptoSpotWallet;if(!refreshCryptoDesk())renderTerminal();patchHoldingsWidget();notify(`${L('Sold','Solgte')} ${decimal(String(res.fill.quantity))} ${res.fill.symbol} @ $${cryptoPriceText(res.fill.price)} (${L('paper','papir')})`);break;}case'crypto-spot-reset':{const res=await post('product-crypto',{operation:'spot_reset'});cryptoSpotWallet=res.wallet||cryptoSpotWallet;if(!refreshCryptoDesk())renderTerminal();patchHoldingsWidget();notify(L('Paper crypto wallet reset to $100,000.','Papirlommeboken for krypto er nullstilt til $100 000.'));break;}case'terminal-search':showDialog(L('Find a market','Finn et marked'),`<form id="terminal-search-form" class="p-form"><label class="p-field"><span>${L('Exact symbol or company','Nøyaktig symbol eller selskap')}</span><input id="terminal-instrument-query" type="search" placeholder="${L('Symbol or company name','Symbol eller selskapsnavn')}" autocomplete="off"></label><button type="submit">${L('Search','Søk')}</button><div id="terminal-instrument-results" aria-live="polite"></div></form>`);el('#terminal-search-form',dialog).addEventListener('submit',event=>{event.preventDefault();searchInstruments();});el('#terminal-instrument-query',dialog).focus();break;case'chart-indicator':{const name=target.dataset.indicator;if(Object.hasOwn(chartIndicators,name)){chartIndicators[name]=!chartIndicators[name];target.setAttribute('aria-pressed',String(chartIndicators[name]));chart?.update(chartMarket(),{timeframe:terminalView==='crypto'?cryptoResolution:resolution,indicators:{...chartIndicators}});}break;}case'terminal-expand-chart':terminalChartExpanded=!terminalChartExpanded;renderTerminal();break;case'terminal-chart-data':{const details=el('.chart-data',root);if(details){details.open=!details.open;syncChartDataTable(details);details.scrollIntoView({block:'nearest'});}break;}case'close-dialog':closeDialog();break;case'login':case'signup':case'forgot':switchAuthMode(action);break;case'pricing':persistIntent();location.assign(productHref('pricing'));break;case'account':await accountPage();break;case'billing':await accountPage('billing');break;case'workspace':{const destination=accountWorkspace();location.assign(productHref(destination));break;}case'logout':await post('logout');sessionExpired=false;authDraft={email:'',name:''};clearPrivateWorkspace();if(isTerminal()){terminalMode='provider';renderTerminal();}authScreen('login');break;case'verification':verificationScreen();break;case'check-verified':await refreshSnapshot();if(user()?.emailVerified)await continueIntent();else notify(L('Verification has not been confirmed yet. Use the email link first.','Bekreftelse er ikke registrert ennå. Bruk e-postlenken først.'));break;case'resend':await post('product-resend');notify(L('A new verification email has been requested. Check your inbox.','En ny bekreftelsespost er bestilt. Se i innboksen.'));break;case'interval':selectPricingInterval(target.dataset.value==='year'?'year':'month');break;case'pricing-billing':openPricingBilling();break;case'choose-plan':intent={tier:target.dataset.tier,interval:intent.interval,locale,returnPath:path(target.dataset.tier==='pro'?'terminal':'portfolio')};persistIntent();if(user()){await post('product-select-plan',intent);await refreshSnapshot();await accountPage('billing');}else location.assign(hrefIntent('portfolio',canRegister()?'signup':'login',intent));break;case'checkout':await checkout();break;case'portal':{const result=await postBilling('product-portal');if(!result)break;const url=safeWebUrl(result.url);if(!url)throw{code:'PORTAL_UNAVAILABLE'};location.assign(url);break;}case'refresh-billing':await post('product-refresh');await refreshSnapshot();if(new URLSearchParams(location.search).get('billing')==='pending'&&paid())history.replaceState(null,'',location.pathname);await refreshWorkspace();notify(L('Subscription status updated.','Abonnementsstatus oppdatert.'));break;case'cancel-plan':confirmCancellation();break;case'resume':if(!await postBilling('product-resume'))break;await refreshSnapshot();accountPage('billing');break;case'sessions':await loadSessions();break;case'revoke-session':case'revoke-all':{const result=await post('product-revoke',action==='revoke-all'?{all:true}:{sessionId:target.dataset.id});if(result.signInRequired){clearPrivateWorkspace();authScreen('login');}else await loadSessions();break;}case'mfa-enroll':mfaEnroll();break;case'finish-mfa':closeDialog();await accountPage();break;case'mfa-disable':disableMfa();break;case'stepup':stepUp(target.dataset.scope||'security');break;case'new-portfolio':if(!paid())await accountPage('billing');else newPortfolio();break;case'opening':openLedger('opening_position');break;case'transaction':openLedger('buy');break;case'cash-transaction':openLedger(target.dataset.kind);break;case'trade-transaction':openLedger('buy',null,target.dataset.instrument);break;case'ledger-kind':openLedger(target.dataset.kind,null,target.dataset.instrument);break;case'correct-transaction':openLedger('buy',target.dataset.id);break;case'void-transaction':voidTransaction(target.dataset.id);break;case'valuation':manualValuation(target.dataset.instrument);break;case'portfolio-view':
+  bindProductSwitcher();startQuotePolling();startReminderChecks();if(isTerminal())root.addEventListener('toggle',event=>{if(event.target.matches('.chart-data'))syncChartDataTable(event.target);},true);document.addEventListener('keydown',event=>{if(!isTerminal()||surface!=='workspace'||dialog?.open||event.ctrlKey||event.metaKey||event.altKey||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;if(event.key==='/'){event.preventDefault();el('[data-product=terminal-search]',root)?.click();}else if(event.key==='Escape'&&terminalChartExpanded){terminalChartExpanded=false;renderTerminal();}else if(event.key==='Escape'&&instantTradeOpen){instantTradeOpen=false;saveTerminalPrefs();renderTerminal();}});document.addEventListener('click',async event=>{const target=event.target.closest('[data-product]');if(!target||target.disabled)return;const action=target.dataset.product;if(action==='language'){event.preventDefault();await changeLanguage();if(publicAccountEntry())root.querySelector('.p-header-actions .p-language')?.focus({preventScroll:true});return;}if(action==='show-password'){const input=target.previousElementSibling,show=input.type==='password';input.type=show?'text':'password';target.textContent=show?L('Hide','Skjul'):L('Show','Vis');target.setAttribute('aria-pressed',String(show));return;}const concurrent=['terminal-entry','terminal-view','watchlist-tab','terminal-search','terminal-appearance','set-theme','set-font','set-density','terminal-preset','toggle-instant-trade','chart-indicator','terminal-expand-chart','terminal-chart-data','close-dialog','login','signup','forgot','instrument-select','market-select','product-timeframe','tick-rate','crypto-select','crypto-timeframe','crypto-side','crypto-preset','crypto-sell-pct','crypto-sell-init','account','billing','integration-status'].includes(action);if(operationBusy&&!concurrent)return;const ownsLock=!concurrent;if(ownsLock)operationBusy=true;try{switch(action){case'crypto-lab':case'stock-check':case'intraday-check':await openEngineTool(action);break;case'terminal-widgets':await editTerminalWidgets();break;case'terminal-appearance':openAppearanceDialog();break;case'set-theme':{const t=target.dataset.theme;if(TERMINAL_THEMES.some(x=>x.id===t)){terminalAppearance={...terminalAppearance,theme:t};saveTerminalPrefs();applyTerminalAppearance();const shell=el('.pt-terminal-shell',root);if(shell)shell.dataset.terminalTheme=t;if(chart&&chartMarket())chart.update(chartMarket(),{timeframe:terminalView==='crypto'?cryptoResolution:resolution,indicators:{...chartIndicators},avgEntryPrice:activeAvgEntryPrice()});if(dialog?.open&&el('.pt-appearance-modal',dialog))openAppearanceDialog();}break;}case'set-font':{const f=target.dataset.font;if(TERMINAL_FONTS.some(x=>x.id===f)){terminalAppearance={...terminalAppearance,font:f};saveTerminalPrefs();applyTerminalAppearance();const shell=el('.pt-terminal-shell',root);if(shell)shell.dataset.terminalFont=f;if(dialog?.open&&el('.pt-appearance-modal',dialog))openAppearanceDialog();}break;}case'set-density':{const d=target.dataset.density==='compact'?'compact':'comfortable';terminalAppearance={...terminalAppearance,density:d};saveTerminalPrefs();applyTerminalAppearance();const shell=el('.pt-terminal-shell',root);if(shell)shell.dataset.terminalDensity=d;if(dialog?.open&&el('.pt-appearance-modal',dialog))openAppearanceDialog();break;}case'terminal-preset':{const p=target.dataset.preset;if(Object.hasOwn(TERMINAL_PRESETS,p)){activePreset=p;saveTerminalPrefs();if(dialog?.open&&el('.pt-appearance-modal',dialog))openAppearanceDialog();else{refreshCryptoTradeOnly();refreshInstantTradeDock();}}break;}case'toggle-instant-trade':{instantTradeOpen=!instantTradeOpen;saveTerminalPrefs();refreshInstantTradeDock();if(instantTradeOpen&&terminalView==='crypto'&&pro()&&terminalMode==='provider'&&!cryptoSpotWallet)void loadCryptoSpot();break;}case'watchlist-tab':{const next=target.dataset.tab==='crypto'?'crypto':'stocks';if(watchlistTab!==next){watchlistTab=next;refreshWatchlistPanel();}break;}case'instant-buy':{const amt=Number(target.dataset.amount);if(!(amt>0))break;if(terminalView==='crypto'){const res=await post('product-crypto',{operation:'spot_buy',pair:cryptoSelectedPair,notionalUsd:amt});cryptoSpotWallet=res.wallet||cryptoSpotWallet;if(res.quote?.pair){const idx=cryptoQuotes.findIndex(i=>i.pair===res.quote.pair);if(idx>=0)cryptoQuotes[idx]=res.quote;}if(!refreshCryptoDesk())renderTerminal();patchHoldingsWidget();notify(`${L('Bought','Kjøpte')} ${decimal(String(res.fill.quantity))} ${res.fill.symbol} @ $${cryptoPriceText(res.fill.price)} (${L('paper','papir')})`);}else{const connection=currentConnection();if(!connection||!connectionCanTrade()){notify(L('Connect an authorized broker account to place equity orders.','Koble til en godkjent meglerkonto for å legge inn aksjeordrer.'));break;}if(!selectedInstrument)break;const px=Number(marketData?.quote?.price||watchPrice(selectedInstrument.id)?.price||0);const qty=px>0?Math.max(1,Math.floor(amt/px)):1;brokerOrder(false,{instrumentId:selectedInstrument.id,side:'buy',quantity:String(qty),type:'market'});}break;}case'instant-sell-pct':{const pct=Number(target.dataset.pct);if(!(pct>0&&pct<=100))break;if(terminalView==='crypto'){const held=(cryptoSpotWallet?.positions||[]).find(p=>p.pair===cryptoSelectedPair);if(!held){notify(L('No open crypto position to sell.','Ingen åpen kryptoposisjon å selge.'));break;}const q=cryptoQuoteFor(cryptoSelectedPair),live=Number(q?.bid||q?.price||held.avgCostUsd),heldVal=live*held.quantity;const body=pct>=100?{operation:'spot_sell',pair:cryptoSelectedPair,sellAll:true}:{operation:'spot_sell',pair:cryptoSelectedPair,notionalUsd:Math.max(1,Number((heldVal*pct/100).toFixed(2)))};const res=await post('product-crypto',body);cryptoSpotWallet=res.wallet||cryptoSpotWallet;if(!refreshCryptoDesk())renderTerminal();patchHoldingsWidget();notify(`${L('Sold','Solgte')} ${decimal(String(res.fill.quantity))} ${res.fill.symbol} @ $${cryptoPriceText(res.fill.price)} (${L('paper','papir')})`);}else{const connection=currentConnection();if(!connection||!connectionCanTrade()||!selectedInstrument)break;const held=(connection.positions||[]).find(p=>p.instrumentId===selectedInstrument.id||p.symbol===selectedInstrument.symbol);const totalQty=Math.floor(Number(held?.quantity||0));if(totalQty<1){notify(L('No open stock shares held in this instrument.','Ingen aksjer eid i dette instrumentet.'));break;}const qty=Math.max(1,Math.min(totalQty,Math.round(totalQty*pct/100)));brokerOrder(true,{instrumentId:selectedInstrument.id,side:'sell',quantity:String(qty),type:'market'});}break;}case'crypto-sell-pct':{const pct=Number(target.dataset.pct),input=el('#crypto-trade-form [name=notionalUsd]',root);const held=(cryptoSpotWallet?.positions||[]).find(p=>p.pair===cryptoSelectedPair);if(input&&held&&pct>0){const q=cryptoQuoteFor(cryptoSelectedPair),live=Number(q?.bid||q?.price||held.avgCostUsd),val=live*held.quantity;input.value=Math.max(1,Number((val*pct/100).toFixed(2)));input.focus();}break;}case'crypto-sell-init':{const input=el('#crypto-trade-form [name=notionalUsd]',root);if(input&&target.dataset.amount){input.value=target.dataset.amount;input.focus();}break;}case'terminal-entry':terminalMode='provider';selectedInstrument=null;terminalView='overview';renderTerminal();break;case'terminal-view':if(Object.hasOwn(terminalTitles(),target.dataset.view)){const prevView=terminalView;terminalView=target.dataset.view;terminalChartExpanded=false;if(terminalView==='crypto'&&terminalMode==='provider'&&pro()){const cKey=`${cryptoSelectedPair}|${cryptoResolution}`;let cached=cryptoChartCache.get(cKey);if(!cached){const s=readSessionChartCache(`crypto|${cKey}`);if(s){cached={data:s,receivedAt:s.receivedAt};cryptoChartCache.set(cKey,cached);}}if(cached&&Date.now()-cached.receivedAt<CHART_WARM_TTL)cryptoChartData={...cached.data,quote:cryptoQuoteFor(cryptoSelectedPair)||cached.data.quote};}if(prevView!==terminalView)swapTerminalView();if(terminalView==='crypto'&&terminalMode==='provider'&&pro())void loadCryptoWorkspace();}break;case'crypto-select':{const pair=target.dataset.pair;if(pair){const wasCrypto=terminalView==='crypto';cryptoSelectedPair=pair;if(!wasCrypto){terminalView='crypto';terminalChartExpanded=false;}const cKey=`${pair}|${cryptoResolution}`;let hit=cryptoChartCache.get(cKey);if(!hit){const s=readSessionChartCache(`crypto|${cKey}`);if(s){hit={data:s,receivedAt:s.receivedAt};cryptoChartCache.set(cKey,hit);}}if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL){cryptoChartData={...hit.data,quote:cryptoQuoteFor(pair)||hit.data.quote};cryptoLoading=false;}if(wasCrypto){if(!refreshCryptoDesk())swapTerminalView();}else swapTerminalView();if(terminalMode==='provider'&&pro()){syncDirectCryptoStream();void loadCryptoChart(pair,cryptoResolution);if(!cryptoQuotes.length)void loadCryptoQuotes();if(!cryptoSpotWallet)void loadCryptoSpot();}}break;}case'crypto-timeframe':{const tf=target.dataset.resolution;if(['1m','5m','15m','1h','1d'].includes(tf)&&tf!==cryptoResolution){cryptoResolution=tf;const cKey=`${cryptoSelectedPair}|${tf}`;let hit=cryptoChartCache.get(cKey);if(!hit){const s=readSessionChartCache(`crypto|${cKey}`);if(s){hit={data:s,receivedAt:s.receivedAt};cryptoChartCache.set(cKey,hit);}}if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL){cryptoChartData={...hit.data,quote:cryptoQuoteFor(cryptoSelectedPair)||hit.data.quote};cryptoLoading=false;}if(!refreshCryptoDesk())swapTerminalView();if(terminalMode==='provider'&&pro())void loadCryptoChart(cryptoSelectedPair,tf);}break;}case'crypto-side':{cryptoSpotSide=target.dataset.side==='sell'?'sell':'buy';if(!refreshCryptoTradeOnly())swapTerminalView();break;}case'crypto-preset':{const input=el('#crypto-trade-form [name=notionalUsd]',root);if(input&&target.dataset.amount){input.value=target.dataset.amount;input.focus();}break;}case'crypto-sell-all':{const pair=target.dataset.pair||cryptoSelectedPair;const res=await post('product-crypto',{operation:'spot_sell',pair,sellAll:true});cryptoSpotWallet=res.wallet||cryptoSpotWallet;if(!refreshCryptoDesk())renderTerminal();patchHoldingsWidget();notify(`${L('Sold','Solgte')} ${decimal(String(res.fill.quantity))} ${res.fill.symbol} @ $${cryptoPriceText(res.fill.price)} (${L('paper','papir')})`);break;}case'crypto-spot-reset':{const res=await post('product-crypto',{operation:'spot_reset'});cryptoSpotWallet=res.wallet||cryptoSpotWallet;if(!refreshCryptoDesk())renderTerminal();patchHoldingsWidget();notify(L('Paper crypto wallet reset to $100,000.','Papirlommeboken for krypto er nullstilt til $100 000.'));break;}case'terminal-search':showDialog(L('Find a market','Finn et marked'),`<form id="terminal-search-form" class="p-form"><label class="p-field"><span>${L('Exact symbol or company','Nøyaktig symbol eller selskap')}</span><input id="terminal-instrument-query" type="search" placeholder="${L('Symbol or company name','Symbol eller selskapsnavn')}" autocomplete="off"></label><button type="submit">${L('Search','Søk')}</button><div id="terminal-instrument-results" aria-live="polite"></div></form>`);el('#terminal-search-form',dialog).addEventListener('submit',event=>{event.preventDefault();searchInstruments();});el('#terminal-instrument-query',dialog).focus();break;case'chart-indicator':{const name=target.dataset.indicator;if(Object.hasOwn(chartIndicators,name)){chartIndicators[name]=!chartIndicators[name];target.setAttribute('aria-pressed',String(chartIndicators[name]));chart?.update(chartMarket(),{timeframe:terminalView==='crypto'?cryptoResolution:resolution,indicators:{...chartIndicators}});}break;}case'terminal-expand-chart':terminalChartExpanded=!terminalChartExpanded;renderTerminal();break;case'terminal-chart-data':{const details=el('.chart-data',root);if(details){details.open=!details.open;syncChartDataTable(details);details.scrollIntoView({block:'nearest'});}break;}case'close-dialog':closeDialog();break;case'login':case'signup':case'forgot':switchAuthMode(action);break;case'pricing':persistIntent();location.assign(productHref('pricing'));break;case'account':await accountPage();break;case'billing':await accountPage('billing');break;case'workspace':{const destination=accountWorkspace();location.assign(productHref(destination));break;}case'logout':await post('logout');sessionExpired=false;authDraft={email:'',name:''};clearPrivateWorkspace();if(isTerminal()){terminalMode='provider';renderTerminal();}authScreen('login');break;case'verification':verificationScreen();break;case'check-verified':await refreshSnapshot();if(user()?.emailVerified)await continueIntent();else notify(L('Verification has not been confirmed yet. Use the email link first.','Bekreftelse er ikke registrert ennå. Bruk e-postlenken først.'));break;case'resend':await post('product-resend');notify(L('A new verification email has been requested. Check your inbox.','En ny bekreftelsespost er bestilt. Se i innboksen.'));break;case'interval':selectPricingInterval(target.dataset.value==='year'?'year':'month');break;case'pricing-billing':openPricingBilling();break;case'choose-plan':intent={tier:target.dataset.tier,interval:intent.interval,locale,returnPath:path(target.dataset.tier==='pro'?'terminal':'portfolio')};persistIntent();if(user()){await post('product-select-plan',intent);await refreshSnapshot();await accountPage('billing');}else location.assign(hrefIntent('portfolio',canRegister()?'signup':'login',intent));break;case'checkout':await checkout();break;case'portal':{const result=await postBilling('product-portal');if(!result)break;const url=safeWebUrl(result.url);if(!url)throw{code:'PORTAL_UNAVAILABLE'};location.assign(url);break;}case'refresh-billing':await post('product-refresh');await refreshSnapshot();if(new URLSearchParams(location.search).get('billing')==='pending'&&paid())history.replaceState(null,'',location.pathname);await refreshWorkspace();notify(L('Subscription status updated.','Abonnementsstatus oppdatert.'));break;case'cancel-plan':confirmCancellation();break;case'resume':if(!await postBilling('product-resume'))break;await refreshSnapshot();accountPage('billing');break;case'sessions':await loadSessions();break;case'revoke-session':case'revoke-all':{const result=await post('product-revoke',action==='revoke-all'?{all:true}:{sessionId:target.dataset.id});if(result.signInRequired){clearPrivateWorkspace();authScreen('login');}else await loadSessions();break;}case'mfa-enroll':mfaEnroll();break;case'finish-mfa':closeDialog();await accountPage();break;case'mfa-disable':disableMfa();break;case'stepup':stepUp(target.dataset.scope||'security');break;case'new-portfolio':if(!paid())await accountPage('billing');else newPortfolio();break;case'opening':openLedger('opening_position');break;case'transaction':openLedger('buy');break;case'cash-transaction':openLedger(target.dataset.kind);break;case'trade-transaction':openLedger('buy',null,target.dataset.instrument);break;case'ledger-kind':openLedger(target.dataset.kind,null,target.dataset.instrument);break;case'correct-transaction':openLedger('buy',target.dataset.id);break;case'void-transaction':voidTransaction(target.dataset.id);break;case'valuation':manualValuation(target.dataset.instrument);break;case'portfolio-view':
   view=target.dataset.view;
   portfolioPage();
   root.querySelector('.p-toolbar [data-product="portfolio-view"][aria-pressed="true"]')?.focus();
-  break;case'refresh-portfolio':await loadPortfolio();await loadContext();portfolioPage();break;case'export-portfolio':await exportRecords();break;case'export-legacy':await exportRecords(true);break;case'instrument-search':await searchInstruments();break;case'instrument-select':{const instrument=instrumentResults[Number(target.dataset.index)];if(!instrument)break;if(el('#ledger-form',dialog)){const form=el('#ledger-form',dialog);for(const [key,value]of Object.entries({instrumentId:instrument.id,symbol:instrument.symbol,instrumentName:instrument.name,venue:instrument.venue,currency:instrument.currency,assetType:instrument.assetType}))if(form.elements[key])form.elements[key].value=value;selectedInstrument=instrument;el('#instrument-results',dialog).innerHTML=`<p class="p-notice">${L('Selected','Valgt')}: ${esc(instrument.name)} · ${esc(instrument.venue)} · ${esc(instrument.currency)}</p>`;}else if(isTerminal()){if(dialog.open)closeDialog();await selectMarket(instrument);}else{selectedInstrument=instrument;newsSymbol=instrument.symbol;await loadContext();portfolioPage();}break;}case'market-select':{const instrument=terminalMode==='sample'?(sampleState?.catalog||[]).find(item=>item.symbol===target.dataset.instrument):watchlist.find(item=>item.id===target.dataset.instrument);if(instrument)await selectMarket({...instrument,id:instrument.id||instrument.symbol});break;}case'watchlist-add':case'watchlist-remove':if(selectedInstrument||target.dataset.instrument){await post('product-watchlist',{type:action==='watchlist-add'?'add':'remove',instrumentId:target.dataset.instrument||selectedInstrument.id});if(isTerminal()){await loadTerminalData();renderTerminal();}else{await loadWatchlist();portfolioPage();}}break;case'mode-provider':if(selectedInstrument)terminalSelections[terminalMode]={...selectedInstrument};terminalMode='provider';marketData=null;selectedInstrument=terminalSelections.provider||watchlist[0]||null;if(user()){await loadTerminalData();if(terminalSelections.provider&&selectedInstrument?.id!==terminalSelections.provider.id)await selectMarket(terminalSelections.provider);}renderTerminal();break;case'mode-sample':await openTerminalSample(target);break;case'product-timeframe':resolution=target.dataset.resolution;if(terminalMode==='sample'){if(!refreshSampleChart())renderTerminal();}else if(selectedInstrument)await selectMarket(selectedInstrument);else renderTerminal();break;case'tick-rate':{const ms=Number(target.dataset.rate);if([1000,2000,5000].includes(ms)){tickRateMs=ms;try{localStorage.setItem('nortivo.terminal.tickRateMs',String(ms));}catch{}rescheduleFastTick?.();for(const btn of root.querySelectorAll('[data-product="tick-rate"]')){const active=Number(btn.dataset.rate)===ms;btn.classList.toggle('selected',active);btn.setAttribute('aria-pressed',String(active));}}break;}case'integration-status':integrationStatus();break;case'admin-probe':await post('product-health-probe',{services:['market','strategy','news','calendar']});await refreshSnapshot();integrationStatus();break;case'admin-probe-ai':await post('product-health-probe',{services:['ai']});await refreshSnapshot();integrationStatus();break;case'admin-health':{const health=await api('product-health');showDialog(L('Owner operational health','Driftsstatus for eieren'),`<pre class="p-key">${esc(JSON.stringify(health,null,2))}</pre>`);break;}case'refresh-terminal':await refreshWorkspace();break;case'focus-ai':if(isTerminal()){terminalView='research';renderTerminal();}el('#product-ai-form textarea')?.focus();(el('#product-ai-form')||el('.pt-screen-head',root))?.scrollIntoView({block:'nearest'});break;case'broker':brokerPage();break;case'broker-connect':{const result=await post('product-broker-connect',{mode:target.dataset.mode||'paper'}),url=safeWebUrl(result.authorizationUrl);if(!url)throw{code:'BROKER_AUTHORIZATION_REQUIRED'};location.assign(url);break;}case'broker-sync':await post('product-broker-sync',{connectionId:target.dataset.id||currentConnection()?.id});await loadTerminalData();brokerPage();break;case'broker-stop':await post('product-broker-stop',{connectionId:target.dataset.id||currentConnection()?.id});await loadTerminalData();if(dialog.open)closeDialog();renderTerminal();notify(L('New automated entries stopped. Existing orders and protective stops remain at the broker.','Nye automatiske innganger er stanset. Eksisterende ordrer og beskyttelsesordrer er fortsatt hos megleren.'));break;case'broker-disconnect':disconnectBroker(target.dataset.id);break;case'risk-limits':accountRiskForm();break;case'request-deletion':requestDeletion();break;case'new-strategy':strategyForm();break;case'edit-strategy':strategyForm(target.dataset.id);break;case'automation-consent':automationConsent();break;case'broker-order':brokerOrder(false);break;case'reduce-order':brokerOrder(true);break;case'edit-broker-order':brokerOrder(brokerOrderDraft.reduceOnly,brokerOrderDraft);break;case'cancel-order':cancelBrokerOrder(target.dataset.id);break;case'refresh-orders':{const result=await api('product-broker-orders');orderIntents=result.intents||[];renderTerminal();break;}case'holding-context':{const instrument=(summary?.holdings||[]).find(item=>item.instrument.id===target.dataset.instrument)?.instrument||watchlist.find(item=>item.id===target.dataset.instrument);if(instrument){selectedInstrument=instrument;newsSymbol=instrument.symbol;await loadContext();portfolioPage();}break;}case'reminders-list':showDialog(L('In-app reminders','Påminnelser i appen'),remindersPanel());break;case'news-full':fullNews();break;case'calendar-full':fullCalendar();break;case'add-reminder':await post('product-reminders',{type:'add',eventId:target.dataset.id,leadMinutes:5});await loadReminders();if(dialog.open)fullCalendar();else renderWorkspace();notify(L('Reminder saved. Keep this tab open for in-app delivery.','Påminnelsen er lagret. Hold fanen åpen for varsling i appen.'));break;case'remove-reminder':await post('product-reminders',{type:'remove',eventId:target.dataset.id});await loadReminders();fullCalendar();break;case'backtest':backtestForm();break;case'scan':scanForm();break;case'retry-product':location.reload();break;}}catch(error){const node=el('[data-error]',dialog.open?dialog:root)||el('[data-account-error]');if(node)node.textContent=errorText(error);notify(errorText(error));}finally{if(ownsLock)operationBusy=false;}});dialog.addEventListener('close',()=>{if(dialog.open)return;if(terminalAuthOpen){terminalAuthOpen=false;surface='workspace';dialog.classList.remove('pt-terminal-auth');}dialog.innerHTML='';if(lastDialogTrigger?.isConnected)lastDialogTrigger.focus();if(isTerminal())mountChart();});}
+  break;case'refresh-portfolio':await loadPortfolio();await loadContext();portfolioPage();break;case'export-portfolio':await exportRecords();break;case'export-legacy':await exportRecords(true);break;case'instrument-search':await searchInstruments();break;case'instrument-select':{const instrument=instrumentResults[Number(target.dataset.index)];if(!instrument)break;if(el('#ledger-form',dialog)){const form=el('#ledger-form',dialog);for(const [key,value]of Object.entries({instrumentId:instrument.id,symbol:instrument.symbol,instrumentName:instrument.name,venue:instrument.venue,currency:instrument.currency,assetType:instrument.assetType}))if(form.elements[key])form.elements[key].value=value;selectedInstrument=instrument;el('#instrument-results',dialog).innerHTML=`<p class="p-notice">${L('Selected','Valgt')}: ${esc(instrument.name)} · ${esc(instrument.venue)} · ${esc(instrument.currency)}</p>`;}else if(isTerminal()){if(dialog.open)closeDialog();await selectMarket(instrument);}else{selectedInstrument=instrument;newsSymbol=instrument.symbol;await loadContext();portfolioPage();}break;}case'market-select':{const instrument=terminalMode==='sample'?(sampleState?.catalog||[]).find(item=>item.symbol===target.dataset.instrument):watchlist.find(item=>item.id===target.dataset.instrument)||watchlistFromIds([target.dataset.instrument])[0];if(instrument)await selectMarket({...instrument,id:instrument.id||instrument.symbol});break;}case'watchlist-add':case'watchlist-remove':if(selectedInstrument||target.dataset.instrument){await post('product-watchlist',{type:action==='watchlist-add'?'add':'remove',instrumentId:target.dataset.instrument||selectedInstrument.id});if(isTerminal()){await loadTerminalData();renderTerminal();}else{await loadWatchlist();portfolioPage();}}break;case'mode-provider':if(selectedInstrument)terminalSelections[terminalMode]={...selectedInstrument};terminalMode='provider';marketData=null;selectedInstrument=terminalSelections.provider||watchlist[0]||null;if(user()){await loadTerminalData();if(terminalSelections.provider&&selectedInstrument?.id!==terminalSelections.provider.id)await selectMarket(terminalSelections.provider);}renderTerminal();break;case'mode-sample':await openTerminalSample(target);break;case'product-timeframe':resolution=target.dataset.resolution;if(terminalMode==='sample'){if(!refreshSampleChart())renderTerminal();}else if(selectedInstrument)await selectMarket(selectedInstrument);else renderTerminal();break;case'tick-rate':{const ms=Number(target.dataset.rate);if([1000,2000,5000].includes(ms)){tickRateMs=ms;try{localStorage.setItem('nortivo.terminal.tickRateMs',String(ms));}catch{}rescheduleFastTick?.();for(const btn of root.querySelectorAll('[data-product="tick-rate"]')){const active=Number(btn.dataset.rate)===ms;btn.classList.toggle('selected',active);btn.setAttribute('aria-pressed',String(active));}}break;}case'integration-status':integrationStatus();break;case'admin-probe':await post('product-health-probe',{services:['market','strategy','news','calendar']});await refreshSnapshot();integrationStatus();break;case'admin-probe-ai':await post('product-health-probe',{services:['ai']});await refreshSnapshot();integrationStatus();break;case'admin-health':{const health=await api('product-health');showDialog(L('Owner operational health','Driftsstatus for eieren'),`<pre class="p-key">${esc(JSON.stringify(health,null,2))}</pre>`);break;}case'refresh-terminal':await refreshWorkspace();break;case'focus-ai':if(isTerminal()){terminalView='research';renderTerminal();}el('#product-ai-form textarea')?.focus();(el('#product-ai-form')||el('.pt-screen-head',root))?.scrollIntoView({block:'nearest'});break;case'broker':brokerPage();break;case'broker-connect':{const result=await post('product-broker-connect',{mode:target.dataset.mode||'paper'}),url=safeWebUrl(result.authorizationUrl);if(!url)throw{code:'BROKER_AUTHORIZATION_REQUIRED'};location.assign(url);break;}case'broker-sync':await post('product-broker-sync',{connectionId:target.dataset.id||currentConnection()?.id});await loadTerminalData();brokerPage();break;case'broker-stop':await post('product-broker-stop',{connectionId:target.dataset.id||currentConnection()?.id});await loadTerminalData();if(dialog.open)closeDialog();renderTerminal();notify(L('New automated entries stopped. Existing orders and protective stops remain at the broker.','Nye automatiske innganger er stanset. Eksisterende ordrer og beskyttelsesordrer er fortsatt hos megleren.'));break;case'broker-disconnect':disconnectBroker(target.dataset.id);break;case'risk-limits':accountRiskForm();break;case'request-deletion':requestDeletion();break;case'new-strategy':strategyForm();break;case'edit-strategy':strategyForm(target.dataset.id);break;case'automation-consent':automationConsent();break;case'broker-order':brokerOrder(false);break;case'reduce-order':brokerOrder(true);break;case'edit-broker-order':brokerOrder(brokerOrderDraft.reduceOnly,brokerOrderDraft);break;case'cancel-order':cancelBrokerOrder(target.dataset.id);break;case'refresh-orders':{const result=await api('product-broker-orders');orderIntents=result.intents||[];renderTerminal();break;}case'holding-context':{const instrument=(summary?.holdings||[]).find(item=>item.instrument.id===target.dataset.instrument)?.instrument||watchlist.find(item=>item.id===target.dataset.instrument);if(instrument){selectedInstrument=instrument;newsSymbol=instrument.symbol;await loadContext();portfolioPage();}break;}case'reminders-list':showDialog(L('In-app reminders','Påminnelser i appen'),remindersPanel());break;case'news-full':fullNews();break;case'calendar-full':fullCalendar();break;case'add-reminder':await post('product-reminders',{type:'add',eventId:target.dataset.id,leadMinutes:5});await loadReminders();if(dialog.open)fullCalendar();else renderWorkspace();notify(L('Reminder saved. Keep this tab open for in-app delivery.','Påminnelsen er lagret. Hold fanen åpen for varsling i appen.'));break;case'remove-reminder':await post('product-reminders',{type:'remove',eventId:target.dataset.id});await loadReminders();fullCalendar();break;case'backtest':backtestForm();break;case'scan':scanForm();break;case'retry-product':location.reload();break;}}catch(error){const node=el('[data-error]',dialog.open?dialog:root)||el('[data-account-error]');if(node)node.textContent=errorText(error);notify(errorText(error));}finally{if(ownsLock)operationBusy=false;}});dialog.addEventListener('close',()=>{if(dialog.open)return;if(terminalAuthOpen){terminalAuthOpen=false;surface='workspace';dialog.classList.remove('pt-terminal-auth');}dialog.innerHTML='';if(lastDialogTrigger?.isConnected)lastDialogTrigger.focus();if(isTerminal())mountChart();});}
 function disconnectBroker(connectionId){showDialog(L('Disconnect brokerage access?','Koble fra meglertilgangen?'),`<p>${L('This stops new automation and erases Nortivo’s stored access. Existing positions, orders and protective stops remain at the broker. Revoke the app grant directly at the broker as well.','Dette stanser ny automatisering og sletter Nortivos lagrede tilgang. Eksisterende posisjoner, ordrer og beskyttelsesordrer forblir hos megleren. Trekk også tilbake apptilgangen direkte hos megleren.')}</p><form id="disconnect-form">${formActions(L('Disconnect stored access','Koble fra lagret tilgang'))}</form>`);const id=requestId();bindForm('#disconnect-form',async()=>{await api('product-broker-disconnect',{method:'POST',body:{requestId:id,connectionId}});await loadTerminalData();closeDialog();renderTerminal();},{scope:dialog});}
 function cancelBrokerOrder(intentId){showDialog(L('Request order cancellation','Be om ordrekansellering'),`<p>${L('The broker may fill an order before cancellation is confirmed. Refresh the original order status. Protective orders are not cancelled automatically by stopping automation.','Megleren kan utføre en ordre før kansellering er bekreftet. Oppdater den opprinnelige ordrestatusen. Beskyttelsesordrer kanselleres ikke automatisk når automatisering stanses.')}</p><form id="cancel-order-form">${formActions(L('Request cancellation','Be om kansellering'))}</form>`);const id=requestId();bindForm('#cancel-order-form',async()=>{await api('product-broker-cancel',{method:'POST',body:{requestId:id,intentId}});await loadTerminalData();closeDialog();renderTerminal();},{scope:dialog});}
 function accountRiskForm(){const connection=currentConnection();if(!connection)return;showDialog(L('Account risk limits','Kontorisikogrenser'),`<p><strong>${esc(connection.accountLabel)} · ${esc(connection.mode)}</strong></p><p class="p-muted">${L('Saving limits does not enable automation. New risk-increasing orders are checked against these limits and provider freshness.','Lagring av grenser aktiverer ikke automatisering. Nye ordrer som øker risiko, kontrolleres mot disse grensene og dataenes aktualitet.')}</p><form id="account-risk-form" class="p-form"><div class="p-fields">${field(L('Maximum order notional (USD)','Maksimalt ordrebeløp (USD)'),'maxOrderNotional',connection.risk?.maxOrderNotional||'','text','inputmode="decimal" required')}${field(L('Maximum position notional (USD)','Maksimalt posisjonsbeløp (USD)'),'maxPositionNotional',connection.risk?.maxPositionNotional||'','text','inputmode="decimal" required')}${field(L('Daily loss limit (USD)','Daglig tapsgrense (USD)'),'maxDailyLoss',connection.risk?.maxDailyLoss||'','text','inputmode="decimal" required')}${field(L('Maximum orders per day','Maksimalt antall ordrer per dag'),'maxOrdersPerDay',connection.risk?.maxOrdersPerDay||'','number','min="1" max="100" required')}</div>${formActions(L('Save limits with automation stopped','Lagre grenser med automatisering stanset'))}</form>`);const id=requestId(),expectedAutomationRevision=connection.automationRevision??0;bindForm('#account-risk-form',async data=>{await api('product-broker-consent',{method:'POST',body:{requestId:id,connectionId:connection.id,expectedAutomationRevision,automationEnabled:false,risk:{maxOrderNotional:data.maxOrderNotional,maxPositionNotional:data.maxPositionNotional,maxDailyLoss:data.maxDailyLoss,maxOrdersPerDay:Number(data.maxOrdersPerDay)}}});await loadTerminalData();closeDialog();renderTerminal();},{scope:dialog});}
@@ -2511,6 +2742,18 @@ export async function startProduct({entryResponse}={}){
   if(user()&&['account','billing','security'].includes(requestedTab)){await accountPage(requestedTab==='billing'?'billing':'account');return true;}
   if(isTerminal()){
     brokerStatus=snapshot?.broker||null;
+    if(user()&&pro()&&terminalMode==='provider'&&!selectedInstrument){
+      const restored=readLastInstrument();
+      if(restored){
+        selectedInstrument=restored;
+        terminalSelections.provider={...restored};
+        const savedBars=readSessionChartCache(`stock|${restored.id}|${resolution}`);
+        if(savedBars){
+          marketData=savedBars;
+          marketReadCache.set(marketReadKey(restored.id,resolution),{data:savedBars,receivedAt:Date.now()-MARKET_READ_TTL-100});
+        }
+      }
+    }
     renderWorkspace();
     if(user()){void loadTerminalReport();void loadTerminalData({initial:true});}
   }else{

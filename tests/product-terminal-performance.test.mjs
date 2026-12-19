@@ -505,3 +505,58 @@ test('boot account reads apply a single overview update after their results sett
   assert.equal(h.context.updates, 1);
   assert.equal(h.run('strategies[0].id'), 'saved');
 });
+
+test('patchHoldingsWidget updates live P&L in place without replacing outerHTML or blinking empty-state buttons', () => {
+  const h = harness(() => { throw Error('unexpected fetch'); });
+  h.run(`
+    terminalMode='provider';terminalView='overview';
+    globalThis.outerWrites=0;
+    const emptySig=holdingsSnapshot().sig;
+    globalThis.emptyHost={
+      dataset:{holdingsSig:emptySig},
+      contains:()=>false,
+      querySelector:()=>null,
+      set outerHTML(_){outerWrites++;},
+    };
+    root={querySelector:selector=>selector==='[data-desk-widget="positions"]'?emptyHost:null};
+    patchHoldingsWidget();
+    patchHoldingsWidget();
+    patchHoldingsWidget();
+  `);
+  assert.equal(h.context.outerWrites, 0, 'Empty holdings widget must never rewrite outerHTML on live ticks.');
+
+  h.run(`
+    cryptoSpotWallet={cashUsd:90000,startingCashUsd:100000,positions:[{pair:'BTC-USD',symbol:'BTC',quantity:0.1,avgCostUsd:90000}]};
+    cryptoQuotes=[{pair:'BTC-USD',price:'95000'}];
+    const activeSig=holdingsSnapshot().sig;
+    const mkNode=()=>({textContent:'',innerHTML:'',dataset:{},classes:new Set(),classList:{toggle(k,v){v?this.s.add(k):this.s.delete(k);},s:null}});
+    const valNode=mkNode(), pnlNode=mkNode(), rowVal=mkNode(), rowPnl=mkNode();
+    for (const n of [valNode,pnlNode,rowVal,rowPnl]) n.classList.s=n.classes;
+    const row={querySelector:s=>({'[data-holding-val]':rowVal,'[data-holding-pnl]':rowPnl})[s]||null};
+    globalThis.activeHost={
+      dataset:{holdingsSig:activeSig},
+      contains:()=>false,
+      querySelector:s=>({'[data-holding-total-val]':valNode,'[data-holding-total-pnl]':pnlNode,'[data-holding-row="BTC-USD"]':row})[s]||null,
+      set outerHTML(_){outerWrites++;},
+    };
+    root={querySelector:selector=>selector==='[data-desk-widget="positions"]'?activeHost:null};
+    patchHoldingsWidget();
+    cryptoQuotes=[{pair:'BTC-USD',price:'96000'}];
+    patchHoldingsWidget();
+    globalThis.lastVal=valNode.textContent;
+    globalThis.lastRowVal=rowVal.textContent;
+  `);
+  assert.equal(h.context.outerWrites, 0, 'Active holdings ticks must patch text cells in place without rewriting outerHTML.');
+  assert.match(h.context.lastVal, /9,600/);
+  assert.match(h.context.lastRowVal, /9,600/);
+});
+
+test('every frontend CRYPTO_CATALOG pair is accepted by backend cryptoInstrument', async () => {
+  const { cryptoInstrument } = await import('../netlify/product/nortivo-crypto-live.mjs');
+  const h = harness(() => { throw Error('unexpected fetch'); });
+  const pairs = h.run('CRYPTO_CATALOG.map(c=>c.pair)');
+  assert.ok(pairs.length >= 15);
+  for (const pair of pairs) {
+    assert.equal(cryptoInstrument(pair).pair, pair);
+  }
+});

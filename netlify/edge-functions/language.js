@@ -125,7 +125,7 @@ export default function languageRedirect(request, context = {}, env = globalThis
     return new URL(application.path,url);
   }
   if (investment && url.pathname === '/' + language + '/terminal/' && context.next) {
-    const origins=['wss://ws-feed.exchange.coinbase.com','wss://stream.binance.com:9443'];
+    const origins=['wss://ws-feed.exchange.coinbase.com','wss://stream.binance.com:9443','https://api.exchange.coinbase.com','https://data-api.binance.vision'];
     const configured=env?.get?.('PRODUCT_QUOTE_STREAM_URL');
     if(configured) {
       try {

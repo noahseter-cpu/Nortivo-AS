@@ -60,6 +60,11 @@
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'"
 
 [[headers]]
+  for = "/terminal/icons.svg"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=86400"
+
+[[headers]]
   for = "/nb/admin/*"
   [headers.values]
     Cache-Control = "no-store"

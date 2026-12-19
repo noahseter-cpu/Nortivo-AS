@@ -673,6 +673,7 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
   const pending = makeInFlightMap(fetcher);
   const tencentMemo = new Map();
   const lastGoodQuote = new Map();
+  const lastHealthWrite = new Map();
   let tencentRttMs = 150;
   const l1 = getL1Cache(fetcher, 256);
   const fxRefs = getFxRefCache(fetcher);
@@ -842,6 +843,17 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
 
   async function recordHealth(capability, patch) {
     if (!transport) return;
+    const key = `${capability}:${patch?.historyScope ? 'history' : 'default'}`;
+    if (patch?.reachable === true) {
+      const now = clock();
+      const prev = lastHealthWrite.get(key);
+      const scope = patch.quoteScope || patch.historyScope || patch.dataScope || '';
+      const freshness = patch.freshness || '';
+      if (prev && prev.scope === scope && prev.freshness === freshness && now - prev.at < 30_000) return;
+      lastHealthWrite.set(key, { at: now, scope, freshness });
+    } else {
+      lastHealthWrite.delete(key);
+    }
     try {
       await transport.health(capability, { provider: NORTIVO_ENGINE_PROVIDER, ...patch });
     } catch {}
@@ -983,10 +995,11 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       const scope = providerEvidenceScope(env, NORTIVO_ENGINE_PROVIDER, 'market');
       const captured = clock();
       const upstreamMode = String(env.NORTIVO_ENGINE_UPSTREAM || 'auto').toLowerCase();
-      const isSpotFast = !params.resolution && (upstreamMode === 'hybrid' || upstreamMode === 'tencent') && usMarketSession(captured).open;
-      const bucketMs = isSpotFast ? 1_000 : 15_000;
+      const marketOpen = usMarketSession(captured).open;
+      const isSpotFast = !params.resolution && (upstreamMode === 'hybrid' || upstreamMode === 'tencent') && marketOpen;
+      const bucketMs = isSpotFast ? 1_000 : marketOpen ? 15_000 : 60_000;
       const digest = sha256(JSON.stringify(['ntv-quote', selected.id, params.resolution || 'spot', Math.floor(captured / bucketMs), scope]));
-      const cached = await getCached(digest);
+      const cached = l1Get(digest);
       if (cached) {
         const current = verifyScope('market', scope, rights.delayMinutes);
         const quote = assessQuote(cached.quote, clock(), current);
@@ -1145,16 +1158,16 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       const quote = assessQuote(result.quote, now, current);
       if (result.chartStatus === 'unavailable') quote.executionEligible = false;
       const finalResult = { ...result, quote };
+      const cacheDeadline = quote.marketOpen && quote.delayMinutes === 0
+        ? (quote.freshness === 'current' ? Date.parse(quote.asOf) + CURRENT_QUOTE_MAX_AGE_MS + 1 : now + 1000)
+        : now + Math.min(rights.cacheSeconds || 60, 60) * 1000;
+      l1Set(digest, finalResult, isSpotFast ? 1 : Math.min(rights.cacheSeconds || 60, 60), cacheDeadline);
       await recordHealth('market', {
         reachable: true, lastSuccessAt: now, lastAttemptAt: now, failures: 0, retryAt: 0,
         quoteInstrumentId: quote.instrumentId, quoteSuccessAt: now, quoteAsOf: Date.parse(quote.asOf),
         quoteScope: scope, quoteContract: QUOTE_CONTRACT, quoteFreshness: quote.freshness,
         freshness: quote.freshness,
       });
-      const cacheDeadline = quote.marketOpen && quote.delayMinutes === 0
-        ? (quote.freshness === 'current' ? Date.parse(quote.asOf) + CURRENT_QUOTE_MAX_AGE_MS + 1 : now + 1000)
-        : now + Math.min(rights.cacheSeconds || 60, 60) * 1000;
-      await setCached(digest, finalResult, isSpotFast ? 1 : Math.min(rights.cacheSeconds || 15, 60), cacheDeadline);
       if (!params.resolution) lastGoodQuote.set(selected.id, { result: finalResult, at: now });
       return { ...finalResult, cacheHit: false };
       });

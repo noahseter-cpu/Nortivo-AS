@@ -126,6 +126,7 @@ const CRYPTO_MARKS={
   SUI:['#4DA2FF','<path fill="#fff" d="M16 7.4c-2.8 3.6-6.2 7.1-6.2 11a6.2 6.2 0 1 0 12.4 0c0-3.9-3.4-7.4-6.2-11zm0 14.9a3.8 3.8 0 0 1-3.8-3.8c0-1.6 1-3.4 2.4-5.2.3 1.7 1.3 2.7 2.7 3.6 1.2.8 2.3 1.7 2.5 3.1a3.8 3.8 0 0 1-3.8 2.3z"/>'],
   NEAR:['#1A1E26','<path fill="#fff" d="M10.8 9.4h2.5l5.4 8.2V9.4h2.5v13.2h-2.5l-5.4-8.2v8.2h-2.5V9.4z"/>'],
   BNB:['#F3BA2F','<path fill="#fff" d="M16 7.4l2.8 2.8-5.6 5.6-2.8-2.8L16 7.4zm0 17.2l-2.8-2.8 5.6-5.6 2.8 2.8-5.6 5.6zM7.4 16l2.8-2.8 2.8 2.8-2.8 2.8L7.4 16zm11.6 0l2.8-2.8 2.8 2.8-2.8 2.8-2.8-2.8zM16 13.5l2.5 2.5-2.5 2.5-2.5-2.5 2.5-2.5z"/>'],
+  ATOM:['#2E3148','<circle cx="16" cy="16" r="2.2" fill="#fff"/><ellipse cx="16" cy="16" rx="8.6" ry="3.4" fill="none" stroke="#fff" stroke-width="1.6"/><ellipse cx="16" cy="16" rx="8.6" ry="3.4" transform="rotate(60 16 16)" fill="none" stroke="#fff" stroke-width="1.6"/><ellipse cx="16" cy="16" rx="8.6" ry="3.4" transform="rotate(120 16 16)" fill="none" stroke="#fff" stroke-width="1.6"/>'],
   TON:['#0098EA','<path fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round" d="M16 23.6L9.4 11.4c-.4-.8.1-1.8 1-1.8h11.2c.9 0 1.4 1 1 1.8L16 23.6zM16 9.6v14"/>'],
 };
 export function cryptoGlyph(symbolOrPair) {

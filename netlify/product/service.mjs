@@ -28,7 +28,8 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   if(action==='product-broker-callback')requestOrigin(event,env);else requireSameOrigin(event,env,method==='POST');const origin=new URL(event.rawUrl).origin,secret=sessionSecret(env),time=now();legacyStore||=createSupabaseStore(env,fetcher);
   const store=legacyStore.product,ip=clientIdentifier(event,secret);if(!store)fail('STORAGE_MIGRATION_REQUIRED','The product database migration is required.',503);
   const rate=workspaceRateLimiter(legacyStore,secret,time);
-  await rate('product-request',ip,600,300000);const body=method==='POST'?parseBody(event):null,raw=cookieToken(event),sessionHash=raw?sha256(raw):null,user=raw?await workspaceSession(event,legacyStore,time):null;
+  const body=method==='POST'?parseBody(event):null,raw=cookieToken(event),sessionHash=raw?sha256(raw):null;
+  const [,user]=await Promise.all([rate('product-request',ip,600,300000),raw?workspaceSession(event,legacyStore,time):Promise.resolve(null)]);
   if(action==='logout'){
    if(!raw)fail('AUTH_REQUIRED','Sign in to your account.',401);
    if(!equalToken(header(event,'x-csrf-token'),csrfToken(raw,secret)))fail('CSRF_FAILED','Refresh your session and try again.',403);
@@ -48,7 +49,13 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   const accountReads=new Map(),brokerReads=new Map(),readinessReads=new Map();
   function accountFor(actor){if(!accountReads.has(actor.id))accountReads.set(actor.id,ensureAccount({...ctx,user:actor}).then(account=>{authorizeWorkspaceRecord(actor,account.ownerId,time);return account;}));return accountReads.get(actor.id);}
   function brokerFor(target){const key=target.user.id;if(!brokerReads.has(key))brokerReads.set(key,getBrokerStatus(target));return brokerReads.get(key);}
-  if(user?.kind==='user'){ctx.account=(await accountFor(user)).value;ctx.entitlements=deriveEntitlements(ctx.account,time);}
+  let userRateChecked=false;
+  if(user?.kind==='user'){
+    const parallelUserRate=group!=='auth'&&!['logout','guest','product-plans','product-broker-callback'].includes(action);
+    const [accountRow]=await Promise.all([accountFor(user),parallelUserRate?rate('product-user',user.id,1200,300000):Promise.resolve()]);
+    ctx.account=accountRow.value;ctx.entitlements=deriveEntitlements(ctx.account,time);
+    userRateChecked=parallelUserRate;
+  }
   const integrationModule=await import('./providers.mjs');ctx.providers=integrationModule.getProviders?await integrationModule.getProviders(ctx):await integrationModule.createProductProviders?.(env,fetcher,store);
   async function readinessFor(target){
     const key=target.account||target.user||null;
@@ -98,7 +105,7 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   if(group==='auth'){await rate('product-auth',ip,24,900000);const result=await handlePublicAuth(ctx,action,body,issue);return result?.statusCode?result:response(200,result);}
   if(action==='product-broker-callback'){const {handleBrokerCallback}=await import('./broker.mjs');return integrationResponse(await handleBrokerCallback(ctx,params));}
   if(action==='guest'){await rate('product-guest',ip,12,86400000);if(user)return response(200,{product:await productSnapshot(user),csrfToken:csrfToken(raw,secret),capabilities});const guest={id:crypto.randomUUID(),kind:'guest',created_at:time,expires_at:time+GUEST_TTL};await legacyStore.createUser(guest,createInitialState({now:time}));return issue(guest);}
-  if(!user)fail('AUTH_REQUIRED','Sign in to your account.',401);await rate('product-user',user.id,1200,300000);
+  if(!user)fail('AUTH_REQUIRED','Sign in to your account.',401);if(!userRateChecked)await rate('product-user',user.id,1200,300000);
   if(action==='product-entry')return response(200,{capabilities,sessionKind:user.kind,product:await productSnapshot(user)});
   if(action==='product')return response(200,await productSnapshot(user));
   if(action==='session'){const old=await legacyHandler(event);if(old.statusCode!==200)return old;const data=JSON.parse(old.body),product=await productSnapshot(user);return response(200,{...data,user:product.user,capabilities,product,storage:{...data.storage,description:user.kind==='guest'?'Read-only sample preview. Sample data does not transfer to an account.':'Private account storage. Account history and export remain available after subscription expiry.'}});}
