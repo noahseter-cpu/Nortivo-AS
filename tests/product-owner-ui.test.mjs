@@ -183,7 +183,7 @@ test('AI Adviser is prominent in sidebar/modebar and AI Research unblocks when c
   assert.doesNotMatch(aiHtml.match(/<button type="submit"[^>]*>/)?.[0] || '', /disabled/);
 });
 
-test('Axiom & Padre upgrades render telemetry strip, P1-P3 presets, Instant Trade dock, and bottom live ticker dock', () => {
+test('Axiom & Padre upgrades render telemetry strip, P1-P3 presets, Instant Trade dock, and bottom live ticker dock', async () => {
   const h = harness();
   h.run(`snapshot={entitlements:{tier:'pro',features:[]},readiness:{market:{configured:true,authorized:true,reachable:true,freshness:'current'}}};
     terminalMode='provider';terminalView='crypto';instantTradeOpen=true;activePreset='P2';
@@ -232,4 +232,16 @@ test('Axiom & Padre upgrades render telemetry strip, P1-P3 presets, Instant Trad
   assert.match(holdings, /BTC/);
   assert.match(holdings, /Crypto/);
   assert.match(holdings, /Holdings value/);
+
+  // Crypto vector coin emblems & Watchlist Stocks/Crypto inline tabs
+  const { cryptoGlyph } = await import('../dist/terminal/issuer-logos.mjs');
+  for (const coin of ['BTC-USD','ETH-USD','SOL-USD','XRP-USD','DOGE-USD','ADA-USD','AVAX-USD','LINK-USD','DOT-USD','LTC-USD','BCH-USD','UNI-USD','AAVE-USD','SUI-USD','NEAR-USD']) {
+    const svg = cryptoGlyph(coin);
+    assert.match(svg, /pt-crypto-logo/);
+    assert.doesNotMatch(svg, /style=/);
+  }
+  h.run(`watchlistTab='crypto';`);
+  const cryptoWatch = h.run('marketListPanel()');
+  assert.match(cryptoWatch, /data-product="watchlist-tab"/);
+  assert.match(cryptoWatch, /data-pair="BTC-USD"/);
 });
