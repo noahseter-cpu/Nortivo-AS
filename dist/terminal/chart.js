@@ -367,7 +367,9 @@ export class MarketChart {
     if(pw>260){
       const hudBar=last,chgPct=hudBar.open?((hudBar.close-hudBar.open)/hudBar.open)*100:0;
       const fmtP=v=>(v/this.priceScale).toFixed(this.priceDecimals);
-      const hud=`O ${fmtP(hudBar.open)}  H ${fmtP(hudBar.high)}  L ${fmtP(hudBar.low)}  C ${fmtP(hudBar.close)} (${chgPct>=0?'+':''}${chgPct.toFixed(2)}%)`;
+      const fmtV=v=>!Number.isFinite(v)||v<=0?'':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':String(Math.round(v));
+      const volPart=fmtV(hudBar.volume)?`  V ${fmtV(hudBar.volume)}`:'';
+      const hud=`O ${fmtP(hudBar.open)}  H ${fmtP(hudBar.high)}  L ${fmtP(hudBar.low)}  C ${fmtP(hudBar.close)} (${chgPct>=0?'+':''}${chgPct.toFixed(2)}%)${volPart}`;
       c.textAlign='left';c.font=`500 10.5px ${p.numbers}`;
       c.fillStyle=liveHi;c.fillText(hud,left+4,11);
       const hudEnd=left+4+c.measureText(hud).width+12;

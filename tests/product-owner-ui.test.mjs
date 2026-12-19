@@ -196,7 +196,9 @@ test('Axiom & Padre upgrades render telemetry strip, P1-P3 presets, Instant Trad
     cryptoChartData={pair:'BTC-USD',interval:'5m',bars:Array.from({length:30},(_,i)=>({time:new Date(1766160000000+i*300000).toISOString(),open:String(90000+i*50),high:String(90100+i*60),low:String(89900+i*40),close:String(90050+i*65),volume:String(120+i*5)})),quote:cryptoQuotes[0]};`);
   const page = h.run('terminalPage()');
   assert.match(page, /pt-chart-telemetry/);
-  assert.match(page, /pt-pressure-buy/);
+  assert.match(page, /pt-pressure-svg/);
+  assert.doesNotMatch(page, /style="width:/);
+  assert.match(page, /91,550|91,840/);
   assert.match(page, /pt-preset-tabs/);
   assert.match(page, /data-preset="P1"/);
   assert.match(page, /data-preset="P2"/);

@@ -903,7 +903,7 @@ dialog.p-dialog:has(.et-adviser) {
 #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-appearance-button:hover {
   border-color: color-mix(in srgb, var(--app-ivory) 42%, transparent);
 }
-@media (max-width: 900px) {
+@media (max-width: 640px) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-appearance-button span { display: none; }
 }
 
@@ -956,20 +956,22 @@ dialog.p-dialog:has(.et-adviser) {
   text-transform: uppercase;
   letter-spacing: .04em;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-track {
-  display: inline-block;
-  position: relative;
-  width: 68px;
-  height: 5px;
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-svg {
+  display: block;
+  width: 72px;
+  height: 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--app-negative) 72%, rgba(255,255,255,.1));
   overflow: hidden;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-buy {
-  display: block;
-  height: 100%;
-  background: var(--app-positive);
-  border-radius: 999px;
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-full .pt-pressure-svg {
+  width: 100%;
+  height: 7px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-neg {
+  fill: color-mix(in srgb, var(--app-negative) 72%, rgba(255, 255, 255, .1));
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-pos {
+  fill: var(--app-positive);
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure b {
   font-size: 11px;
@@ -1380,6 +1382,26 @@ dialog.p-dialog:has(.pt-appearance-modal) {
   & .pt-theme-card small, & .pt-choice-card small { font-size: 11px; color: var(--app-muted); line-height: 1.35; }
   & .pt-theme-swatches { display: flex; gap: 5px; }
   & .pt-theme-swatches i { width: 16px; height: 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22); }
+  & .pt-theme-card[data-theme="obsidian"] .pt-theme-swatches i:nth-child(1) { background: #07080a; }
+  & .pt-theme-card[data-theme="obsidian"] .pt-theme-swatches i:nth-child(2) { background: #151820; }
+  & .pt-theme-card[data-theme="obsidian"] .pt-theme-swatches i:nth-child(3) { background: #f2f1ed; }
+  & .pt-theme-card[data-theme="obsidian"] .pt-theme-swatches i:nth-child(4) { background: #00d48a; }
+  & .pt-theme-card[data-theme="emerald"] .pt-theme-swatches i:nth-child(1) { background: #080b0d; }
+  & .pt-theme-card[data-theme="emerald"] .pt-theme-swatches i:nth-child(2) { background: #0e1417; }
+  & .pt-theme-card[data-theme="emerald"] .pt-theme-swatches i:nth-child(3) { background: #34d399; }
+  & .pt-theme-card[data-theme="emerald"] .pt-theme-swatches i:nth-child(4) { background: #f87171; }
+  & .pt-theme-card[data-theme="axiom"] .pt-theme-swatches i:nth-child(1) { background: #050912; }
+  & .pt-theme-card[data-theme="axiom"] .pt-theme-swatches i:nth-child(2) { background: #0b1222; }
+  & .pt-theme-card[data-theme="axiom"] .pt-theme-swatches i:nth-child(3) { background: #5294ff; }
+  & .pt-theme-card[data-theme="axiom"] .pt-theme-swatches i:nth-child(4) { background: #2dd4bf; }
+  & .pt-theme-card[data-theme="noir"] .pt-theme-swatches i:nth-child(1) { background: #030406; }
+  & .pt-theme-card[data-theme="noir"] .pt-theme-swatches i:nth-child(2) { background: #0d0f13; }
+  & .pt-theme-card[data-theme="noir"] .pt-theme-swatches i:nth-child(3) { background: #ffffff; }
+  & .pt-theme-card[data-theme="noir"] .pt-theme-swatches i:nth-child(4) { background: #a3a9b3; }
+  & .pt-theme-card[data-theme="amber"] .pt-theme-swatches i:nth-child(1) { background: #090807; }
+  & .pt-theme-card[data-theme="amber"] .pt-theme-swatches i:nth-child(2) { background: #181511; }
+  & .pt-theme-card[data-theme="amber"] .pt-theme-swatches i:nth-child(3) { background: #e6ba6c; }
+  & .pt-theme-card[data-theme="amber"] .pt-theme-swatches i:nth-child(4) { background: #74c69d; }
   & .pt-density-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
   & .pt-seg-group {
     display: inline-flex;
