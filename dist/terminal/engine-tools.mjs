@@ -3,15 +3,25 @@ import {localizeStock} from './stock-language.mjs';
 import {windowConflict} from './adviser-window.mjs';
 
 // Read-only stock research and a completely separate paper ledger.
-export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,instrument,tool,active,usageChanged}){
+export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,instrument,instruments,tool,active,usageChanged,onSelectInstrument}){
   const crypto=tool==='crypto-lab',intraday=tool==='intraday-check';
-  const title=crypto?L('Crypto lab','Kryptolab'):esc(instrument.symbol)+' · '+L('AI Stock Adviser · 4,096 paths','KI-aksjerådgiver · 4 096 forløp');
+  let currentInstrument=instrument;
+  const stockChoices=(()=>{
+    const seen=new Set(),out=[];
+    for(const item of [instrument,...(Array.isArray(instruments)?instruments:[])]){
+      if(item?.id&&item?.symbol&&!seen.has(item.id)){seen.add(item.id);out.push(item);}
+    }
+    return out;
+  })();
+  const dialogTitleText=()=>crypto?L('Crypto lab','Kryptolab'):currentInstrument.symbol+' · '+L('AI Adviser · 4,096 paths','KI-rådgiver · 4 096 forløp');
+  const dialogTitle=()=>esc(dialogTitleText());
   const strategies={trend:L('Trend pullback','Tilbakefall i trend'),breakout:L('Breakout','Utbrudd'),retest:L('Gap retest','Retest av kursgap'),reversion:L('Range reversal','Vending i intervall')};
   const pct=n=>Number.isFinite(n)?n.toFixed(2)+'%':'—';
   const money=n=>Number.isFinite(n)?'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
   const stat=(k,v)=>`<div><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`;
   const field=(name,title,values)=>`<label>${title}<select name="${name}">${Object.entries(values).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>`;
   const num=(name,label,value,min,max)=>`<label>${label}<input name="${name}" type="number" value="${value}" min="${min}" max="${max}" step="1" required></label>`;
+  const stockPicker=stockChoices.length>1?`<div class="et-stock-bar" role="group" aria-label="${L('Select stock','Velg aksje')}">${stockChoices.slice(0,8).map(item=>`<button type="button" class="et-chip${item.id===currentInstrument.id?' is-active':''}" data-et-stock="${esc(item.id)}" aria-pressed="${item.id===currentInstrument.id}">${esc(item.symbol)}</button>`).join('')}</div>`:'';
   const start=crypto?`
     <div class="et-flex"><strong>${L('Spot · Paper only','Spot · Kun simulering')}</strong><button type="button" data-et="refresh">${L('Refresh','Oppdater')}</button></div>
     <nav class="et-reports"></nav><section class="et-run" aria-live="polite"></section>
@@ -32,11 +42,24 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
       </details>
     </form>`:`
     <form class="et-form et-adviser">
+      <div class="et-adviser-top">
+        <div class="et-seg" role="group" aria-label="${L('Strategy mode','Strategimodus')}">
+          <button type="button" class="et-seg-btn${intraday?' is-active':''}" data-et-mode="intraday" aria-pressed="${intraday}">${L('Day trade','Intradag')}</button>
+          <button type="button" class="et-seg-btn${!intraday?' is-active':''}" data-et-mode="stock" aria-pressed="${!intraday}">${L('Swing / Hold','Sving / Behold')}</button>
+        </div>
+        ${stockPicker}
+      </div>
       <div class="et-fields">
-        ${field('analysis',L('Purpose','Formål'),{intraday:L('Day trade','Intradag'),stock:L('Longer-term buy','Langsiktig kjøp')})}
-        <label>${L('Simulated sale','Simulert salg')}<select name="horizon"></select></label>
-        <label>${L('Amount incl. fees · USD','Beløp med gebyrer · USD')}<input name="positionUsd" type="number" inputmode="decimal" min="10" max="1000000" step="0.01" value="${intraday?250:1000}" required></label>
-        <button type="submit" class="et-primary">${L('Check again','Sjekk igjen')}</button>
+        <label class="et-mode-select">${L('Purpose','Formål')}<select name="analysis"><option value="intraday">${L('Day trade','Intradag')}</option><option value="stock">${L('Longer-term buy','Langsiktig kjøp')}</option></select></label>
+        <label>${L('Hold duration','Holdetid')}<select name="horizon"></select></label>
+        <label>${L('Position · USD','Beløp · USD')}<input name="positionUsd" type="number" inputmode="decimal" min="10" max="1000000" step="0.01" value="${intraday?250:1000}" required></label>
+        <button type="submit" class="et-primary">${L('Run 4,096 paths','Kjør 4 096 forløp')}</button>
+      </div>
+      <div class="et-quick-row">
+        <div class="et-horizon-pills" role="group" aria-label="${L('Hold duration','Holdetid')}"></div>
+        <div class="et-budget-pills" role="group" aria-label="${L('Position size','Posisjonsstørrelse')}">
+          ${[250,1000,5000,10000].map(v=>`<button type="button" class="et-chip" data-et-budget="${v}">$${v.toLocaleString('en-US')}</button>`).join('')}
+        </div>
       </div>
       <details class="et-cost">
         <summary>${L('Trading costs','Handelskostnader')} <span></span></summary>
@@ -47,7 +70,7 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
         <small>${L('100 basis points = 1%. Adjust these assumptions for your broker.','100 basispunkter = 1 %. Tilpass kostnadene til megleren din.')}</small>
       </details>
     </form>`;
-  showDialog(title,`<div class="engine-tools">${start}<p role="alert" class="et-error"></p><div class="et-result" aria-live="polite"></div>${crypto?'':'<section class="et-watch"></section>'}</div>`);
+  showDialog(dialogTitle(),`<div class="engine-tools">${start}<p role="alert" class="et-error"></p><div class="et-result" aria-live="polite"></div>${crypto?'':'<section class="et-watch"></section>'}</div>`);
   const root=dialog.querySelector('.engine-tools'),form=root.querySelector('form'),output=root.querySelector('.et-result');
   const error=root.querySelector('.et-error'),runBox=root.querySelector('.et-run');
   const valid=()=>root.isConnected&&dialog.open&&active();
@@ -135,12 +158,13 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
     });
     return `<small>${L('Simulated buy → sale','Simulert kjøp → salg')} · ${esc(clock.formatRange(start,end))}</small>`;
   }
-  const prompts={
-    intraday:L(`Is ${instrument?.symbol} worth watching for a day trade? Weigh price, volume, news, sentiment and trading costs. What would rule it out today?`,
-      `Er ${instrument?.symbol} verdt å følge for en daghandel? Vurder kurs, volum, nyheter, stemning og handelskostnader. Hva taler imot i dag?`),
-    stock:L(`What supports or weakens the case for holding ${instrument?.symbol} longer? Check the chart, news, earnings, reported fund positions and sentiment. What should I verify first?`,
-      `Hva taler for og imot å eie ${instrument?.symbol} over tid? Se på kursen, nyheter, resultater, fondsbeholdninger og stemning. Hva bør jeg sjekke først?`)
-  };
+  const defaultPrompts=()=>({
+    intraday:L(`Is ${currentInstrument?.symbol} worth watching for a day trade? Weigh price, volume, news, sentiment and trading costs. What would rule it out today?`,
+      `Er ${currentInstrument?.symbol} verdt å følge for en daghandel? Vurder kurs, volum, nyheter, stemning og handelskostnader. Hva taler imot i dag?`),
+    stock:L(`What supports or weakens the case for holding ${currentInstrument?.symbol} longer? Check the chart, news, earnings, reported fund positions and sentiment. What should I verify first?`,
+      `Hva taler for og imot å eie ${currentInstrument?.symbol} over tid? Se på kursen, nyheter, resultater, fondsbeholdninger og stemning. Hva bør jeg sjekke først?`)
+  });
+  let prompts=defaultPrompts();
   function scenarios(s,budget){
     if(!s || !s.count || ![s.p10,s.p50,s.p90,s.positivePct].every(Number.isFinite))return `<small>${L('Scenarios need usable price history and enough time left in the selected window.','Scenarioer krever gyldig kurshistorikk og nok tid igjen i den valgte perioden.')}</small>`;
     const net=v=>Number.isFinite(budget)&&Number.isFinite(v)
@@ -233,7 +257,7 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
   }
   let expiresAt=Infinity;
   function showStock(a,answer){
-    if(!inputs||a?.instrumentId!==instrument.id||a?.symbol!==instrument.symbol||a.analysis!==inputs.analysis||
+    if(!inputs||a?.instrumentId!==currentInstrument.id||a?.symbol!==currentInstrument.symbol||a.analysis!==inputs.analysis||
       a.advisor?.horizon&&a.advisor.horizon!==inputs.horizon)return expire();
     clearTimeout(expiry);
     a=localizeStock(a,L);
@@ -253,21 +277,27 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
     const b=d?.benchmark;
     const stamp=a.asOf?quoteTime(a.asOf):'';
     output.innerHTML=`<section class="et-verdict" data-view="${verdict}">
-      <div class="et-flex"><h3>${esc(heading)}</h3><small>${d?.demo?L('Preview · ','Forhåndsvisning · '):''}${L('Rule-based check','Regelbasert vurdering')}</small></div>
+      <div class="et-flex"><div class="et-verdict-head"><span class="et-verdict-pill">${esc(heading)}</span><h3>${esc(currentInstrument.symbol)} · ${esc(intraday?L('Day trade','Intradag'):L('Swing / Hold','Sving / Behold'))}</h3></div><small>${d?.demo?L('Preview · ','Forhåndsvisning · '):''}${L('Nortivo Engine · 4,096 paths','Nortivos motor · 4 096 forløp')}</small></div>
       <p>${esc(observed&&d?.headline||a.summary)}</p>
       ${closed?`<strong>${L('Next regular open','Neste ordinære åpning')} · ${quoteTime(a.session.nextOpen)}</strong>`:''}
       ${stamp?`<small>${esc(intraday?L('Quote','Kurs'):L('Adjusted close','Justert sluttkurs'))} ${money(a.price)} · ${esc(a.source||'')} · ${stamp}</small>`:''}
       ${intraday&&observed?tradeWindow(d?.scenarios?.endpoint):''}
       ${d&&observed?`<div class="et-cost-line"><span>${L('Estimated costs','Anslåtte kostnader')} <b>${money(d.costUsd)}</b></span><span>${L('Move to break even','Nødvendig kursøkning')} <b>${pct(d.breakEvenPct)}</b></span></div>`:''}
       </section>
-      ${d&&observed?`<div class="et-rationale">${list(L('Why','Grunnlag'),d.why)}${list(L('What could go wrong','Risiko'),d.risks)}${list(L('Check next','Sjekk videre'),d.next)}</div>`:''}
+      <div class="et-board">
+        <div class="et-board-main">
+          ${d&&observed?scenarios(d.scenarios,d.positionUsd):''}
+          ${d&&observed?forecastLearning(d):''}
+          ${b?`<section class="et-index"><div class="et-flex"><strong>${esc(a.symbol)} ${change(b.stockChangePct)} · ${esc(b.symbol)} ${change(b.changePct)}</strong>
+              <span>${L('Difference','Forskjell')} ${Number.isFinite(b.relativePct)?b.relativePct.toFixed(2)+' '+L('pp','prosentpoeng'):'—'}</span></div>
+              <small>${L('Benchmark','Referanse')} · ${quoteTime(b.asOf)}</small></section>`:''}
+        </div>
+        <div class="et-board-side">
+          ${d&&observed?`<div class="et-rationale">${list(L('Why','Grunnlag'),d.why)}${list(L('What could go wrong','Risiko'),d.risks)}${list(L('Check next','Sjekk videre'),d.next)}</div>`:''}
+          ${stockQuestion(a,answer)}
+        </div>
+      </div>
       ${observed?researchRows(d,{L,esc,date:quoteTime}):''}
-      ${stockQuestion(a,answer)}
-      ${d&&observed?scenarios(d.scenarios,d.positionUsd):''}
-      ${d&&observed?forecastLearning(d):''}
-      ${b?`<section class="et-index"><div class="et-flex"><strong>${esc(a.symbol)} ${change(b.stockChangePct)} · ${esc(b.symbol)} ${change(b.changePct)}</strong>
-          <span>${L('Difference','Forskjell')} ${Number.isFinite(b.relativePct)?b.relativePct.toFixed(2)+' '+L('pp','prosentpoeng'):'—'}</span></div>
-          <small>${L('Benchmark','Referanse')} · ${quoteTime(b.asOf)}</small></section>`:''}
       ${observed?`<details><summary>${L('Price levels and evidence','Kursnivåer og grunnlag')} · ${esc(a.regime)}</summary>
         <p>${esc(a.summary)}</p>
         <small>${esc(a.coverage||'')} · ${quoteTime(a.barAsOf)}</small>
@@ -276,7 +306,7 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
         ${list(L('What could change the read','Hva kan endre vurderingen'),a.counterevidence)}
       </details>${chartStats(a.chart)}`:''}
       <small>${L('Research only. No orders are placed.','Kun analyse. Ingen ordre opprettes.')}</small>`;
-    renderWatch({root,instrument,L,esc,date:quoteTime},d?.watch);
+    renderWatch({root,instrument:currentInstrument,L,esc,date:quoteTime},d?.watch);
   }
   async function runAction(action){
     if(!valid()||busy||action==='check'&&!form.reportValidity())return;
@@ -327,7 +357,7 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
           const result=await post('product-crypto',{operation:'backtest',...inputs});
           if(valid())showComparison(result);
         }else{
-          inputs={instrumentId:instrument.id,analysis:values.analysis,horizon:values.horizon,advisor:true,lang,
+          inputs={instrumentId:currentInstrument.id,analysis:values.analysis,horizon:values.horizon,advisor:true,lang,
             positionUsd:Number(values.positionUsd),roundTripFeeUsd:Number(values.roundTripFeeUsd),slippageBps:Number(values.slippageBps)};
           const result=await post('product-stock-analysis',inputs);
           if(valid())showStock(result);
@@ -351,15 +381,81 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
   form.addEventListener('input',()=>{clearReading();inputs=pendingReview=null;error.textContent='';});
   form.addEventListener('invalid',e=>{const section=e.target.closest('details');if(section)section.open=true;},true);
   form.addEventListener('submit',e=>{e.preventDefault();void runAction('check');});
-  root.addEventListener('click',e=>{const button=e.target.closest('[data-et]');if(button)void runAction(button.dataset.et);});
+  root.addEventListener('click',e=>{
+    const modeBtn=e.target?.closest?.('[data-et-mode]');
+    if(modeBtn&&!crypto&&!busy){
+      const next=modeBtn.dataset.etMode;
+      if(['intraday','stock'].includes(next)&&form.elements.analysis.value!==next){
+        form.elements.analysis.value=next;
+        form.elements.analysis.dispatchEvent(new Event('change'));
+      }
+      return;
+    }
+    const horizonBtn=e.target?.closest?.('[data-et-horizon]');
+    if(horizonBtn&&!crypto&&!busy){
+      const next=horizonBtn.dataset.etHorizon;
+      if(next&&form.elements.horizon.value!==next){
+        form.elements.horizon.value=next;
+        form.elements.horizon.dispatchEvent(new Event('change'));
+      }
+      return;
+    }
+    const budgetBtn=e.target?.closest?.('[data-et-budget]');
+    if(budgetBtn&&!crypto&&!busy){
+      const val=budgetBtn.dataset.etBudget;
+      if(val){
+        form.elements.positionUsd.value=val;
+        form.elements.positionUsd.dispatchEvent(new Event('input',{bubbles:true}));
+        void runAction('check');
+      }
+      return;
+    }
+    const stockBtn=e.target?.closest?.('[data-et-stock]');
+    if(stockBtn&&!crypto&&!busy){
+      const chosen=stockChoices.find(item=>item.id===stockBtn.dataset.etStock);
+      if(chosen&&chosen.id!==currentInstrument.id){
+        currentInstrument=chosen;
+        prompts=defaultPrompts();
+        const heading=dialog.querySelector?.('#product-dialog-title');
+        if(heading)heading.textContent=dialogTitleText();
+        for(const chip of root.querySelectorAll?.('[data-et-stock]')||[]){
+          const on=chip.dataset.etStock===chosen.id;
+          chip.classList?.toggle('is-active',on);
+          chip.setAttribute?.('aria-pressed',String(on));
+        }
+        onSelectInstrument?.(chosen);
+        void runAction('check');
+      }
+      return;
+    }
+    const button=e.target.closest('[data-et]');
+    if(button)void runAction(button.dataset.et);
+  });
   if(!crypto){
     const {analysis,horizon,positionUsd,roundTripFeeUsd,slippageBps}=form.elements;
     const preferences={intraday:{amount:'250',window:'close'},stock:{amount:'1000',window:'20d'}};
     const windows={intraday:{close:L('At close','Ved børsslutt'),'30m':L('In 30 min','Om 30 min'),'60m':L('In 60 min','Om 60 min')},stock:{'5d':L('In 5 sessions','Om 5 børsdager'),'20d':L('In 20 sessions','Om 20 børsdager')}};
+    function syncPills(){
+      const mode=analysis.value;
+      for(const btn of root.querySelectorAll?.('[data-et-mode]')||[]){
+        const on=btn.dataset.etMode===mode;
+        btn.classList?.toggle('is-active',on);
+        btn.setAttribute?.('aria-pressed',String(on));
+      }
+      const box=root.querySelector?.('.et-horizon-pills');
+      if(box){
+        box.innerHTML=Object.entries(windows[mode]||{}).map(([id,label])=>`<button type="button" class="et-chip${horizon.value===id?' is-active':''}" data-et-horizon="${id}" aria-pressed="${horizon.value===id}">${esc(label)}</button>`).join('');
+      }
+      for(const btn of root.querySelectorAll?.('[data-et-budget]')||[]){
+        const on=Number(btn.dataset.etBudget)===Number(positionUsd.value);
+        btn.classList?.toggle('is-active',on);
+      }
+    }
     function updateCosts(){
       const fee=roundTripFeeUsd.valueAsNumber,amount=positionUsd.valueAsNumber,slip=slippageBps.valueAsNumber;
       roundTripFeeUsd.setCustomValidity(2*fee>=amount?L('The amount must exceed twice the fees for the stress test.','Beløpet må overstige det dobbelte av gebyrene i stresstesten.'):'');
       form.querySelector('.et-cost summary span').textContent=money(fee)+' + '+(Number.isFinite(slip)?slip:'—')+L(' bps per side',' bp per side');
+      syncPills();
     }
     function setMode(){
       const mode=analysis.value;
@@ -381,7 +477,7 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
       }
     });
     analysis.addEventListener('change',()=>{setMode();void runAction('check');});
-    horizon.addEventListener('change',()=>{preferences[analysis.value].window=horizon.value;void runAction('check');});
+    horizon.addEventListener('change',()=>{preferences[analysis.value].window=horizon.value;syncPills();void runAction('check');});
   }
   void runAction(crypto?'refresh':'check');
 }

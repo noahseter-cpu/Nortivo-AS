@@ -245,3 +245,66 @@ test('break-even retains sub-cent precision for low priced shares in both langua
     assert.match(output.innerHTML,nb?/Nullpunkt \$1\.20288564/:/Break-even \$1\.20288564/);
   }
 });
+
+test('interactive modal pills switch stock, strategy mode, and hold duration',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.now()});
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'Option');
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,'Option',previous);else delete globalThis.Option;});
+  globalThis.Option=class {constructor(label,value){Object.assign(this,{label,value});}};
+  const fields=['analysis','horizon','positionUsd','roundTripFeeUsd','slippageBps'].map(name=>control({name,value:'2'}));
+  const elements=Object.assign(fields,Object.fromEntries(fields.map(f=>[f.name,f])));
+  const form=control({elements,'.et-cost summary span':{}});
+  const output=control(),error=control(),heading={textContent:''};
+  const root=control({form,'.et-result':output,'.et-error':error,'.et-watch':control(),'.et-horizon-pills':{innerHTML:''}});
+  const dialog=control({open:true,'.engine-tools':root,'#product-dialog-title':heading});
+  const nvda={id:'XNAS:NVDA:USD',symbol:'NVDA'},aapl={id:'XNAS:AAPL:USD',symbol:'AAPL'};
+  const calls=[];
+  let markup='';
+  openEngine({
+    dialog,instrument:nvda,instruments:[nvda,aapl],tool:'stock-check',
+    showDialog(title,body){heading.textContent=title;markup=body;},
+    active:()=>true,usageChanged(){},L:en=>en,esc:escapeHtml,errorText:e=>e.code||String(e),
+    post:async(path,body)=>{
+      calls.push({path,body});
+      const sym=body.instrumentId===aapl.id?'AAPL':'NVDA';
+      const base={instrumentId:body.instrumentId,symbol:sym,analysis:body.analysis,status:'observed',
+        canExplain:true,regime:'mixed',summary:'Summary',metrics:[],evidence:[],counterevidence:[],blockers:[],
+        advisor:{verdict:'watch',headline:'Setup',horizon:body.horizon,scenarios:{
+          count:4096,positiveCount:2400,positivePct:58.59,p10:-2,p50:1.5,p90:5,sampleBars:50,cases:[],
+          horizonLabel:body.horizon}}};
+      return body.analysis==='intraday'?intradayReading(base,body.horizon):base;
+    }
+  });
+  await settle();
+  assert.match(markup,/data-et-stock="XNAS:NVDA:USD"/);
+  assert.match(markup,/data-et-stock="XNAS:AAPL:USD"/);
+  assert.match(markup,/data-et-mode="intraday"/);
+  assert.equal(calls[0].body.instrumentId,nvda.id);
+  assert.equal(calls[0].body.analysis,'stock');
+
+  // Switch stock inside modal to AAPL
+  const aaplBtn={dataset:{etStock:aapl.id}};
+  root.closest=sel=>sel==='[data-et-stock]'?aaplBtn:null;
+  root.dispatchEvent(new Event('click'));
+  await settle();
+  assert.equal(calls[1].body.instrumentId,aapl.id);
+  assert.match(heading.textContent,/AAPL · AI Adviser/);
+
+  // Switch strategy mode to Day trade (intraday)
+  const modeBtn={dataset:{etMode:'intraday'}};
+  root.closest=sel=>sel==='[data-et-mode]'?modeBtn:null;
+  root.dispatchEvent(new Event('click'));
+  await settle();
+  assert.equal(calls[2].body.instrumentId,aapl.id);
+  assert.equal(calls[2].body.analysis,'intraday');
+  assert.equal(calls[2].body.horizon,'close');
+
+  // Switch hold duration to 60m
+  const horizonBtn={dataset:{etHorizon:'60m'}};
+  root.closest=sel=>sel==='[data-et-horizon]'?horizonBtn:null;
+  root.dispatchEvent(new Event('click'));
+  await settle();
+  assert.equal(calls[3].body.horizon,'60m');
+  assert.match(output.innerHTML,/et-board/);
+  assert.match(output.innerHTML,/et-verdict-pill/);
+});

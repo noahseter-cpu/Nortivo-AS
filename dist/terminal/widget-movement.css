@@ -1,26 +1,34 @@
 /* A quiet desk at rest. The translucent controls lift above the data. */
 #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace {
-  --app-panel-radius: 10px;
-  --app-control-radius: 6px;
-  & .pt-mode-actions > button.pt-edit-widgets {
+  --app-panel-radius: 12px;
+  --app-control-radius: 8px;
+  & .pt-mode-actions > button.pt-edit-widgets,
+  & .pt-mode-actions > button.pt-ai-pill {
     gap: 6px;
     min-height: 30px;
-    padding-inline: 12px;
+    padding-inline: 13px;
     border-radius: 30px;
     color: #edeeef;
     border: 1px solid #ffffff30;
     background:var(--desk-glass),#ffffff09;
     box-shadow:var(--desk-rim);
   }
-  & .pt-mode-actions > button.pt-edit-widgets:hover { background-color: #bebfc030; }
-  & .pt-mode-actions [role=group] { border-radius: 20px; padding:2px; border-color: #ffffff30; }
+  & .pt-mode-actions > button.pt-ai-pill {
+    border-color: rgba(242, 241, 237, .34);
+    background: var(--desk-glass), linear-gradient(135deg, rgba(242,241,237,.16), rgba(150,169,193,.08));
+    color: var(--app-ivory);
+    font-weight: 620;
+  }
+  & .pt-mode-actions > button.pt-edit-widgets:hover,
+  & .pt-mode-actions > button.pt-ai-pill:hover { background-color: #bebfc030; }
+  & .pt-mode-actions [role=group] { border-radius: 20px; padding:2px; border-color: #ffffff30; background: rgba(255,255,255,.025); }
   & .pt-mode-actions [role=group] button { border-radius: 20px; padding-inline:9px; }
   & .pt-mode-actions [role=group] button.selected { background:var(--desk-glass); box-shadow:var(--desk-rim); }
-  & .pt-mode-actions > button.pt-edit-widgets .icon-svg { color:var(--app-ivory); }
+  & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill) .icon-svg { color:var(--app-ivory); }
   @media(prefers-reduced-motion:no-preference) and (hover:hover) {
-    & .pt-mode-actions > button.pt-edit-widgets {transition:transform .2s cubic-bezier(.17,.9,.24,1.17),background-color .17s;}
-    & .pt-mode-actions > button.pt-edit-widgets:hover {transform:translateY(-1px) scale(1.025);}
-    & .pt-mode-actions > button.pt-edit-widgets:active {transform:scale(.97);}
+    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill) {transition:transform .2s cubic-bezier(.17,.9,.24,1.17),background-color .17s,border-color .17s;}
+    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill):hover {transform:translateY(-1px) scale(1.02);}
+    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill):active {transform:scale(.97);}
   }
   & [data-desk-widget] { min-width: 0; }
   & .panel-heading h2 { min-width: 0; display: flex; align-items: center; gap: 6px; }

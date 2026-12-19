@@ -175,8 +175,9 @@ test('AI Adviser is prominent in sidebar/modebar and AI Research unblocks when c
   const h = harness();
   h.run(`terminalMode='provider';snapshot.readiness.ai={provider:'OpenAI',model:'gpt-6-luna',configured:true,permissionsReady:true,authorized:true,reachable:null,freshness:'unavailable'};`);
   assert.match(h.run('terminalSidebar()'), /AI Stock Adviser/);
-  assert.match(h.run('terminalSidebar()'), /Day-Trade Adviser/);
-  assert.match(h.run('terminalModebar()'), /AI Adviser/);
+  const modebar = h.run('terminalModebar()');
+  assert.match(modebar, /pt-ai-pill/);
+  assert.match(modebar, /AI Adviser/);
   const aiHtml = h.run('aiPanel(true)');
   assert.match(aiHtml, /4,096 paths/);
   assert.doesNotMatch(aiHtml.match(/<button type="submit"[^>]*>/)?.[0] || '', /disabled/);
