@@ -747,3 +747,597 @@ dialog.p-dialog:has(.et-adviser) {
     & .pt-modebar .pt-mode-actions [role=group] button { padding-inline: 7px; }
   }
 }
+
+/* ==========================================================================
+   Nortivo Terminal Pro — Axiom & Padre Inspired Desk Extensions
+   Themes, Fonts, Compact Density, Telemetry Strip, P1-P3 Presets,
+   Floating Instant Trade Dock & Persistent Bottom Live Ticker Dock.
+   ========================================================================== */
+
+/* Curated Pro Themes (Padre-style live customization over Nortivo glass) */
+:root[data-terminal-theme="emerald"], .pt-terminal-shell[data-terminal-theme="emerald"] {
+  --app-bg: #080b0d;
+  --app-surface: #0e1417;
+  --app-ivory: #34d399;
+  --app-on-ivory: #051610;
+  --app-positive: #34d399;
+  --app-negative: #f87171;
+  --desk-glass: rgba(16, 26, 28, .72);
+  --desk-rim: rgba(52, 211, 153, .22);
+}
+:root[data-terminal-theme="axiom"], .pt-terminal-shell[data-terminal-theme="axiom"] {
+  --app-bg: #050912;
+  --app-surface: #0b1222;
+  --app-ivory: #5294ff;
+  --app-on-ivory: #040b18;
+  --app-positive: #2dd4bf;
+  --app-negative: #fb7185;
+  --desk-glass: rgba(14, 23, 42, .74);
+  --desk-rim: rgba(82, 148, 255, .24);
+}
+:root[data-terminal-theme="noir"], .pt-terminal-shell[data-terminal-theme="noir"] {
+  --app-bg: #030406;
+  --app-surface: #090b0f;
+  --app-ivory: #ffffff;
+  --app-on-ivory: #030406;
+  --desk-glass: rgba(12, 14, 18, .78);
+  --desk-rim: rgba(255, 255, 255, .18);
+}
+:root[data-terminal-theme="amber"], .pt-terminal-shell[data-terminal-theme="amber"] {
+  --app-bg: #090807;
+  --app-surface: #14120e;
+  --app-ivory: #e6ba6c;
+  --app-on-ivory: #140f06;
+  --app-positive: #74c69d;
+  --app-negative: #e07a7a;
+  --desk-glass: rgba(26, 22, 16, .74);
+  --desk-rim: rgba(230, 186, 108, .22);
+}
+
+/* Typography switchers */
+.pt-terminal-shell[data-terminal-font="crisp"] {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.012em;
+}
+.pt-terminal-shell[data-terminal-font="mono"] {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+/* Pro Compact Density (Axiom-style information density) */
+.pt-terminal-shell[data-terminal-density="compact"] {
+  & .workspace { padding: 8px 12px 52px; }
+  & .kpis { gap: 7px; margin-bottom: 8px; }
+  & .kpis > .kpi { padding: 9px 11px; gap: 3px; }
+  & .kpis .kpi-value { font-size: 16px; }
+  & .main-grid { gap: 8px; margin-bottom: 8px; }
+  & .bottom-grid { gap: 8px; }
+  & .panel-heading { padding: 8px 11px; }
+  & .watch-table td { padding: 5px 8px; font-size: 12px; }
+  & .pt-chart-telemetry { padding: 4px 10px; }
+}
+
+/* Header Appearance button */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-appearance-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--desk-rim, rgba(255,255,255,.14));
+  background: var(--desk-glass, rgba(255,255,255,.04));
+  color: var(--app-text);
+  font-size: 12.5px;
+  font-weight: 560;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-appearance-button:hover {
+  border-color: color-mix(in srgb, var(--app-ivory) 42%, transparent);
+}
+@media (max-width: 900px) {
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-appearance-button span { display: none; }
+}
+
+/* Chart Header Pro Telemetry Strip */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-chart-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  background: rgba(255, 255, 255, .018);
+  font-size: 11.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tel-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tel-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tel-item small {
+  color: var(--app-muted);
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tel-item strong {
+  color: var(--app-text);
+  font-weight: 620;
+  font-size: 11.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tel-item strong.pt-tel-entry {
+  color: var(--app-ivory);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure small {
+  color: var(--app-muted);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-track {
+  display: inline-block;
+  position: relative;
+  width: 68px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-negative) 72%, rgba(255,255,255,.1));
+  overflow: hidden;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-buy {
+  display: block;
+  height: 100%;
+  background: var(--app-positive);
+  border-radius: 999px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure b {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* Execution Presets (P1 / P2 / P3) & Axiom/Padre Order Ticket Enhancements */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-preset-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(5, 7, 10, .65);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-p-tab {
+  min-height: 24px;
+  min-width: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .03em;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-p-tab.is-active {
+  background: var(--app-ivory);
+  color: var(--app-on-ivory);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pos-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 9px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .024);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pos-strip > div {
+  display: grid;
+  gap: 2px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pos-strip small {
+  color: var(--app-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pos-strip b {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--app-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-side .pt-side-buy {
+  background: color-mix(in srgb, var(--app-positive) 22%, transparent);
+  border-color: color-mix(in srgb, var(--app-positive) 52%, transparent);
+  color: var(--app-positive);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-side .pt-side-sell {
+  background: color-mix(in srgb, var(--app-negative) 22%, transparent);
+  border-color: color-mix(in srgb, var(--app-negative) 52%, transparent);
+  color: var(--app-negative);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qb-grid,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qb-btn {
+  min-height: 31px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--app-positive) 34%, transparent);
+  background: color-mix(in srgb, var(--app-positive) 10%, rgba(255,255,255,.02));
+  color: var(--app-positive);
+  font-size: 12px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qb-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--app-positive) 22%, transparent);
+  border-color: color-mix(in srgb, var(--app-positive) 62%, transparent);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-btn {
+  min-height: 31px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--app-negative) 34%, transparent);
+  background: color-mix(in srgb, var(--app-negative) 10%, rgba(255,255,255,.02));
+  color: var(--app-negative);
+  font-size: 12px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--app-negative) 22%, transparent);
+  border-color: color-mix(in srgb, var(--app-negative) 62%, transparent);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-init {
+  grid-column: 1 / -1;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ticket-momentum {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+  display: grid;
+  gap: 8px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-mom-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-mom-cell {
+  display: grid;
+  gap: 2px;
+  padding: 6px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .07);
+  background: rgba(255, 255, 255, .02);
+  text-align: center;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-mom-cell small {
+  color: var(--app-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-mom-cell strong {
+  font-size: 11.5px;
+  font-weight: 650;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-full {
+  display: grid;
+  gap: 4px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pressure-full .pt-pressure-track {
+  width: 100%;
+  height: 6px;
+}
+
+/* Floating Axiom-Style + Instant Trade Glass Mini-Dock */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 54px;
+  z-index: 42;
+  width: min(344px, calc(100vw - 24px));
+  display: grid;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--desk-rim, rgba(255, 255, 255, .18));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--app-surface) 92%, #ffffff 4%), rgba(8, 10, 14, .95));
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 22px 60px rgba(0, 0, 0, .72);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-id {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-id strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--app-text);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-id [data-instant-price] {
+  font-size: 13px;
+  color: var(--app-ivory);
+  font-weight: 620;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-chg {
+  font-size: 11px;
+  font-weight: 650;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-mini-ai {
+  min-height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-ivory) 40%, transparent);
+  background: color-mix(in srgb, var(--app-ivory) 14%, transparent);
+  color: var(--app-ivory);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .04);
+  color: var(--app-muted);
+  font-size: 14px;
+  line-height: 1;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-close:hover { color: var(--app-text); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-section {
+  display: grid;
+  gap: 5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+  font-size: 11px;
+  color: var(--app-muted);
+}
+
+/* Persistent Axiom / Padre Bottom Live Status & Ticker Dock */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace {
+  padding-bottom: 58px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bottom-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 5px 14px;
+  border-top: 1px solid var(--desk-rim, rgba(255, 255, 255, .12));
+  background: color-mix(in srgb, var(--app-bg) 88%, rgba(20, 24, 32, .9));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  font-size: 11.5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-left,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tools,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tickers,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-positive) 36%, transparent);
+  background: color-mix(in srgb, var(--app-positive) 12%, transparent);
+  color: var(--app-positive);
+  font-weight: 640;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-conn-pill.is-warn {
+  border-color: rgba(227, 197, 141, .35);
+  background: rgba(227, 197, 141, .1);
+  color: var(--app-warning);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-ivory) 35%, transparent);
+  background: color-mix(in srgb, var(--app-ivory) 12%, transparent);
+  color: var(--app-ivory);
+  font-size: 11px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-chip strong { font-weight: 750; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-meta {
+  color: var(--app-muted);
+  font-size: 11px;
+  padding-inline: 2px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-btn {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(255, 255, 255, .035);
+  color: var(--app-muted);
+  font-size: 11.5px;
+  font-weight: 580;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-btn:hover {
+  color: var(--app-text);
+  border-color: rgba(255, 255, 255, .24);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-btn.is-active {
+  border-color: color-mix(in srgb, var(--app-ivory) 46%, transparent);
+  background: color-mix(in srgb, var(--app-ivory) 16%, transparent);
+  color: var(--app-ivory);
+  font-weight: 660;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ticker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  background: rgba(255, 255, 255, .028);
+  color: var(--app-text);
+  font-size: 11.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ticker-pill:hover {
+  border-color: color-mix(in srgb, var(--app-ivory) 38%, transparent);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ticker-pill b {
+  color: var(--app-muted);
+  font-size: 10.5px;
+  letter-spacing: .04em;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ticker-pill em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-links {
+  color: var(--app-muted);
+  font-size: 11px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-links a { color: var(--app-muted); text-decoration: none; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-links a:hover { color: var(--app-text); }
+
+/* Padre-Style Customize Appearance Frosted-Glass Modal */
+dialog.p-dialog:has(.pt-appearance-modal) {
+  width: min(680px, calc(100vw - 24px));
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(22, 26, 34, .96), rgba(10, 12, 16, .98));
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 32px 96px rgba(0, 0, 0, .82);
+  &::backdrop { background: rgba(4, 6, 10, .68); backdrop-filter: blur(8px); }
+  & .pt-appearance-modal { display: grid; gap: 18px; }
+  & .pt-app-section { display: grid; gap: 10px; }
+  & .pt-app-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+  & .pt-app-head h3 { margin: 0; font-size: 14px; font-weight: 650; color: var(--app-text); }
+  & .pt-app-head small { color: var(--app-muted); font-size: 12px; }
+  & .pt-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 9px; }
+  & .pt-font-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+  & .pt-theme-card, & .pt-choice-card {
+    display: grid;
+    gap: 6px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .1);
+    background: rgba(255, 255, 255, .03);
+    text-align: left;
+    color: var(--app-text);
+  }
+  & .pt-theme-card:hover, & .pt-choice-card:hover { border-color: rgba(255, 255, 255, .25); }
+  & .pt-theme-card.is-active, & .pt-choice-card.is-active {
+    border-color: var(--app-ivory);
+    background: color-mix(in srgb, var(--app-ivory) 12%, rgba(255,255,255,.03));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-ivory) 35%, transparent);
+  }
+  & .pt-theme-card strong, & .pt-choice-card strong { font-size: 13px; font-weight: 650; }
+  & .pt-theme-card small, & .pt-choice-card small { font-size: 11px; color: var(--app-muted); line-height: 1.35; }
+  & .pt-theme-swatches { display: flex; gap: 5px; }
+  & .pt-theme-swatches i { width: 16px; height: 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22); }
+  & .pt-density-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+  & .pt-seg-group {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    background: rgba(6, 8, 12, .7);
+    gap: 2px;
+  }
+  & .pt-seg-pill {
+    min-height: 30px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--app-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  & .pt-seg-pill.is-active { background: var(--app-ivory); color: var(--app-on-ivory); }
+  @media (max-width: 600px) {
+    & .pt-font-grid { grid-template-columns: 1fr; }
+  }
+}
+
+@media (max-width: 760px) {
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-links,
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tickers { display: none; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pos-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

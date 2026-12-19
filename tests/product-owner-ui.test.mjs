@@ -182,3 +182,46 @@ test('AI Adviser is prominent in sidebar/modebar and AI Research unblocks when c
   assert.match(aiHtml, /4,096 paths/);
   assert.doesNotMatch(aiHtml.match(/<button type="submit"[^>]*>/)?.[0] || '', /disabled/);
 });
+
+test('Axiom & Padre upgrades render telemetry strip, P1-P3 presets, Instant Trade dock, and bottom live ticker dock', () => {
+  const h = harness();
+  h.run(`snapshot={entitlements:{tier:'pro',features:[]},readiness:{market:{configured:true,authorized:true,reachable:true,freshness:'current'}}};
+    terminalMode='provider';terminalView='crypto';instantTradeOpen=true;activePreset='P2';
+    cryptoQuotes=[
+      {pair:'BTC-USD',price:'92000.00',bid:'91990.00',ask:'92010.00',spreadBps:2.1,change24hPct:3.2,venueCount:3,asOf:'2026-12-19T18:00:00Z'},
+      {pair:'ETH-USD',price:'3400.00',bid:'3399.00',ask:'3401.00',spreadBps:3.0,change24hPct:1.8,venueCount:3,asOf:'2026-12-19T18:00:00Z'},
+      {pair:'SOL-USD',price:'195.00',bid:'194.90',ask:'195.10',spreadBps:4.0,change24hPct:-0.9,venueCount:3,asOf:'2026-12-19T18:00:00Z'}
+    ];
+    cryptoSpotWallet={cashUsd:95000,startingCashUsd:100000,realizedPnlUsd:0,positions:[{pair:'BTC-USD',symbol:'BTC',quantity:0.06,avgCostUsd:85000}],fills:[]};
+    cryptoChartData={pair:'BTC-USD',interval:'5m',bars:Array.from({length:30},(_,i)=>({time:new Date(1766160000000+i*300000).toISOString(),open:String(90000+i*50),high:String(90100+i*60),low:String(89900+i*40),close:String(90050+i*65),volume:String(120+i*5)})),quote:cryptoQuotes[0]};`);
+  const page = h.run('terminalPage()');
+  assert.match(page, /pt-chart-telemetry/);
+  assert.match(page, /pt-pressure-buy/);
+  assert.match(page, /pt-preset-tabs/);
+  assert.match(page, /data-preset="P1"/);
+  assert.match(page, /data-preset="P2"/);
+  assert.match(page, /data-preset="P3"/);
+  assert.match(page, /pt-pos-strip/);
+  assert.match(page, /pt-ticket-momentum/);
+  assert.match(page, /\$2,500/);
+
+  // Switch to sell side to confirm % sell grid + Sell Init.
+  h.run(`cryptoSpotSide='sell';`);
+  const sellTicket = h.run('cryptoTradePanel()');
+  assert.match(sellTicket, /data-product="crypto-sell-pct"/);
+  assert.match(sellTicket, /data-product="crypto-sell-init"/);
+  assert.match(sellTicket, /Sell Init\./);
+
+  // Instant Trade floating dock + persistent bottom live ticker dock
+  const instant = h.run('instantTradeDock()');
+  assert.match(instant, /pt-instant-dock/);
+  assert.match(instant, /data-product="instant-buy"/);
+  assert.match(instant, /data-product="instant-sell-pct"/);
+  const dock = h.run('terminalBottomDock()');
+  assert.match(dock, /pt-bottom-dock/);
+  assert.match(dock, /data-dock-crypto="BTC-USD"/);
+  assert.match(dock, /data-dock-crypto="ETH-USD"/);
+  assert.match(dock, /data-dock-crypto="SOL-USD"/);
+  assert.match(dock, /data-product="terminal-appearance"/);
+  assert.match(h.run('terminalHeader()'), /data-product="terminal-appearance"/);
+});
