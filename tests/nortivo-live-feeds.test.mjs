@@ -19,7 +19,9 @@ import { issueCryptoStreamGrant, verifyStreamGrant } from '../netlify/product/st
 import { attachQuoteServer } from '../services/terminal-pro/quote-server.mjs';
 import { instrument } from '../netlify/product/providers-data.mjs';
 import { createDataProviders } from '../netlify/product/providers-data.mjs';
-import { handleIntegrations } from '../netlify/product/providers.mjs';
+import { handleIntegrations, usesOwnerMarket, getIntegrationReadiness } from '../netlify/product/providers.mjs';
+import { loadOwnerMarketEnvironment } from '../netlify/product/runtime-owner-market.mjs';
+import { createOwnerGrant } from '../netlify/product/owner.mjs';
 import { createLocalStore } from '../netlify/terminal/store-local.mjs';
 import { createNortivoEngineProviders } from '../netlify/product/nortivo-engine.mjs';
 
@@ -576,4 +578,23 @@ test('product-quotes prices a whole watchlist with one Tencent request in hybrid
   assert.equal(calls.yahoo, 0);
   assert.ok(out.quotes.every(item => item.quote.bid && item.quote.ask));
   await assert.rejects(() => handleIntegrations(ctx, 'product-quotes', null, { instrumentIds: 'XNAS:AAPL:USD,NOPE' }), { code: 'UNSUPPORTED_INSTRUMENT' });
+});
+
+test('owner accounts use Nortivo\'s Engine instead of the legacy IEX adapter when PRODUCT_DATA_ENGINE=nortivo', async t => {
+  const legacy = await createLocalStore(':memory:');
+  t.after(() => legacy.close());
+  const creds = { APCA_API_KEY_ID: 'fixture-key-id', APCA_API_SECRET_KEY: 'fixture-secret-key' };
+  const account = { emailVerified: true, access: createOwnerGrant(NOW) };
+  const user = { id: randomUUID(), kind: 'user' };
+  const engineEnv = { PRODUCT_DATA_ENGINE: 'nortivo', PRODUCT_OWNER_MARKET_PROVIDER: 'nortivo', ...creds };
+  const engineCtx = { env: engineEnv, store: legacy.product, now: NOW, clock: () => NOW, user, account, entitlements: { tier: 'pro' } };
+  assert.equal(usesOwnerMarket(engineCtx), false);
+  const bare = { PRODUCT_DATA_ENGINE: 'nortivo', ...creds };
+  assert.equal(loadOwnerMarketEnvironment(bare), bare);
+  assert.equal(bare.PRODUCT_OWNER_MARKET_PROVIDER, undefined);
+  const readiness = await getIntegrationReadiness(engineCtx);
+  assert.equal(readiness.market.provider, "Nortivo's Engine");
+  assert.equal(readiness.market.privateOwnerUse, undefined);
+  const legacyCtx = { ...engineCtx, env: { PRODUCT_OWNER_MARKET_PROVIDER: 'nortivo', ...creds } };
+  assert.equal(usesOwnerMarket(legacyCtx), true);
 });

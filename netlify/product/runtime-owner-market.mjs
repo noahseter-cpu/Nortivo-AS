@@ -1,9 +1,10 @@
 import { openRuntimeValue } from './runtime-envelope.mjs';
+import { isNortivoEngineCapability } from './providers-core.mjs';
 
 // Hosting environment values take precedence. A partial explicit pair is never
 // mixed with the older sealed pair during credential rotation.
 export function loadOwnerMarketEnvironment(env = {}, envelope) {
-  if (env.PRODUCT_OWNER_MARKET_PROVIDER === 'disabled') return env;
+  if (env.PRODUCT_OWNER_MARKET_PROVIDER === 'disabled' || isNortivoEngineCapability(env, 'market')) return env;
   const overlay = values => new Proxy({}, {
     get(_target, key) {
       if (key === 'PRODUCT_OWNER_MARKET_PROVIDER') return env[key] || 'nortivo';

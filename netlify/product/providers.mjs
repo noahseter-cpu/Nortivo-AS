@@ -1,7 +1,7 @@
 import { fail, commandDigest, isLocalRuntime } from '../terminal/security.mjs';
 import { IEX_TRADE_MAX_AGE_MS } from '../../services/market-data/providers/alpaca.mjs';
 import { createDataProviders, instrument, quoteSessionFreshness, delayedQuoteFreshness, HISTORY_CONTRACT, QUOTE_CONTRACT, NEWS_CONTRACT, CALENDAR_CONTRACT } from './providers-data.mjs';
-import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, NORTIVO_ENGINE_URL } from './providers-core.mjs';
+import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, NORTIVO_ENGINE_URL, ownerMarketActive } from './providers-core.mjs';
 import { liveRelease } from './broker-release.mjs';
 import { getAiUsage, explainAi, AI_MODELS } from './ai.mjs';
 import { getBrokerStatus, connectBroker, brokerControl, syncBroker, brokerConfigured, brokerPaperApproved } from './broker.mjs';
@@ -15,7 +15,7 @@ export function createProductProviders(env = process.env, fetcher = fetch, store
   const data = createDataProviders(env, fetcher, store, clock);
   return { ...data, market: { quote: input => data.quotes({ instrumentId: typeof input === 'string' ? input : input.id }), fx: data.fx }, quote: input => data.quotes({ instrumentId: typeof input === 'string' ? input : input.id }) };
 }
-export function usesOwnerMarket(ctx) { return isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo'; }
+export function usesOwnerMarket(ctx) { return isOwnerContext(ctx) && ownerMarketActive(ctx.env); }
 const ownerProviderBases = new WeakMap();
 export function getProviders(ctx) {
   const base = ownerProviderBases.get(ctx.providers) || ctx.providers || createProductProviders(ctx.env, ctx.fetcher, ctx.store, ctx.clock);

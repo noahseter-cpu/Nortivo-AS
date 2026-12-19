@@ -5,7 +5,7 @@ import {advisorChoices,advisorFormat,advisorInstructions,renderAdvisor,feedScope
 import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
 import { filedSnapshot } from '../research/filing-snapshots.mjs';
 import { fail, commandDigest } from '../terminal/security.mjs';
-import { clean, requestId, change, owned, readJsonResponse, rightsFor, updateRecord, providerEvidenceScope, SYSTEM_OWNER, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, NORTIVO_ENGINE_URL } from './providers-core.mjs';
+import { clean, requestId, change, owned, readJsonResponse, rightsFor, updateRecord, providerEvidenceScope, SYSTEM_OWNER, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, NORTIVO_ENGINE_URL, ownerMarketActive } from './providers-core.mjs';
 import { brokerVenue, instrument, quoteSessionFreshness, delayedQuoteFreshness } from './providers-data.mjs';
 import { summarizePortfolio, effectiveTransactions } from './portfolio.mjs';
 import { billingAt, deriveEntitlements } from './entitlements.mjs';
@@ -232,7 +232,7 @@ function checkAnalysisRequest(ctx, body) {
   if (['portfolioId','strategyId','filingInstrumentId','newsId','eventId'].some(key => body[key] !== undefined && body[key] !== null))
     fail('AI_CONFLICTING_EVIDENCE','Choose one market assessment without other private or external evidence.',400);
   const rights = rightsFor(ctx.env,'market',dataProviderFor(ctx.env,'market'));
-  if (!rights.ai || !rights.nonDisplay || isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo')
+  if (!rights.ai || !rights.nonDisplay || isOwnerContext(ctx) && ownerMarketActive(ctx.env))
     fail('AI_DATA_PERMISSION_REQUIRED','This feed is not authorized for AI analysis.',503);
 }
 
@@ -246,7 +246,7 @@ async function checkedAssessment(ctx, body, assessment) {
 }
 
 function checkSourcePermissions(ctx,body,usesSignal=false){
-  const privateFeed=isOwnerContext(ctx)&&ctx.env.PRODUCT_OWNER_MARKET_PROVIDER==='nortivo';
+  const privateFeed=isOwnerContext(ctx)&&ownerMarketActive(ctx.env);
   if ((body.instrumentId||usesSignal)&&(privateFeed||!rightsFor(ctx.env,'market',dataProviderFor(ctx.env,'market')).ai) ||
       body.newsId&&!rightsFor(ctx.env,'news',dataProviderFor(ctx.env,'news')).ai ||
       body.eventId&&!rightsFor(ctx.env,'calendar',dataProviderFor(ctx.env,'calendar')).ai)
@@ -364,7 +364,7 @@ export async function buildAiEvidence(ctx, body, providers, onDelivery) {
     return {sources,facts,contextAsOf:new Date(typeof ctx.clock==='function'?ctx.clock():ctx.now).toISOString(),
       limitations:['No execution tools or broker data. The readings are descriptive, and the trading costs are assumptions.']};
   }
-  const ownerPrivateMarket = isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo';
+  const ownerPrivateMarket = isOwnerContext(ctx) && ownerMarketActive(ctx.env);
   if (filing) {
     sources.push(filing.source);
     facts.push(filing.fact);

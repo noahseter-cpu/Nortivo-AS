@@ -31,6 +31,9 @@ export function dataProviderFor(env = {}, capability) {
   if (capability === 'crowd') return 'stocktwits';
   return null;
 }
+export function ownerMarketActive(env = {}) {
+  return env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo' && !isNortivoEngineCapability(env, 'market');
+}
 export function isNortivoEngineCapability(env = {}, capability) {
   return dataProviderFor(env, capability) === NORTIVO_ENGINE_PROVIDER;
 }

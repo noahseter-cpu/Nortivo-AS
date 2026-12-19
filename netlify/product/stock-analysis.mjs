@@ -7,7 +7,7 @@ import {marketWatch} from './market-watch.mjs';
 import {chartDiagnostics} from './stock-quant.mjs';
 import { usMarketSession } from '../research/us-market-session.mjs';
 import { fail } from '../terminal/security.mjs';
-import { decimal, rightsFor, publishedSession, providerEvidenceScope, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME } from './providers-core.mjs';
+import { decimal, rightsFor, publishedSession, providerEvidenceScope, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, ownerMarketActive } from './providers-core.mjs';
 import { instrument } from './providers-data.mjs';
 import { isOwnerContext } from './owner.mjs';
 import { AI_MODELS } from './ai.mjs';
@@ -278,7 +278,7 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   };
   await ctx.requireFeature('market.read');
   if (ctx.entitlements?.tier !== 'pro') fail('UPGRADE_REQUIRED','Stock analysis requires Terminal Pro.',403);
-  const owner = isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo';
+  const owner = isOwnerContext(ctx) && ownerMarketActive(ctx.env);
   const marketProvider = dataProviderFor(ctx.env, 'market');
   const expectedSource = marketProvider === NORTIVO_ENGINE_PROVIDER ? NORTIVO_ENGINE_NAME : 'Twelve Data';
   const rights = () => rightsFor(ctx.env, 'market', marketProvider);
@@ -293,7 +293,7 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   // A benchmark read, learning update or SQLite lock can outlive the grant
   // that supplied these observations. Never relabel them under new terms.
   const sameFeed = () => originalScope === marketScope() &&
-    owner === (isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo') &&
+    owner === (isOwnerContext(ctx) && ownerMarketActive(ctx.env)) &&
     (owner || rights().nonDisplay && rights().delayMinutes === delayMinutes);
   const feedChanged = 'The market feed terms changed during analysis. Run a new check.';
   const makeBase = now => ({
