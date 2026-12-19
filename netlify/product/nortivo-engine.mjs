@@ -14,7 +14,7 @@ import { computeIndicators, computeRiskAnalytics } from './nortivo-quant.mjs';
 import { createNortivoCryptoProvider } from './nortivo-crypto-live.mjs';
 import { usMarketSession } from '../research/us-market-session.mjs';
 import { US_COMPANIES, canonicalTicker } from '../research/company-peers-index.mjs';
-import { readTencentExtendedBatch } from '../research/tencent-quote.mjs';
+import { readTencentExtendedBatch, readTencentQuoteBatch } from '../research/tencent-quote.mjs';
 import {
   createOpenMarketEngine, decodeSec8kHeadline, parseFinancialNewsRss,
 } from '../research/open-market-engine.mjs';
@@ -469,6 +469,71 @@ function buildBundledCatalog() {
   return [...byId.values()];
 }
 
+// Additive Level-1 fields from Tencent's 73-field payload. Only present, valid values are emitted.
+export function tencentL1Extras(tq, asOfIso) {
+  const out = {};
+  const bid = fmtPrice(tq?.bid), ask = fmtPrice(tq?.ask);
+  if (bid && ask && Number(tq.bid) <= Number(tq.ask)) {
+    out.bid = bid; out.ask = ask; out.bookAsOf = asOfIso;
+    if (Number.isFinite(tq.bidSize)) out.bidSize = String(Math.round(tq.bidSize));
+    if (Number.isFinite(tq.askSize)) out.askSize = String(Math.round(tq.askSize));
+    if (Number.isFinite(tq.spreadBps)) out.spreadBps = tq.spreadBps;
+  }
+  const open = fmtPrice(tq?.open), high = fmtPrice(tq?.dayHigh), low = fmtPrice(tq?.dayLow), vwap = fmtPrice(tq?.vwap);
+  if (open) out.open = open;
+  if (high) out.dayHigh = high;
+  if (low) out.dayLow = low;
+  if (vwap) out.vwap = vwap;
+  if (Number.isFinite(tq?.volume) && tq.volume >= 0 && tq.volume <= Number.MAX_SAFE_INTEGER) out.volume = String(Math.round(tq.volume));
+  if (Number.isFinite(tq?.turnover) && tq.turnover >= 0) out.turnover = tq.turnover;
+  return out;
+}
+
+export function buildTencentQuote(tq, selected, now, rights) {
+  const priceStr = tq ? fmtPrice(tq.price) : null;
+  if (!tq || !priceStr || (tq.venue && tq.venue !== selected.venue)) {
+    fail('PROVIDER_INVALID_DATA', 'Fallback quote feed did not confirm this listing.', 502);
+  }
+  const asOfMs = Math.min(tq.time * 1000, now);
+  const asOfIso = new Date(asOfMs).toISOString();
+  const session = usMarketSession(now);
+  return assessQuote({
+    instrumentId: selected.id,
+    symbol: selected.symbol,
+    venue: selected.venue,
+    currency: 'USD',
+    price: priceStr,
+    previousClose: tq.prevClose ? fmtPrice(tq.prevClose) : null,
+    ...tencentL1Extras(tq, asOfIso),
+    asOf: asOfIso,
+    receivedAt: new Date(now).toISOString(),
+    source: NORTIVO_ENGINE_NAME,
+    sourceUrl: NORTIVO_ENGINE_URL,
+    coverage: rights.coverage,
+    marketOpen: session.open,
+    upstreamSource: 'Tencent Market Quote',
+  }, now, rights);
+}
+
+// Merge a fresh Tencent L1 observation onto an already-normalized Yahoo quote (hybrid mode).
+// During regular hours a newer Tencent print replaces the price; after the bell Yahoo's
+// closing-auction snap is kept untouched.
+export function mergeTencentL1(quote, tq, now) {
+  const tMs = tq.time * 1000;
+  const merged = { ...quote, ...tencentL1Extras(tq, new Date(Math.min(tMs, now)).toISOString()) };
+  if (quote.marketOpen === true && Number.isFinite(tMs) && tMs <= now && tMs > Date.parse(quote.asOf)) {
+    const price = fmtPrice(tq.price);
+    if (price) {
+      const iso = new Date(tMs).toISOString();
+      merged.price = price;
+      merged.asOf = iso;
+      merged.sourceTimestamp = iso;
+    }
+  }
+  merged.upstreamSource = 'Yahoo + Tencent L1';
+  return merged;
+}
+
 const BUNDLED_CATALOG = buildBundledCatalog();
 
 export function searchNortivoCatalog(query, entries = BUNDLED_CATALOG, limit = 30) {
@@ -591,6 +656,7 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
   const openMarket = createOpenMarketEngine({ userAgent, fetcher, clock });
   const cryptoProvider = createNortivoCryptoProvider({ fetcher, clock, userAgent });
   const pending = makeInFlightMap(fetcher);
+  const tencentMemo = new Map();
   const l1 = getL1Cache(fetcher, 256);
   const fxRefs = getFxRefCache(fetcher);
   const startedAt = clock();
@@ -888,7 +954,10 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       const rights = requireRights('market');
       const scope = providerEvidenceScope(env, NORTIVO_ENGINE_PROVIDER, 'market');
       const captured = clock();
-      const digest = sha256(JSON.stringify(['ntv-quote', selected.id, params.resolution || 'spot', Math.floor(captured / 15_000), scope]));
+      const upstreamMode = String(env.NORTIVO_ENGINE_UPSTREAM || 'auto').toLowerCase();
+      const isSpotFast = !params.resolution && (upstreamMode === 'hybrid' || upstreamMode === 'tencent') && usMarketSession(captured).open;
+      const bucketMs = isSpotFast ? 2_000 : 15_000;
+      const digest = sha256(JSON.stringify(['ntv-quote', selected.id, params.resolution || 'spot', Math.floor(captured / bucketMs), scope]));
       const cached = await getCached(digest);
       if (cached) {
         const current = verifyScope('market', scope, rights.delayMinutes);
@@ -897,17 +966,79 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       }
 
       const spec = params.resolution ? RESOLUTION_SPECS[params.resolution] : null;
-      const upstreamMode = String(env.NORTIVO_ENGINE_UPSTREAM || 'auto').toLowerCase();
       let result = null;
       let lastError = null;
+      let tencentTried = false;
 
-      if (upstreamMode !== 'tencent') {
+      // Tencent-primary: live L1 quote from Tencent plus Yahoo OHLCV bars in parallel.
+      if (upstreamMode === 'tencent') {
+        tencentTried = true;
+        try {
+          const [tRes, yRes] = await Promise.allSettled([
+            callUpstream('tencent', () => readTencentQuoteBatch([selected.symbol], { fetcher, clock, metadata: true })),
+            spec ? fetchYahooChart(selected.symbol, spec.range, spec.interval) : Promise.resolve(null),
+          ]);
+          if (tRes.status !== 'fulfilled') throw tRes.reason;
+          const now = clock();
+          const quote = buildTencentQuote(tRes.value.get(selected.symbol), selected, now, rights);
+          let bars = [];
+          let chartStatus;
+          let adjustment;
+          if (spec) {
+            if (yRes.status === 'fulfilled' && yRes.value) {
+              try {
+                const n = normalizeYahooQuoteAndBars(yRes.value, selected, { resolution: params.resolution, now, rights, capturedAt: captured });
+                bars = n.bars;
+                adjustment = n.adjustment || undefined;
+              } catch {}
+            }
+            if (!bars.length && params.resolution === '1day') {
+              try {
+                const kline = await fetchTencentKline(selected, 320);
+                bars = normalizeTencentFallbackBars(kline, selected, { now, rights, capturedAt: captured });
+                if (bars.length) adjustment = 'Forward-adjusted daily series (Tencent fallback); not an execution price';
+              } catch {}
+            }
+            chartStatus = bars.length ? 'available' : 'unavailable';
+          }
+          if (chartStatus === 'unavailable') quote.executionEligible = false;
+          result = {
+            quote, bars, source: NORTIVO_ENGINE_NAME,
+            barsFetchedAt: params.resolution ? new Date(captured).toISOString() : undefined,
+            adjustment, chartStatus,
+          };
+        } catch (err) { lastError = err; }
+      }
+
+      if (!result) {
+        // Hybrid mode: soft Tencent L1 enrichment runs beside Yahoo and never trips the breaker.
+        // The response waits at most 150 ms for it; a late result is memoised (5 s) for the next call.
+        const soft = upstreamMode === 'hybrid'
+          ? readTencentQuoteBatch([selected.symbol], { fetcher, clock, metadata: true, signal: AbortSignal.timeout(2500) })
+            .then(batch => {
+              const tq = batch.get(selected.symbol);
+              const ok = tq && (!tq.venue || tq.venue === selected.venue) ? tq : null;
+              if (ok) tencentMemo.set(selected.symbol, { tq: ok, at: clock() });
+              return ok;
+            }).catch(() => null)
+          : null;
         try {
           const payload = await fetchYahooChart(selected.symbol, spec?.range || '5d', spec?.interval || '1d');
           const now = clock();
           const normalized = normalizeYahooQuoteAndBars(payload, selected, {
             resolution: params.resolution || null, now, rights, capturedAt: captured,
           });
+          if (soft) {
+            let grace;
+            const late = new Promise(done => { grace = setTimeout(() => done(undefined), 150); });
+            let tq = await Promise.race([soft, late]);
+            clearTimeout(grace);
+            if (tq === undefined) {
+              const memo = tencentMemo.get(selected.symbol);
+              tq = memo && clock() - memo.at < 5000 ? memo.tq : null;
+            }
+            if (tq) normalized.quote = assessQuote(mergeTencentL1(normalized.quote, tq, clock()), clock(), rights);
+          }
           result = {
             quote: normalized.quote,
             bars: normalized.bars,
@@ -925,33 +1056,11 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
         }
       }
 
-      if (!result && upstreamMode !== 'yahoo') {
+      if (!result && upstreamMode !== 'yahoo' && !tencentTried) {
         try {
-          const batch = await callUpstream('tencent', () => readTencentExtendedBatch([selected.symbol], { fetcher, clock }));
-          const tq = batch.get(selected.symbol);
+          const batch = await callUpstream('tencent', () => readTencentQuoteBatch([selected.symbol], { fetcher, clock, metadata: true }));
           const now = clock();
-          const priceStr = tq ? fmtPrice(tq.price) : null;
-          const prevStr = tq?.prevClose ? fmtPrice(tq.prevClose) : null;
-          if (!tq || !priceStr || (tq.venue && tq.venue !== selected.venue)) {
-            fail('PROVIDER_INVALID_DATA', 'Fallback quote feed did not confirm this listing.', 502);
-          }
-          const asOfMs = Math.min(tq.time * 1000, now);
-          const session = usMarketSession(now);
-          const quote = assessQuote({
-            instrumentId: selected.id,
-            symbol: selected.symbol,
-            venue: selected.venue,
-            currency: 'USD',
-            price: priceStr,
-            previousClose: prevStr,
-            asOf: new Date(asOfMs).toISOString(),
-            receivedAt: new Date(now).toISOString(),
-            source: NORTIVO_ENGINE_NAME,
-            sourceUrl: NORTIVO_ENGINE_URL,
-            coverage: rights.coverage,
-            marketOpen: session.open,
-            upstreamSource: 'Tencent Market Quote',
-          }, now, rights);
+          const quote = buildTencentQuote(batch.get(selected.symbol), selected, now, rights);
           let bars = [];
           let chartStatus = params.resolution ? 'unavailable' : undefined;
           let adjustment;
@@ -1001,7 +1110,7 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       const cacheDeadline = quote.marketOpen && quote.delayMinutes === 0
         ? (quote.freshness === 'current' ? Date.parse(quote.asOf) + CURRENT_QUOTE_MAX_AGE_MS + 1 : now + 1000)
         : now + Math.min(rights.cacheSeconds || 60, 60) * 1000;
-      await setCached(digest, finalResult, Math.min(rights.cacheSeconds || 15, 60), cacheDeadline);
+      await setCached(digest, finalResult, isSpotFast ? 2 : Math.min(rights.cacheSeconds || 15, 60), cacheDeadline);
       return { ...finalResult, cacheHit: false };
     },
 

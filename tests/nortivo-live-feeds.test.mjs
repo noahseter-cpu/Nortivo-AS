@@ -21,6 +21,7 @@ import { instrument } from '../netlify/product/providers-data.mjs';
 import { createDataProviders } from '../netlify/product/providers-data.mjs';
 import { handleIntegrations } from '../netlify/product/providers.mjs';
 import { createLocalStore } from '../netlify/terminal/store-local.mjs';
+import { createNortivoEngineProviders } from '../netlify/product/nortivo-engine.mjs';
 
 const NOW = Date.parse('2026-12-10T16:00:05Z'); // Regular US market open (11:00:05 EST)
 const STAMP = '2026-12-10 11:00:05';
@@ -461,4 +462,63 @@ test('cryptoStreamSource shuts down all sockets cleanly when unsubscribed', () =
   assert.ok(MockSocket.instances.every(s => s.terminated));
   assert.equal(src.stats().activePairs, 0);
   src.close();
+});
+
+function yahooIntraday(price = 150.5) {
+  const start = Date.parse('2026-12-10T14:30:00Z');
+  const timestamp = Array.from({ length: 18 }, (_, i) => Math.floor((start + i * 300_000) / 1000));
+  const open = timestamp.map((_, i) => 150 + i * 0.1);
+  const close = timestamp.map((_, i) => 150.2 + i * 0.1);
+  return {
+    chart: { error: null, result: [{
+      meta: { currency: 'USD', symbol: 'AAPL', exchangeName: 'NMS', regularMarketPrice: price,
+        regularMarketTime: Math.floor((NOW - 2000) / 1000), regularMarketPreviousClose: 149 },
+      timestamp,
+      indicators: { quote: [{ open, high: open.map(v => v + 0.5), low: open.map(v => v - 0.3), close, volume: timestamp.map(() => 25_000) }] },
+    }] },
+  };
+}
+function liveFetcher({ tencent }) {
+  return async url => {
+    const u = new URL(String(url));
+    if (u.hostname === 'query1.finance.yahoo.com') return Response.json(yahooIntraday());
+    if (u.hostname === 'qt.gtimg.cn') return tencent();
+    return new Response('missing', { status: 404 });
+  };
+}
+
+test('hybrid upstream merges Tencent L1 onto Yahoo bars, prefers the fresher print, and never trips the Tencent breaker', async () => {
+  const env = { PRODUCT_DATA_ENGINE: 'nortivo', PRODUCT_TEST_MODE: 'true', NORTIVO_ENGINE_UPSTREAM: 'hybrid' };
+  const good = createNortivoEngineProviders(env, liveFetcher({ tencent: () => new Response(makeTencentLine('AAPL')) }), undefined, () => NOW);
+  const out = await good.quotes({ instrumentId: 'XNAS:AAPL:USD', resolution: '5min' });
+  assert.equal(out.quote.price, '337.76');
+  assert.equal(out.quote.bid, '338.5');
+  assert.equal(out.quote.ask, '338.75');
+  assert.equal(out.quote.vwap, '336.57');
+  assert.equal(out.quote.upstreamSource, 'Yahoo + Tencent L1');
+  assert.ok(out.bars.length > 0);
+
+  const bad = createNortivoEngineProviders(env, liveFetcher({ tencent: () => new Response('down', { status: 503 }) }), undefined, () => NOW);
+  for (let i = 0; i < 4; i++) {
+    const q = await bad.quotes({ instrumentId: 'XNAS:AAPL:USD', resolution: '5min' });
+    assert.equal(q.quote.price, '150.5');
+  }
+  const t = bad.engineStats().upstreams.tencent;
+  assert.ok(!t || t.circuitState === 'closed');
+});
+
+test('tencent upstream is Tencent-primary with Yahoo bars and falls back to Yahoo when Tencent misses the ticker', async () => {
+  const env = { PRODUCT_DATA_ENGINE: 'nortivo', PRODUCT_TEST_MODE: 'true', NORTIVO_ENGINE_UPSTREAM: 'tencent' };
+  const primary = createNortivoEngineProviders(env, liveFetcher({ tencent: () => new Response(makeTencentLine('AAPL')) }), undefined, () => NOW);
+  const out = await primary.quotes({ instrumentId: 'XNAS:AAPL:USD', resolution: '5min' });
+  assert.equal(out.quote.upstreamSource, 'Tencent Market Quote');
+  assert.equal(out.quote.price, '337.76');
+  assert.equal(out.quote.bid, '338.5');
+  assert.equal(out.quote.spreadBps, 7.38);
+  assert.ok(out.bars.length > 0);
+
+  const miss = createNortivoEngineProviders(env, liveFetcher({ tencent: () => new Response('v_pv_none_match="1";') }), undefined, () => NOW);
+  const fallback = await miss.quotes({ instrumentId: 'XNAS:AAPL:USD', resolution: '5min' });
+  assert.equal(fallback.quote.price, '150.5');
+  assert.ok(fallback.bars.length > 0);
 });

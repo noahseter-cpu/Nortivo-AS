@@ -1643,6 +1643,34 @@ function startQuotePolling() {
   };
   pollTimer = setTimeout(tick, 30000);
   window.addEventListener('pagehide', () => { clearTimeout(pollTimer); pollTimer = null; }, { once: true });
+  // Quote-only fast refresh: a ~600 byte request without candles, only while the market is open
+  // and no WebSocket relay is delivering ticks. Full candle refresh stays on the slower timer above.
+  let fastTimer = null, fastFailures = 0;
+  const fastTick = async () => {
+    let wait = 2500;
+    try {
+      if (!quoteStream?.active && !document.hidden && !dialog?.open && pro() && surface === 'workspace' &&
+          terminalMode === 'provider' && selectedInstrument && marketData?.quote?.marketOpen === true && !marketPending &&
+          !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        const instrumentId = selectedInstrument.id, version = sessionVersion, sequence = marketSequence;
+        const data = await api('product-quotes', { params: { instrumentId } });
+        if (selectedInstrument?.id === instrumentId && sessionVersion === version && sequence === marketSequence &&
+            terminalMode === 'provider' && data?.quote?.instrumentId === instrumentId &&
+            Number.isFinite(Number(data.quote.price)) && Date.parse(data.quote.asOf) >= Date.parse(marketData?.quote?.asOf || 0)) {
+          marketData = { ...marketData, quote: data.quote };
+          patchQuote(data.quote);
+          if (chart?.market?.symbol === selectedInstrument.symbol) chart.updateStreamPrice?.(Number(data.quote.price));
+        }
+        fastFailures = 0;
+      }
+    } catch {
+      fastFailures++;
+      wait = Math.min(30000, 2500 * 2 ** Math.min(fastFailures, 4));
+    }
+    fastTimer = setTimeout(fastTick, wait);
+  };
+  fastTimer = setTimeout(fastTick, 6000);
+  window.addEventListener('pagehide', () => { clearTimeout(fastTimer); fastTimer = null; }, { once: true });
 }
 async function refreshWorkspace(){if(!user()){renderWorkspace();return;}await refreshSnapshot();if(isTerminal())await loadTerminalData();else{await loadPortfolio();await loadContext();await loadWatchlist();}renderWorkspace();}
 function bindProductSwitcher() {

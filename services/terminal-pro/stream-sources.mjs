@@ -120,7 +120,7 @@ export function nortivoEngineSource({ publish, status, fetcher = fetch, clock = 
     const wanted = eligible.slice(0, 50);
     for (const ch of wanted) ch.lastRead = now;
     pending = new AbortController();
-    next = now + (open ? 1000 : 15000);
+    next = now + (open ? 750 : 15000);
     const signal = pending.signal;
     try {
       const missing = [];

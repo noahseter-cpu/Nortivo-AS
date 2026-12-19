@@ -327,7 +327,7 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
           quote.marketOpen,quote.freshness,quote.bid,quote.ask,quote.bidSize,quote.askSize,
           quote.formingBar?.tradeCount,quote.bookAsOf].join('|');
         const push=!['fixture','tencent'].includes(point.feed);
-        const pace=push&&client.key===channel.key?200:1000;
+        const pace=push&&client.key===channel.key?150:1000;
         if(sent?.key===key||sent&&!sent.empty&&now-sent.at<pace&&sent.freshness===quote.freshness)continue;
         client.sent.set(channel.key,{key,at:now,stamp:point.at,freshness:quote.freshness});
         send(ws,{type:'quote',quote});
