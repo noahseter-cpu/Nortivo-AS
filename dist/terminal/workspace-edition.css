@@ -1274,6 +1274,16 @@ dialog.p-dialog:has(.et-adviser) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  min-height: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget > .panel-heading,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget > .pt-h-hero,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget > .pt-h-filters,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget > .pt-watch-footer {
+  flex: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget > .pt-watch-footer {
+  margin-top: auto;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-live-orb {
   display: inline-block;
@@ -1305,8 +1315,8 @@ dialog.p-dialog:has(.et-adviser) {
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero {
   display: grid;
-  gap: 10px;
-  padding: 13px 14px 12px;
+  gap: 7px;
+  padding: 10px 12px 9px;
   border-bottom: 1px solid rgba(255, 255, 255, .07);
   background: radial-gradient(120% 100% at 96% 0%, rgba(255, 255, 255, .045), transparent 62%),
     linear-gradient(180deg, rgba(255, 255, 255, .024), transparent);
@@ -1336,10 +1346,10 @@ dialog.p-dialog:has(.et-adviser) {
   font-weight: 500;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-hero-val strong {
-  font-size: 23px;
+  font-size: 21px;
   line-height: 1.1;
   font-weight: 700;
-  letter-spacing: -.028em;
+  letter-spacing: -.026em;
   color: var(--app-text);
   transition: color .25s ease;
 }
@@ -1436,7 +1446,7 @@ dialog.p-dialog:has(.et-adviser) {
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-filters {
   display: flex;
   gap: 5px;
-  padding: 8px 12px 6px;
+  padding: 6px 12px 4px;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-tab {
   display: inline-flex;
@@ -1462,11 +1472,14 @@ dialog.p-dialog:has(.et-adviser) {
   color: var(--app-text);
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-list {
-  display: grid;
-  gap: 8px;
-  padding: 6px 12px 10px;
-  max-height: 360px;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 12px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-list-trade {
   padding: 10px 0 2px;
@@ -1643,9 +1656,14 @@ dialog.p-dialog:has(.et-adviser) {
 
 /* Live Quick-Deploy Launchpad (0 open positions) */
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launchpad {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 12px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-head {
   display: flex;
@@ -1670,13 +1688,13 @@ dialog.p-dialog:has(.et-adviser) {
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-list {
   display: grid;
-  gap: 7px;
+  gap: 6px;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-launch-card {
   display: grid;
-  gap: 7px;
-  padding: 9px 10px;
-  border-radius: 12px;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, .075);
   background: linear-gradient(155deg, rgba(255, 255, 255, .032), rgba(255, 255, 255, .012));
   transition: border-color .15s ease, background .15s ease;
