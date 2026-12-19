@@ -1490,8 +1490,9 @@ function receiveQuote(q){
   if(watchlist.some(i=>i.id===q.instrumentId))watchPrices.set(q.instrumentId,quote);
   marketData={...marketData,quote,streamState:null};
   patchQuote(quote);
-  if(chart?.market?.symbol===q.symbol && chartViewKey===chartCacheKey())chart.updateStreamPrice?.(Number(q.price));
+  if(chart?.market?.symbol===q.symbol && chartViewKey===chartCacheKey())chart.updateStreamPrice?.(Number(q.price),liveCandleMeta(q));
 }
+function liveCandleMeta(q){return {asOf:q.asOf,formingBar:q.formingBar,marketOpen:q.marketOpen};}
 function patchQuote(quote){
   const history=el('.chart-indicators > span.muted',root);
   if(history){
@@ -1557,7 +1558,7 @@ function applyPolledMarket(data) {
     chart.update(market, { timeframe: resolution, indicators: { ...chartIndicators } });
   } else if(data.quote && chart && market && (data.quote.streamed || chart.market?.quote?.streamed) &&
     chart.market?.symbol===market.symbol && chartViewKey===chartCacheKey()){
-    chart.updateStreamPrice?.(Number(data.quote.price));
+    chart.updateStreamPrice?.(Number(data.quote.price),liveCandleMeta(data.quote));
   }
   if (barsChanged) {syncChartDataTable(el('.chart-data', root));refreshExtraWidgets('candle');}
 }
@@ -1659,7 +1660,14 @@ function startQuotePolling() {
             Number.isFinite(Number(data.quote.price)) && Date.parse(data.quote.asOf) >= Date.parse(marketData?.quote?.asOf || 0)) {
           marketData = { ...marketData, quote: data.quote };
           patchQuote(data.quote);
-          if (chart?.market?.symbol === selectedInstrument.symbol) chart.updateStreamPrice?.(Number(data.quote.price));
+          if (chart?.market?.symbol === selectedInstrument.symbol) chart.updateStreamPrice?.(Number(data.quote.price),liveCandleMeta(data.quote));
+          // A live candle that has closed (or been replaced) is swapped for the provider's finished bar
+          // as soon as it exists. readMarket() keeps this to one request per five seconds.
+          if (chart?.hasPendingLive?.()) {
+            readMarket(instrumentId, resolution).then(next => {
+              if (selectedInstrument?.id === instrumentId && terminalMode === 'provider' && sequence === marketSequence && next?.bars?.length) applyPolledMarket(next);
+            }).catch(() => {});
+          }
         }
         fastFailures = 0;
       }

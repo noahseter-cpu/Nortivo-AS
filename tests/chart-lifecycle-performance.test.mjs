@@ -42,7 +42,7 @@ function fixture(t){
   const tip={label:'',get textContent(){return this.label;},set textContent(value){this.label=value;stats.tooltipWrites++;},classList:{add:value=>visible.add(value),remove:value=>visible.delete(value)}};
   const controls=['in','out','reset'].map(action=>{const button=new Target();button.dataset.chartAction=action;return button;});
   const container={getBoundingClientRect:()=>{stats.layoutReads++;return {...dimensions};},querySelector:selector=>selector==='canvas'?canvas:tip,querySelectorAll:()=>controls};
-  const create=()=>{const chart=new MarketChart(container,{t:key=>key,time:time=>time.slice(11,16),date:time=>time});chart.update(market,settings);return chart;};
+  const create=(m=market,s=settings)=>{const chart=new MarketChart(container,{t:key=>key,time:time=>time.slice(11,16),date:time=>time});chart.update(m,s);return chart;};
   return {stats,dimensions,canvas,controls,tip,frames,observers,overlays,visible,create,frame(){const scheduled=[...frames.entries()];for(const [id,callback] of scheduled){frames.delete(id);callback();}}};
 }
 
@@ -213,5 +213,50 @@ test('panning past a marked candle does not move its event to the first visible 
   assert.equal(markers,1);
   f.controls[2].emit('click');
   assert.equal(markers,1);
+  chart.destroy();
+});
+
+test('live ticks build a provisional candle without touching provider bars, roll over, and yield to finalized history',t=>{
+  const f=fixture(t);
+  const start=Date.parse('2026-12-10T14:30:00Z');
+  const five=n=>Array.from({length:n},(_,i)=>({time:new Date(start+i*300000).toISOString(),open:10000+i,high:10030+i,low:9980+i,close:10010+i,volume:500}));
+  const history=five(40);                       // last completed bar opens 17:45Z
+  const mkt={symbol:'AAPL',currency:'USD',priceScale:100,priceDecimals:2,bars:history,bars5m:history};
+  const set={timeframe:'5m',indicators:{}};
+  const chart=f.create(mkt,set);
+  const frozen=JSON.stringify(chart.bars);
+  const meta=asOf=>({asOf,marketOpen:true});
+
+  // Ticks without metadata keep the previous behaviour: no synthetic candle.
+  chart.updateStreamPrice(100.5);
+  assert.equal(chart.liveCandle,null);
+
+  chart.updateStreamPrice(101,meta('2026-12-10T17:52:10Z'));
+  assert.equal(chart.liveCandle.provisional,true);
+  assert.equal(chart.liveCandle.time,'2026-12-10T17:50:00.000Z');
+  assert.equal(chart.liveCandle.open,10100);
+  chart.updateStreamPrice(102.5,meta('2026-12-10T17:53:00Z'));
+  chart.updateStreamPrice(100.2,meta('2026-12-10T17:54:00Z'));
+  assert.deepEqual([chart.liveCandle.open,chart.liveCandle.high,chart.liveCandle.low,chart.liveCandle.close],[10100,10250,10020,10020]);
+  assert.equal(chart.plot.visible.at(-1),chart.liveCandle);
+  assert.equal(JSON.stringify(chart.bars),frozen);
+  assert.equal(mkt.bars.length,40);
+
+  // The next five-minute bucket starts a new candle and keeps the closed one on screen.
+  chart.updateStreamPrice(101,meta('2026-12-10T17:55:03Z'));
+  assert.equal(chart.liveCandle.time,'2026-12-10T17:55:00.000Z');
+  assert.equal(chart.livePrev.length,1);
+  assert.equal(chart.hasPendingLive(Date.parse('2026-12-10T17:55:04Z')),true);
+
+  // Finalized provider history replaces the provisional candle with no duplicate.
+  const final=[...history,{time:'2026-12-10T17:50:00.000Z',open:10100,high:10250,low:10020,close:10020,volume:900}];
+  chart.update({...mkt,bars:final,bars5m:final},set);
+  assert.equal(chart.livePrev.length,0);
+  assert.equal(chart.liveCandle.time,'2026-12-10T17:55:00.000Z');
+  assert.equal(chart.bars.length,41);
+
+  // A closed market never shows a synthetic candle.
+  chart.updateStreamPrice(101.4,{asOf:'2026-12-10T21:00:00Z',marketOpen:false});
+  assert.equal(chart.liveCandle,null);
   chart.destroy();
 });

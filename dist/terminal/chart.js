@@ -1,4 +1,6 @@
 // Price geometry uses server-owned integer cents. Never synthesize bars or interpolate gaps.
+// The live candle below is display-only, provisional and never written into market.bars.
+const TIMEFRAME_MS = {'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000};
 let exchangeDayFormatter;
 function exchangeDay(value) {
   exchangeDayFormatter ||= new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -75,6 +77,7 @@ export class MarketChart {
   constructor(container, options) {
     this.container = container; this.options = options; this.canvas = container.querySelector('canvas'); this.tip = container.querySelector('.chart-tooltip'); this.ctx = this.canvas.getContext('2d'); this.offset = 0; this.count = this.defaultCount(); this.userZoomed = false; this.crosshair = null; this.marker = null; this.drag = null; this.palette = chartPalette(container);
     this.listeners = []; this.frame = null; this.pendingPointer = null; this.destroyed = false;
+    this.liveCandle = null; this.liveLastBar = null; this.livePrev = [];
     this.originalTouchAction = this.canvas.style.touchAction;
     // The chart owns horizontal drags. Vertical scrolling and pinch zoom stay native.
     this.canvas.style.touchAction = 'pan-y pinch-zoom';
@@ -133,9 +136,16 @@ export class MarketChart {
   }
   update(market, settings, marker = null) {
     const keys={'1m':'bars','5m':'bars5m','15m':'bars15m','1h':'bars1h','4h':'bars4h','1d':'bars1d'};
-    if(this.symbol!==market.symbol || this.timeframe!==settings.timeframe){this.offset=0;this.count=this.defaultCount();this.userZoomed=false;this.symbol=market.symbol;this.timeframe=settings.timeframe;}
+    if(this.symbol!==market.symbol || this.timeframe!==settings.timeframe){this.offset=0;this.count=this.defaultCount();this.userZoomed=false;this.symbol=market.symbol;this.timeframe=settings.timeframe;this.liveCandle=null;this.liveLastBar=null;this.livePrev=[];}
     this.market=market;this.priceScale=market.priceScale||100;this.priceDecimals=market.priceDecimals??2;this.settings=settings;this.marker=marker;this.palette=chartPalette(this.container);
     this.bars=market[keys[settings.timeframe]] || aggregateBars(market.bars || [], {'1m':1,'5m':5,'15m':15,'1h':60,'4h':240,'1d':390}[settings.timeframe]||1);
+    // Fresh history always wins: drop any provisional candle the provider has now completed.
+    const lastMs=this.bars.length?Date.parse(this.bars.at(-1).time):NaN;
+    this.liveLastBar=null;
+    if(Number.isFinite(lastMs)){
+      this.livePrev=this.livePrev.filter(c=>c._bucketMs>lastMs);
+      if(this.liveCandle&&this.liveCandle._bucketMs<=lastMs)this.liveCandle=null;
+    }
     const rawVwap=vwapSeries(market.bars||[]),vwapByTime=new Map((market.bars||[]).map((bar,index)=>[bar.time,rawVwap[index]]));
     this.series={ema9:emaSeries(this.bars,9),ema20:emaSeries(this.bars,20),vwap:this.bars.map(bar=>vwapByTime.get(bar.time)??null)};
     // Resolve events against the full series. Panning must not move an older event onto a later candle.
@@ -155,12 +165,50 @@ export class MarketChart {
     this.canvas.style.touchAction=this.originalTouchAction;
     this.pendingPointer=null;this.drag=null;this.crosshair=null;this.tip.classList.remove('visible');
     this.overlay?.remove();
+    this.liveCandle=null;this.liveLastBar=null;this.livePrev=[];
     this.overlay=null;this.overlayCtx=null;this.plot=null;this.hoveredBar=null;
   }
-  updateStreamPrice(value){
+  // Build or extend a provisional candle from a live price. Completed provider bars are never changed.
+  applyLiveCandle(priceMinor,meta){
+    if(!meta)return false;
+    const snapshot=()=>[this.liveCandle?.close,this.liveCandle?._bucketMs,this.liveCandle?.high,this.liveCandle?.low,this.liveLastBar?.close,this.livePrev.length].join('|');
+    const before=snapshot();
+    if(meta.marketOpen===false){this.liveCandle=null;this.liveLastBar=null;this.livePrev=[];return before!==snapshot();}
+    const width=TIMEFRAME_MS[this.timeframe];
+    if(meta.marketOpen!==true||!width)return false;
+    const bars=this.bars||[],last=bars.at(-1),lastMs=last?Date.parse(last.time):NaN;
+    const parsed=Date.parse(meta.asOf),tickMs=Number.isFinite(parsed)?parsed:Date.now();
+    const bucketMs=Number.isFinite(lastMs)&&tickMs>=lastMs?lastMs+Math.floor((tickMs-lastMs)/width)*width:Math.floor(tickMs/width)*width;
+    if(Number.isFinite(lastMs)&&bucketMs<lastMs)return false;
+    const f=meta.formingBar&&meta.formingBar.interval===this.timeframe?meta.formingBar:null;
+    const scaled=v=>Number.isFinite(Number(v))&&Number(v)>0?Number(v)*this.priceScale:null;
+    if(!Number.isFinite(lastMs)||bucketMs>lastMs){
+      this.liveLastBar=null;
+      if(this.liveCandle&&this.liveCandle._bucketMs<bucketMs){
+        this.livePrev.push(this.liveCandle);
+        if(this.livePrev.length>5)this.livePrev.shift();
+      }
+      const prev=this.liveCandle&&this.liveCandle._bucketMs===bucketMs?this.liveCandle:null;
+      const fOpen=f?scaled(f.open):null,fHigh=f?scaled(f.high):null,fLow=f?scaled(f.low):null;
+      const fVol=f&&Number.isFinite(Number(f.volume))?Number(f.volume):null;
+      this.liveCandle={time:new Date(bucketMs).toISOString(),open:fOpen??prev?.open??priceMinor,
+        high:Math.max(prev?.high??priceMinor,priceMinor,fHigh??0),low:Math.min(prev?.low??priceMinor,priceMinor,fLow??Infinity),
+        close:priceMinor,volume:fVol??prev?.volume??0,provisional:true,_bucketMs:bucketMs};
+    }else{
+      this.liveCandle=null;
+      this.liveLastBar={...last,high:Math.max(last.high,priceMinor),low:Math.min(last.low,priceMinor),close:priceMinor,provisional:true};
+    }
+    return before!==snapshot();
+  }
+  hasPendingLive(now=Date.now()){
+    const width=TIMEFRAME_MS[this.timeframe];
+    return this.livePrev.length>0||Boolean(this.liveCandle&&width&&now>=this.liveCandle._bucketMs+width+2000);
+  }
+  updateStreamPrice(value,meta=null){
     if(!this.market || this.destroyed || !Number.isFinite(value) || value<=0)return;
     const priceMinor=value*this.priceScale;
-    if(this.market.quote?.streamed && this.market.quote.priceMinor===priceMinor)return;
+    const candleChanged=this.applyLiveCandle(priceMinor,meta);
+    if(this.market.quote?.streamed && this.market.quote.priceMinor===priceMinor && !candleChanged)return;
     this.market={...this.market,quote:{...this.market.quote,priceMinor,streamed:true}};
     if(!this.offset)this.draw();
   }
@@ -176,7 +224,10 @@ export class MarketChart {
     }
     const pixelWidth=Math.floor(w*dpr),pixelHeight=Math.floor(h*dpr);if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;this.ctx.setTransform(dpr,0,0,dpr,0,0);const c=this.ctx;c.clearRect(0,0,w,h);
     const right=61,left=7,top=12,bottom=25,volumeH=h*.15,priceBottom=h-bottom-volumeH-10,pw=w-right-left,ph=priceBottom-top;
-    const end=Math.max(1,this.bars.length-this.offset),start=Math.max(0,end-this.count),visible=this.bars.slice(start,end);
+    let renderBars=this.bars;
+    if(!this.offset&&(this.liveCandle||this.livePrev.length))renderBars=[...this.bars,...this.livePrev,...(this.liveCandle?[this.liveCandle]:[])];
+    else if(!this.offset&&this.liveLastBar&&this.bars.length)renderBars=[...this.bars.slice(0,-1),this.liveLastBar];
+    const end=Math.max(1,renderBars.length-this.offset),start=Math.max(0,end-this.count),visible=renderBars.slice(start,end);
     this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,visible};
     const p=this.palette;
     const labelFont=`12px ${p.font}`;
@@ -213,7 +264,7 @@ export class MarketChart {
       nextDay=end+8;
     });
     const maxVolume=Math.max(1,...visible.map(b=>b.volume)),cw=Math.max(1,Math.min(12,pw/visible.length*.67));
-    visible.forEach((bar,i)=>{const xx=x(i),tone=bar.close>bar.open?p.positive:bar.close<bar.open?p.negative:p.muted;c.strokeStyle=tone;c.fillStyle=tone;c.lineWidth=1;c.beginPath();c.moveTo(xx,y(bar.high));c.lineTo(xx,y(bar.low));c.stroke();c.fillRect(xx-cw/2,y(Math.max(bar.open,bar.close)),cw,Math.max(1,Math.abs(y(bar.open)-y(bar.close))));c.globalAlpha=.4;c.fillRect(xx-cw/2,h-bottom-(bar.volume/maxVolume)*volumeH,cw,(bar.volume/maxVolume)*volumeH);c.globalAlpha=1;});
+    visible.forEach((bar,i)=>{const xx=x(i),tone=bar.close>bar.open?p.positive:bar.close<bar.open?p.negative:p.muted;c.strokeStyle=tone;c.fillStyle=tone;c.lineWidth=1;c.beginPath();c.moveTo(xx,y(bar.high));c.lineTo(xx,y(bar.low));c.stroke();c.fillRect(xx-cw/2,y(Math.max(bar.open,bar.close)),cw,Math.max(1,Math.abs(y(bar.open)-y(bar.close))));c.globalAlpha=.4;c.fillRect(xx-cw/2,h-bottom-(bar.volume/maxVolume)*volumeH,cw,(bar.volume/maxVolume)*volumeH);c.globalAlpha=1;if(bar.provisional){c.setLineDash([2,2]);c.lineWidth=1;c.strokeRect(xx-cw/2-1,y(Math.max(bar.open,bar.close))-1,cw+2,Math.max(1,Math.abs(y(bar.open)-y(bar.close)))+2);c.setLineDash([]);}});
     [['ema9',p.fast],['ema20',p.slow],['vwap',p.vwap]].forEach(([key,color])=>{if(!this.settings.indicators?.[key])return;c.strokeStyle=color;c.lineWidth=1.2;c.beginPath();let pen=false;this.series[key].slice(start,end).forEach((value,i)=>{if(value===null){pen=false;return;}if(key==='vwap'&&i&&visible[i].time.slice(0,10)!==visible[i-1].time.slice(0,10))pen=false;if(!pen){c.moveTo(x(i),y(value));pen=true;}else c.lineTo(x(i),y(value));});c.stroke();});
     const last={...visible.at(-1),close:tick};const yy=y(last.close);c.setLineDash([3,4]);c.strokeStyle=p.muted;c.globalAlpha=.5;c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.globalAlpha=1;c.setLineDash([]);c.fillStyle=last.close>last.open?p.positive:last.close<last.open?p.negative:p.text;c.fillRect(w-right,yy-10,right,20);c.fillStyle=p.ink;c.textAlign='center';c.font=`12px ${p.numbers}`;c.fillText((last.close/this.priceScale).toFixed(this.priceDecimals),w-right/2,yy);
     if(this.markerIndex>=start && this.markerIndex<end){
@@ -261,7 +312,7 @@ export class MarketChart {
     c.strokeStyle=this.palette.muted;c.lineWidth=.7;c.setLineDash([3,3]);c.beginPath();
     c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.moveTo(left,cy);c.lineTo(w-right,cy);c.stroke();
     if(plotChanged||bar!==this.hoveredBar){
-      this.tip.textContent=`${this.options.date(bar.time)} · O ${(bar.open/this.priceScale).toFixed(this.priceDecimals)}  H ${(bar.high/this.priceScale).toFixed(this.priceDecimals)}  L ${(bar.low/this.priceScale).toFixed(this.priceDecimals)}  C ${(bar.close/this.priceScale).toFixed(this.priceDecimals)} · V ${bar.volume.toLocaleString()}`;
+      this.tip.textContent=`${this.options.date(bar.time)} · O ${(bar.open/this.priceScale).toFixed(this.priceDecimals)}  H ${(bar.high/this.priceScale).toFixed(this.priceDecimals)}  L ${(bar.low/this.priceScale).toFixed(this.priceDecimals)}  C ${(bar.close/this.priceScale).toFixed(this.priceDecimals)} · V ${bar.volume.toLocaleString()}${bar.provisional?' · Live':''}`;
       this.tip.classList.add('visible');
       this.hoveredBar=bar;
     }
