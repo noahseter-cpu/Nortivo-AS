@@ -5,7 +5,7 @@ import {windowConflict} from './adviser-window.mjs';
 // Read-only stock research and a completely separate paper ledger.
 export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,instrument,tool,active,usageChanged}){
   const crypto=tool==='crypto-lab',intraday=tool==='intraday-check';
-  const title=crypto?L('Crypto lab','Kryptolab'):esc(instrument.symbol)+' · '+L('Stock adviser','Aksjerådgiver');
+  const title=crypto?L('Crypto lab','Kryptolab'):esc(instrument.symbol)+' · '+L('AI Stock Adviser · 4,096 paths','KI-aksjerådgiver · 4 096 forløp');
   const strategies={trend:L('Trend pullback','Tilbakefall i trend'),breakout:L('Breakout','Utbrudd'),retest:L('Gap retest','Retest av kursgap'),reversion:L('Range reversal','Vending i intervall')};
   const pct=n=>Number.isFinite(n)?n.toFixed(2)+'%':'—';
   const money=n=>Number.isFinite(n)?'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
