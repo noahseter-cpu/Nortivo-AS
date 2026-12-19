@@ -208,6 +208,20 @@ test('terminal startup renders from the compact product snapshot without loading
   assert.deepEqual(h.requests.map(request => request.url.searchParams.get('action')), ['product-entry']);
 });
 
+test('a guest entry token is kept for public sign-in requests without creating a private session', async () => {
+  const h = bootHarness(url => {
+    assert.equal(url.searchParams.get('action'), 'product-entry');
+    return Promise.resolve(response({ capabilities: { productEnabled: true, signupEnabled: true }, sessionKind: 'guest', product: null, csrfToken: 'guest-token' }));
+  });
+  h.run(`bindEvents=()=>{};renderWorkspace=()=>{};loadTerminalReport=()=>{};`);
+  assert.equal(await h.run('startProduct()'), true);
+  assert.equal(h.run('snapshot'), null);
+  assert.equal(h.run('session'), null);
+  assert.equal(h.run('guestCsrfToken'), 'guest-token');
+  h.run('clearPrivateWorkspace()');
+  assert.equal(h.run('guestCsrfToken'), null);
+});
+
 test('signed-out entry waits to request a report or create a demo session', async () => {
   const h = bootHarness(url => {
     assert.equal(url.searchParams.get('action'), 'product-entry');

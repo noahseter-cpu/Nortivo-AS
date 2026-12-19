@@ -39,7 +39,7 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   const ctx={store,legacyStore,user,sessionHash,env,now:time,clock:now,fetcher,origin,ip,rate,testEmail,stripe,method,event,requestHeaders:event.headers||{},setOAuthCookie(value){if(typeof value!=='string'||value.length>1000||/[\r\n]/.test(value))throw new Error('Invalid OAuth cookie envelope.');oauthCookie=value;}};
   if(action==='product-entry'&&user?.kind!=='user'){
    if(user)await rate('product-user',user.id,1200,300000);
-   return response(200,{capabilities:entryCapabilities(ctx),sessionKind:user?.kind||null,product:null});
+   return response(200,{capabilities:entryCapabilities(ctx),sessionKind:user?.kind||null,product:null,...(user?{csrfToken:csrfToken(raw,secret)}:{})});
   }
   if(group==='operator'){if(!user)fail('AUTH_REQUIRED','Sign in to your account.',401);await authorizeWorkspaceAdmin(user,env,store,sessionHash,time);}
   function integrationResponse(result){const extra=oauthCookie?{'Set-Cookie':oauthCookie}:{};return result?.statusCode?{...result,headers:{...extra,...result.headers}}:response(200,result,extra);}
@@ -61,7 +61,7 @@ export function createProductHandler({store:providedStore,env,now,fetcher,testEm
   }
   const capabilities=entryCapabilities(ctx);
   if(action==='product-plans'){await readinessFor(ctx);const catalog=getPlanCatalog();return response(200,{...catalog,ready:billingReady(ctx,'portfolio').ready,availability:{portfolio:billingReady(ctx,'portfolio'),pro:billingReady(ctx,'pro')},readiness:ctx.readiness,capabilities});}
-  if(method==='POST'&&user&&!equalToken(header(event,'x-csrf-token'),csrfToken(raw,secret)))fail('CSRF_FAILED','The security token expired. Refresh and try again.',403);
+  if(method==='POST'&&user&&!(group==='auth'&&user.kind==='guest')&&!equalToken(header(event,'x-csrf-token'),csrfToken(raw,secret)))fail('CSRF_FAILED','The security token expired. Refresh and try again.',403);
   async function productSnapshot(actor,sessionToken=raw){
    if(actor.kind==='guest')return {user:{id:actor.id,kind:'guest',emailVerified:false},selectedPlan:null,billing:{status:'none',ready:false},entitlements:{features:[],tier:'none',paidUntil:null,reason:'sample_read_only'},readiness:await readinessFor({...ctx,user:actor,account:undefined,entitlements:undefined}),portfolios:[],broker:{connections:[],liveReleaseEnabled:false},ai:{remainingRequests:0,requestLimit:0,remainingTokens:0,tokenLimit:0,resetAt:null},onboarding:{step:'register',returnPath:'/en/portfolio/'},capabilities,csrfToken:csrfToken(sessionToken,secret)};
    const a=await accountFor(actor),c={...ctx,user:actor,account:a.value};c.entitlements=deriveEntitlements(a.value,time);c.providers=integrationModule.getProviders(c);c.requireFeature=feature=>requireEntitlement(a.value,feature,time);c.requireStepUp=scope=>requireStepUp(c,scope);

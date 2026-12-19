@@ -165,3 +165,23 @@ test('parallel quote/chart reads retain the atomic provider budget',async t=>{
  const result=await f.request('product-quotes',{params:{instrumentId:'XNAS:AAPL:USD',resolution:'5min'}});
  assert.equal(result.statusCode,429);assert.equal(JSON.parse(result.body).error.code,'PROVIDER_RATE_LIMIT');assert.equal(f.upstream.length,2);
 });
+
+test('a guest cookie receives a CSRF token at entry and never blocks public sign-in or recovery',async t=>{
+  const f=await fixture(t),id=crypto.randomUUID(),raw=crypto.randomBytes(32).toString('base64url'),hash=sha256(raw);
+  await f.legacy.createUser({id,kind:'guest',created_at:NOW,expires_at:NOW+86400000},createInitialState({now:NOW}));
+  await f.legacy.createSession({token_hash:hash,user_id:id,created_at:NOW,expires_at:NOW+3600000});
+  const guest={cookie:'nortivo_terminal='+raw,'x-csrf-token':''};
+  const entry=await f.request('product-entry',{headers:guest});assert.equal(entry.statusCode,200);
+  const data=JSON.parse(entry.body);assert.equal(data.sessionKind,'guest');assert.equal(data.product,null);
+  assert.equal(data.csrfToken,csrfToken(raw,f.env.TERMINAL_SESSION_SECRET));
+  const credentials={email:'guest-login-check@example.invalid',password:'twelve-chars-pw'};
+  const login=await f.request('login',{headers:guest,body:credentials});
+  assert.equal(login.statusCode,401);assert.equal(JSON.parse(login.body).error.code,'LOGIN_FAILED');
+  const withToken=await f.request('login',{headers:{...guest,'x-csrf-token':data.csrfToken},body:credentials});
+  assert.equal(withToken.statusCode,401);assert.equal(JSON.parse(withToken.body).error.code,'LOGIN_FAILED');
+  const forgot=await f.request('product-forgot',{headers:guest,body:{email:credentials.email}});assert.equal(forgot.statusCode,200);
+  const logout=await f.request('logout',{headers:guest,body:{}});assert.equal(logout.statusCode,403);
+  assert.equal(JSON.parse(logout.body).error.code,'CSRF_FAILED');
+  const signedIn=await f.request('product-change-password',{headers:{'x-csrf-token':''},body:{currentPassword:'x',password:'twelve-chars-pw'}});
+  assert.equal(signedIn.statusCode,403);assert.equal(JSON.parse(signedIn.body).error.code,'CSRF_FAILED');
+});

@@ -12,7 +12,7 @@ import {escapeHtml as esc,localeFromPath,readIntent,internalPath,safeWebUrl,deci
 let locale=localeFromPath(location.pathname),root,dialog,snapshot=null,session=null,catalog=null,portfolio=null,summary=null,portfolios=[],selectedInstrument=null,marketData=null,news=[],events=[],strategies=[],brokerStatus=null,view='holdings',terminalView='overview',chart=null,toastTimer,callback=null,operationBusy=false;
 let intent=readIntent(location.search,locale,storedIntent()),instrumentResults=[],selectedPortfolioId=null,authMode='login',newsSymbol='',resolution='5m',aiAnswer=null;
 let terminalMode='provider',sampleState=null,watchlist=[],orderIntents=[];
-let terminalSessionKind;
+let terminalSessionKind,guestCsrfToken=null;
 let terminalReport=null,terminalReportLoading=false,terminalChartExpanded=false;
 let lastDialogTrigger=null,terminalAuthOpen=false,terminalIntentPrepared=false;
 let billingConfirmation=null;
@@ -37,7 +37,7 @@ function storedIntent(){try{return JSON.parse(sessionStorage.getItem('nortivo.pr
 function persistIntent(){intentTouched=true;intent=readIntent(new URLSearchParams(intent),locale);try{sessionStorage.setItem('nortivo.product.intent',JSON.stringify(intent));}catch{}return intent;}
 function productHref(name,changes={}){return intentPath(name,{...intent,...changes,locale});}
 function retainAuthDraft(){const form=el('#product-auth-form',dialog?.open?dialog:root);if(!form)return;const data=Object.fromEntries(new FormData(form));authDraft={...authDraft,...Object.fromEntries(Object.entries(safeAuthDraft(data)).filter(([key])=>key in data))};}
-function clearPrivateWorkspace(){quoteStream?.disconnect();watchPrices.clear();sampleLayout=null;billingConfirmation=null;sessionVersion++;invalidateMarketReads();snapshot=null;session=null;portfolio=null;summary=null;portfolios=[];watchlist=[];marketData=null;news=[];events=[];brokerStatus=null;strategies=[];orderIntents=[];reminders=[];aiAnswer=null;selectedPortfolioId=null;selectedInstrument=null;sampleState=null;terminalSelections.provider=null;terminalSelections.sample=null;}
+function clearPrivateWorkspace(){guestCsrfToken=null;quoteStream?.disconnect();watchPrices.clear();sampleLayout=null;billingConfirmation=null;sessionVersion++;invalidateMarketReads();snapshot=null;session=null;portfolio=null;summary=null;portfolios=[];watchlist=[];marketData=null;news=[];events=[];brokerStatus=null;strategies=[];orderIntents=[];reminders=[];aiAnswer=null;selectedPortfolioId=null;selectedInstrument=null;sampleState=null;terminalSelections.provider=null;terminalSelections.sample=null;}
 function expireSession(){if(sessionExpired)return;retainAuthDraft();if(user()?.email&&!authDraft.email)authDraft.email=user().email;persistIntent();sessionExpired=true;clearPrivateWorkspace();terminalMode='provider';destroyChart();if(dialog?.open)closeDialog();if(isTerminal())renderTerminalEntry();authScreen('login');}
 
 const el=(selector,scope=document)=>scope.querySelector(selector);
@@ -101,7 +101,7 @@ async function api(action,{method='GET',body,params={},signal,entryResponse,bill
   const request=async()=>{
     let response;
     try{
-      response=entryResponse?await entryResponse:await fetch(url,{method,credentials:'same-origin',headers:{...(body?{'Content-Type':'application/json'}:{}),...((snapshot?.csrfToken||session?.csrfToken)?{'X-CSRF-Token':snapshot?.csrfToken||session.csrfToken}:{}),...(billingProof?{'X-Nortivo-Billing-Confirmation':billingProof}:{})},...(readSignal?{signal:readSignal}:{}),...(body?{body:JSON.stringify(body)}:{})});
+      response=entryResponse?await entryResponse:await fetch(url,{method,credentials:'same-origin',headers:{...(body?{'Content-Type':'application/json'}:{}),...((snapshot?.csrfToken||session?.csrfToken||guestCsrfToken)?{'X-CSRF-Token':snapshot?.csrfToken||session?.csrfToken||guestCsrfToken}:{}),...(billingProof?{'X-Nortivo-Billing-Confirmation':billingProof}:{})},...(readSignal?{signal:readSignal}:{}),...(body?{body:JSON.stringify(body)}:{})});
       if(!response)throw new Error('No response');
     }
     catch{throw readSignal?.aborted?abortError:{code:'NETWORK_ERROR'};}
@@ -1752,9 +1752,9 @@ export async function startProduct({entryResponse}={}){
       if(entry.capabilities?.productEnabled!==true)return false;
       catalog={productEnabled:true,capabilities:entry.capabilities};
       terminalSessionKind=entry.sessionKind;
-      accountRead={data:entry.product};
+      accountRead={data:entry.product,csrfToken:entry.csrfToken||null};
     }else{
-      accountRead=api('product-entry').then(entry=>({data:entry.product}),error=>({error}));
+      accountRead=api('product-entry').then(entry=>({data:entry.product,csrfToken:entry.csrfToken||null}),error=>({error}));
       catalog=await api('product-plans');
     }
   }
@@ -1765,8 +1765,8 @@ export async function startProduct({entryResponse}={}){
   }
   document.body.classList.add('product-app');root.classList.add('product-app');dialog=document.createElement('dialog');dialog.className='p-dialog';document.body.append(dialog);bindEvents();
   const result=await accountRead;
-  if(result.data){snapshot=result.data;session={user:snapshot.user,csrfToken:snapshot.csrfToken,product:snapshot};}
-  else{if(result.error&&result.error.status!==401)notify(errorText(result.error));session=null;snapshot=null;}
+  if(result.data){snapshot=result.data;session={user:snapshot.user,csrfToken:snapshot.csrfToken,product:snapshot};guestCsrfToken=null;}
+  else{if(result.error&&result.error.status!==401)notify(errorText(result.error));session=null;snapshot=null;guestCsrfToken=result.csrfToken||null;}
   globalThis.addEventListener?.('hashchange',openAuthCallback);
   if(openAuthCallback())return true;
   if(/\/pricing\//.test(location.pathname)){renderPricing();return true;}
