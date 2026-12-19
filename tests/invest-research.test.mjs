@@ -188,6 +188,67 @@ test('ECB rates and bounded, chronological EUR/NOK history use the same cached s
   assert.equal(ecbRequests, 1);
 });
 
+test('ECB 90-day XML feed is primary, validates dates and conflicts, and avoids calling the CSV API', async () => {
+  const cubes = Array.from({ length: 31 }, (_, index) => {
+    const date = new Date(Date.UTC(2026, 9, 31 + index)).toISOString().slice(0, 10);
+    const rate = 11 + index / 100;
+    const extra = date === '2026-11-30'
+      ? '<Cube rate="1.16" currency="USD"/><Cube currency="GBP" rate="0.88"/>'
+      : '';
+    return `<Cube time="${date}"><Cube currency="NOK" rate="${rate}"/>${extra}</Cube>`;
+  });
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<gesmes:Envelope><Cube>',
+    ...cubes.reverse(),
+    cubes.at(-1), // identical duplicate date
+    '<Cube time="2026-10-01"><Cube currency="NOK" rate="3.14"/></Cube>', // out of 60d window
+    '<Cube time="2026-11-31"><Cube currency="NOK" rate="4.14"/></Cube>', // invalid calendar date
+    '<Cube time="2026-12-02"><Cube currency="NOK" rate="5.14"/></Cube>', // future date
+    '<Cube time="2026-12-01"><Cube currency="NOK" rate="-1"/></Cube>',   // negative rate
+    '<Cube time="2026-12-01"><Cube currency="NOK" rate="7.14"/><Cube currency="NOK" rate="8.14"/></Cube>', // conflict
+    '</Cube></gesmes:Envelope>',
+  ].join('');
+  let xmlRequests = 0;
+  let csvRequests = 0;
+  const handler = createInvestResearch({ env: {}, clock, fetcher: async (raw, { method }) => {
+    const url = new URL(raw);
+    if (url.hostname === 'data-api.ecb.europa.eu') { csvRequests++; return new Response(null, { status: 500 }); }
+    if (url.hostname !== 'www.ecb.europa.eu') return new Response(null, { status: 404 });
+    xmlRequests++;
+    assert.equal(method, 'GET');
+    assert.equal(url.pathname, '/stats/eurofxref/eurofxref-hist-90d.xml');
+    return new Response(xml, { headers: { 'Content-Type': 'text/xml' } });
+  } });
+  const { overview } = JSON.parse((await call(handler)).body);
+  assert.equal(csvRequests, 0);
+  assert.equal(overview.fx.status, 'available');
+  assert.deepEqual(overview.fx.items.map(item => item.quote), ['USD', 'NOK', 'GBP']);
+  assert.deepEqual(overview.fx.items[1].inputs, { denominator: 'EUR', EUR: 1, NOK: 11.3 });
+  const history = overview.fxHistory;
+  assert.equal(history.status, 'available');
+  assert.equal(history.basis, 'daily_reference_rates');
+  assert.equal(history.asOf, '2026-11-30');
+  assert.equal(history.items.length, 30);
+  assert.equal(history.items[0].observationDate, '2026-11-01');
+  assert.deepEqual(history.items.at(-1), { base: 'EUR', quote: 'NOK', rate: 11.3, observationDate: '2026-11-30', isReferenceRate: true, live: false });
+  assert.deepEqual(history.items.map(item => item.observationDate), [...new Set(history.items.map(item => item.observationDate))].sort());
+  await call(handler);
+  assert.equal(xmlRequests, 1);
+});
+
+test('empty or malformed ECB XML falls back to the CSV endpoint', async () => {
+  const handler = createInvestResearch({ env: {}, clock, fetcher: async raw => {
+    const url = new URL(raw);
+    if (url.hostname === 'www.ecb.europa.eu') return new Response('<gesmes:Envelope/>');
+    if (url.hostname === 'data-api.ecb.europa.eu') return new Response([ecbHeader, ecbRate('NOK', '2026-11-30', 11.3)].join('\n'));
+    return new Response(null, { status: 404 });
+  } });
+  const { overview } = JSON.parse((await call(handler)).body);
+  assert.equal(overview.fx.status, 'available');
+  assert.equal(overview.fx.items[0].quote, 'NOK');
+});
+
 test('a recent ECB rate is still available without enough observations for the history chart', async () => {
   const handler = createInvestResearch({ env: {}, clock, fetcher: async raw => {
     if (new URL(raw).hostname !== 'data-api.ecb.europa.eu') return new Response(null, { status: 404 });

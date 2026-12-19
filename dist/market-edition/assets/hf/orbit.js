@@ -31,38 +31,52 @@ const STYLE = {version: 8, sources: {
     {id: "sat", type: "raster", source: "sat", layout: {visibility: "none"}, paint: {"raster-brightness-max": .6, "raster-saturation": -.3}}, {id: "dark", type: "raster", source: "sat", layout: {visibility: "none"}, paint: {"raster-saturation": -1, "raster-brightness-max": .3, "raster-contrast": .25}},
     {id: "ref", type: "raster", source: "ref", paint: {"raster-opacity": .5}}]};
 if (!TL.ref) { delete STYLE.sources.ref; const rl = STYLE.layers.find(l => l.id === "ref"); rl.source = "sat"; rl.paint = {"raster-opacity": 0}; }  // no places layer without a key: the layer stays, empty, so the switches still find it
-const map = new maplibregl.Map({container: "map", style: STYLE, center: phone() ? [20, 20] : [15, 12], zoom: phone() ? 1.3 : 2.2, minZoom: 1.2, maxZoom: 12, attributionControl: false, dragRotate: false, pitchWithRotate: false});
-map.touchZoomRotate.disableRotation();
-map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right"); map.addControl(new maplibregl.ScaleControl({unit: "metric"}), "bottom-right"); map.addControl(new maplibregl.AttributionControl({compact: true}), "bottom-right");
-const pop = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 10, className: "pop"});
+const ro = document.getElementById("ro");
 const box = b => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]];
 const marks = [];
-map.on("load", () => {
-  map.addSource("heat", {type: "geojson", data: {type: "FeatureCollection", features: T.points.map((p, i) => ({type: "Feature", geometry: {type: "Point", coordinates: [p[0], p[1]]}, properties: {i, frp: p[2]}}))}});
-  map.addSource("boxes", {type: "geojson", data: {type: "FeatureCollection", features: []}});
-  map.addLayer({id: "glow", type: "heatmap", source: "heat", maxzoom: 7, paint: {"heatmap-weight": ["interpolate", ["linear"], ["get", "frp"], 20, .25, 300, 1], "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 1, .7, 6, 1.6],
-      "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 1, 5, 6, 22], "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 4, .85, 7, 0],
-      "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(255,120,20,0)", .2, "rgba(255,120,20,.55)", .5, "rgba(255,176,72,.85)", .8, "rgba(255,226,150,.95)", 1, "#fff8e0"]}});
-  map.addLayer({id: "pts", type: "circle", source: "heat", minzoom: 3.5, paint: {"circle-radius": ["interpolate", ["linear"], ["get", "frp"], 20, 2.5, 100, 4.5, 500, 9],
-      "circle-color": ["interpolate", ["linear"], ["get", "frp"], 20, "#ff8a2a", 100, "#ffc45c", 400, "#fff3c4"], "circle-opacity": ["interpolate", ["linear"], ["zoom"], 3.5, 0, 5, .95], "circle-stroke-color": "rgba(0,0,0,.6)", "circle-stroke-width": .6}});
-  map.addLayer({id: "boxes", type: "line", source: "boxes", paint: {"line-color": ["case", ["==", ["get", "on"], 1], "#ffb048", "rgba(242,243,243,.55)"], "line-width": ["case", ["==", ["get", "on"], 1], 2, 1], "line-dasharray": [3, 2]}});
-  map.on("mousemove", "pts", e => { const p = T.points[e.features[0].properties.i]; map.getCanvas().style.cursor = "crosshair"; pop.setLngLat([p[0], p[1]]).setHTML(`<b>${p[2].toFixed(0)} MW</b>Seen ${String(p[3]).padStart(4, "0").replace(/(..)(..)/, "$1:$2")} UTC, ${p[4] === "N" ? "at night" : "by day"}`).addTo(map); });
-  map.on("mouseleave", "pts", () => { map.getCanvas().style.cursor = ""; pop.remove(); });
-  render();
-});
-const ro = document.getElementById("ro"); const readout = ll => ro.textContent = `${ll ? dm(ll.lat, "N", "S") + "  " + dm(ll.lng, "E", "W") + "    " : ""}zoom ${map.getZoom().toFixed(1)}`;
-map.on("mousemove", e => readout(e.lngLat)); map.on("zoom", () => readout(null)); readout(null);
-document.querySelectorAll("button[data-base]").forEach(b => b.onclick = () => { for (const l of ["night", "sat", "dark"]) map.setLayoutProperty(l, "visibility", l === b.dataset.base ? "visible" : "none"); document.querySelectorAll("button[data-base]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+let map = null, pop = null;
+const readout = ll => { if (!map) { ro.textContent = "map unavailable"; return; } ro.textContent = `${ll ? dm(ll.lat, "N", "S") + "  " + dm(ll.lng, "E", "W") + "    " : ""}zoom ${map.getZoom().toFixed(1)}`; };
+try {
+  map = new maplibregl.Map({container: "map", style: STYLE, center: phone() ? [20, 20] : [15, 12], zoom: phone() ? 1.3 : 2.2, minZoom: 1.2, maxZoom: 12, attributionControl: false, dragRotate: false, pitchWithRotate: false});
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right"); map.addControl(new maplibregl.ScaleControl({unit: "metric"}), "bottom-right"); map.addControl(new maplibregl.AttributionControl({compact: true}), "bottom-right");
+  pop = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 10, className: "pop"});
+  map.on("load", () => {
+    map.addSource("heat", {type: "geojson", data: {type: "FeatureCollection", features: T.points.map((p, i) => ({type: "Feature", geometry: {type: "Point", coordinates: [p[0], p[1]]}, properties: {i, frp: p[2]}}))}});
+    map.addSource("boxes", {type: "geojson", data: {type: "FeatureCollection", features: []}});
+    map.addLayer({id: "glow", type: "heatmap", source: "heat", maxzoom: 7, paint: {"heatmap-weight": ["interpolate", ["linear"], ["get", "frp"], 20, .25, 300, 1], "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 1, .7, 6, 1.6],
+        "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 1, 5, 6, 22], "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 4, .85, 7, 0],
+        "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(255,120,20,0)", .2, "rgba(255,120,20,.55)", .5, "rgba(255,176,72,.85)", .8, "rgba(255,226,150,.95)", 1, "#fff8e0"]}});
+    map.addLayer({id: "pts", type: "circle", source: "heat", minzoom: 3.5, paint: {"circle-radius": ["interpolate", ["linear"], ["get", "frp"], 20, 2.5, 100, 4.5, 500, 9],
+        "circle-color": ["interpolate", ["linear"], ["get", "frp"], 20, "#ff8a2a", 100, "#ffc45c", 400, "#fff3c4"], "circle-opacity": ["interpolate", ["linear"], ["zoom"], 3.5, 0, 5, .95], "circle-stroke-color": "rgba(0,0,0,.6)", "circle-stroke-width": .6}});
+    map.addLayer({id: "boxes", type: "line", source: "boxes", paint: {"line-color": ["case", ["==", ["get", "on"], 1], "#ffb048", "rgba(242,243,243,.55)"], "line-width": ["case", ["==", ["get", "on"], 1], 2, 1], "line-dasharray": [3, 2]}});
+    map.on("mousemove", "pts", e => { const p = T.points[e.features[0].properties.i]; map.getCanvas().style.cursor = "crosshair"; pop.setLngLat([p[0], p[1]]).setHTML(`<b>${p[2].toFixed(0)} MW</b>Seen ${String(p[3]).padStart(4, "0").replace(/(..)(..)/, "$1:$2")} UTC, ${p[4] === "N" ? "at night" : "by day"}`).addTo(map); });
+    map.on("mouseleave", "pts", () => { map.getCanvas().style.cursor = ""; pop.remove(); });
+    render();
+  });
+  map.on("mousemove", e => readout(e.lngLat)); map.on("zoom", () => readout(null)); readout(null);
+} catch {
+  map = null; pop = null;
+  const host = document.getElementById("map");
+  if (host) {
+    host.innerHTML = `<div role="status" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:32px;background:#000;color:#868c90;text-align:center;font:400 13px/1.5 Inter,Arial,sans-serif">The interactive WebGL map is unavailable in this browser. Regional readings and details remain available in the panel.</div>`;
+  }
+  ro.textContent = "map unavailable";
+  document.querySelectorAll("button[data-base]").forEach(b => { b.disabled = true; b.setAttribute("aria-pressed", "false"); });
+}
+document.querySelectorAll("button[data-base]").forEach(b => b.onclick = () => { if (!map) return; for (const l of ["night", "sat", "dark"]) map.setLayoutProperty(l, "visibility", l === b.dataset.base ? "visible" : "none"); document.querySelectorAll("button[data-base]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
 document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { mode = b.dataset.mode; sel = null; card.classList.remove("show"); document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b)); render(); });
 
 function render() {
   const heat = mode === "heat", regs = heat ? T.regions : NL.regions;
-  for (const l of ["glow", "pts"]) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", heat ? "visible" : "none");
-  map.getSource("boxes")?.setData({type: "FeatureCollection", features: regs.map(r => ({type: "Feature", geometry: {type: "LineString", coordinates: box(r.bbox)}, properties: {on: sel === r ? 1 : 0}}))});
-  marks.splice(0).forEach(m => m.remove());
-  for (const r of regs) { const el = document.createElement("div"); el.className = "rg" + (sel === r ? " is-on" : "");
-    el.innerHTML = `<span>${esc(r.name)}<em${heat ? "" : ` class="${r.chg == null ? "" : mv(r.chg)}" style="${r.chg == null ? "color:var(--ink-3)" : ""}"`}>${heat ? n0(r.count) : r.chg == null ? "1 month" : sign(r.chg)}</em></span>`;
-    el.onclick = e => { e.stopPropagation(); select(r, true); }; marks.push(new maplibregl.Marker({element: el}).setLngLat([(r.bbox[0] + r.bbox[2]) / 2, r.bbox[3]]).addTo(map)); }
+  if (map) {
+    for (const l of ["glow", "pts"]) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", heat ? "visible" : "none");
+    map.getSource("boxes")?.setData({type: "FeatureCollection", features: regs.map(r => ({type: "Feature", geometry: {type: "LineString", coordinates: box(r.bbox)}, properties: {on: sel === r ? 1 : 0}}))});
+    marks.splice(0).forEach(m => m.remove());
+    for (const r of regs) { const el = document.createElement("div"); el.className = "rg" + (sel === r ? " is-on" : "");
+      el.innerHTML = `<span>${esc(r.name)}<em${heat ? "" : ` class="${r.chg == null ? "" : mv(r.chg)}" style="${r.chg == null ? "color:var(--ink-3)" : ""}"`}>${heat ? n0(r.count) : r.chg == null ? "1 month" : sign(r.chg)}</em></span>`;
+      el.onclick = e => { e.stopPropagation(); select(r, true); }; marks.push(new maplibregl.Marker({element: el}).setLngLat([(r.bbox[0] + r.bbox[2]) / 2, r.bbox[3]]).addTo(map)); }
+  }
   const S = (i, l, v) => { document.getElementById("s" + i + "l").textContent = l; document.getElementById("s" + i).innerHTML = v; };
   if (heat) { const top = [...T.regions].sort((a, b) => b.frp - a.frp)[0];
     S(1, phone() ? "24 h" : "Detections, 24 h", n0(T.total)); S(2, "Hottest region watched", `${top.name}, ${n0(top.frp)} MW`); S(3, "Fetched", hhmm + " UTC");
@@ -95,7 +109,8 @@ function select(r, fly) { sel = r; const heat = mode === "heat", b = r.bbox, mid
     <p class="src">${esc(r.why)}. Light follows the seasons and the moon-free nights each month has, so the honest comparison is with the same month a year earlier; that needs the history, which is being read a few tiles a run.</p>`; }
   card.innerHTML = `<button class="x" aria-label="Close">\u00d7</button>` + html; card.classList.remove("show"); void card.offsetWidth; card.classList.add("show");
   card.querySelector(".x").onclick = () => { sel = null; card.classList.remove("show"); render(); };
-  if (fly) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], {padding: phone() ? {top: 100, bottom: innerHeight * .5, left: 30, right: 30} : {top: 110, bottom: 60, left: 380, right: 390}, maxZoom: mode === "heat" ? 8 : 8, duration: reduce ? 0 : 2000, essential: true});
+  if (fly && map) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], {padding: phone() ? {top: 100, bottom: innerHeight * .5, left: 30, right: 30} : {top: 110, bottom: 60, left: 380, right: 390}, maxZoom: mode === "heat" ? 8 : 8, duration: reduce ? 0 : 2000, essential: true});
   render(); }
+if (!map) render();
 window.__api = {select, T, NL, setMode: m => document.querySelector(`[data-mode=${m}]`).click()};
 })();

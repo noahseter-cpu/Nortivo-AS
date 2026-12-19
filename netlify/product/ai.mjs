@@ -5,7 +5,7 @@ import {advisorChoices,advisorFormat,advisorInstructions,renderAdvisor,feedScope
 import { researchCompanies } from '../../dist/assets/invest/research-directory.mjs';
 import { filedSnapshot } from '../research/filing-snapshots.mjs';
 import { fail, commandDigest } from '../terminal/security.mjs';
-import { clean, requestId, change, owned, readJsonResponse, rightsFor, updateRecord, providerEvidenceScope, SYSTEM_OWNER } from './providers-core.mjs';
+import { clean, requestId, change, owned, readJsonResponse, rightsFor, updateRecord, providerEvidenceScope, SYSTEM_OWNER, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, NORTIVO_ENGINE_URL } from './providers-core.mjs';
 import { brokerVenue, instrument, quoteSessionFreshness, delayedQuoteFreshness } from './providers-data.mjs';
 import { summarizePortfolio, effectiveTransactions } from './portfolio.mjs';
 import { billingAt, deriveEntitlements } from './entitlements.mjs';
@@ -231,7 +231,7 @@ function checkAnalysisRequest(ctx, body) {
     fail('INVALID_ANALYSIS','Choose advanced stock or intraday analysis for one listing.',400);
   if (['portfolioId','strategyId','filingInstrumentId','newsId','eventId'].some(key => body[key] !== undefined && body[key] !== null))
     fail('AI_CONFLICTING_EVIDENCE','Choose one market assessment without other private or external evidence.',400);
-  const rights = rightsFor(ctx.env,'market','twelve');
+  const rights = rightsFor(ctx.env,'market',dataProviderFor(ctx.env,'market'));
   if (!rights.ai || !rights.nonDisplay || isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo')
     fail('AI_DATA_PERMISSION_REQUIRED','This feed is not authorized for AI analysis.',503);
 }
@@ -247,9 +247,9 @@ async function checkedAssessment(ctx, body, assessment) {
 
 function checkSourcePermissions(ctx,body,usesSignal=false){
   const privateFeed=isOwnerContext(ctx)&&ctx.env.PRODUCT_OWNER_MARKET_PROVIDER==='nortivo';
-  if ((body.instrumentId||usesSignal)&&(privateFeed||!rightsFor(ctx.env,'market','twelve').ai) ||
-      body.newsId&&!rightsFor(ctx.env,'news','finnhub').ai ||
-      body.eventId&&!rightsFor(ctx.env,'calendar','tradingeconomics').ai)
+  if ((body.instrumentId||usesSignal)&&(privateFeed||!rightsFor(ctx.env,'market',dataProviderFor(ctx.env,'market')).ai) ||
+      body.newsId&&!rightsFor(ctx.env,'news',dataProviderFor(ctx.env,'news')).ai ||
+      body.eventId&&!rightsFor(ctx.env,'calendar',dataProviderFor(ctx.env,'calendar')).ai)
     fail('AI_DATA_PERMISSION_REQUIRED','The current source permissions do not allow this explanation.',503);
 }
 
@@ -359,7 +359,7 @@ export async function buildAiEvidence(ctx, body, providers, onDelivery) {
     if (assessment.status !== 'observed') fail('ANALYSIS_BLOCKED',assessment.summary,409);
     checkAnalysisRequest(ctx,body);
     sources.push({id:'analysis',title:assessment.symbol+' · '+assessment.source,
-      url:'https://twelvedata.com',asOf:assessment.asOf,basis:body.analysis==='stock'?'adjusted_daily':'regular_session_5min'});
+      url:assessment.source===NORTIVO_ENGINE_NAME?NORTIVO_ENGINE_URL:'https://twelvedata.com',asOf:assessment.asOf,basis:body.analysis==='stock'?'adjusted_daily':'regular_session_5min'});
     facts.push({type:'server_stock_analysis',sourceId:'analysis',assessment});
     return {sources,facts,contextAsOf:new Date(typeof ctx.clock==='function'?ctx.clock():ctx.now).toISOString(),
       limitations:['No execution tools or broker data. The readings are descriptive, and the trading costs are assumptions.']};
@@ -379,10 +379,12 @@ export async function buildAiEvidence(ctx, body, providers, onDelivery) {
     sources.push({ id: 'portfolio', title: 'Your manually entered portfolio records', url: null, asOf: state.updatedAt || null });
   }
   if (body.instrumentId) {
-    if (ownerPrivateMarket || !rightsFor(ctx.env, 'market', 'twelve').ai) fail('AI_DATA_PERMISSION_REQUIRED', 'This provider has not authorized AI processing of market data.', 503);
+    const marketProvider = dataProviderFor(ctx.env, 'market');
+    const expectedSource = marketProvider === NORTIVO_ENGINE_PROVIDER ? NORTIVO_ENGINE_NAME : 'Twelve Data';
+    if (ownerPrivateMarket || !rightsFor(ctx.env, 'market', marketProvider).ai) fail('AI_DATA_PERMISSION_REQUIRED', 'This provider has not authorized AI processing of market data.', 503);
     const result = await providers.quotes({ instrumentId: body.instrumentId });
     const { quote } = result;
-    if (result.privateOwnerUse || quote?.privateOwnerUse || quote?.source !== 'Twelve Data') fail('AI_DATA_PERMISSION_REQUIRED', 'This provider has not authorized AI processing of market data.', 503);
+    if (result.privateOwnerUse || quote?.privateOwnerUse || quote?.source !== expectedSource) fail('AI_DATA_PERMISSION_REQUIRED', 'This provider has not authorized AI processing of market data.', 503);
     const selected = instrument(body.instrumentId);
     if (quote.instrumentId !== selected.id || (quote.symbol != null && quote.symbol !== selected.symbol) ||
         (quote.venue != null && quote.venue !== selected.venue) || (quote.currency != null && quote.currency !== selected.currency))
@@ -391,18 +393,18 @@ export async function buildAiEvidence(ctx, body, providers, onDelivery) {
   }
   if (body.strategyId) {
     const row = await owned(ctx.store, 'strategies', `${ctx.user.id}:${body.strategyId}`, ctx.user.id), strategy = row.value;
-    const signal = !ownerPrivateMarket && rightsFor(ctx.env, 'market', 'twelve').ai ? { lastSignal: strategy.lastSignal || null, lastEvaluatedBar: strategy.lastEvaluatedBar || null } : { signalUnavailable: 'Provider-derived signals are not authorized for AI processing.' };
+    const signal = !ownerPrivateMarket && rightsFor(ctx.env, 'market', dataProviderFor(ctx.env, 'market')).ai ? { lastSignal: strategy.lastSignal || null, lastEvaluatedBar: strategy.lastEvaluatedBar || null } : { signalUnavailable: 'Provider-derived signals are not authorized for AI processing.' };
     facts.push({ type: 'owner_configured_strategy', kind: strategy.kind, fast: strategy.fast, slow: strategy.slow, quantity: strategy.quantity, instrumentId: strategy.instrumentId, timeframe: strategy.timeframe, enabled: strategy.enabled, version: strategy.version, ...signal });
     sources.push({ id: 'strategy', title: 'Your configured strategy version', url: null, asOf: strategy.updatedAt ? new Date(strategy.updatedAt).toISOString() : null });
   }
   if (body.newsId) {
-    if (!rightsFor(ctx.env, 'news', 'finnhub').ai) fail('AI_DATA_PERMISSION_REQUIRED', 'The news provider has not authorized AI processing.', 503);
+    if (!rightsFor(ctx.env, 'news', dataProviderFor(ctx.env, 'news')).ai) fail('AI_DATA_PERMISSION_REQUIRED', 'The news provider has not authorized AI processing.', 503);
     const response = await providers.news({ symbol: body.symbol }); const article = response.items.find(x => x.id === body.newsId);
     if (!article) fail('NEWS_UNAVAILABLE', 'The selected article is no longer in the licensed feed.', 404);
     facts.push({ type: 'publisher_article', ...article }); sources.push({ id: 'news', title: article.title, url: article.url, asOf: article.publishedAt });
   }
   if (body.eventId) {
-    if (!rightsFor(ctx.env, 'calendar', 'tradingeconomics').ai) fail('AI_DATA_PERMISSION_REQUIRED', 'The calendar provider has not authorized AI processing.', 503);
+    if (!rightsFor(ctx.env, 'calendar', dataProviderFor(ctx.env, 'calendar')).ai) fail('AI_DATA_PERMISSION_REQUIRED', 'The calendar provider has not authorized AI processing.', 503);
     const response = await providers.calendar(); const event = response.events.find(x => x.id === body.eventId);
     if (!event) fail('EVENT_UNAVAILABLE', 'The selected event is no longer available.', 404);
     facts.push({ type: 'calendar_event', ...event }); sources.push({ id: 'event', title: event.title, url: event.url, asOf: event.updatedAt });

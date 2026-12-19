@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS public.terminal_rate_limits (
   until bigint NOT NULL
 );
 CREATE INDEX IF NOT EXISTS terminal_sessions_expiry ON public.terminal_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS terminal_sessions_user_id_idx ON public.terminal_sessions(user_id);
 CREATE INDEX IF NOT EXISTS terminal_users_expiry ON public.terminal_users(expires_at) WHERE kind='guest';
 CREATE INDEX IF NOT EXISTS terminal_limits_expiry ON public.terminal_rate_limits(until);
 

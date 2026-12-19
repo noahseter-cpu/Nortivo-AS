@@ -3,6 +3,7 @@ import { isIP } from 'node:net';
 import { ApiError } from '../../services/market-data/core.mjs';
 import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 import { createResearchCache } from '../research/cache.mjs';
+import { createOpenMarketEngine } from '../research/open-market-engine.mjs';
 import { readTencentQuote, readTencentQuoteBatch } from '../research/tencent-quote.mjs';
 import { createSupabaseStore } from '../terminal/store.mjs';
 
@@ -378,6 +379,9 @@ export function createMarketEditionData({
   const reserveBudget = createBudgetReservation(env, budgetStore);
   const inFlight = new Map();
   const tencentQuote = !previewOrigin && env.NORTIVO_PUBLIC_QUOTE_PROVIDER !== 'finnhub';
+  const openEngine = !previewOrigin && env.SEC_USER_AGENT?.trim()
+    ? createOpenMarketEngine({ userAgent: env.SEC_USER_AGENT.trim(), fetcher, clock, store })
+    : null;
 
   return async function handle(event) {
     const headers = {
@@ -440,7 +444,7 @@ export function createMarketEditionData({
     const success = (body, cache, seconds) => {
       headers['X-Cache'] = cache;
       if (seconds > 0) headers['Cache-Control'] = 'public, max-age=' + Math.min(300, seconds) + ', s-maxage=' + seconds;
-      if (isTape && seconds > 0) headers['Netlify-CDN-Cache-Control'] = `public, durable, s-maxage=${seconds}`;
+      if (!previewOrigin && seconds > 0) headers['Netlify-CDN-Cache-Control'] = `public, durable, s-maxage=${seconds}`;
       return reply(200, body);
     };
     if (saved && saved.ageMs < ttl * 1000) {
@@ -467,9 +471,16 @@ export function createMarketEditionData({
             }
           }
           if (!data) {
-            check(routeProviders[route]);
-            await reserveBudget(route, event.clientIp);
-            data = await routes[route](value);
+            const paidProvider = routeProviders[route];
+            const hasPaidKey = Boolean(env[providers[paidProvider].keyName]?.trim());
+            if (!hasPaidKey && openEngine && typeof openEngine[route] === 'function') {
+              await reserveBudget(route, event.clientIp);
+              data = await openEngine[route](value);
+            } else {
+              check(paidProvider);
+              await reserveBudget(route, event.clientIp);
+              data = await routes[route](value);
+            }
           }
           store.put(cacheKey, route, data, (ttl + Math.min(ttl, 3600)) * 1000, clock());
           return data;

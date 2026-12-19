@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS public.nortivo_forum_posts (
 );
 CREATE INDEX IF NOT EXISTS nortivo_forum_page_idx
   ON public.nortivo_forum_posts (parent_id, posted_at DESC, id DESC) WHERE hidden_at IS NULL;
+CREATE INDEX IF NOT EXISTS nortivo_forum_posts_author_idx
+  ON public.nortivo_forum_posts(author_id);
 
 CREATE TABLE IF NOT EXISTS public.nortivo_forum_reports (
   post_id uuid NOT NULL REFERENCES public.nortivo_forum_posts(id) ON DELETE CASCADE,
@@ -26,6 +28,8 @@ CREATE TABLE IF NOT EXISTS public.nortivo_forum_reports (
 CREATE INDEX IF NOT EXISTS nortivo_forum_reports_recent_idx ON public.nortivo_forum_reports(reported_at DESC);
 CREATE INDEX IF NOT EXISTS nortivo_forum_reports_latest_idx
   ON public.nortivo_forum_reports(post_id,reported_at DESC,reporter_id DESC);
+CREATE INDEX IF NOT EXISTS nortivo_forum_reports_reporter_idx
+  ON public.nortivo_forum_reports(reporter_id);
 
 ALTER TABLE public.nortivo_forum_posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.nortivo_forum_posts FORCE ROW LEVEL SECURITY;

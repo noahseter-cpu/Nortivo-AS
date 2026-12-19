@@ -231,6 +231,28 @@ test('terminal startup consumes the entry response already in flight without a s
   assert.equal(h.requests.length, 0);
 });
 
+test('non-terminal pricing and portfolio startup uses product-entry instead of unauthorized product reads', async () => {
+  for (const pathname of ['/en/pricing/', '/en/portfolio/']) {
+    const h = bootHarness(url => {
+      const action = url.searchParams.get('action');
+      if (action === 'product-entry') {
+        return Promise.resolve(response({ capabilities: { productEnabled: true, signupEnabled: true }, sessionKind: null, product: null }));
+      }
+      if (action === 'product-plans') {
+        return Promise.resolve(response({ ready: false, plans: [], capabilities: { signupEnabled: true } }));
+      }
+      throw new Error(`unexpected startup GET: ${action}`);
+    });
+    h.context.location.pathname = pathname;
+    h.run('bindEvents=()=>{};renderPricing=()=>{globalThis.rendered="pricing"};renderWorkspace=()=>{globalThis.rendered="workspace"};');
+    assert.equal(await h.run('startProduct()'), true);
+    assert.deepEqual(h.requests.map(request => request.url.searchParams.get('action')).sort(), ['product-entry', 'product-plans']);
+    assert.equal(h.run('snapshot'), null);
+    assert.equal(h.run('session'), null);
+    assert.equal(h.context.rendered, pathname.includes('/pricing/') ? 'pricing' : 'workspace');
+  }
+});
+
 test('opening the first demo skips the anonymous session read and recovers from a concurrent login', async () => {
   const h = harness(() => { throw Error('unexpected fetch'); });
   h.run(`

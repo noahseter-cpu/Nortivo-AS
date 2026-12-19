@@ -6,7 +6,8 @@ import { CURRENT_QUOTE_MAX_AGE_MS,quoteSessionFreshness } from '../../netlify/pr
 import { decimal } from '../../netlify/product/providers-core.mjs';
 import { usMarketSession } from '../../netlify/research/us-market-session.mjs';
 import { alpacaSource } from './alpaca-stream.mjs';
-import { tencentSource,twelveSource } from './stream-sources.mjs';
+import { tencentSource,twelveSource,nortivoEngineSource } from './stream-sources.mjs';
+import { cryptoStreamSource } from './crypto-stream.mjs';
 
 // This process has no database, billing, order or account credentials. Clients
 // present a short-lived instrument-specific grant in their first frame.
@@ -44,23 +45,33 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
     // still age out and must never be classified as live market prices.
     if(point.feed==='fixture')return point.at>now?'unverified':
       now-point.at>CURRENT_QUOTE_MAX_AGE_MS?'stale':'simulated';
+    if(point.feed==='nortivo_crypto'||point.assetClass==='crypto'){
+      return point.at>now+5000?'unverified':now-point.at>CURRENT_QUOTE_MAX_AGE_MS?'stale':'current';
+    }
     const freshness=quoteSessionFreshness(point.at,now,market,session);
     return freshness==='current'&&point.feed==='tencent'?'unverified':freshness;
   }
   function quoteFor(ch,point,now,market){
     const {id:instrumentId,symbol,venue}=ch.item;
+    const isCrypto=point.feed==='nortivo_crypto'||point.assetClass==='crypto';
     const fallback=point.feed!==ch.feed;
     const verified=point.feed!=='tencent'&&point.feed!=='fixture';
     const freshness=freshnessFor(point,now,market);
     const bid=decimal(point.bid),ask=decimal(point.ask);
     const book=freshness==='current'&&bid&&ask&&Number(bid)<=Number(ask)&&
-      Number.isSafeInteger(point.bookAt)&&now-point.bookAt<=5000&&
-      quoteSessionFreshness(point.bookAt,now,market,session)==='current';
+      Number.isSafeInteger(point.bookAt)&&
+      (isCrypto?now-point.bookAt<=CURRENT_QUOTE_MAX_AGE_MS:
+        (now-point.bookAt<=5000&&quoteSessionFreshness(point.bookAt,now,market,session)==='current'));
+    const extras={};
+    for(const key of ['bidSize','askSize','spreadBps','open','dayHigh','dayLow','volume','vwap','tickDirection','formingBar','bestBidVenue','bestAskVenue','venueCount','divergenceBps','assetClass']){
+      if(point[key]!==undefined&&point[key]!==null)extras[key]=point[key];
+    }
     return {instrumentId,symbol,venue,currency:'USD',price:point.price,
       previousClose:point.previousClose,changePercent:point.changePercent,
       asOf:new Date(point.at).toISOString(),receivedAt:point.receivedAt,source:point.source,
       ...(book?{bid,ask,bookAsOf:new Date(point.bookAt).toISOString()}:{}),
-      freshness,fallback,delayMinutes:verified?0:null,marketOpen:market.open,executionEligible:false};
+      ...extras,
+      freshness,fallback,delayMinutes:verified?0:null,marketOpen:isCrypto?true:market.open,executionEligible:false};
   }
   function send(ws,message) {
     if(ws.readyState!==1)return;
@@ -72,8 +83,10 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
     // A future tick must never advance the channel watermark. Otherwise the
     // next correctly timed observation is silently discarded as out of order.
     const received=point.receivedAt===undefined ? now : Date.parse(point.receivedAt);
+    const maxSkew=feed==='nortivo_crypto'?2000:0;
     if(!price||!Number.isSafeInteger(point.at)||!Number.isFinite(received)||received>now||
-       point.at<now-7*86400000||point.at>received)return;
+       point.at<now-7*86400000||point.at>received+maxSkew)return;
+    const clampedAt=point.at>received?received:point.at;
     const previousClose=decimal(point.previousClose);
     const changePercent=Number.isFinite(point.changePercent)?point.changePercent:
       previousClose?(Number(price)-Number(previousClose))*100/Number(previousClose):null;
@@ -82,12 +95,14 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
     let changed=false;
     for(const channel of targets){
       const last=channel?.point;
-      if(!channel||last&&point.at<last.at)continue;
+      if(!channel||last&&clampedAt<last.at)continue;
       const recovering=!!channel.problem;
       channel.problem=null;
-      if(!recovering&&last?.at===point.at&&last.price===price&&last.previousClose===previousClose&&
-         last.changePercent===changePercent&&last.bid===point.bid&&last.ask===point.ask&&last.bookAt===point.bookAt)continue;
-      channel.point={...point,feed,price,previousClose,changePercent,
+      if(!recovering&&last?.at===clampedAt&&last.price===price&&last.previousClose===previousClose&&
+         last.changePercent===changePercent&&last.bid===point.bid&&last.ask===point.ask&&
+         last.bidSize===point.bidSize&&last.askSize===point.askSize&&
+         last.formingBar?.tradeCount===point.formingBar?.tradeCount&&last.bookAt===point.bookAt)continue;
+      channel.point={...point,at:clampedAt,feed,price,previousClose,changePercent,
         receivedAt:point.receivedAt||new Date(now).toISOString()};
       changed=true;
     }
@@ -123,6 +138,12 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
     const feed='alpaca-'+alpaca;
     sources.set(feed,alpacaSource({...callbacks(feed),apiKey:env.PRODUCT_STREAM_ALPACA_KEY_ID,
       apiSecret:env.PRODUCT_STREAM_ALPACA_SECRET_KEY,feed:alpaca,Socket}));
+  }
+  if(env.PRODUCT_DATA_ENGINE==='nortivo'||env.PRODUCT_DATA_ENGINE==='nortivo_engine'||env.PRODUCT_OWNER_QUOTE_FEED==='nortivo_engine'||env.PRODUCT_CUSTOMER_QUOTE_FEED==='nortivo_engine'){
+    sources.set('nortivo_engine',nortivoEngineSource({...callbacks('nortivo_engine'),fetcher,session}));
+  }
+  if(env.PRODUCT_DATA_ENGINE==='nortivo'||env.PRODUCT_DATA_ENGINE==='nortivo_engine'||env.PRODUCT_CRYPTO_STREAM==='true'){
+    sources.set('nortivo_crypto',cryptoStreamSource({...callbacks('nortivo_crypto'),Socket}));
   }
   const directTencent=env.PRODUCT_OWNER_QUOTE_FEED==='tencent'||env.PRODUCT_CUSTOMER_QUOTE_FEED==='tencent'||
      local&&env.PRODUCT_LOCAL_TENCENT==='true';
@@ -303,7 +324,8 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
         if(!quotes.has(point))quotes.set(point,quoteFor(channel,point,now,market));
         const quote=quotes.get(point);
         const key=[point.feed,point.at,point.price,point.previousClose,point.changePercent,
-          quote.marketOpen,quote.freshness,quote.bid,quote.ask,quote.bookAsOf].join('|');
+          quote.marketOpen,quote.freshness,quote.bid,quote.ask,quote.bidSize,quote.askSize,
+          quote.formingBar?.tradeCount,quote.bookAsOf].join('|');
         const push=!['fixture','tencent'].includes(point.feed);
         const pace=push&&client.key===channel.key?200:1000;
         if(sent?.key===key||sent&&!sent.empty&&now-sent.at<pace&&sent.freshness===quote.freshness)continue;
@@ -341,7 +363,8 @@ export function attachQuoteServer(server,{env,origin,clock=Date.now,session=usMa
     }
     // Monitor primary feeds even when a particular viewer can use a fallback.
     const ready=primaryConfigured&&!staleChannels&&!unavailableChannels&&!unverifiedChannels;
-    return {...counters,clients:clients.size,channels:channels.size,pendingWatches,staleChannels,unavailableChannels,unverifiedChannels,ready};
+    return {...counters,clients:clients.size,channels:channels.size,pendingWatches,staleChannels,unavailableChannels,unverifiedChannels,ready,
+      crypto:sources.get('nortivo_crypto')?.stats?.()??null};
   }
   return {shutdown,tick,snapshot,stats};
 }
@@ -357,6 +380,10 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
       const ok=hub.stats().ready;
       res.writeHead(ok?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});
       return res.end(JSON.stringify({ok}));
+    }
+    if(req.method==='GET'&&req.url==='/metrics'){
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify(hub.stats()));
     }
     res.writeHead(404);res.end();
   });

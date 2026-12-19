@@ -14,7 +14,7 @@ ALTER TABLE public.product_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_records FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.product_records FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.product_records TO service_role;
-CREATE OR REPLACE FUNCTION public.product_record_json(r public.product_records) RETURNS jsonb LANGUAGE sql IMMUTABLE STRICT AS $$
+CREATE OR REPLACE FUNCTION public.product_record_json(r public.product_records) RETURNS jsonb LANGUAGE sql IMMUTABLE STRICT SET search_path=public,pg_temp AS $$
  SELECT jsonb_build_object('key',r.key,'value',r.value,'version',r.version,'ownerId',r.owner_id,'expiresAt',r.expires_at);
 $$;
 CREATE OR REPLACE FUNCTION public.product_get(p_ns text,p_key text) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path=public,pg_temp AS $$

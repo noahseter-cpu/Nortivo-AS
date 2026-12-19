@@ -1,7 +1,7 @@
 import {readWithin} from './adviser-deadline.mjs';
 import {fail} from '../terminal/security.mjs';
 import {instrument} from './providers-data.mjs';
-import {providerEvidenceScope,rightsFor} from './providers-core.mjs';
+import {providerEvidenceScope,rightsFor,dataProviderFor,NORTIVO_ENGINE_PROVIDER,NORTIVO_ENGINE_NAME} from './providers-core.mjs';
 import {stockFundamentals,bridgewaterPosition} from './stock-fundamentals.mjs';
 import {managerPositions} from './stock-managers.mjs';
 import {companyEvidence} from './stock-company.mjs';
@@ -43,7 +43,7 @@ function publishedLink(value){
   }catch{}
   return null;
 }
-function news(items,symbol,received,now){
+function news(items,symbol,received,now,defaultSource='Finnhub'){
   const selected=[];
   const seen=new Set(),titlesSeen=new Set();
   // Issuer feeds can also send updates out of order. Resolve duplicates by
@@ -61,7 +61,7 @@ function news(items,symbol,received,now){
     if(titlesSeen.has(normalized))continue;
     titlesSeen.add(normalized);
     const tag=headlineTag(row,symbol);
-    selected.push({title:row.title.slice(0,260),source:String(row.source||'Finnhub').slice(0,100),
+    selected.push({title:row.title.slice(0,260),source:String(row.source||defaultSource).slice(0,100),
       publishedAt:row.publishedAt,url,tag,recentFlag:Boolean(tag&&now-t<=6*60*minute)});
   }
   const order=h=>h.recentFlag?(['market_halt','balance_sheet'].includes(h.tag)?2:1):0;
@@ -124,12 +124,15 @@ export async function marketWatch(ctx,body,providers=ctx.providers,{extended=fal
     incomplete=true;
     return missing;
   }
+  const newsProvider = dataProviderFor(ctx.env, 'news');
+  const calendarProvider = dataProviderFor(ctx.env, 'calendar');
+  const defaultNewsSource = newsProvider === NORTIVO_ENGINE_PROVIDER ? NORTIVO_ENGINE_NAME : 'Finnhub';
   const unavailable=source=>({source,status:'unavailable',items:[],asOf:null});
   const [newsRead,calendarRead,world,disclosures,company,press,opinions]=await Promise.all([
-    bounded(optional('news','finnhub',6,()=>providers.news({symbol:listing.symbol}),
-      (d,t,n)=>news(d.items,listing.symbol,t,n)),unavailable('finnhub')),
-    bounded(optional('calendar','tradingeconomics',3,()=>providers.calendar(),
-      (d,t,n)=>releases(d.events,t,n)),unavailable('tradingeconomics')),
+    bounded(optional('news',newsProvider,6,()=>providers.news({symbol:listing.symbol}),
+      (d,t,n)=>news(d.items,listing.symbol,t,n,defaultNewsSource)),unavailable(newsProvider)),
+    bounded(optional('calendar',calendarProvider,3,()=>providers.calendar(),
+      (d,t,n)=>releases(d.events,t,n)),unavailable(calendarProvider)),
     bounded(publicEvents(ctx).catch(()=>({sources:[]})),{sources:[]}),
     bounded(stockDisclosures(ctx,listing.id).catch(()=>unavailable('SEC EDGAR')),unavailable('SEC EDGAR')),
     extended?bounded(companyEvidence(ctx,listing.id).catch(()=>null)):null,

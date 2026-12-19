@@ -144,8 +144,48 @@ function simulate(closed, decisions, quantity, start, costs, { buyAndHold = fals
     exposurePercent: investedBars * 100 / (closed.length - start),
     feesPaid: dollars(feesPaid), slippagePaid: dollars(slippagePaid), skippedBuys, openQuantity: held,
     realizedPnl: dollars(grossProfit - grossLoss), unrealizedPnl: dollars(endingEquity - cash - basis),
+    ...institutionalRiskExtras({ curve, start, eligibleBars: closed.length - start, starting: dollars(starting), ending: dollars(endingEquity), maxDrawdownPercent, closedTrades, wins, grossProfit: dollars(grossProfit), grossLoss: dollars(grossLoss) }),
   };
   return { endingEquity: dollars(endingEquity), returnPercent: 100 * Number(endingEquity - starting) / Number(starting), trades, curve, risk };
+}
+
+function institutionalRiskExtras({ curve, start, eligibleBars, starting, ending, maxDrawdownPercent, closedTrades, wins, grossProfit, grossLoss }) {
+  const round2 = v => Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
+  const years = eligibleBars / 252;
+  const cagrPercent = years > 0 && starting > 0 && ending > 0 ? round2((Math.pow(ending / starting, 1 / years) - 1) * 100) : null;
+  const losses = closedTrades - wins;
+  const avgWin = wins > 0 ? grossProfit / wins : null;
+  const avgLoss = losses > 0 ? grossLoss / losses : null;
+  const expectancyUsd = closedTrades > 0 ? round2((grossProfit - grossLoss) / closedTrades) : null;
+  const payoffRatio = avgWin !== null && avgLoss !== null && avgLoss > 0 ? round2(avgWin / avgLoss) : null;
+
+  let sharpeRatio = null;
+  let sortinoRatio = null;
+  let maxDrawdownBars = 0;
+  if (curve.length >= 2) {
+    const startIdx = Math.max(0, start);
+    let peak = curve[startIdx]?.equity ?? starting;
+    let peakIdx = startIdx;
+    const rets = [];
+    for (let i = startIdx; i < curve.length; i++) {
+      const eq = curve[i].equity;
+      if (eq >= peak) { peak = eq; peakIdx = i; }
+      const len = i - peakIdx;
+      if (len > maxDrawdownBars) maxDrawdownBars = len;
+      if (i > startIdx && curve[i - 1].equity > 0) rets.push(eq / curve[i - 1].equity - 1);
+    }
+    if (rets.length >= 5) {
+      const mu = rets.reduce((a, b) => a + b, 0) / rets.length;
+      const varSum = rets.reduce((a, b) => a + (b - mu) ** 2, 0) / (rets.length - 1);
+      const sd = Math.sqrt(varSum);
+      const downSq = rets.reduce((a, r) => a + (r < 0 ? r * r : 0), 0) / rets.length;
+      const dsd = Math.sqrt(downSq);
+      if (sd > 0) sharpeRatio = round2((mu / sd) * Math.sqrt(252));
+      if (dsd > 0) sortinoRatio = round2((mu / dsd) * Math.sqrt(252));
+    }
+  }
+  const calmarRatio = cagrPercent !== null && maxDrawdownPercent > 0.01 ? round2(cagrPercent / maxDrawdownPercent) : null;
+  return { cagrPercent, sharpeRatio, sortinoRatio, calmarRatio, expectancyUsd, payoffRatio, maxDrawdownBars };
 }
 
 function buyAndHold(closed, quantity, start, costs) {
@@ -237,8 +277,11 @@ export async function handleStrategy(ctx, action, body, params, providers) {
   if (action === 'product-scan') {
     await ctx.requireFeature('scan.run');
     if (!Array.isArray(body.instrumentIds) || body.instrumentIds.length < 1 || body.instrumentIds.length > 8 || new Set(body.instrumentIds).size !== body.instrumentIds.length) fail('INVALID_SCAN', 'Select 1–8 distinct supported instruments for a bounded scan.', 400);
-    const results = [];
-    for (const instrumentId of body.instrumentIds) { instrument(instrumentId); const { bars, source } = await providers.history({ instrumentId }); results.push({ instrumentId, signal: signals(bars, { fast: 20, slow: 50 }, ctx.now).at(-1) || null, source }); }
+    for (const instrumentId of body.instrumentIds) instrument(instrumentId);
+    const results = await Promise.all(body.instrumentIds.map(async instrumentId => {
+      const { bars, source } = await providers.history({ instrumentId });
+      return { instrumentId, signal: signals(bars, { fast: 20, slow: 50 }, ctx.now).at(-1) || null, source };
+    }));
     return { results, definition: 'Completed daily 20/50 simple moving-average crossover', asOf: new Date(ctx.now).toISOString() };
   }
   fail('UNKNOWN_ACTION', 'Strategy action is unavailable.', 404);

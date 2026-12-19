@@ -66,39 +66,50 @@ const STYLE = {version: 8, sources: {
     {id: "ref", type: "raster", source: "ref", paint: {"raster-opacity": .6}}, {id: "dark", type: "raster", source: "sat", layout: {visibility: "none"}, paint: {"raster-saturation": -1, "raster-brightness-max": .3, "raster-contrast": .25}}]};
 const HOME = () => phone() ? {center: [10, 45], zoom: 2.6} : {center: [8, 47], zoom: 3.6};
 if (!TL.ref) { delete STYLE.sources.ref; const rl = STYLE.layers.find(l => l.id === "ref"); rl.source = "sat"; rl.paint = {"raster-opacity": 0}; }  // no places layer without a key: the layer stays, empty, so the switches still find it
-const map = new maplibregl.Map({container: "map", style: STYLE, ...HOME(), minZoom: 1.2, maxZoom: 17, attributionControl: false, dragRotate: false, pitchWithRotate: false});
-map.touchZoomRotate.disableRotation();
-map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right");
-map.addControl(new maplibregl.ScaleControl({unit: "nautical"}), "bottom-right");
-map.addControl(new maplibregl.AttributionControl({compact: true}), "bottom-right");
 const colorExpr = ["match", ["get", "k"], ...KCOL.flatMap((c, i) => [i, c]), "#888"];
-const pop = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 12, className: "pop"});
 let selV = null, selC = null;
-
-map.on("load", () => {
-  map.addImage("ship", icon(28, true), {sdf: true}); map.addImage("still", icon(28, false), {sdf: true});
-  map.addSource("ships", {type: "geojson", data: {type: "FeatureCollection", features: feats}});
-  map.addSource("trail", {type: "geojson", data: {type: "FeatureCollection", features: []}});
-  map.addSource("sel", {type: "geojson", data: {type: "FeatureCollection", features: []}});
-  map.addLayer({id: "trail", type: "line", source: "trail", paint: {"line-color": "#fff", "line-width": 2, "line-dasharray": [1, 1.5], "line-opacity": .9}});
-  map.addLayer({id: "sel", type: "circle", source: "sel", paint: {"circle-radius": 16, "circle-color": "rgba(255,255,255,.08)", "circle-stroke-color": "#fff", "circle-stroke-width": 2}});
-  map.addLayer({id: "ships", type: "symbol", source: "ships", layout: {
-      "icon-image": ["case", ["==", ["get", "moving"], 1], "ship", "still"], "icon-rotate": ["get", "dir"], "icon-rotation-alignment": "map",
-      "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["-", 10, ["get", "k"]],
-      "icon-size": ["interpolate", ["linear"], ["zoom"], 1, ["case", ["==", ["get", "big"], 1], .34, .26], 5, ["case", ["==", ["get", "big"], 1], .6, .46], 9, ["case", ["==", ["get", "big"], 1], 1.0, .78], 13, 1.3]},
-    paint: {"icon-color": colorExpr, "icon-halo-color": "rgba(0,0,0,.9)", "icon-halo-width": 1.3}});
-  map.on("mouseenter", "ships", () => map.getCanvas().style.cursor = "pointer");
-  map.on("mouseleave", "ships", () => { map.getCanvas().style.cursor = ""; pop.remove(); });
-  map.on("mousemove", "ships", e => { const v = V[e.features[0].properties.i]; pop.setLngLat([v[0], v[1]]).setHTML(`<b>${esc(v[5] || "Name not sent yet")}</b>${KINDS[v[4]][1]}${v[3] != null ? ", " + v[3].toFixed(1) + " kn" : ""}`).addTo(map); });
-  map.on("click", "ships", e => { e.originalEvent.stopPropagation(); selectVessel(e.features[0].properties.i, false); });
-  addChokepoints(); inView(); kinds();
-});
-map.on("moveend", inView);
 const ro = document.getElementById("ro");
-const readout = ll => ro.textContent = `${ll ? dm(ll.lat, "N", "S") + "  " + dm(ll.lng, "E", "W") + "    " : ""}zoom ${map.getZoom().toFixed(1)}`;
-map.on("mousemove", e => readout(e.lngLat)); map.on("zoom", () => readout(null)); readout(null);
+let map = null, pop = null;
+const readout = ll => { if (!map) { ro.textContent = "map unavailable"; return; } ro.textContent = `${ll ? dm(ll.lat, "N", "S") + "  " + dm(ll.lng, "E", "W") + "    " : ""}zoom ${map.getZoom().toFixed(1)}`; };
+try {
+  map = new maplibregl.Map({container: "map", style: STYLE, ...HOME(), minZoom: 1.2, maxZoom: 17, attributionControl: false, dragRotate: false, pitchWithRotate: false});
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right");
+  map.addControl(new maplibregl.ScaleControl({unit: "nautical"}), "bottom-right");
+  map.addControl(new maplibregl.AttributionControl({compact: true}), "bottom-right");
+  pop = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 12, className: "pop"});
+  map.on("load", () => {
+    map.addImage("ship", icon(28, true), {sdf: true}); map.addImage("still", icon(28, false), {sdf: true});
+    map.addSource("ships", {type: "geojson", data: {type: "FeatureCollection", features: feats}});
+    map.addSource("trail", {type: "geojson", data: {type: "FeatureCollection", features: []}});
+    map.addSource("sel", {type: "geojson", data: {type: "FeatureCollection", features: []}});
+    map.addLayer({id: "trail", type: "line", source: "trail", paint: {"line-color": "#fff", "line-width": 2, "line-dasharray": [1, 1.5], "line-opacity": .9}});
+    map.addLayer({id: "sel", type: "circle", source: "sel", paint: {"circle-radius": 16, "circle-color": "rgba(255,255,255,.08)", "circle-stroke-color": "#fff", "circle-stroke-width": 2}});
+    map.addLayer({id: "ships", type: "symbol", source: "ships", layout: {
+        "icon-image": ["case", ["==", ["get", "moving"], 1], "ship", "still"], "icon-rotate": ["get", "dir"], "icon-rotation-alignment": "map",
+        "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["-", 10, ["get", "k"]],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 1, ["case", ["==", ["get", "big"], 1], .34, .26], 5, ["case", ["==", ["get", "big"], 1], .6, .46], 9, ["case", ["==", ["get", "big"], 1], 1.0, .78], 13, 1.3]},
+      paint: {"icon-color": colorExpr, "icon-halo-color": "rgba(0,0,0,.9)", "icon-halo-width": 1.3}});
+    map.on("mouseenter", "ships", () => map.getCanvas().style.cursor = "pointer");
+    map.on("mouseleave", "ships", () => { map.getCanvas().style.cursor = ""; pop.remove(); });
+    map.on("mousemove", "ships", e => { const v = V[e.features[0].properties.i]; pop.setLngLat([v[0], v[1]]).setHTML(`<b>${esc(v[5] || "Name not sent yet")}</b>${KINDS[v[4]][1]}${v[3] != null ? ", " + v[3].toFixed(1) + " kn" : ""}`).addTo(map); });
+    map.on("click", "ships", e => { e.originalEvent.stopPropagation(); selectVessel(e.features[0].properties.i, false); });
+    addChokepoints(); inView(); kinds();
+  });
+  map.on("moveend", inView);
+  map.on("mousemove", e => readout(e.lngLat)); map.on("zoom", () => readout(null)); readout(null);
+} catch {
+  map = null; pop = null;
+  const host = document.getElementById("map");
+  if (host) {
+    host.innerHTML = `<div role="status" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:32px;background:#000;color:#868c90;text-align:center;font:400 13px/1.5 Inter,Arial,sans-serif">The interactive WebGL map is unavailable in this browser. Chokepoint counts and vessel snapshot tables remain available in the panel.</div>`;
+  }
+  ro.textContent = "map unavailable";
+  document.querySelectorAll("button[data-base]").forEach(b => { b.disabled = true; b.setAttribute("aria-pressed", "false"); });
+}
 
 document.querySelectorAll("button[data-base]").forEach(b => b.onclick = () => {
+  if (!map) return;
   const sat = b.dataset.base === "sat"; ["sat", "ref"].forEach(l => map.setLayoutProperty(l, "visibility", sat ? "visible" : "none"));
   map.setLayoutProperty("dark", "visibility", sat ? "none" : "visible");
   document.querySelectorAll("button[data-base]").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -109,7 +120,7 @@ function kinds() {
   const el = document.getElementById("kinds");
   el.innerHTML = KINDS.map((k, i) => `<button aria-pressed="${on[i]}" data-k="${i}"><i style="background:${KCOL[i]}"></i>${k[1]} <b>${counts[i].toLocaleString("en-US")}</b></button>`).join("");
   el.querySelectorAll("button").forEach(b => b.onclick = () => { const i = +b.dataset.k; on[i] = !on[i]; b.setAttribute("aria-pressed", on[i]);
-    map.setFilter("ships", ["in", ["get", "k"], ["literal", on.map((v, j) => v ? j : -1).filter(j => j >= 0)]]); inView(); });
+    if (map && map.getLayer("ships")) map.setFilter("ships", ["in", ["get", "k"], ["literal", on.map((v, j) => v ? j : -1).filter(j => j >= 0)]]); inView(); });
 }
 
 // ---- chokepoints ----
@@ -139,12 +150,17 @@ function listCp() {
 
 // ---- vessels in view ----
 function inView() {
-  if (!map.getLayer("ships")) return;
-  const seen = new Set(), rows = [];
-  for (const f of map.queryRenderedFeatures({layers: ["ships"]})) { const i = f.properties.i; if (!seen.has(i)) { seen.add(i); rows.push(i); } }
+  const rows = [];
+  if (map) {
+    if (!map.getLayer("ships")) return;
+    const seen = new Set();
+    for (const f of map.queryRenderedFeatures({layers: ["ships"]})) { const i = f.properties.i; if (!seen.has(i)) { seen.add(i); rows.push(i); } }
+  } else {
+    for (let i = 0; i < V.length; i++) if (on[V[i][4]]) rows.push(i);
+  }
   rows.sort((a, b) => (V[b][7] ?? 0) - (V[a][7] ?? 0) || (V[b][5] ? 1 : 0) - (V[a][5] ? 1 : 0));
   const el = document.getElementById("list-vs");
-  el.innerHTML = `<div class="lh"><span></span><span>${rows.length.toLocaleString("en-US")} in view, largest first</span><span>Speed</span></div>` + rows.slice(0, 80).map(i => { const v = V[i];
+  el.innerHTML = `<div class="lh"><span></span><span>${rows.length.toLocaleString("en-US")} ${map ? "in view" : "in snapshot"}, largest first</span><span>Speed</span></div>` + rows.slice(0, 80).map(i => { const v = V[i];
     return `<button class="row${i === selV ? " is-on" : ""}" data-i="${i}"><i class="dot" style="background:${KCOL[v[4]]}"></i><span class="n">${esc(v[5] || "Name not sent yet")}<span class="s">${KINDS[v[4]][1]}${v[7] ? ", " + v[7] + " m" : ""}${v[6] ? " → " + esc(v[6]) : ""}</span></span><span class="r dim">${v[3] != null ? v[3].toFixed(1) + " kn" : ""}</span></button>`; }).join("");
   el.querySelectorAll(".row").forEach(r => r.onclick = () => selectVessel(+r.dataset.i, true));
 }
@@ -155,29 +171,29 @@ document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
 
 // ---- cards ----
 const card = document.getElementById("card");
-function closeCard() { card.classList.remove("show"); selV = null; selC = null; marksSel(); map.getSource("sel")?.setData({type: "FeatureCollection", features: []}); map.getSource("trail")?.setData({type: "FeatureCollection", features: []}); listCp(); inView(); }
+function closeCard() { card.classList.remove("show"); selV = null; selC = null; marksSel(); if (map) { map.getSource("sel")?.setData({type: "FeatureCollection", features: []}); map.getSource("trail")?.setData({type: "FeatureCollection", features: []}); } listCp(); inView(); }
 function marksSel() { for (const [n, el] of marks) el.classList.toggle("is-on", !!selC && n === selC.name); }
 function show(html) { card.innerHTML = `<button class="x" aria-label="Close">×</button>` + html; card.classList.remove("show"); void card.offsetWidth; card.classList.add("show"); card.querySelector(".x").onclick = closeCard; }
 
 function selectVessel(i, fly) {
   selV = i; selC = null; marksSel(); const v = V[i];
-  map.getSource("sel").setData({type: "Feature", geometry: {type: "Point", coordinates: [v[0], v[1]]}});
+  map && map.getSource("sel")?.setData({type: "Feature", geometry: {type: "Point", coordinates: [v[0], v[1]]}});
   const tr = []; for (let j = 0; j < v[9].length; j += 2) tr.push([v[9][j], v[9][j + 1]]); tr.push([v[0], v[1]]);
-  map.getSource("trail").setData(tr.length > 1 ? {type: "Feature", geometry: {type: "LineString", coordinates: tr}} : {type: "FeatureCollection", features: []});
+  map && map.getSource("trail")?.setData(tr.length > 1 ? {type: "Feature", geometry: {type: "LineString", coordinates: tr}} : {type: "FeatureCollection", features: []});
   const age = v[8] < 1 ? "under a minute ago" : v[8] < 60 ? `${Math.round(v[8])} min before the sample` : `${(v[8] / 60).toFixed(1)} h before the sample`;
   show(`<div class="hd"><p class="tag"><i style="background:${KCOL[v[4]]}"></i>${KINDS[v[4]][1]}</p><h2>${esc(v[5] || "Name not sent yet")}</h2><p class="sub">${dm(v[1], "N", "S")}  ${dm(v[0], "E", "W")}</p></div>
     <div class="g2" style="border-top:0"><div><span>Speed</span><b>${v[3] != null ? v[3].toFixed(1) + " <small>kn</small>" : "[n/a]"}</b></div><div><span>Course</span><b>${v[2] != null ? Math.round(v[2]) + "°" : "[n/a]"}</b></div>
     <div><span>Destination, as sent</span><b style="font-size:15px">${esc(v[6] || "[not sent]")}</b></div><div><span>Length</span><b>${v[7] ? v[7] + " <small>m</small>" : "[n/a]"}</b></div>
     <div><span>Last heard</span><b style="font-size:14px">${age}</b></div><div><span>Track held</span><b>${tr.length} <small>position${tr.length === 1 ? "" : "s"}</small></b></div></div>
     <p class="src">AIS from aisstream.io. A vessel is drawn where it was last heard and is never moved between samples; its dashed track joins the positions held, up to six over twelve hours. Name and destination are what the crew typed into the transponder.</p>`);
-  if (fly) map.flyTo({center: [v[0], v[1]], zoom: Math.max(map.getZoom(), 9), duration: reduce ? 0 : 1600, essential: true});
+  if (fly && map) map.flyTo({center: [v[0], v[1]], zoom: Math.max(map.getZoom(), 9), duration: reduce ? 0 : 1600, essential: true});
   inView(); listCp();
 }
 
 let range = 90;
 function selectCp(c, fly) {
   document.documentElement.dataset.cx = "cp:" + c.name; /* what Connections opens on (assets/connections.js) */
-  selC = c; selV = null; marksSel(); map.getSource("sel")?.setData({type: "FeatureCollection", features: []}); map.getSource("trail")?.setData({type: "FeatureCollection", features: []});
+  selC = c; selV = null; marksSel(); if (map) { map.getSource("sel")?.setData({type: "FeatureCollection", features: []}); map.getSource("trail")?.setData({type: "FeatureCollection", features: []}); }
   const tt = c.mix.reduce((s, x) => s + x, 0) || 1, names = ["Tankers", "Container", "Dry bulk", "Other cargo"], cols = ["#ffb048", "#5ce1ff", "#f2f3f3", "#aeb6bb"];
   show(`<div class="hd"><p class="tag">Chokepoint</p><h2>${c.name}</h2><p class="sub">${dm(c.lat, "N", "S")}  ${dm(c.lon, "E", "W")}</p></div>
     <div class="big"><b class="${mv(c.chg)}">${sign(c.chg)}</b><span>vessels a day, last 7 days<br>against the 1-year pace</span></div>
@@ -191,7 +207,7 @@ function selectCp(c, fly) {
     <p class="src">IMF PortWatch (University of Oxford; AIS from Spire). Each vessel is counted once as it crosses, by type; published about five days later.</p>`);
   card.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { range = +b.dataset.r; card.querySelectorAll("[data-r]").forEach(x => x.setAttribute("aria-pressed", x === b)); chart(c); });
   chart(c);
-  if (fly) map.flyTo({center: [c.lon, c.lat], zoom: 7, duration: reduce ? 0 : 2200, curve: 1.5, essential: true, padding: phone() ? {bottom: innerHeight * .5} : {left: 340, right: 350}});
+  if (fly && map) map.flyTo({center: [c.lon, c.lat], zoom: 7, duration: reduce ? 0 : 2200, curve: 1.5, essential: true, padding: phone() ? {bottom: innerHeight * .5} : {left: 340, right: 350}});
   listCp();
 }
 function chart(c, hov) {
@@ -219,7 +235,7 @@ document.getElementById("q").addEventListener("keydown", e => {
   const i = V.findIndex(v => v[5] && v[5].toUpperCase() === q); const j = i >= 0 ? i : V.findIndex(v => v[5] && v[5].toUpperCase().includes(q));
   if (j >= 0) selectVessel(j, true); else { e.target.value = ""; e.target.placeholder = "No vessel with that name in this sample"; }
 });
-map.on("click", e => { if (!map.queryRenderedFeatures(e.point, {layers: ["ships"]}).length && (selV != null)) closeCard(); });
-listCp();
+if (map) map.on("click", e => { if (!map.queryRenderedFeatures(e.point, {layers: ["ships"]}).length && (selV != null)) closeCard(); });
+listCp(); if (!map) { kinds(); inView(); }
 window.__api = {selectCp, selectVessel, V, PW, map};
 })();

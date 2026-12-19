@@ -7,7 +7,7 @@ import {marketWatch} from './market-watch.mjs';
 import {chartDiagnostics} from './stock-quant.mjs';
 import { usMarketSession } from '../research/us-market-session.mjs';
 import { fail } from '../terminal/security.mjs';
-import { decimal, rightsFor, publishedSession, providerEvidenceScope } from './providers-core.mjs';
+import { decimal, rightsFor, publishedSession, providerEvidenceScope, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME } from './providers-core.mjs';
 import { instrument } from './providers-data.mjs';
 import { isOwnerContext } from './owner.mjs';
 import { AI_MODELS } from './ai.mjs';
@@ -172,8 +172,10 @@ function swingCheck(bars) {
 // idempotent replays. Do not refresh an old interpretation with newer prices.
 export function currentAssessment(ctx, assessment) {
   const now = nowFor(ctx), session = usMarketSession(now);
-  const rights = rightsFor(ctx.env, 'market','twelve');
-  if (assessment?.status !== 'observed' || !assessment.canExplain || assessment.source !== 'Twelve Data' ||
+  const marketProvider = dataProviderFor(ctx.env, 'market');
+  const expectedSource = marketProvider === NORTIVO_ENGINE_PROVIDER ? NORTIVO_ENGINE_NAME : 'Twelve Data';
+  const rights = rightsFor(ctx.env, 'market', marketProvider);
+  if (assessment?.status !== 'observed' || !assessment.canExplain || assessment.source !== expectedSource ||
       !rights.ai || !rights.nonDisplay || rights.delayMinutes === null || assessment.delayMinutes !== rights.delayMinutes ||
       (!session.open && !session.nextOpen)) return null;
   if (assessment.analysis === 'intraday') {
@@ -277,14 +279,16 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   await ctx.requireFeature('market.read');
   if (ctx.entitlements?.tier !== 'pro') fail('UPGRADE_REQUIRED','Stock analysis requires Terminal Pro.',403);
   const owner = isOwnerContext(ctx) && ctx.env?.PRODUCT_OWNER_MARKET_PROVIDER === 'nortivo';
-  const rights = () => rightsFor(ctx.env, 'market','twelve');
+  const marketProvider = dataProviderFor(ctx.env, 'market');
+  const expectedSource = marketProvider === NORTIVO_ENGINE_PROVIDER ? NORTIVO_ENGINE_NAME : 'Twelve Data';
+  const rights = () => rightsFor(ctx.env, 'market', marketProvider);
   function checkPermission() {
     if (!owner && !rights().nonDisplay) fail('NON_DISPLAY_PERMISSION_REQUIRED','Stock analysis requires provider permission for calculations.',503);
   }
   checkPermission();
   await ctx.rate('product-stock-analysis',ctx.user.id,12,60_000);
   const delayMinutes = owner ? 0 : rights().delayMinutes;
-  const marketScope = () => providerEvidenceScope(ctx.env, owner ? 'alpaca' : 'twelve');
+  const marketScope = () => providerEvidenceScope(ctx.env, owner ? 'alpaca' : marketProvider);
   const originalScope = marketScope();
   // A benchmark read, learning update or SQLite lock can outlive the grant
   // that supplied these observations. Never relabel them under new terms.
@@ -316,7 +320,7 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   if(data===timedOut)fail('ADVISER_DATA_TIMEOUT','The price feed took too long. No scenario results were issued.',504);
   checkPermission();
   const valid = d => d && Array.isArray(d.bars) && d.bars.length<=5000 &&
-    (owner ? d.privateOwnerUse : !d.privateOwnerUse && !d.quote?.privateOwnerUse && d.source==='Twelve Data');
+    (owner ? d.privateOwnerUse : !d.privateOwnerUse && !d.quote?.privateOwnerUse && d.source===expectedSource);
   if (!valid(data)) invalid();
   const now = nowFor(ctx), base = makeBase(now);
   if (!owner && rights().delayMinutes !== delayMinutes) return unavailable(base,'The feed delay changed during analysis.');

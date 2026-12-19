@@ -433,10 +433,11 @@ function renderPricing(){
         <span class="p-saving">${sharedSaving?L(`Save ${portfolioTerms.percent}% annually`,`Spar ${portfolioTerms.percent} % årlig`):L('Annual billing upfront','Årsbetaling på forskudd')}</span>
       </div>
       ${ownerAccess?`<p class="p-pricing-owner p-meta">${L('Owner access includes both workspaces.','Eiertilgang inkluderer begge arbeidsområdene.')}</p>`:''}
+      ${catalog?.readiness?.market?.provider==="Nortivo's Engine"?`<p class="p-meta p-pricing-engine">${L("Powered by Nortivo's Engine — first-party quotes, charts, filings & macro calendar.","Drevet av Nortivo's Engine — egne kurser, grafer, børsmeldinger og makrokalender.")}</p>`:''}
       ${!ownerAccess&&purchaseOpen&&!purchaseMixed?`<p class="p-meta p-pricing-state">${L('Subscriptions are available.','Abonnementer er tilgjengelige.')}</p>`:''}
       ${!ownerAccess&&!purchaseOpen?`<details class="p-purchase-notice" data-kind="warning">
         <summary>${purchaseClosed?L('Subscriptions are not open yet.','Abonnementene er ikke åpnet ennå.'):L('Purchase availability is unconfirmed.','Kjøpstilgjengeligheten er ikke bekreftet.')}</summary>
-        <p>${L('Required commercial data, news, calendar and payment connections must be verified before purchases open.','Nødvendige tilkoblinger for kommersielle markedsdata, nyheter, kalender og betaling må bekreftes før kjøp åpnes.')} ${canRegister()?L('Free account registration is available.','Gratis kontoregistrering er tilgjengelig.'):L('Registration opens when verification email is configured.','Registrering åpner når bekreftelsespost er konfigurert.')}</p>
+        <p>${catalog?.readiness?.market?.provider==="Nortivo's Engine"?L("Market data, filings and macro schedules run on Nortivo's Engine. Payment checkout and supported brokerage connections must be verified before purchases open.",'Markedsdata, børsmeldinger og makrokalender kjører på Nortivo\'s Engine. Betaling og støttede meglerkoblinger må bekreftes før kjøp åpnes.'):L('Required commercial data, news, calendar and payment connections must be verified before purchases open.','Nødvendige tilkoblinger for kommersielle markedsdata, nyheter, kalender og betaling må bekreftes før kjøp åpnes.')} ${canRegister()?L('Free account registration is available.','Gratis kontoregistrering er tilgjengelig.'):L('Registration opens when verification email is configured.','Registrering åpner når bekreftelsespost er konfigurert.')}</p>
       </details>`:''}
     </div>
     <span class="sr-only p-interval-announcement" role="status" aria-atomic="true"></span>
@@ -1694,7 +1695,7 @@ export async function startProduct({entryResponse}={}){
       terminalSessionKind=entry.sessionKind;
       accountRead={data:entry.product};
     }else{
-      accountRead=api('product').then(data=>({data}),error=>({error}));
+      accountRead=api('product-entry').then(entry=>({data:entry.product}),error=>({error}));
       catalog=await api('product-plans');
     }
   }

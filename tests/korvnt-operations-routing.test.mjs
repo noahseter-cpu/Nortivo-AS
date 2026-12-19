@@ -46,6 +46,14 @@ test('operations edge scopes renderer policy to KORVNT and redirects documents o
   assert.equal(result.headers.get('content-security-policy'),OPERATIONS_CSP);
   assert.equal(result.headers.get('cdn-cache-control'),'no-store');
   assert.ok(!OPERATIONS_CSP.includes("'unsafe-inline'"));assert.ok(!OPERATIONS_CSP.includes("'unsafe-eval'"));
+  assert.ok(OPERATIONS_CSP.includes("'unsafe-hashes'"));
+  assert.ok(OPERATIONS_CSP.includes("'sha256-BVJq0J0CcoIBO7ikkmisQ5kYoOnqxRUC37ihQ3YWZQQ='"));
+  const [netlifyToml,serverIndex]=await Promise.all([
+    readFile(new URL('../netlify.toml',import.meta.url),'utf8'),
+    readFile(new URL('../services/korvnt-terminal/server/index.mjs',import.meta.url),'utf8'),
+  ]);
+  assert.ok(netlifyToml.includes(`Content-Security-Policy = "${OPERATIONS_CSP}"`));
+  assert.ok(serverIndex.includes(`"${OPERATIONS_CSP}"`));
   for(const host of ['nortivo.no','www.nortivo.no','www.korvnt.no','invest.nortivo.no']) {
     assert.equal((await operationsHeaders(new Request('https://'+host+'/operations/api/session'),{next:()=>assert.fail('foreign host must not continue')},edgeEnv)).status,404);
   }

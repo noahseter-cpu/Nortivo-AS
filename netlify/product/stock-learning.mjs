@@ -1,6 +1,6 @@
 import {isLocalRuntime} from '../terminal/security.mjs';
 import {usMarketSession} from '../research/us-market-session.mjs';
-import {change} from './providers-core.mjs';
+import {change,dataProviderFor} from './providers-core.mjs';
 import {SCENARIO_METHOD,forecastPrice} from './stock-scenarios.mjs';
 
 const day=86400000, step=300000, limit=128;
@@ -144,7 +144,7 @@ export async function trackForecast(ctx,a,getCloses,now,owner,deferIssue){
   const id=ctx.user.id;
   // Keep the old records intact. Their forecasts used another sampling law
   // and cannot estimate the error or weight of the current method.
-  const key=['stock-learning',SCENARIO_METHOD,id,owner?'iex':'twelve',a.instrumentId,a.analysis].join(':');
+  const key=['stock-learning',SCENARIO_METHOD,id,owner?'iex':dataProviderFor(ctx.env,'market'),a.instrumentId,a.analysis].join(':');
   try{
     const closes=getCloses();
     for(let retry=0;retry<5;retry++){

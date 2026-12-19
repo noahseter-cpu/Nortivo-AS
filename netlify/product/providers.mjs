@@ -1,7 +1,7 @@
 import { fail, commandDigest, isLocalRuntime } from '../terminal/security.mjs';
 import { IEX_TRADE_MAX_AGE_MS } from '../../services/market-data/providers/alpaca.mjs';
 import { createDataProviders, instrument, quoteSessionFreshness, delayedQuoteFreshness, HISTORY_CONTRACT, QUOTE_CONTRACT, NEWS_CONTRACT, CALENDAR_CONTRACT } from './providers-data.mjs';
-import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords } from './providers-core.mjs';
+import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYSTEM_OWNER, updateRecord, requestId, owned, change, listAllRecords, dataProviderFor, NORTIVO_ENGINE_PROVIDER, NORTIVO_ENGINE_NAME, NORTIVO_ENGINE_URL } from './providers-core.mjs';
 import { liveRelease } from './broker-release.mjs';
 import { getAiUsage, explainAi, AI_MODELS } from './ai.mjs';
 import { getBrokerStatus, connectBroker, brokerControl, syncBroker, brokerConfigured, brokerPaperApproved } from './broker.mjs';
@@ -44,7 +44,13 @@ function evidenceAge(now, at) {
 export async function getIntegrationReadiness(ctx, { brokerStatus } = {}) {
   const env = ctx.env || {}, store = ctx.store, startedAt = ctx.now ?? Date.now(), entitlements = ctx.entitlements || deriveEntitlements(ctx.account || {}, startedAt), features = entitlements.features || [];
   const ownerMarket = usesOwnerMarket(ctx), ownerConfigured = Boolean(env.APCA_API_KEY_ID && env.APCA_API_SECRET_KEY);
-  const config = { market: [ownerMarket ? 'alpaca' : 'twelve', ownerMarket ? ownerConfigured : Boolean(env.TWELVE_DATA_API_KEY), 'market.read'], news: ['finnhub', Boolean(env.FINNHUB_API_KEY), 'news.read'], calendar: ['tradingeconomics', Boolean(env.TRADING_ECONOMICS_API_KEY), 'calendar.read'] };
+  const marketProvider = ownerMarket ? 'alpaca' : dataProviderFor(env, 'market');
+  const newsProvider = dataProviderFor(env, 'news');
+  const calendarProvider = dataProviderFor(env, 'calendar');
+  const marketConfigured = ownerMarket ? ownerConfigured : (marketProvider === NORTIVO_ENGINE_PROVIDER || Boolean(env.TWELVE_DATA_API_KEY));
+  const newsConfigured = newsProvider === NORTIVO_ENGINE_PROVIDER || Boolean(env.FINNHUB_API_KEY);
+  const calendarConfigured = calendarProvider === NORTIVO_ENGINE_PROVIDER || Boolean(env.TRADING_ECONOMICS_API_KEY);
+  const config = { market: [marketProvider, marketConfigured, 'market.read'], news: [newsProvider, newsConfigured, 'news.read'], calendar: [calendarProvider, calendarConfigured, 'calendar.read'] };
   // Independent evidence reads share no locks or authority. Read them together,
   // and use the same market evidence for quotes and daily-history readiness.
   const healthKeys = [ownerMarket ? 'owner_market' : 'market', 'news', 'calendar', 'ai', 'broker'];
@@ -56,7 +62,7 @@ export async function getIntegrationReadiness(ctx, { brokerStatus } = {}) {
   ]);
   const now = ctx.clock?.() ?? startedAt;
   const states = Object.fromEntries(['market', 'news', 'calendar', 'ai', 'broker'].map((name, index) => [name, healthRows[index]?.value || null]));
-  const marketScope = providerEvidenceScope(env, ownerMarket ? 'alpaca' : 'twelve');
+  const marketScope = providerEvidenceScope(env, marketProvider);
   const result = {};
   for (const [name, [provider, configured, feature]] of Object.entries(config)) {
     const rights = name === 'market' && ownerMarket ? { ready: ownerConfigured, nonDisplay: ownerConfigured, coverage: 'IEX single-venue data; private owner access, not consolidated US prices or public redistribution.' } : rightsFor(env, name, provider), state = states[name];
@@ -65,10 +71,14 @@ export async function getIntegrationReadiness(ctx, { brokerStatus } = {}) {
     const scopeMatches = name === 'market'
       ? marketScope && state?.quoteScope === marketScope
       : state?.dataContract === (name === 'news' ? NEWS_CONTRACT : CALENDAR_CONTRACT)
-        && state.dataScope && state.dataScope === providerEvidenceScope(env, provider);
+        && state.dataScope && state.dataScope === providerEvidenceScope(env, provider, name);
     const reachable = configured && rights.ready && state?.provider === provider && (scopeMatches || state.reachable === false)
       ? state.reachable ?? null : null;
-    result[name] = { provider: provider === 'alpaca' ? 'Nortivo Data / Alpaca IEX' : provider === 'twelve' ? 'Twelve Data' : provider === 'finnhub' ? 'Finnhub' : 'Trading Economics', configured, permissionsReady: rights.ready, reachable, freshness: reachable === true ? currentEvidence ? state.freshness || 'current' : 'stale' : 'unavailable', planIncluded: features.includes(feature), connected: reachable === true, authorized: rights.ready, lastSuccessAt: state?.lastSuccessAt || null, reason: !configured ? 'Service setup is pending.' : !rights.ready ? 'Commercial permissions are pending.' : reachable === null ? 'The authenticated provider connection has not been verified.' : reachable === false ? 'The data service is temporarily unavailable.' : !currentEvidence ? 'The last successful provider check is stale.' : ownerMarket && name === 'market' ? 'Authenticated private IEX data was received for the owner.' : 'Authenticated provider data was received.', coverage: rights.coverage, sourceUrl: name === 'market' ? ownerMarket ? 'https://alpaca.markets' : 'https://twelvedata.com' : name === 'news' ? 'https://finnhub.io' : 'https://tradingeconomics.com', ...(name === 'market' && ownerMarket ? { privateOwnerUse: true, publicRedistribution: false } : {}) };
+    const isEngine = provider === NORTIVO_ENGINE_PROVIDER;
+    const providerLabel = isEngine ? NORTIVO_ENGINE_NAME : provider === 'alpaca' ? 'Nortivo Data / Alpaca IEX' : provider === 'twelve' ? 'Twelve Data' : provider === 'finnhub' ? 'Finnhub' : 'Trading Economics';
+    const sourceUrl = isEngine ? NORTIVO_ENGINE_URL : name === 'market' ? ownerMarket ? 'https://alpaca.markets' : 'https://twelvedata.com' : name === 'news' ? 'https://finnhub.io' : 'https://tradingeconomics.com';
+    const okReason = isEngine ? `${NORTIVO_ENGINE_NAME} first-party feed was verified.` : ownerMarket && name === 'market' ? 'Authenticated private IEX data was received for the owner.' : 'Authenticated provider data was received.';
+    result[name] = { provider: providerLabel, configured, permissionsReady: rights.ready, reachable, freshness: reachable === true ? currentEvidence ? state.freshness || 'current' : 'stale' : 'unavailable', planIncluded: features.includes(feature), connected: reachable === true, authorized: rights.ready, lastSuccessAt: state?.lastSuccessAt || null, reason: !configured ? 'Service setup is pending.' : !rights.ready ? 'Commercial permissions are pending.' : reachable === null ? 'The authenticated provider connection has not been verified.' : reachable === false ? 'The data service is temporarily unavailable.' : !currentEvidence ? 'The last successful provider check is stale.' : okReason, coverage: rights.coverage, sourceUrl, ...(name === 'market' && ownerMarket ? { privateOwnerUse: true, publicRedistribution: false } : {}) };
     if (name === 'market') {
       // The source timestamp, not the time we fetched it, determines whether
       // this quote can attest to the open or most recently completed session.
@@ -92,16 +102,17 @@ export async function getIntegrationReadiness(ctx, { brokerStatus } = {}) {
   const aiState = aiConfigured && states.ai?.dataScope === aiScope ? states.ai : null;
   const aiCurrent = aiState?.reachable === true && evidenceAge(now, aiState.lastSuccessAt) < 86400000;
   const researchState = marketScope && states.market?.historyScope === marketScope ? states.market : null;
-  const researchRights = ownerMarket ? { nonDisplay: ownerConfigured, delayMinutes: 0 } : rightsFor(env, 'market', 'twelve');
+  const researchProvider = marketProvider;
+  const researchRights = ownerMarket ? { nonDisplay: ownerConfigured, delayMinutes: 0 } : rightsFor(env, 'market', marketProvider);
   const researchVerified = evidenceAge(now, researchState?.historySuccessAt) < 86400000
     && Number.isSafeInteger(researchState.historyBars) && researchState.historyBars >= 52
     && Number.isSafeInteger(researchState.historyPublishedBars) && researchState.historyPublishedBars >= 52
     && researchState.historyPublishedBars <= researchState.historyBars
     && typeof researchState.historyPublishedSession === 'string'
     && researchState.historyPublishedSession === publishedSession(now, researchRights.delayMinutes)
-    && researchState.provider === (ownerMarket ? 'alpaca' : 'twelve')
+    && researchState.provider === researchProvider
     && (ownerMarket || researchState.historyContract === HISTORY_CONTRACT);
-  result.strategy = { implemented: true, supported: researchRights.nonDisplay && researchVerified, configured: ownerMarket ? ownerConfigured : Boolean(env.TWELVE_DATA_API_KEY), permissionsReady: researchRights.nonDisplay, reachable: researchState?.reachable ?? null, freshness: researchVerified ? 'current' : 'unavailable', planIncluded: features.includes('strategy.write'), definitions: ['daily_sma_crossover', 'next_daily_open_backtest', 'bounded_20_50_sma_scan'], historyBars: researchState?.historyBars || 0, reason: !researchRights.nonDisplay ? 'Licensed non-display history permission is pending.' : !researchVerified ? 'The provider has not supplied sufficient verified daily history.' : ownerMarket ? 'Private IEX daily history is available for owner research; single-venue volume limitations apply.' : 'Supported daily SMA research tools have verified licensed history.' };
+  result.strategy = { implemented: true, supported: researchRights.nonDisplay && researchVerified, configured: marketConfigured, permissionsReady: researchRights.nonDisplay, reachable: researchState?.reachable ?? null, freshness: researchVerified ? 'current' : 'unavailable', planIncluded: features.includes('strategy.write'), definitions: ['daily_sma_crossover', 'next_daily_open_backtest', 'bounded_20_50_sma_scan'], historyBars: researchState?.historyBars || 0, reason: !researchRights.nonDisplay ? 'Licensed non-display history permission is pending.' : !researchVerified ? 'The provider has not supplied sufficient verified daily history.' : ownerMarket ? 'Private IEX daily history is available for owner research; single-venue volume limitations apply.' : researchProvider === NORTIVO_ENGINE_PROVIDER ? `${NORTIVO_ENGINE_NAME} daily SMA research tools have verified adjusted history.` : 'Supported daily SMA research tools have verified licensed history.' };
   result.ai = { provider: 'OpenAI', model: env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna', configured: aiConfigured, permissionsReady: aiConfigured, reachable: aiCurrent ? true : aiState?.reachable === false ? false : null, freshness: aiCurrent ? 'current' : 'unavailable', planIncluded: features.includes('ai.basic'), connected: aiCurrent, authorized: aiConfigured, reason: !aiConfigured ? 'AI explanations await server configuration.' : !aiCurrent ? 'The configured model needs a recent authenticated explanation.' : 'The provider completed an authenticated explanation.' };
   const connected = connections.connections.some(x => x.authorized), configured = brokerConfigured(env), approved = brokerPaperApproved(env);
   const brokerHealth = states.broker, brokerReachable = brokerHealth?.appClientId === env.ALPACA_OAUTH_CLIENT_ID && brokerHealth?.reachable === true && evidenceAge(now, brokerHealth.lastSuccessAt) < 86400000;
@@ -205,6 +216,19 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
     const {cryptoAction}=await import('./crypto-paper.mjs');
     return cryptoAction(ctx,body);
   }
+  if (action === 'product-crypto-live'){
+    await ctx.requireFeature('market.read');
+    if (typeof providers.cryptoQuotes !== 'function') {
+      fail('INTEGRATION_NOT_CONFIGURED', "Live crypto data requires Nortivo's Engine.", 503);
+    }
+    const op = body?.operation ?? params?.operation ?? 'quote';
+    if (op === 'catalog') return providers.cryptoCatalog();
+    if (op === 'quote') return providers.cryptoQuotes({ pair: body?.pair ?? params?.pair, instrumentId: body?.instrumentId ?? params?.instrumentId });
+    if (op === 'batch') return providers.cryptoQuotesBatch({ pairs: body?.pairs });
+    if (op === 'candles') return providers.cryptoCandles({ pair: body?.pair ?? params?.pair, instrumentId: body?.instrumentId ?? params?.instrumentId, interval: body?.interval ?? params?.interval ?? '1h', limit: body?.limit });
+    if (op === 'analytics') return providers.cryptoAnalytics({ pair: body?.pair ?? params?.pair, instrumentId: body?.instrumentId ?? params?.instrumentId, interval: body?.interval ?? params?.interval ?? '1d', benchmarkPair: body?.benchmarkPair });
+    fail('INVALID_REQUEST', 'Unsupported crypto operation.', 400);
+  }
   if (action === 'product-ai-usage') return getAiUsage(ctx, deriveEntitlements(ctx.account, ctx.now).tier);
   if (action === 'product-ai') return explainAi(ctx, body, providers);
   if (action === 'product-broker-status') return getBrokerStatus(ctx);
@@ -243,7 +267,7 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
           // Another symbol may have verified the shared feed. Check the actual
           // series returned by this probe too, including cached archive reads.
           const now = target.clock?.() ?? target.now, owner = usesOwnerMarket(target);
-          const delay = owner ? 0 : rightsFor(target.env, 'market', 'twelve').delayMinutes;
+          const delay = owner ? 0 : rightsFor(target.env, 'market', dataProviderFor(target.env, 'market')).delayMinutes;
           const evidence = dailyEvidence(data.bars, owner ? now : Date.parse(data.barsFetchedAt), delay);
           const success = evidence.historyPublishedBars >= 52 && evidence.historyPublishedSession === publishedSession(now, delay);
           results.strategy = { success, barCount: data.bars.length, definition: 'Daily SMA crossover/backtest/bounded scan', source: data.source };

@@ -2,6 +2,43 @@ import { fail, sha256, TerminalError } from '../terminal/security.mjs';
 import { usMarketSession } from '../research/us-market-session.mjs';
 
 export const SYSTEM_OWNER = '00000000-0000-4000-8000-000000000001';
+export const NORTIVO_ENGINE_PROVIDER = 'nortivo_engine';
+export const NORTIVO_ENGINE_NAME = "Nortivo's Engine";
+export const NORTIVO_ENGINE_URL = 'https://nortivo.no';
+const ENGINE_CAPABILITIES = new Set(['market', 'fx', 'news', 'calendar']);
+const ENGINE_DEFAULT_COVERAGE = Object.freeze({
+  market: "Nortivo's Engine · First-party US equity & ETF quotes, OHLCV bars, and adjusted daily history (multi-source public feeds; not a consolidated US SIP feed).",
+  fx: "Nortivo's Engine · Live spot FX with ECB & Norges Bank official central-bank reference fallback.",
+  news: "Nortivo's Engine · Dual-wire publisher headlines, central-bank press releases, and SEC EDGAR regulatory filings.",
+  calendar: "Nortivo's Engine · Official primary-source schedule (BLS, BEA, Federal Reserve FOMC, U.S. Treasury, ECB, Norges Bank).",
+});
+function parseRightsManifest(env = {}) {
+  try {
+    const parsed = JSON.parse(env.PRODUCT_PROVIDER_RIGHTS_JSON || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch { return {}; }
+}
+export function dataProviderFor(env = {}, capability) {
+  const mode = String(env?.PRODUCT_DATA_ENGINE || '').trim().toLowerCase();
+  if ((mode === 'nortivo' || mode === NORTIVO_ENGINE_PROVIDER) && ENGINE_CAPABILITIES.has(capability)) {
+    return NORTIVO_ENGINE_PROVIDER;
+  }
+  const manifest = parseRightsManifest(env);
+  if (manifest?.[capability]?.provider === NORTIVO_ENGINE_PROVIDER) return NORTIVO_ENGINE_PROVIDER;
+  if (capability === 'market' || capability === 'fx') return 'twelve';
+  if (capability === 'news' || capability === 'analysts') return 'finnhub';
+  if (capability === 'calendar') return 'tradingeconomics';
+  if (capability === 'crowd') return 'stocktwits';
+  return null;
+}
+export function isNortivoEngineCapability(env = {}, capability) {
+  return dataProviderFor(env, capability) === NORTIVO_ENGINE_PROVIDER;
+}
+function engineDelayMinutes(env = {}) {
+  const raw = env?.NORTIVO_ENGINE_DELAY_MINUTES;
+  if (raw === undefined || raw === null || raw === '') return 0;
+  return /^\d+$/.test(String(raw)) ? Number(raw) : null;
+}
 export const clean = (value, max = 200) => typeof value === 'string' ? value.replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
 export const iso = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 export const safeLink = value => { try { const u = new URL(value); return ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password ? u.href : null; } catch { return null; } };
@@ -37,7 +74,26 @@ export async function listAllRecords(store, ns, options = {}) { const result = [
 // This manifest is release evidence recorded by the owner, not a substitute for a contract.
 // Each capability needs its own document reference, expiry, markets and explicit use rights.
 export function rightsFor(env, capability, provider) {
-  let manifest; try { manifest = JSON.parse(env.PRODUCT_PROVIDER_RIGHTS_JSON || '{}'); } catch { manifest = {}; }
+  const manifest = parseRightsManifest(env);
+  if (provider === NORTIVO_ENGINE_PROVIDER) {
+    if (Object.hasOwn(manifest, capability)) {
+      const row = manifest[capability];
+      const ready = Boolean(row && row.provider === provider && typeof row.documentRef === 'string' && row.documentRef.length >= 8 && Number.isFinite(Date.parse(row.validUntil)) && Date.parse(row.validUntil) > Date.now() && row.externalDisplay === true && Array.isArray(row.markets) && row.markets.includes(capability === 'calendar' ? 'global' : capability === 'fx' ? 'FX' : 'US'));
+      return { ready, nonDisplay: ready && row.nonDisplay === true, ai: ready && row.aiProcessing === true, cacheSeconds: ready && Number.isInteger(row.cacheSeconds) ? Math.max(0, Math.min(row.cacheSeconds, 86400)) : 0, delayMinutes: ready && Number.isInteger(row.delayMinutes) && row.delayMinutes >= 0 ? row.delayMinutes : null, coverage: ready ? clean(row.coverage, 160) || ENGINE_DEFAULT_COVERAGE[capability] || null : null };
+    }
+    if (isNortivoEngineCapability(env, capability)) {
+      const delayMinutes = engineDelayMinutes(env);
+      return {
+        ready: delayMinutes !== null,
+        nonDisplay: delayMinutes !== null,
+        ai: delayMinutes !== null,
+        cacheSeconds: capability === 'market' ? 60 : 300,
+        delayMinutes,
+        coverage: ENGINE_DEFAULT_COVERAGE[capability] || null,
+      };
+    }
+    return { ready: false, nonDisplay: false, ai: false, cacheSeconds: 0, delayMinutes: null, coverage: null };
+  }
   const row = manifest?.[capability];
   const ready = Boolean(row && row.provider === provider && typeof row.documentRef === 'string' && row.documentRef.length >= 8 && Number.isFinite(Date.parse(row.validUntil)) && Date.parse(row.validUntil) > Date.now() && row.externalDisplay === true && Array.isArray(row.markets) && row.markets.includes(capability === 'calendar' ? 'global' : capability === 'fx' ? 'FX' : 'US'));
   return { ready, nonDisplay: ready && row.nonDisplay === true, ai: ready && row.aiProcessing === true, cacheSeconds: ready && Number.isInteger(row.cacheSeconds) ? Math.max(0, Math.min(row.cacheSeconds, 86400)) : 0, delayMinutes: ready && Number.isInteger(row.delayMinutes) && row.delayMinutes >= 0 ? row.delayMinutes : null, coverage: ready ? clean(row.coverage, 160) : null };
@@ -52,6 +108,17 @@ export function providerEvidenceScope(env, provider, feature) {
     return sha256(JSON.stringify(['resend', env.RESEND_API_KEY, env.AUTH_FROM_EMAIL || env.SUPPORT_FROM_EMAIL]));
   if (provider === 'alpaca' && env.APCA_API_KEY_ID && env.APCA_API_SECRET_KEY)
     return sha256(JSON.stringify(['owner-iex', env.APCA_API_KEY_ID, env.APCA_API_SECRET_KEY]));
+  if (provider === NORTIVO_ENGINE_PROVIDER) {
+    const capability = feature === 'fx' ? 'fx' : feature === 'news' ? 'news' : feature === 'calendar' ? 'calendar' : 'market';
+    if (!isNortivoEngineCapability(env, capability)) return null;
+    const manifest = parseRightsManifest(env);
+    const terms = Object.hasOwn(manifest, capability) ? manifest[capability] : 'first-party-default';
+    return sha256(JSON.stringify([
+      NORTIVO_ENGINE_PROVIDER, capability, env.PRODUCT_DATA_ENGINE || '',
+      env.NORTIVO_ENGINE_DELAY_MINUTES ?? '0', env.NORTIVO_ENGINE_UPSTREAM || 'auto',
+      env.SEC_USER_AGENT ? sha256(env.SEC_USER_AGENT) : 'default-ua', terms,
+    ]));
+  }
   const [capability, key] = {
     twelve: [feature === 'fx' ? 'fx' : 'market', env.TWELVE_DATA_API_KEY],
     finnhub: [feature === 'analysts' ? 'analysts' : 'news', env.FINNHUB_API_KEY],
@@ -111,7 +178,7 @@ function retryDeadline(value, receivedAt) {
 
 export function createProviderTransport({ env, fetcher = fetch, store, clock = Date.now, customerReads = false }) {
   async function meter(provider, units, quota) {
-    const limit = Number(env[`PRODUCT_${provider.toUpperCase()}_CREDITS_PER_MINUTE`] || (provider === 'twelve' ? 55 : provider === 'tradingeconomics' ? 10 : 30));
+    const limit = Number(env[`PRODUCT_${provider.toUpperCase()}_CREDITS_PER_MINUTE`] || (provider === NORTIVO_ENGINE_PROVIDER ? 300 : provider === 'twelve' ? 55 : provider === 'tradingeconomics' ? 10 : 30));
     if (!Number.isInteger(limit) || limit < 1 || limit > 10000) fail('INTEGRATION_NOT_CONFIGURED', 'The shared provider credit limit is invalid.', 503);
     return updateRecord(store, 'provider_meter', provider, SYSTEM_OWNER, current => {
       // A read or a version conflict may span the boundary. Recompute on

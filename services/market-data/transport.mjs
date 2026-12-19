@@ -2,7 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { ApiError, digest, safeSourceUrl } from './core.mjs';
 
 export const PROVIDER_HOSTS = Object.freeze({
-  kraken: ['api.kraken.com'], ecb: ['data-api.ecb.europa.eu'],
+  kraken: ['api.kraken.com'], ecb: ['data-api.ecb.europa.eu'], ecb_xml: ['www.ecb.europa.eu'],
   sec: ['www.sec.gov', 'data.sec.gov'], fred: ['api.stlouisfed.org'],
   alpaca: ['data.alpaca.markets'],
   fed: ['www.federalreserve.gov'], bls: ['www.bls.gov'], bea: ['www.bea.gov'], mempool: ['mempool.space'],
@@ -10,6 +10,7 @@ export const PROVIDER_HOSTS = Object.freeze({
 export const DEFAULT_LIMITS = Object.freeze({
   kraken: { second: 1, minute: 50, day: 10000 },
   ecb: { second: 2, minute: 20, day: 500 },
+  ecb_xml: { second: 2, minute: 20, day: 500 },
   sec: { second: 4, minute: 90, day: 10000 },
   fred: { second: 2, minute: 60, day: 5000 },
   alpaca: { second: 3, minute: 180, day: 10000 },

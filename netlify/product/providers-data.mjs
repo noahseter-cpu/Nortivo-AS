@@ -1,6 +1,7 @@
 import {opinionProviders} from './stock-opinion.mjs';
 import { fail, TerminalError } from '../terminal/security.mjs';
-import { clean, decimal, safeLink, rightsFor, createProviderTransport, providerEvidenceScope, publishedSession } from './providers-core.mjs';
+import { clean, decimal, safeLink, rightsFor, createProviderTransport, providerEvidenceScope, publishedSession, isNortivoEngineCapability } from './providers-core.mjs';
+import { createNortivoEngineProviders } from './nortivo-engine.mjs';
 import { usMarketSession } from '../research/us-market-session.mjs';
 import { normalizeNews } from '../terminal/providers.mjs';
 
@@ -13,7 +14,7 @@ export const QUOTE_CONTRACT = 'market-session-v4';
 export const HISTORY_CONTRACT = 'daily-sessions-v4';
 const CHART_CONTRACT = 'chart-candles-v2';
 export const brokerVenue = exchange => ({ NASDAQ: 'XNAS', NYSE: 'XNYS', ARCA: 'ARCX', NYSEARCA: 'ARCX', 'NYSE ARCA': 'ARCX', BATS: 'BATS', 'CBOE BZX': 'BATS' })[exchange] || null;
-function exchangeDatetime(value, timezone) {
+export function exchangeDatetime(value, timezone) {
   // Validate the civil date before converting from exchange time. Date.UTC
   // alone would silently roll April 31 forward into the next session.
   const target = calendarTimestamp(value, true);
@@ -88,7 +89,7 @@ export function delayedQuoteFreshness(at, now, delay, current = usMarketSession(
   const observed = usMarketSession(at);
   return observed.open && observed.closesAt === current.closesAt ? 'delayed' : 'unverified';
 }
-function assessQuote(quote, now, rights) {
+export function assessQuote(quote, now, rights) {
   const at = Date.parse(quote.asOf), age = now - at, delay = rights.delayMinutes;
   const session = usMarketSession(now);
   const marketOpen = quote.marketOpen === true && !session.open && session.nextOpen ? false : quote.marketOpen;
@@ -145,7 +146,7 @@ export function normalizeCandles(payload, selected, now) {
   }
   return bars;
 }
-function dailyHistory(payload, selected, now) {
+export function dailyHistory(payload, selected, now) {
   if (payload?.meta?.interval !== '1day' || !Array.isArray(payload.values) || !payload.values.length || payload.values.length > 1000 ||
       payload.values.some(row => typeof row?.datetime !== 'string' || !/^\d{4}-\d\d-\d\d(?:[ T]00:00:00)?$/.test(row.datetime)))
     fail('PROVIDER_INVALID_DATA', 'Daily history requires exchange session dates and confirmed one-day bars.', 502);
@@ -244,7 +245,7 @@ export function createDataProviders(env, fetcher, store, clock = Date.now) {
       cacheDeadline: route === 'quote' ? quoteCacheDeadline : undefined,
       isolateRead: route === 'time_series' ? 'endpoint' : route === 'quote' ? 'data' : undefined });
   };
-  return {
+  const legacy = {
     ...opinionProviders(transport,env),
     async fx(from, to) {
       if (typeof from !== 'string' || typeof to !== 'string' || !/^[A-Z]{3}$/.test(from) || !/^[A-Z]{3}$/.test(to)) fail('UNSUPPORTED_CURRENCY', 'Choose a supported currency pair.', 400);
@@ -364,5 +365,29 @@ export function createDataProviders(env, fetcher, store, clock = Date.now) {
           window: { from, to }, reminders: { channel: 'in_app', backgroundDelivery: false }
         }) }));
     },
+  };
+  const anyEngine = ['market', 'fx', 'news', 'calendar'].some(cap => isNortivoEngineCapability(env, cap));
+  if (!anyEngine) return legacy;
+  const engine = createNortivoEngineProviders(env, fetcher, store, clock);
+  return {
+    ...legacy,
+    fx: (...args) => isNortivoEngineCapability(env, 'fx') ? engine.fx(...args) : legacy.fx(...args),
+    catalog: (...args) => isNortivoEngineCapability(env, 'market') ? engine.catalog(...args) : legacy.catalog(...args),
+    quotes: (...args) => isNortivoEngineCapability(env, 'market') ? engine.quotes(...args) : legacy.quotes(...args),
+    history: (...args) => isNortivoEngineCapability(env, 'market') ? engine.history(...args) : legacy.history(...args),
+    news: (...args) => isNortivoEngineCapability(env, 'news') ? engine.news(...args) : legacy.news(...args),
+    calendar: (...args) => isNortivoEngineCapability(env, 'calendar') ? engine.calendar(...args) : legacy.calendar(...args),
+    fundamentals: engine.fundamentals,
+    peers: engine.peers,
+    quotesBatch: engine.quotesBatch,
+    historyBatch: engine.historyBatch,
+    analytics: engine.analytics,
+    macro: engine.macro,
+    cryptoCatalog: engine.cryptoCatalog,
+    cryptoQuotes: engine.cryptoQuotes,
+    cryptoQuotesBatch: engine.cryptoQuotesBatch,
+    cryptoCandles: engine.cryptoCandles,
+    cryptoAnalytics: engine.cryptoAnalytics,
+    engineStats: engine.engineStats,
   };
 }
