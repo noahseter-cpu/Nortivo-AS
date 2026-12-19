@@ -214,16 +214,22 @@ test('Axiom & Padre upgrades render telemetry strip, P1-P3 presets, Instant Trad
   assert.match(sellTicket, /data-product="crypto-sell-init"/);
   assert.match(sellTicket, /Sell Init\./);
 
-  // Instant Trade floating dock + persistent bottom live ticker dock
+  // Instant Trade floating dock + quiet native footer + unified Holdings widget (stocks + crypto on Overview)
   const instant = h.run('instantTradeDock()');
   assert.match(instant, /pt-instant-dock/);
   assert.match(instant, /data-product="instant-buy"/);
   assert.match(instant, /data-product="instant-sell-pct"/);
-  const dock = h.run('terminalBottomDock()');
-  assert.match(dock, /pt-bottom-dock/);
-  assert.match(dock, /data-dock-crypto="BTC-USD"/);
-  assert.match(dock, /data-dock-crypto="ETH-USD"/);
-  assert.match(dock, /data-dock-crypto="SOL-USD"/);
-  assert.match(dock, /data-product="terminal-appearance"/);
+  const footer = h.run('terminalBottomDock()');
+  assert.match(footer, /pt-quiet-footer/);
+  assert.doesNotMatch(footer, /data-dock-crypto|pt-bottom-dock/);
   assert.match(h.run('terminalHeader()'), /data-product="terminal-appearance"/);
+
+  h.run(`terminalView='overview';brokerStatus={connections:[{id:'c1',status:'connected',mode:'paper',balances:{currency:'USD'},positions:[{instrumentId:'XNAS:NVDA:USD',symbol:'NVDA',quantity:'10',averagePrice:'140',marketValue:'1800',unrealizedPnl:'400',currency:'USD'}]}]};`);
+  const holdings = h.run('terminalHoldingsWidget()');
+  assert.match(holdings, /pt-holdings-widget/);
+  assert.match(holdings, /NVDA/);
+  assert.match(holdings, /Stock/);
+  assert.match(holdings, /BTC/);
+  assert.match(holdings, /Crypto/);
+  assert.match(holdings, /Holdings value/);
 });

@@ -3,7 +3,7 @@ import {WIDGETS,METRICS,widgetNames,normalizeLayout} from '/terminal/widget-layo
 import {bindWidgetMovement} from '/terminal/widget-movement.mjs';
 import {createQuoteStream,normalizeStreamQuote} from './terminal-stream.mjs';
 import {siteOrigin} from './site-context.js';
-import {MarketChart} from '/terminal/chart.js?v=5';
+import {MarketChart} from '/terminal/chart.js?v=6';
 import {chartStatistics} from '/terminal/chart-statistics.mjs';
 import {bindWorkspacePreview,workspacePreviewDialog,workspacePreviewDimensions,workspacePreviewUrl} from './invest/workspace-preview.mjs';
 import {researchCompanies} from './invest/research-directory.mjs';
@@ -165,57 +165,18 @@ function instantTradeDock(){
   </aside>`;
 }
 function terminalBottomDock(){
-  const sample=terminalMode==='sample',feed=terminalFeedStatus(),preset=currentPreset();
+  const sample=terminalMode==='sample',feed=terminalFeedStatus();
   const isStable=sample||['current','delayed','closed'].includes(feed.state);
-  const tickerPairs=['BTC-USD','ETH-USD','SOL-USD'];
-  const stockSym=selectedInstrument?.symbol||watchlist[0]?.symbol||'NVDA';
-  const stockQ=sample?sampleState?.markets?.[stockSym]?.quote:(marketData?.quote||watchPrice(selectedInstrument?.id||watchlist[0]?.id));
-  const stockPrice=stockQ?(sample&&stockQ.priceMinor!=null?decimal(String(stockQ.priceMinor/100)):stockQ.price!=null?decimal(stockQ.price):'—'):'—';
-  const stockChg=stockQ?.changePercent;
-  return `<footer class="statusbar pt-bottom-dock" aria-label="${L('Terminal status and live ticker','Terminalstatus og direkte ticker')}">
-    <div class="pt-dock-left">
-      <span class="pt-conn-pill ${isStable?'is-stable':'is-warn'}"><i class="pt-live-dot" aria-hidden="true"></i>${sample?L('Sample replay','Eksempel'):feed.state==='current'?L('Connection stable','Tilkobling stabil'):esc(feed.label)}</span>
-      ${!sample&&pro()?`<button type="button" class="pt-dock-chip" data-product="terminal-preset" data-preset="${activePreset==='P1'?'P2':activePreset==='P2'?'P3':'P1'}" title="${L('Cycle execution preset P1 / P2 / P3','Bytt handelsprofil P1 / P2 / P3')}"><strong>${preset.id}</strong><span>${L(preset.nameEn,preset.nameNb)}</span></button>`:''}
-      ${!sample&&pro()?`<span class="pt-dock-meta number">${tickRateMs/1000}s ${L('tick','takt')}</span>`:''}
-    </div>
-    <div class="pt-dock-tools">
-      ${!sample?`<button type="button" class="pt-dock-btn${instantTradeOpen?' is-active':''}" data-product="toggle-instant-trade" aria-pressed="${instantTradeOpen}">${L('+ Instant Trade','+ Hurtighandel')}</button>`:''}
-      ${engineAccess()?`<button type="button" class="pt-dock-btn" data-product="stock-check">${L('AI 4,096','KI 4 096')}</button>`:''}
-      <button type="button" class="pt-dock-btn${terminalView==='crypto'?' is-active':''}" data-product="terminal-view" data-view="crypto">${L('Crypto','Krypto')}</button>
-      ${terminalView==='overview'?`<button type="button" class="pt-dock-btn" data-product="terminal-widgets">${L('Widgets','Paneler')}</button>`:''}
-      <button type="button" class="pt-dock-btn" data-product="terminal-appearance">${L('Theme','Tema')}</button>
-    </div>
-    <div class="pt-dock-tickers">
-      ${!sample&&pro()?tickerPairs.map(pair=>{const q=cryptoQuoteFor(pair),sym=pair.split('-')[0],chg=q?.change24hPct;return `<button type="button" class="pt-ticker-pill" data-product="crypto-select" data-pair="${pair}" data-dock-crypto="${pair}"><b>${sym}</b><span class="number" data-dock-price>${q?'$'+cryptoPriceText(q.price):'—'}</span><em class="number ${chg>0?'positive':chg<0?'negative':''}" data-dock-chg>${chg!=null?(chg>0?'+':'')+terminalPercent(chg)+'%':''}</em></button>`;}).join(''):''}
-      <button type="button" class="pt-ticker-pill pt-ticker-stock" data-product="terminal-view" data-view="overview" data-dock-stock="${esc(stockSym)}"><b>${esc(stockSym)}</b><span class="number" data-dock-price>${stockPrice!=='—'?'$'+stockPrice:'—'}</span><em class="number ${stockChg>0?'positive':stockChg<0?'negative':''}" data-dock-chg>${stockChg!=null?(stockChg>0?'+':'')+terminalPercent(stockChg)+'%':''}</em></button>
-    </div>
-    <div class="pt-dock-links"><a href="${companyPath('support')}">${L('Support','Kundestøtte')}</a> · <a href="${companyPath('privacy')}">${L('Privacy','Personvern')}</a></div>
-  </footer>`;
+  return `<footer class="statusbar pt-quiet-footer"><span class="pt-footer-status"><i class="pt-live-dot ${isStable?'is-stable':'is-warn'}" aria-hidden="true"></i>${sample?`${L('Sample replay','Eksempelavspilling')} · ${date(sampleState?.replay?.asOf)}`:`${feed.state==='current'?L('Connection stable','Tilkobling stabil'):esc(feed.label)}${pro()?` · ${tickRateMs/1000}s ${L('tick','takt')}`:''}`}</span><span><a href="${companyPath('support')}">${L('Support','Kundestøtte')}</a> · <a href="${companyPath('privacy')}">${L('Privacy','Personvern')}</a></span></footer>`;
+}
+function patchHoldingsWidget(){
+  if(!root||terminalView!=='overview')return;
+  const host=el('[data-desk-widget="positions"]',root);
+  if(host&&!host.contains(document.activeElement))host.outerHTML=deskWidget('positions',terminalHoldingsWidget());
 }
 function patchLiveDock(){
   if(!root)return;
-  for(const pair of ['BTC-USD','ETH-USD','SOL-USD']){
-    const q=cryptoQuoteFor(pair),node=el(`[data-dock-crypto="${pair}"]`,root);
-    if(!node||!q)continue;
-    const p=node.querySelector('[data-dock-price]'),c=node.querySelector('[data-dock-chg]');
-    if(p)p.textContent='$'+cryptoPriceText(q.price);
-    if(c&&q.change24hPct!=null){
-      c.textContent=(q.change24hPct>0?'+':'')+terminalPercent(q.change24hPct)+'%';
-      c.classList.toggle('positive',q.change24hPct>0);c.classList.toggle('negative',q.change24hPct<0);
-    }
-  }
-  const stockNode=el('[data-dock-stock]',root);
-  if(stockNode&&terminalMode==='provider'){
-    const q=marketData?.quote||watchPrice(selectedInstrument?.id||watchlist[0]?.id);
-    if(q?.price!=null){
-      const p=stockNode.querySelector('[data-dock-price]'),c=stockNode.querySelector('[data-dock-chg]');
-      if(p)p.textContent='$'+decimal(q.price);
-      if(c&&q.changePercent!=null){
-        c.textContent=(q.changePercent>0?'+':'')+terminalPercent(q.changePercent)+'%';
-        c.classList.toggle('positive',q.changePercent>0);c.classList.toggle('negative',q.changePercent<0);
-      }
-    }
-  }
+  patchHoldingsWidget();
   const instantP=el('[data-instant-price]',root),instantC=el('[data-instant-chg]',root);
   if(instantP){
     const isCrypto=terminalView==='crypto',q=isCrypto?cryptoQuoteFor(cryptoSelectedPair):(marketData?.quote||watchPrice(selectedInstrument?.id));
@@ -1152,7 +1113,7 @@ async function openEngineTool(tool){
   const instruments=[...watchlist,...fallbackStocks];
   const version=sessionVersion;
   const active=()=>version===sessionVersion&&engineAccess()&&surface==='workspace';
-  const {openEngine}=await import('/terminal/engine-tools.mjs?v=5');
+  const {openEngine}=await import('/terminal/engine-tools.mjs?v=6');
   if(active()&&!dialog.open)openEngine({dialog,showDialog,L,esc,date,post,api,errorText,instrument,instruments,tool,active,
     usageChanged:()=>{api('product-ai-usage').then(data=>{if(active()&&snapshot)snapshot.ai=data;}).catch(()=>{});}});
 }
@@ -1160,6 +1121,33 @@ function cryptoLauncher(){
   return engineAccess()?terminalButton(L('Crypto lab','Kryptolab'),'crypto-lab','chart-candle'):'';
 }
 function terminalResearchPanel(){const eligible=pro(),state=dataState(snapshot?.readiness?.market,eligible),available=['current','delayed','closed'].includes(state);return panel(L('Test a strategy','Test en strategi'),`<p class="p-meta">${L('Review historical rules and explicit trading costs before comparing results. A backtest is separate from live account performance.','Kontroller historiske regler og uttrykkelige handelskostnader før du sammenligner resultater. En historisk test er adskilt fra faktisk kontoavkastning.')}</p><div class="p-actions">${button(L('Run backtest','Kjør historisk test'),'backtest','',!eligible||!available?'disabled':'')}${button(L('Scan markets','Skann markeder'),'scan','',!eligible||!available?'disabled':'')}</div>${!available?unavailable('market',eligible):''}<div id="research-result" aria-live="polite"></div>`);}
+function terminalHoldingsWidget(){
+  const sample=terminalMode==='sample',currency=currentConnection()?.balances?.currency||'USD';
+  const stockRows=(sample?sampleState?.positions||[]:currentConnection()?.positions||[]).map(row=>{
+    const sym=row.symbol||row.instrumentId||'—';
+    const liveQ=!sample&&row.instrumentId?watchPrice(row.instrumentId):null;
+    const qty=Number(row.quantity||0);
+    const val=sample?Number(row.marketValueMinor||0)/100:liveQ?.price!=null&&qty>0?Number(liveQ.price)*qty:Number(row.marketValue||0);
+    const avg=Number(row.averagePrice||0);
+    const cost=avg>0&&qty>0?avg*qty:0;
+    const pnl=sample?Number(row.unrealizedPnlMinor||0)/100:liveQ?.price!=null&&cost>0?val-cost:Number(row.unrealizedPnl??0);
+    const pnlPct=cost>0?(pnl/cost)*100:val-pnl>0?(pnl/(val-pnl))*100:null;
+    return {kind:'stock',id:row.instrumentId||sym,symbol:sym,qty,val,pnl,pnlPct,currency:row.currency||currency};
+  });
+  const cryptoRows=!sample?(cryptoSpotWallet?.positions||[]).map(pos=>{
+    const q=cryptoQuoteFor(pos.pair),live=Number(q?.price||pos.avgCostUsd||0),qty=Number(pos.quantity||0);
+    const val=live*qty,cost=Number(pos.avgCostUsd||0)*qty,pnl=val-cost,pnlPct=cost>0?(pnl/cost)*100:null;
+    return {kind:'crypto',id:pos.pair,symbol:pos.symbol||pos.pair.split('-')[0],qty,val,pnl,pnlPct,currency:'USD'};
+  }):[];
+  const all=[...stockRows,...cryptoRows].sort((a,b)=>b.val-a.val);
+  const totalVal=all.reduce((s,r)=>s+(Number.isFinite(r.val)?r.val:0),0);
+  const totalPnl=all.reduce((s,r)=>s+(Number.isFinite(r.pnl)?r.pnl:0),0);
+  const totalCost=totalVal-totalPnl,totalPct=totalCost>0?(totalPnl/totalCost)*100:null;
+  const counts=[];
+  if(stockRows.length)counts.push(`${stockRows.length} ${L(stockRows.length===1?'stock':'stocks',stockRows.length===1?'aksje':'aksjer')}`);
+  if(cryptoRows.length)counts.push(`${cryptoRows.length} ${L('crypto','krypto')}`);
+  return `<section class="panel pt-holdings-widget"><div class="panel-heading"><h2>${terminalIcon('activity')}${L('Holdings','Beholdning')}</h2><div class="heading-actions"><span class="badge">${counts.length?counts.join(' · '):L('Stocks & Crypto','Aksjer og krypto')}</span>${terminalIconButton(L('Open Trade desk','Åpne handel'),'terminal-view','arrow-right',`data-view="trade"`)}</div></div>${all.length?`<div class="pt-holdings-summary"><div><small>${L('Holdings value','Beholdningsverdi')}</small><strong class="number">${money(totalVal.toFixed(2),'USD')}</strong></div><div><small>${L('Unrealized P&L','Urealisert P&L')}</small><strong class="number ${totalPnl>0?'positive':totalPnl<0?'negative':''}">${totalPnl>0?'+':''}${money(totalPnl.toFixed(2),'USD')}${totalPct!=null?` <em>(${totalPct>0?'+':''}${terminalPercent(totalPct)}%)</em>`:''}</strong></div></div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Asset','Eiendel')}</th><th class="right">${L('Qty','Ant.')}</th><th class="right">${L('Value','Verdi')}</th><th class="right">P&amp;L</th></tr></thead><tbody>${all.map(r=>`<tr data-product="${r.kind==='crypto'?'crypto-select':'market-select'}" ${r.kind==='crypto'?`data-pair="${esc(r.id)}"`:`data-instrument="${esc(r.id)}"`}><td><span class="pt-holding-asset">${r.kind==='stock'?terminalInstrumentGlyph(r.symbol):`<span class="pt-symbol-icon pt-symbol-unknown" aria-hidden="true">${terminalIcon('chart-candle')}</span>`}<strong>${esc(r.symbol)}</strong><span class="pt-asset-tag pt-asset-${r.kind}">${r.kind==='crypto'?L('Crypto','Krypto'):L('Stock','Aksje')}</span></span></td><td class="right number">${decimal(String(Number(r.qty.toFixed(r.kind==='crypto'?4:2))))}</td><td class="right number">${money(r.val.toFixed(2),r.currency)}</td><td class="right number ${r.pnl>0?'positive':r.pnl<0?'negative':''}">${r.pnl>0?'+':''}${money(r.pnl.toFixed(2),r.currency)}${r.pnlPct!=null?`<small class="pt-holding-pct">${r.pnlPct>0?'+':''}${terminalPercent(r.pnlPct)}%</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="pt-compact-empty"><strong>${L('Your stock & crypto holdings in one view','Aksje- og kryptobeholdningen din på ett sted')}</strong><p>${sample?L('No open virtual positions in this sample snapshot.','Ingen åpne virtuelle posisjoner i dette eksempelet.'):L('Buy crypto with your $100k paper wallet or connect a broker to track live stock and crypto P&L here.','Kjøp krypto med papirlommeboken på $100k eller koble til en megler for å følge direkte resultat her.')}</p><div class="p-actions">${!sample?terminalButton(L('Trade crypto','Handle krypto'),'terminal-view','activity','primary',`data-view="crypto"`):''}${!sample&&!currentConnection()?terminalButton(L('Connect broker','Koble megler'),'broker','plus'):''}</div></div>`}<div class="pt-watch-footer"><span>${L('Live stocks & 24/7 crypto P&L','Direkte aksjer og 24/7 krypto P&L')}</span><div class="pt-holdings-links">${terminalButton(L('Crypto','Krypto'),'terminal-view','','',`data-view="crypto"`)}${terminalButton(L('Trade','Handel'),'terminal-view','','',`data-view="trade"`)}</div></div></section>`;
+}
 // A signed-in workspace stores only widget IDs and order. No market,
 // broker or strategy records are changed when a widget is removed.
 let sampleLayout = null;
@@ -1204,8 +1192,8 @@ function terminalWidgets() {
   const metrics=terminalMetrics();
   return {...Object.fromEntries(METRICS.map((id,i)=>[id,()=>metrics[i]])),
     watchlist:marketListPanel,trend:terminalTrendPanel,chart:productionChartPanel,news:terminalNewsPanel,calendar:terminalCalendarPanel,
-    engine:terminalEnginePanel,signals:terminalSignalPanel,risk:terminalRiskPanel,report:()=>terminalCompanyReport(true),crypto:terminalCryptoWidget,
-    positions:()=>extraWidget('positions'),strategies:()=>extraWidget('strategies'),candle:()=>extraWidget('candle'),research:()=>extraWidget('research')};
+    positions:terminalHoldingsWidget,engine:terminalEnginePanel,signals:terminalSignalPanel,risk:terminalRiskPanel,report:()=>terminalCompanyReport(true),crypto:terminalCryptoWidget,
+    strategies:()=>extraWidget('strategies'),candle:()=>extraWidget('candle'),research:()=>extraWidget('research')};
 }
 function deskWidget(id,html) {
   if(!id||id==='chart'&&terminalChartExpanded)return html;
@@ -1520,6 +1508,7 @@ async function loadCryptoSpot(version=sessionVersion){
     if(version!==sessionVersion||terminalMode!=='provider')return;
     cryptoSpotWallet=data.wallet||null;
     if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused())renderTerminal();
+    else if(terminalView==='overview'&&surface==='workspace'&&!dialog?.open)patchHoldingsWidget();
   }catch{}
 }
 function prewarmCryptoCharts(tf=cryptoResolution,version=sessionVersion){
@@ -1888,7 +1877,7 @@ async function loadTerminalData({initial=false}={}){
   ];
   if(pro()&&terminalMode==='provider'&&isTerminal()&&surface==='workspace'&&!dialog?.open){
     if(terminalView==='crypto')void loadCryptoWorkspace();
-    else void loadCryptoQuotes(version);
+    else {void loadCryptoQuotes(version);void loadCryptoSpot(version);}
   }
   const chartRead=selectedInstrument&&terminalMode!=='sample'?selectMarket(selectedInstrument):null;
   void loadContext();

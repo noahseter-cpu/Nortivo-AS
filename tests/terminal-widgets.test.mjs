@@ -16,14 +16,14 @@ function harness() {
     terminalMetrics:()=>METRICS.map(id=>'<div class="panel kpi">'+id+'</div>'),
     marketListPanel:fake('watchlist'),terminalTrendPanel:fake('trend'),terminalNewsPanel:fake('news'),
     terminalCalendarPanel:fake('calendar'),terminalEnginePanel:fake('engine'),terminalSignalPanel:fake('signals'),
-    terminalRiskPanel:fake('risk'),terminalCompanyReport:fake('report'),terminalCryptoWidget:fake('crypto'),productionChartPanel:fake('chart'),
+    terminalRiskPanel:fake('risk'),terminalCompanyReport:fake('report'),terminalCryptoWidget:fake('crypto'),terminalHoldingsWidget:fake('positions'),productionChartPanel:fake('chart'),
     snapshot:null,user(){return {id:'example'};},
   });
   vm.runInContext(code,scope);
   return scope;
 }
 test('widget presets and reorder operations cannot delete, duplicate or mutate a panel',()=>{
-  assert.deepEqual(presets.overview,{order:keys,hidden:['positions','strategies','candle','research']});
+  assert.deepEqual(presets.overview,{order:keys,hidden:['strategies','candle','research']});
   for(const {order,hidden} of Object.values(presets)){
     assert.deepEqual(new Set(order), new Set(keys));
     assert.equal(order.length,keys.length);
@@ -53,13 +53,13 @@ test('layouts collapse empty rails, preserve the chart and isolate account and g
   assert.match(app.terminalOverview(),/data-rails="right"/);
   app.user=()=>({id:'second'});app.snapshot={terminalLayout:{revision:0,layout:null}};
   assert.match(app.terminalOverview(),/data-rails="both"/);
-  assert.equal(app.terminalOverview().match(/<section/g).length,10);
+  assert.equal(app.terminalOverview().match(/<section/g).length,11);
 });
 test('malformed stored layouts show all standard panels without interpreting arbitrary keys',()=>{
   const app=harness();
   for(const layout of [{order:keys,hidden:['no']},{order:['watchlist','trend']},{order:[...keys.slice(1),'constructor'],hidden:[]}]){
     app.snapshot={terminalLayout:{layout}};
-    assert.equal(app.terminalOverview().match(/<section/g).length,10);
+    assert.equal(app.terminalOverview().match(/<section/g).length,11);
   }
 });
 
@@ -80,7 +80,7 @@ test('every widget can exchange places with every other widget and be removed in
     }
   }
   assert.deepEqual(placeWidget(all,'chart',null),all);
-  const firstHidden=keys.indexOf('positions');
+  const firstHidden=keys.indexOf('strategies');
   const moved=placeWidget(presets.overview,'chart',firstHidden);
   assert.equal(moved.order[firstHidden],'chart');
   assert.ok(moved.hidden.includes(moved.order[8]));
@@ -93,9 +93,10 @@ test('old eight-panel and nineteen-panel workspaces migrate without losing hidde
   assert.deepEqual(migrated.order.filter(id=>old.order.includes(id)),old.order);
   assert.equal(migrated.order[8],'chart');
   assert.ok(migrated.order.includes('crypto'));
-  assert.deepEqual(migrated.hidden,[...old.hidden,'positions','strategies','candle','research']);
+  assert.ok(migrated.order.includes('positions'));
+  assert.deepEqual(migrated.hidden,[...old.hidden,'strategies','candle','research']);
   const prev19=keys.filter(id=>id!=='crypto');
-  const migrated19=normalizeLayout({order:prev19,hidden:['calendar','positions','strategies','candle','research']});
+  const migrated19=normalizeLayout({order:prev19,hidden:['calendar','strategies','candle','research']});
   assert.equal(migrated19.order.length,20);
   assert.ok(migrated19.order.includes('crypto'));
   assert.ok(!migrated19.hidden.includes('crypto'));
@@ -108,7 +109,7 @@ test('an empty desk has a way back, and hidden charts stay out of the DOM',()=>{
   assert.match(app.terminalOverview(),/tw-blank.*terminal-widgets/s);
   app.snapshot.terminalLayout.layout=placeWidget(presets.overview,'chart','remove');
   assert.doesNotMatch(app.terminalOverview(),/data-desk-widget="chart"/);
-  assert.equal(app.terminalOverview().match(/data-desk-widget=/g).length,15);
+  assert.equal(app.terminalOverview().match(/data-desk-widget=/g).length,16);
 });
 
 test('older HTTP history cannot replace a fresh stream price, or vice versa',()=>{

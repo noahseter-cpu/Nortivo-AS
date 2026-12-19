@@ -1,8 +1,8 @@
 // Slots 0–5 are the summary, 6–7 the left rail, 8 the main area,
 // 9–10 the right rail, and the remaining slots flow below the desk.
 export const METRICS = Object.freeze(['equity','win','factor','cash','trades','regime']);
-const classic = ['watchlist','trend','news','calendar','engine','signals','risk','report','crypto'];
-const extras = ['positions','strategies','candle','research'];
+const classic = ['watchlist','trend','news','calendar','positions','engine','signals','risk','report','crypto'];
+const extras = ['strategies','candle','research'];
 export const WIDGETS = Object.freeze([...METRICS,'watchlist','trend','chart',...classic.slice(2),...extras]);
 
 export function widgetNames(L) {
@@ -10,10 +10,10 @@ export function widgetNames(L) {
     equity:L('Portfolio value','Porteføljeverdi'),win:L('Win rate','Treffprosent'),factor:L('Profit factor','Profittfaktor'),
     cash:L('Available cash','Tilgjengelige kontanter'),trades:L('Completed trades','Fullførte handler'),regime:L('Market regime','Markedstilstand'),
     watchlist:L('Watchlist','Overvåkingsliste'),trend:L('Market breadth','Markedsbredde'),chart:L('Price chart','Kursgraf'),
-    news:L('News intelligence','Nyheter'),calendar:L('Economic calendar','Økonomisk kalender'),engine:L('Trading engine','Handelsmotor'),
+    news:L('News intelligence','Nyheter'),calendar:L('Economic calendar','Økonomisk kalender'),positions:L('Holdings','Beholdning'),engine:L('Trading engine','Handelsmotor'),
     signals:L('Signal details','Signaldetaljer'),risk:L('Risk management','Risikostyring'),report:L('Company history','Selskapshistorikk'),
     crypto:L('Crypto markets','Kryptomarkeder'),
-    positions:L('Positions','Posisjoner'),strategies:L('Saved strategies','Lagrede strategier'),
+    strategies:L('Saved strategies','Lagrede strategier'),
     candle:L('Latest candle','Siste kursstolpe'),research:L('Research tools','Analyseverktøy'),
   };
 }
@@ -36,9 +36,9 @@ export function normalizeLayout(value) {
     const order=[...value.order.slice(0,insertAt),'crypto',...value.order.slice(insertAt)];
     return {order,hidden:[...value.hidden]};
   }
-  const legacy8=classic.filter(id=>id!=='crypto');
+  const legacy8=classic.filter(id=>!['crypto','positions'].includes(id));
   if(complete(legacy8)){
-    const order=[...METRICS,...value.order.slice(0,2),'chart',...value.order.slice(2),'crypto',...extras];
+    const order=[...METRICS,...value.order.slice(0,2),'chart',...value.order.slice(2),'positions','crypto',...extras];
     return {order,hidden:[...value.hidden,...extras]};
   }
   return widgetPresets().overview;
