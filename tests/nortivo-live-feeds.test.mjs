@@ -646,3 +646,28 @@ test('product-crypto routes live crypto reads and persistent paper spot trading 
   assert.equal(reset.wallet.cashUsd, 100000);
   assert.equal(reset.wallet.fills.length, 0);
 });
+
+test('Tencent closing-auction prints settled seconds after 16:00 ET normalize to market_closed with changePercent', async t => {
+  const legacy = await createLocalStore(':memory:');
+  t.after(() => legacy.close());
+  const saturday = Date.parse('2026-12-19T20:00:00Z');
+  const env = { PRODUCT_DATA_ENGINE: 'nortivo', PRODUCT_TEST_MODE: 'true', NORTIVO_ENGINE_UPSTREAM: 'hybrid' };
+  const fetcher = async url => {
+    const u = new URL(String(url));
+    if (u.hostname === 'qt.gtimg.cn') {
+      return new Response(
+        makeTencentLine('NVDA', { price: '141.22', prevClose: '137.77', changePct: '2.50', time: '2026-12-18 16:00:02' }) +
+        makeTencentLine('AAPL', { price: '337.76', prevClose: '328.73', changePct: '2.75', time: '2026-12-17 16:00:02' })
+      );
+    }
+    return new Response('missing', { status: 404 });
+  };
+  const providers = createDataProviders(env, fetcher, legacy.product, () => saturday);
+  const batch = await providers.quotesBatch({ instrumentIds: ['XNAS:NVDA:USD', 'XNAS:AAPL:USD'] });
+  const nvda = batch.quotes.find(q => q.quote.symbol === 'NVDA').quote;
+  const aapl = batch.quotes.find(q => q.quote.symbol === 'AAPL').quote;
+  assert.equal(nvda.freshness, 'market_closed');
+  assert.equal(nvda.asOf, '2026-12-18T21:00:00.000Z');
+  assert.equal(nvda.changePercent, 2.5);
+  assert.equal(aapl.freshness, 'stale');
+});

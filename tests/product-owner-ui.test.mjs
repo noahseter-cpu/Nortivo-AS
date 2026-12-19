@@ -166,4 +166,7 @@ test('crypto overview widget and dedicated crypto desk render candlestick chart,
   assert.match(page, /chart-tick-rate/);
   assert.match(page, /data-product="crypto-timeframe"/);
   assert.match(page, /id="crypto-trade-form"/);
+  assert.match(page, /<tr data-product="crypto-select" data-pair="BTC-USD"/);
+  h.run(`watchlist=[{id:'XNAS:NVDA:USD',symbol:'NVDA',venue:'XNAS',currency:'USD',name:'NVIDIA Corporation'}];`);
+  assert.match(h.run('marketListPanel()'), /<tr data-product="market-select" data-instrument="XNAS:NVDA:USD"/);
 });

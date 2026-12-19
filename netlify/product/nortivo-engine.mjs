@@ -495,16 +495,30 @@ export function buildTencentQuote(tq, selected, now, rights) {
   if (!tq || !priceStr || (tq.venue && tq.venue !== selected.venue)) {
     fail('PROVIDER_INVALID_DATA', 'Fallback quote feed did not confirm this listing.', 502);
   }
-  const asOfMs = Math.min(tq.time * 1000, now);
-  const asOfIso = new Date(asOfMs).toISOString();
+  let asOfMs = Math.min(tq.time * 1000, now);
   const session = usMarketSession(now);
+  // Official US closing-auction prints often settle 1–120s after the 16:00 ET bell (e.g. 16:00:02 ET).
+  // Snap that closing-auction settlement stamp to the official regular close so closed-market quotes
+  // report `market_closed` instead of `stale`.
+  if (!session.open && Number.isFinite(asOfMs) && !usMarketSession(asOfMs).open) {
+    const prior = usMarketSession(asOfMs - 5 * 60_000);
+    if (prior.open && prior.nextOpen === session.nextOpen && Date.parse(prior.closesAt) <= asOfMs) {
+      asOfMs = Date.parse(prior.closesAt);
+    }
+  }
+  const asOfIso = new Date(asOfMs).toISOString();
+  const prevCloseStr = tq.prevClose ? fmtPrice(tq.prevClose) : null;
+  const changePercent = Number.isFinite(tq.changePct)
+    ? tq.changePct
+    : (prevCloseStr && Number(prevCloseStr) > 0 ? Number((((Number(priceStr) / Number(prevCloseStr)) - 1) * 100).toFixed(4)) : null);
   return assessQuote({
     instrumentId: selected.id,
     symbol: selected.symbol,
     venue: selected.venue,
     currency: 'USD',
     price: priceStr,
-    previousClose: tq.prevClose ? fmtPrice(tq.prevClose) : null,
+    previousClose: prevCloseStr,
+    ...(changePercent !== null ? { changePercent } : {}),
     ...tencentL1Extras(tq, asOfIso),
     asOf: asOfIso,
     receivedAt: new Date(now).toISOString(),

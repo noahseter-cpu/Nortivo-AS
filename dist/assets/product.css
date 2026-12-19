@@ -967,6 +967,8 @@ html:has(.p-public-account),body:has(.p-public-account),.product-app:has(.p-publ
   .p-auth-entry .p-footer { gap: 2px 14px; }
 }
 .pt-terminal-shell .pt-crypto-layout{display:grid;grid-template-columns:minmax(220px,260px) minmax(0,1fr) minmax(290px,340px);gap:10px;align-items:start}
+.pt-terminal-shell .watch-table tbody tr[data-product]{cursor:pointer}
+.pt-terminal-shell .watch-table tbody tr[data-product]:hover{background:var(--app-hover,rgba(255,255,255,.04))}
 .pt-terminal-shell .pt-crypto-list .table-wrap{max-height:640px;overflow:auto}
 .pt-terminal-shell .pt-crypto-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .pt-terminal-shell .pt-crypto-stats>div{display:flex;flex-direction:column;gap:2px;padding:7px 8px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface)}

@@ -20,6 +20,9 @@ let pollTimer=null,pollFailures=0,quoteStream=null,rescheduleFastTick=null;
 let tickRateMs=(()=>{try{const v=Number(localStorage.getItem('nortivo.terminal.tickRateMs'));return [1000,2000,5000].includes(v)?v:1000;}catch{return 1000;}})();
 const watchPrices=new Map();
 let cryptoQuotes=[],cryptoSelectedPair='BTC-USD',cryptoChartData=null,cryptoResolution='5m',cryptoSpotWallet=null,cryptoLoading=false,cryptoSpotSide='buy',cryptoSequence=0;
+const cryptoChartCache=new Map();
+const CHART_WARM_TTL=180000;
+let stockPrewarmKey='',cryptoPrewarmKey='';
 let reminders=[],reminderTimer=null;
 let surface='workspace',accountTab='account';
 let authDraft={email:'',name:''},sessionExpired=false,sessionVersion=0,intentTouched=Boolean(new URLSearchParams(location.search).has('tier')||new URLSearchParams(location.search).has('interval')||storedIntent().tier);
@@ -38,7 +41,7 @@ function storedIntent(){try{return JSON.parse(sessionStorage.getItem('nortivo.pr
 function persistIntent(){intentTouched=true;intent=readIntent(new URLSearchParams(intent),locale);try{sessionStorage.setItem('nortivo.product.intent',JSON.stringify(intent));}catch{}return intent;}
 function productHref(name,changes={}){return intentPath(name,{...intent,...changes,locale});}
 function retainAuthDraft(){const form=el('#product-auth-form',dialog?.open?dialog:root);if(!form)return;const data=Object.fromEntries(new FormData(form));authDraft={...authDraft,...Object.fromEntries(Object.entries(safeAuthDraft(data)).filter(([key])=>key in data))};}
-function clearPrivateWorkspace(){guestCsrfToken=null;quoteStream?.disconnect();watchPrices.clear();cryptoQuotes=[];cryptoChartData=null;cryptoSpotWallet=null;cryptoLoading=false;cryptoSequence++;sampleLayout=null;billingConfirmation=null;sessionVersion++;invalidateMarketReads();snapshot=null;session=null;portfolio=null;summary=null;portfolios=[];watchlist=[];marketData=null;news=[];events=[];brokerStatus=null;strategies=[];orderIntents=[];reminders=[];aiAnswer=null;selectedPortfolioId=null;selectedInstrument=null;sampleState=null;terminalSelections.provider=null;terminalSelections.sample=null;}
+function clearPrivateWorkspace(){guestCsrfToken=null;quoteStream?.disconnect();watchPrices.clear();cryptoQuotes=[];cryptoChartData=null;cryptoChartCache.clear();cryptoSpotWallet=null;cryptoLoading=false;cryptoSequence++;stockPrewarmKey='';cryptoPrewarmKey='';sampleLayout=null;billingConfirmation=null;sessionVersion++;invalidateMarketReads();snapshot=null;session=null;portfolio=null;summary=null;portfolios=[];watchlist=[];marketData=null;news=[];events=[];brokerStatus=null;strategies=[];orderIntents=[];reminders=[];aiAnswer=null;selectedPortfolioId=null;selectedInstrument=null;sampleState=null;terminalSelections.provider=null;terminalSelections.sample=null;}
 function expireSession(){if(sessionExpired)return;retainAuthDraft();if(user()?.email&&!authDraft.email)authDraft.email=user().email;persistIntent();sessionExpired=true;clearPrivateWorkspace();terminalMode='provider';destroyChart();if(dialog?.open)closeDialog();if(isTerminal())renderTerminalEntry();authScreen('login');}
 
 const el=(selector,scope=document)=>scope.querySelector(selector);
@@ -1099,10 +1102,11 @@ function watchPrice(id) {
   return q;
 }
 function updateWatchRow(id,q){
-  if(!watchlist.some(i=>i.id===id)||id===selectedInstrument?.id)return;
+  if(!watchlist.some(i=>i.id===id))return;
   const prior=watchPrices.get(id);
   if(q && (q.instrumentId!==id || Date.parse(q.asOf)<Date.parse(prior?.asOf)))return;
   if(q)watchPrices.set(id,withChange(q,prior));else watchPrices.delete(id);
+  if(id===selectedInstrument?.id)return;
   const row=Array.from(root.querySelectorAll('.watch-table [data-instrument]')).find(b=>b.dataset.instrument===id)?.closest('tr');
   if(!row)return;
   const current=watchPrice(id);
@@ -1112,7 +1116,7 @@ function updateWatchRow(id,q){
   percent.classList.toggle('positive',change>0);percent.classList.toggle('negative',change<0);
   row.title=current?terminalChartProvenance(current,false):'';
 }
-function marketListPanel(){const sample=terminalMode==='sample',instruments=sample?(sampleState?.catalog||[]).map(item=>({...item,id:item.symbol,venue:'SAMPLE',currency:'USD'})):watchlist;return `<section class="panel pt-watchlist"><div class="panel-heading"><h2>${L('Watchlist','Overvåkingsliste')}</h2><div class="heading-actions">${terminalIconButton(L('Find an instrument','Finn et instrument'),'terminal-search','plus')}${selectedInstrument&&!sample?terminalIconButton(L('Add selected instrument','Legg til valgt instrument'),'watchlist-add','list'):''}</div></div><div class="segmented">${terminalButton(L('My list','Min liste'),'terminal-view','','selected',`data-view="overview"`)}${terminalButton(L('Markets','Markeder'),'terminal-search')}</div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Symbol','Symbol')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">% ${L('Chg','Endr.')}</th></tr></thead><tbody>${instruments.map(item=>{const quote=sample?sampleState?.markets?.[item.symbol]?.quote:item.id===selectedInstrument?.id?marketData?.quote:watchPrice(item.id),price=sample&&quote?String(quote.priceMinor/100):quote?.price,change=quote?.changePercent;return `<tr class="${(sample?item.symbol===selectedInstrument?.symbol:item.id===selectedInstrument?.id)?'selected':''}"${!sample&&quote?' title="'+esc(terminalChartProvenance(quote,false))+'"':''}><td>${terminalButton(`${terminalInstrumentGlyph(item.symbol)}<span>${esc(item.symbol)}</span>`,'market-select','','pt-watch-symbol',`data-instrument="${esc(item.id)}" title="${esc(item.name||item.symbol)} · ${esc(item.venue)}"`)}</td><td class="right number">${price!==undefined?decimal(price):'—'}</td><td class="right number ${change>0?'positive':change<0?'negative':''}">${change!=null?`${change>0?'+':''}${terminalPercent(change)}%`:'—'}</td></tr>`;}).join('')}</tbody></table>${!instruments.length?`<div class="pt-compact-empty"><strong>${L('Your markets, in one list','Markedene dine, i én liste')}</strong><p>${L('Find an exact instrument and venue to build your watchlist.','Finn riktig instrument og handelsplass for å bygge listen.')}</p>${terminalButton(L('Find instrument','Finn instrument'),'terminal-search','plus')}</div>`:''}</div>${!sample?`<div class="pt-watch-footer">${selectedInstrument?`<span>${esc(selectedInstrument.symbol)} · ${esc(selectedInstrument.venue)}</span>${terminalIconButton(L('Remove selected instrument','Fjern valgt instrument'),'watchlist-remove','trash',`data-instrument="${esc(selectedInstrument.id)}"`)}`:`<span>${L('Prices require licensed coverage','Kurser krever lisensiert dekning')}</span>`}</div>`:''}</section>`;}
+function marketListPanel(){const sample=terminalMode==='sample',instruments=sample?(sampleState?.catalog||[]).map(item=>({...item,id:item.symbol,venue:'SAMPLE',currency:'USD'})):watchlist;return `<section class="panel pt-watchlist"><div class="panel-heading"><h2>${L('Watchlist','Overvåkingsliste')}</h2><div class="heading-actions">${terminalIconButton(L('Find an instrument','Finn et instrument'),'terminal-search','plus')}${selectedInstrument&&!sample?terminalIconButton(L('Add selected instrument','Legg til valgt instrument'),'watchlist-add','list'):''}</div></div><div class="segmented">${terminalButton(L('My list','Min liste'),'terminal-view','','selected',`data-view="overview"`)}${terminalButton(L('Markets','Markeder'),'terminal-search')}</div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Symbol','Symbol')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">% ${L('Chg','Endr.')}</th></tr></thead><tbody>${instruments.map(item=>{const quote=sample?sampleState?.markets?.[item.symbol]?.quote:item.id===selectedInstrument?.id?marketData?.quote||watchPrice(item.id):watchPrice(item.id),price=sample&&quote?String(quote.priceMinor/100):quote?.price,change=quote?.changePercent;return `<tr data-product="market-select" data-instrument="${esc(item.id)}" class="${(sample?item.symbol===selectedInstrument?.symbol:item.id===selectedInstrument?.id)?'selected':''}"${!sample&&quote?' title="'+esc(terminalChartProvenance(quote,false))+'"':''}><td>${terminalButton(`${terminalInstrumentGlyph(item.symbol)}<span>${esc(item.symbol)}</span>`,'market-select','','pt-watch-symbol',`data-instrument="${esc(item.id)}" title="${esc(item.name||item.symbol)} · ${esc(item.venue)}"`)}</td><td class="right number">${price!==undefined?decimal(price):'—'}</td><td class="right number ${change>0?'positive':change<0?'negative':''}">${change!=null?`${change>0?'+':''}${terminalPercent(change)}%`:'—'}</td></tr>`;}).join('')}</tbody></table>${!instruments.length?`<div class="pt-compact-empty"><strong>${L('Your markets, in one list','Markedene dine, i én liste')}</strong><p>${L('Find an exact instrument and venue to build your watchlist.','Finn riktig instrument og handelsplass for å bygge listen.')}</p>${terminalButton(L('Find instrument','Finn instrument'),'terminal-search','plus')}</div>`:''}</div>${!sample?`<div class="pt-watch-footer">${selectedInstrument?`<span>${esc(selectedInstrument.symbol)} · ${esc(selectedInstrument.venue)}</span>${terminalIconButton(L('Remove selected instrument','Fjern valgt instrument'),'watchlist-remove','trash',`data-instrument="${esc(selectedInstrument.id)}"`)}`:`<span>${L('Prices require licensed coverage','Kurser krever lisensiert dekning')}</span>`}</div>`:''}</section>`;}
 
 const normalizedChartBars = new WeakMap();
 function terminalChartBars(bars) {
@@ -1221,10 +1225,10 @@ function cryptoProvenanceText(q){
 }
 function terminalCryptoWidget(){
   const sample=terminalMode==='sample',top=CRYPTO_CATALOG.slice(0,6);
-  return `<section class="panel pt-crypto-widget"><div class="panel-heading"><h2>${terminalIcon('chart-candle')}${L('Crypto markets','Kryptomarkeder')}</h2><div class="heading-actions"><span class="badge ${sample?'amber':'positive'}">${sample?L('Provider only','Kun leverandør'):L('24/7 Live','24/7 Direkte')}</span>${terminalIconButton(L('Open Crypto desk','Åpne kryptoseksjonen'),'terminal-view','arrow-right',`data-view="crypto"`)}</div></div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Pair','Par')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">24h %</th></tr></thead><tbody>${top.map(item=>{const q=!sample?cryptoQuoteFor(item.pair):null,chg=q?.change24hPct;return `<tr data-crypto-row="${esc(item.pair)}" class="${cryptoSelectedPair===item.pair?'selected':''}"><td>${terminalButton(`<strong>${esc(item.symbol)}</strong><span class="muted"> ${esc(item.name)}</span>`,'crypto-select','','pt-watch-symbol',`data-pair="${esc(item.pair)}"`)}</td><td class="right number" data-crypto-price>${q?cryptoPriceText(q.price):'—'}</td><td class="right number ${chg>0?'positive':chg<0?'negative':''}" data-crypto-chg>${chg!=null?`${chg>0?'+':''}${terminalPercent(chg)}%`:'—'}</td></tr>`;}).join('')}</tbody></table></div><div class="pt-watch-footer"><span>${sample?L('Switch to Provider mode for live crypto','Bytt til leverandørmodus for direkte krypto'):L('Coinbase · Kraken · Binance NBBO','Coinbase · Kraken · Binance NBBO')}</span>${terminalButton(L('Trade crypto','Handle krypto'),'terminal-view','activity','',`data-view="crypto"`)}</div></section>`;
+  return `<section class="panel pt-crypto-widget"><div class="panel-heading"><h2>${terminalIcon('chart-candle')}${L('Crypto markets','Kryptomarkeder')}</h2><div class="heading-actions"><span class="badge ${sample?'amber':'positive'}">${sample?L('Provider only','Kun leverandør'):L('24/7 Live','24/7 Direkte')}</span>${terminalIconButton(L('Open Crypto desk','Åpne kryptoseksjonen'),'terminal-view','arrow-right',`data-view="crypto"`)}</div></div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Pair','Par')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">24h %</th></tr></thead><tbody>${top.map(item=>{const q=!sample?cryptoQuoteFor(item.pair):null,chg=q?.change24hPct;return `<tr data-product="crypto-select" data-pair="${esc(item.pair)}" data-crypto-row="${esc(item.pair)}" class="${cryptoSelectedPair===item.pair?'selected':''}"><td>${terminalButton(`<strong>${esc(item.symbol)}</strong><span class="muted"> ${esc(item.name)}</span>`,'crypto-select','','pt-watch-symbol',`data-pair="${esc(item.pair)}"`)}</td><td class="right number" data-crypto-price>${q?cryptoPriceText(q.price):'—'}</td><td class="right number ${chg>0?'positive':chg<0?'negative':''}" data-crypto-chg>${chg!=null?`${chg>0?'+':''}${terminalPercent(chg)}%`:'—'}</td></tr>`;}).join('')}</tbody></table></div><div class="pt-watch-footer"><span>${sample?L('Switch to Provider mode for live crypto','Bytt til leverandørmodus for direkte krypto'):L('Coinbase · Kraken · Binance NBBO','Coinbase · Kraken · Binance NBBO')}</span>${terminalButton(L('Trade crypto','Handle krypto'),'terminal-view','activity','',`data-view="crypto"`)}</div></section>`;
 }
 function cryptoMarketsPanel(){
-  return `<section class="panel pt-watchlist pt-crypto-list"><div class="panel-heading"><h2>${L('Crypto markets','Kryptomarkeder')}</h2><span class="badge positive">24/7</span></div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Pair','Par')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">24h %</th></tr></thead><tbody>${CRYPTO_CATALOG.map(item=>{const q=cryptoQuoteFor(item.pair),chg=q?.change24hPct;return `<tr data-crypto-row="${esc(item.pair)}" class="${cryptoSelectedPair===item.pair?'selected':''}"><td>${terminalButton(`<strong>${esc(item.symbol)}</strong><span class="muted"> ${esc(item.name)}</span>`,'crypto-select','','pt-watch-symbol',`data-pair="${esc(item.pair)}"`)}</td><td class="right number" data-crypto-price>${q?cryptoPriceText(q.price):'—'}</td><td class="right number ${chg>0?'positive':chg<0?'negative':''}" data-crypto-chg>${chg!=null?`${chg>0?'+':''}${terminalPercent(chg)}%`:'—'}</td></tr>`;}).join('')}</tbody></table></div><div class="pt-watch-footer"><span>${L('15 live pairs · Consolidated NBBO','15 direkte par · Konsolidert NBBO')}</span></div></section>`;
+  return `<section class="panel pt-watchlist pt-crypto-list"><div class="panel-heading"><h2>${L('Crypto markets','Kryptomarkeder')}</h2><span class="badge positive">24/7</span></div><div class="table-wrap"><table class="watch-table"><thead><tr><th>${L('Pair','Par')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">24h %</th></tr></thead><tbody>${CRYPTO_CATALOG.map(item=>{const q=cryptoQuoteFor(item.pair),chg=q?.change24hPct;return `<tr data-product="crypto-select" data-pair="${esc(item.pair)}" data-crypto-row="${esc(item.pair)}" class="${cryptoSelectedPair===item.pair?'selected':''}"><td>${terminalButton(`<strong>${esc(item.symbol)}</strong><span class="muted"> ${esc(item.name)}</span>`,'crypto-select','','pt-watch-symbol',`data-pair="${esc(item.pair)}"`)}</td><td class="right number" data-crypto-price>${q?cryptoPriceText(q.price):'—'}</td><td class="right number ${chg>0?'positive':chg<0?'negative':''}" data-crypto-chg>${chg!=null?`${chg>0?'+':''}${terminalPercent(chg)}%`:'—'}</td></tr>`;}).join('')}</tbody></table></div><div class="pt-watch-footer"><span>${L('15 live pairs · Consolidated NBBO','15 direkte par · Konsolidert NBBO')}</span></div></section>`;
 }
 function cryptoChartPanel(){
   const market=cryptoChartMarket(),meta=cryptoMeta(cryptoSelectedPair),q=cryptoChartData?.pair===cryptoSelectedPair?cryptoChartData.quote||cryptoQuoteFor(cryptoSelectedPair):cryptoQuoteFor(cryptoSelectedPair),chg=q?.change24hPct;
@@ -1288,26 +1292,56 @@ async function loadCryptoSpot(version=sessionVersion){
     if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused())renderTerminal();
   }catch{}
 }
+function prewarmCryptoCharts(tf=cryptoResolution,version=sessionVersion){
+  if(!pro()||terminalMode!=='provider')return;
+  const runKey=`${version}|${tf}`;
+  if(cryptoPrewarmKey===runKey)return;
+  cryptoPrewarmKey=runKey;
+  const topPairs=CRYPTO_CATALOG.slice(0,6).map(item=>item.pair).filter(pair=>pair!==cryptoSelectedPair);
+  for(const pair of topPairs){
+    const key=`${pair}|${tf}`,hit=cryptoChartCache.get(key);
+    if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL)continue;
+    void api('product-crypto',{params:{operation:'candles',pair,interval:tf,limit:250}}).then(candles=>{
+      if(version!==sessionVersion||terminalMode!=='provider'||!candles?.bars?.length)return;
+      cryptoChartCache.set(key,{data:{pair,interval:tf,bars:candles.bars,quote:cryptoQuoteFor(pair),source:candles.source,venue:candles.venue},receivedAt:Date.now()});
+      while(cryptoChartCache.size>24)cryptoChartCache.delete(cryptoChartCache.keys().next().value);
+    }).catch(()=>{});
+  }
+}
 async function loadCryptoChart(pair=cryptoSelectedPair,tf=cryptoResolution){
   if(!pro()||terminalMode!=='provider')return;
-  const version=sessionVersion,seq=++cryptoSequence;
-  cryptoLoading=true;
-  if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&cryptoChartData?.pair!==pair)renderTerminal();
+  const version=sessionVersion,seq=++cryptoSequence,cacheKey=`${pair}|${tf}`,cached=cryptoChartCache.get(cacheKey);
+  const warm=cached&&Date.now()-cached.receivedAt<CHART_WARM_TTL?cached.data:null;
+  if(warm){
+    cryptoChartData={...warm,quote:cryptoQuoteFor(pair)||warm.quote};
+    cryptoLoading=false;
+    if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open)renderTerminal();
+    if(Date.now()-cached.receivedAt<15000){prewarmCryptoCharts(tf,version);return;}
+  }else{
+    cryptoLoading=true;
+    if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&cryptoChartData?.pair!==pair)renderTerminal();
+  }
   try{
     const [candles,quote]=await Promise.all([
       api('product-crypto',{params:{operation:'candles',pair,interval:tf,limit:250}}),
       api('product-crypto',{params:{operation:'quote',pair}}).catch(()=>cryptoQuoteFor(pair)),
     ]);
     if(version!==sessionVersion||seq!==cryptoSequence||terminalMode!=='provider')return;
-    cryptoChartData={pair,interval:tf,bars:candles.bars||[],quote:quote||cryptoQuoteFor(pair),source:candles.source,venue:candles.venue};
+    const next={pair,interval:tf,bars:candles.bars||[],quote:quote||cryptoQuoteFor(pair),source:candles.source,venue:candles.venue};
+    cryptoChartData=next;
+    if(next.bars.length){
+      cryptoChartCache.set(cacheKey,{data:next,receivedAt:Date.now()});
+      while(cryptoChartCache.size>24)cryptoChartCache.delete(cryptoChartCache.keys().next().value);
+    }
     if(quote?.pair){
       const idx=cryptoQuotes.findIndex(item=>item.pair===quote.pair);
       if(idx>=0)cryptoQuotes[idx]=quote;else cryptoQuotes.push(quote);
     }
     cryptoLoading=false;
     if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open)renderTerminal();
+    prewarmCryptoCharts(tf,version);
   }catch{
-    if(version===sessionVersion&&seq===cryptoSequence){cryptoLoading=false;if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open)renderTerminal();}
+    if(version===sessionVersion&&seq===cryptoSequence){cryptoLoading=false;if(terminalView==='crypto'&&surface==='workspace'&&!dialog?.open&&!warm)renderTerminal();}
   }
 }
 async function loadCryptoWorkspace(){
@@ -1510,7 +1544,7 @@ function readMarket(instrumentId,requestedResolution=resolution){
     if(data.quote && (data.streamOnly || data.quote.streamed || data.source==='Tencent')){
       data={...data,quote:normalizeStreamQuote({...data.quote,streamed:true,executionEligible:false})};
     }
-    if(version===sessionVersion&&!controller.signal.aborted){marketReadCache.set(key,{data,receivedAt:Date.now()});while(marketReadCache.size>12)marketReadCache.delete(marketReadCache.keys().next().value);}
+    if(version===sessionVersion&&!controller.signal.aborted){marketReadCache.set(key,{data,receivedAt:Date.now()});while(marketReadCache.size>24)marketReadCache.delete(marketReadCache.keys().next().value);}
     return data;
   }).finally(()=>{if(marketPending?.promise===promise)marketPending=null;});
   marketPending={key,promise,controller};return promise;
@@ -1526,8 +1560,51 @@ function loadMarketNews(symbol=''){
   }).catch(()=>{}).finally(()=>{if(newsPending?.promise===promise)newsPending=null;});
   newsPending={symbol,version,promise};return promise;
 }
+function prewarmWatchlistCharts(requestedResolution=resolution,version=sessionVersion){
+  if(!pro()||terminalMode!=='provider'||!isTerminal()||surface!=='workspace'||dialog?.open||watchlist.length<2)return;
+  const runKey=`${version}|${requestedResolution}|${watchlist.slice(0,6).map(i=>i.id).join(',')}`;
+  if(stockPrewarmKey===runKey)return;
+  stockPrewarmKey=runKey;
+  const apiResolution=({'1m':'1min','5m':'5min','15m':'15min','1h':'1h','1d':'1day'})[requestedResolution]||'5min';
+  for(const item of watchlist.slice(0,6)){
+    if(!item?.id||item.id===selectedInstrument?.id)continue;
+    const key=marketReadKey(item.id,requestedResolution),hit=marketReadCache.get(key);
+    if(hit&&Date.now()-hit.receivedAt<CHART_WARM_TTL)continue;
+    void api('product-quotes',{params:{instrumentId:item.id,resolution:apiResolution}}).then(data=>{
+      if(version!==sessionVersion||terminalMode!=='provider')return;
+      if(data?.quote?.instrumentId&&data.quote.instrumentId!==item.id)return;
+      if(data?.quote&&(data.streamOnly||data.quote.streamed||data.source==='Tencent')){
+        data={...data,quote:normalizeStreamQuote({...data.quote,streamed:true,executionEligible:false})};
+      }
+      if(data?.bars?.length){
+        marketReadCache.set(key,{data,receivedAt:Date.now()});
+        while(marketReadCache.size>24)marketReadCache.delete(marketReadCache.keys().next().value);
+      }
+      if(data?.quote?.instrumentId)updateWatchRow(data.quote.instrumentId,normalizeStreamQuote({...data.quote,streamed:true,executionEligible:false}));
+    }).catch(()=>{});
+  }
+}
+async function refreshWatchlistBatch(version=sessionVersion){
+  if(!pro()||terminalMode!=='provider'||watchlist.length<1)return;
+  const ids=watchlist.slice(0,8).map(item=>item.id).filter(id=>!/\.US:USD$/.test(id));
+  if(!ids.length)return;
+  try{
+    const batch=await api('product-quotes',{params:ids.length>1?{instrumentIds:ids.join(',')}:{instrumentId:ids[0]}});
+    if(version!==sessionVersion||terminalMode!=='provider')return;
+    const items=batch?.quotes||(batch?.quote?[{quote:batch.quote}]:[]);
+    for(const item of items){
+      const q=item?.quote;
+      if(q?.instrumentId&&watchlist.some(entry=>entry.id===q.instrumentId)){
+        updateWatchRow(q.instrumentId,normalizeStreamQuote({...q,streamed:true,executionEligible:false}));
+      }
+    }
+  }catch{}
+}
 async function selectMarket(instrument){
-  const oldSymbol=selectedInstrument?.symbol,mode=terminalMode,requestedResolution=resolution,version=sessionVersion,sequence=++marketSequence;
+  const oldId=selectedInstrument?.id,oldSymbol=selectedInstrument?.symbol,mode=terminalMode,requestedResolution=resolution,version=sessionVersion,sequence=++marketSequence;
+  if(mode==='provider'&&oldId&&oldId!==instrument?.id&&marketData?.quote?.instrumentId===oldId){
+    watchPrices.set(oldId,withChange(marketData.quote,watchPrices.get(oldId)));
+  }
   terminalSelections[mode]={...instrument};selectedInstrument=instrument;newsSymbol=instrument.symbol;aiAnswer=null;quoteStream?.sync();
   if(mode==='sample'){
     marketLoading=false;
@@ -1537,21 +1614,24 @@ async function selectMarket(instrument){
   if(oldSymbol!==instrument.symbol)news=[];
   const key=marketReadKey(instrument.id,requestedResolution),cached=marketReadCache.get(key);
   const recent=cached&&Date.now()-cached.receivedAt<MARKET_READ_TTL?cached.data:null;
+  const warm=!recent&&cached?.data?.bars?.length&&Date.now()-cached.receivedAt<CHART_WARM_TTL?cached.data:null;
   const last=marketData?.quote?.instrumentId===instrument.id?marketData.quote:watchPrice(instrument.id);
   marketData=last?{quote:last}:null;
-  if(recent)marketData=mergeQuoteHistory(recent);
-  marketLoading=!recent;
+  if(recent||warm)marketData=mergeQuoteHistory(recent||warm);
+  marketLoading=!(recent||warm);
   if(!refreshProviderOverview())renderTerminal();
   if(oldSymbol!==instrument.symbol)void loadMarketNews(instrument.symbol);
   try{
     const data=await readMarket(instrument.id,requestedResolution);
     if(version!==sessionVersion||sequence!==marketSequence||terminalMode!==mode||selectedInstrument?.id!==instrument.id||resolution!==requestedResolution)return;
+    if(data?.quote?.instrumentId)watchPrices.set(data.quote.instrumentId,withChange(data.quote,watchPrices.get(data.quote.instrumentId)));
     if(marketData!==data||marketLoading){marketData=mergeQuoteHistory(data);marketLoading=false;queueTerminalRender({chartOnly:true});}
+    prewarmWatchlistCharts(requestedResolution,version);
   }catch(error){
     if(version===sessionVersion&&sequence===marketSequence&&terminalMode===mode){
       marketLoading=false;
       if(snapshot?.quoteStream && quoteStream)marketData={...marketData,streamOnly:true};
-      else if(error.code!=='REQUEST_SUPERSEDED')notify(errorText(error));
+      else if(!warm&&error.code!=='REQUEST_SUPERSEDED')notify(errorText(error));
       queueTerminalRender({chartOnly:true});
     }
   }
@@ -1568,14 +1648,8 @@ async function loadTerminalData({initial=false}={}){
       watchlist=data.instruments||watchlistFromIds(data.instrumentIds||[]);
       if(!selectedInstrument&&watchlist.length&&terminalMode==='provider'&&isTerminal()&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused())void selectMarket(watchlist[0]);
       if(watchlist.length>1&&pro()&&terminalMode==='provider'&&isTerminal()&&surface==='workspace'&&!dialog?.open&&!workspaceDraftFocused()){
-        const batchIds=watchlist.slice(0,8).map(item=>item.id).filter(id=>!/\.US:USD$/.test(id));
-        if(batchIds.length>1)void api('product-quotes',{params:{instrumentIds:batchIds.join(',')}}).then(batch=>{
-          if(version!==sessionVersion||terminalMode!=='provider')return;
-          for(const item of batch?.quotes||[]){
-            const q=item?.quote;
-            if(q?.instrumentId&&watchlist.some(entry=>entry.id===q.instrumentId))updateWatchRow(q.instrumentId,normalizeStreamQuote({...q,streamed:true,executionEligible:false}));
-          }
-        }).catch(()=>{});
+        void refreshWatchlistBatch(version);
+        prewarmWatchlistCharts(resolution,version);
       }
     })
   ];
@@ -1805,15 +1879,16 @@ function startQuotePolling() {
   window.addEventListener('pagehide', () => { clearTimeout(pollTimer); pollTimer = null; }, { once: true });
   // Quote-only fast refresh: a ~600 byte request without candles, only while the market is open
   // and no WebSocket relay is delivering ticks. Full candle refresh stays on the slower timer above.
-  let fastTimer = null, fastFailures = 0, fastGen = 0, fastCount = 0, lastWatchBatch = 0;
+  let fastTimer = null, fastFailures = 0, fastGen = 0, fastCount = 0, lastWatchBatch = 0, lastCryptoBatch = 0;
   const fastTick = async () => {
     const gen = fastGen;
     let wait = tickRateMs;
     try {
       if (!document.hidden && !dialog?.open && pro() && surface === 'workspace' && terminalMode === 'provider' &&
           !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        const version = sessionVersion;
         if (terminalView === 'crypto') {
-          const pair = cryptoSelectedPair, version = sessionVersion, seq = cryptoSequence;
+          const pair = cryptoSelectedPair, seq = cryptoSequence;
           const q = await api('product-crypto', { params: { operation: 'quote', pair } });
           if (terminalView === 'crypto' && cryptoSelectedPair === pair && sessionVersion === version && seq === cryptoSequence && q?.price) {
             if (cryptoChartData?.pair === pair) cryptoChartData = { ...cryptoChartData, quote: q };
@@ -1825,47 +1900,49 @@ function startQuotePolling() {
           }
           fastFailures = 0;
           fastCount++;
-          if (fastCount % 4 === 0 && Date.now() - lastWatchBatch >= 4000) {
-            lastWatchBatch = Date.now();
+          if (fastCount % 4 === 0 && Date.now() - lastCryptoBatch >= 4000) {
+            lastCryptoBatch = Date.now();
             await loadCryptoQuotes(version);
           }
-        } else if (!quoteStream?.active && selectedInstrument && marketData?.quote?.marketOpen === true && !marketPending) {
-          const instrumentId = selectedInstrument.id, version = sessionVersion, sequence = marketSequence;
-          const data = await api('product-quotes', { params: { instrumentId } });
-          if (selectedInstrument?.id === instrumentId && sessionVersion === version && sequence === marketSequence &&
-              terminalMode === 'provider' && data?.quote?.instrumentId === instrumentId &&
-              Number.isFinite(Number(data.quote.price)) && Date.parse(data.quote.asOf) >= Date.parse(marketData?.quote?.asOf || 0)) {
-            marketData = { ...marketData, quote: data.quote };
-            patchQuote(data.quote);
-            if (chart?.market?.symbol === selectedInstrument.symbol) chart.updateStreamPrice?.(Number(data.quote.price),liveCandleMeta(data.quote));
-            // A live candle that has closed (or been replaced) is swapped for the provider's finished bar
-            // as soon as it exists. readMarket() keeps this to one request per five seconds.
-            if (chart?.hasPendingLive?.()) {
-              readMarket(instrumentId, resolution).then(next => {
-                if (selectedInstrument?.id === instrumentId && terminalMode === 'provider' && sequence === marketSequence && next?.bars?.length) applyPolledMarket(next);
-              }).catch(() => {});
-            }
-          }
-          fastFailures = 0;
-          // Every fourth tick, at least four seconds apart, refresh the visible watchlist in one request.
-          fastCount++;
-          if (!quoteStream?.active && watchlist.length > 1 && fastCount % 4 === 0 && Date.now() - lastWatchBatch >= 4000) {
+          // Keep stock watchlist quotes fresh in the background even while viewing Crypto.
+          if (!quoteStream?.active && watchlist.length && Date.now() - lastWatchBatch >= 6000) {
             lastWatchBatch = Date.now();
-            const ids = watchlist.slice(0, 8).map(item => item.id).filter(id => !/\.US:USD$/.test(id));
-            if (ids.length > 1) {
-              const batch = await api('product-quotes', { params: { instrumentIds: ids.join(',') } });
-              for (const item of batch?.quotes || []) {
-                const q = item?.quote;
-                if (q?.instrumentId && watchlist.some(entry => entry.id === q.instrumentId)) {
-                  updateWatchRow(q.instrumentId, normalizeStreamQuote({ ...q, streamed: true, executionEligible: false }));
-                }
+            void refreshWatchlistBatch(version);
+          }
+        } else {
+          if (!quoteStream?.active && selectedInstrument && marketData?.quote?.marketOpen === true && !marketPending) {
+            const instrumentId = selectedInstrument.id, sequence = marketSequence;
+            const data = await api('product-quotes', { params: { instrumentId } });
+            if (selectedInstrument?.id === instrumentId && sessionVersion === version && sequence === marketSequence &&
+                terminalMode === 'provider' && data?.quote?.instrumentId === instrumentId &&
+                Number.isFinite(Number(data.quote.price)) && Date.parse(data.quote.asOf) >= Date.parse(marketData?.quote?.asOf || 0)) {
+              marketData = { ...marketData, quote: data.quote };
+              watchPrices.set(instrumentId, withChange(data.quote, watchPrices.get(instrumentId)));
+              patchQuote(data.quote);
+              if (chart?.market?.symbol === selectedInstrument.symbol) chart.updateStreamPrice?.(Number(data.quote.price),liveCandleMeta(data.quote));
+              // A live candle that has closed (or been replaced) is swapped for the provider's finished bar
+              // as soon as it exists. readMarket() keeps this to one request per five seconds.
+              if (chart?.hasPendingLive?.()) {
+                readMarket(instrumentId, resolution).then(next => {
+                  if (selectedInstrument?.id === instrumentId && terminalMode === 'provider' && sequence === marketSequence && next?.bars?.length) applyPolledMarket(next);
+                }).catch(() => {});
               }
             }
+            fastFailures = 0;
           }
-        } else if (terminalView === 'overview' && el('.pt-crypto-widget', root) && Date.now() - lastWatchBatch >= 5000) {
-          lastWatchBatch = Date.now();
-          await loadCryptoQuotes(sessionVersion);
-          fastFailures = 0;
+          fastCount++;
+          const missingWatch = watchlist.some(item => !watchPrice(item.id) && item.id !== selectedInstrument?.id);
+          const watchInterval = marketData?.quote?.marketOpen === true ? 4000 : (missingWatch ? 4000 : 30000);
+          if (!quoteStream?.active && watchlist.length && Date.now() - lastWatchBatch >= watchInterval) {
+            lastWatchBatch = Date.now();
+            await refreshWatchlistBatch(version);
+            fastFailures = 0;
+          }
+          if (Date.now() - lastCryptoBatch >= 5000) {
+            lastCryptoBatch = Date.now();
+            await loadCryptoQuotes(version);
+            fastFailures = 0;
+          }
         }
       }
     } catch {
