@@ -284,3 +284,33 @@ test('Axiom-inspired top-bar chrome, focused overview dock, and 4-tab visual Opt
   assert.match(h.run(`optionsModalMarkup('connections')`), /Nortivo Market Engine/);
   assert.equal(h.run('DEFAULT_TERMINAL_APPEARANCE.surface'), 'cards');
 });
+
+test('Interactive widget resizers, Custom Widget Builder (6 types), and 4-layout Starter Onboarding render CSP-clean', () => {
+  const h = harness();
+  h.run(`terminalMode='provider';terminalView='overview';arrangeMode=true;snapshot.entitlements={tier:'pro',features:['market.read','ai.advanced'],reason:'owner',billingExempt:true,unlimited:true};`);
+  const page = h.run('terminalPage()');
+  assert.match(page, /class="pt-arrange-bar panel"/);
+  assert.match(page, /data-product="set-chart-h"/);
+  assert.match(page, /data-product="set-rail-size"/);
+  assert.match(page, /class="pt-splitter-h"/);
+  assert.match(page, /data-product="open-custom-widget-builder"/);
+  assert.match(page, /data-product="open-onboarding"/);
+  assert.doesNotMatch(page, /\sstyle=/i);
+
+  const onboarding = h.run(`onboardingModalMarkup('focused')`);
+  for (const id of ['focused', 'crypto_bot', 'analyst', 'custom']) {
+    assert.match(onboarding, new RegExp(`data-layout="${id}"`));
+  }
+  assert.match(onboarding, /Customize Your Own/);
+  assert.doesNotMatch(onboarding, /\sstyle=/i);
+
+  for (const type of ['ticker_board', 'quick_trade', 'price_targets', 'risk_calc', 'market_clock', 'desk_notes']) {
+    const formHtml = h.run(`customWidgetBuilderMarkup(null, '${type}')`);
+    assert.match(formHtml, new RegExp(`data-type="${type}"`));
+    assert.doesNotMatch(formHtml, /\sstyle=/i);
+    const cardHtml = h.run(`customWidgetCard({ id: 'cw_test', type: '${type}', ...customWidgetDefaults('${type}') }, 0, 2)`);
+    assert.match(cardHtml, /pt-custom-widget/);
+    assert.match(cardHtml, /data-product="custom-widget-resize"/);
+    assert.doesNotMatch(cardHtml, /\sstyle=/i);
+  }
+});
