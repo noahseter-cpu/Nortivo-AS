@@ -3037,7 +3037,7 @@ dialog.p-dialog:has(.pt-appearance-modal) {
 @media (min-width: 1024px) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(268px, 24vw, 330px);
+    grid-template-columns: minmax(0, 1fr) clamp(330px, 25.5vw, 368px);
     height: clamp(476px, 59svh, 648px);
     align-items: stretch;
   }
@@ -3836,7 +3836,7 @@ dialog.p-dialog:has(.pt-options-modal) {
     grid-template-columns: minmax(0, 1fr) 280px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-rail-size="md"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
-    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-columns: minmax(0, 1fr) 368px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-rail-size="lg"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     grid-template-columns: minmax(0, 1fr) 392px;
@@ -3861,7 +3861,7 @@ dialog.p-dialog:has(.pt-options-modal) {
     position: absolute;
     top: 10px;
     bottom: 10px;
-    right: 325px;
+    right: 363px;
     width: 12px;
     z-index: 12;
     cursor: col-resize;
@@ -4770,6 +4770,8 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   font-size: 17px;
   font-weight: 660;
   letter-spacing: -.02em;
+  font-variant-numeric: lining-nums proportional-nums;
+  font-feature-settings: "tnum" 0, "lnum" 1;
   color: #f3f4f7;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .pt-equity .kpi-value {
@@ -4777,6 +4779,8 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   font-size: clamp(1.38rem, 2.1vw, 1.72rem);
   font-weight: 720;
   letter-spacing: -.03em;
+  font-variant-numeric: lining-nums proportional-nums;
+  font-feature-settings: "tnum" 0, "lnum" 1;
   color: #ffffff;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-sub {
@@ -4843,6 +4847,8 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   font-size: 24px;
   font-weight: 720;
   letter-spacing: -.03em;
+  font-variant-numeric: lining-nums proportional-nums;
+  font-feature-settings: "tnum" 0, "lnum" 1;
   color: #ffffff;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-change {
@@ -4930,21 +4936,60 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   border-radius: 7px;
   border-bottom-color: transparent;
 }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .table-wrap {
+  overflow-x: hidden;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th {
   font-size: 10.5px;
   font-weight: 550;
   color: #6b7385;
-  padding: 8px 10px 6px;
+  padding: 8px 6px 6px;
   border-bottom: 1px solid rgba(255, 255, 255, .05);
+  white-space: nowrap;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th.right,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td.right {
+  text-align: right;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr {
   height: 48px;
   transition: background-color 120ms ease;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td {
-  padding: 7px 10px;
+  padding: 7px 6px;
   border-bottom: 1px solid rgba(255, 255, 255, .045);
   vertical-align: middle;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th:first-child,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td:first-child {
+  padding-left: 14px;
+  padding-right: 6px;
+  overflow: hidden;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th:nth-child(3),
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td:nth-child(3) {
+  width: 76px;
+  padding-inline: 6px;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 580;
+  color: #eef1f7;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th:nth-child(4),
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td:nth-child(4) {
+  width: 82px;
+  padding-left: 4px;
+  padding-right: 14px;
+  white-space: nowrap;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-symbol {
+  max-width: 100%;
+  overflow: hidden;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tr.selected {
   background: rgba(255, 255, 255, .055);
@@ -4955,6 +5000,7 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   gap: 1px;
   min-width: 0;
   text-align: left;
+  overflow: hidden;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-name b {
   font-size: 13px;
@@ -4966,19 +5012,23 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   font-size: 10.5px;
   font-weight: 450;
   color: #6e778a;
-  max-width: 90px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark-col {
-  width: 52px;
-  padding-inline: 4px !important;
+  width: 50px;
+  padding-inline: 3px !important;
+  text-align: center;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:is([data-rail-size="xs"], [data-rail-size="sm"]) .pt-watchlist .pt-w-spark-col {
+  display: none;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark {
   display: block;
-  width: 44px;
-  height: 17px;
+  width: 42px;
+  height: 16px;
+  margin-inline: auto;
   overflow: visible;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark-line {
@@ -4997,10 +5047,10 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 54px;
-  padding: 3px 7px;
+  min-width: 56px;
+  padding: 3px 6px;
   border-radius: 7px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 640;
   font-variant-numeric: tabular-nums;
   background: rgba(255, 255, 255, .045);
@@ -5159,6 +5209,32 @@ dialog.p-dialog:has(.pt-onboard-modal) {
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-activate-btn:hover {
   background: #42efaa !important;
   box-shadow: 0 8px 28px rgba(30, 227, 150, .36);
+}
+/* Refined Capsule Action Controls in Holdings & Engine Cards + Subtle Focus Rings */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-links button,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .engine-controls button:not(.primary):not(.pt-btn-danger) {
+  border-radius: 999px;
+  min-height: 30px;
+  padding: 0 13px;
+  background: #161921;
+  border: 1px solid rgba(255, 255, 255, .095);
+  font-size: 12px;
+  font-weight: 580;
+  color: #e4e8f1;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-links button:hover,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .engine-controls button:not(.primary):not(.pt-btn-danger):hover {
+  background: #202531;
+  border-color: rgba(255, 255, 255, .2);
+  color: #ffffff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) :is(.topnav a, .topnav button, .pt-dock-tab, .pt-modebar button):focus-visible {
+  outline: 1.5px solid rgba(243, 242, 238, .38);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) :is(.topnav a, .topnav button, .pt-dock-tab, .pt-modebar button):focus:not(:focus-visible) {
+  outline: none;
 }
 @media (max-width: 1120px) {
   #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis {

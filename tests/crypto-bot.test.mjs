@@ -508,4 +508,11 @@ test('Terminal UI renders all 6 institutional bots, BTC/Funding/OBI telemetry, m
   assert.match(holdingsHtml, /ETH/);
   assert.match(holdingsHtml, /AUTO BOT/);
   assert.doesNotMatch(holdingsHtml, /style=/);
+
+  vm.runInContext(`watchlist=[{id:'NVDA',symbol:'NVDA',name:'NVIDIA',venue:'NASDAQ'}];`, context);
+  const watchHtml = vm.runInContext('marketListPanel()', context);
+  assert.match(watchHtml, /pt-w-spark-col/);
+  assert.match(watchHtml, /data-watch-price/);
+  assert.match(watchHtml, /data-watch-chg/);
+  assert.doesNotMatch(watchHtml, /style=/);
 });
