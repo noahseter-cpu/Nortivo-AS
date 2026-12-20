@@ -253,7 +253,7 @@ function optionsModalMarkup(tab=optionsTab){
           </button>`;}).join('')}
         </div>
         <div class="pt-opt-inline-actions">
-          ${terminalButton(L('+ Add Custom Widget','+ Legg til egen modul'),'open-custom-widget-builder','plus','primary pt-opt-link-btn')}
+          ${terminalButton(L('Add Custom Widget','Legg til egen modul'),'open-custom-widget-builder','plus','primary pt-opt-link-btn')}
           ${terminalButton(L('Starter Layouts (4)','Startoppsett (4)'),'open-onboarding','stack-2','pt-opt-link-btn')}
           ${terminalButton(L('Arrange & Resize','Omorganiser og endre størrelse'),'toggle-arrange-mode','arrows-maximize','pt-opt-link-btn')}
           ${terminalButton(L('Reorder list…','Rekkefølgeliste…'),'terminal-widgets','adjustments-horizontal','pt-opt-link-btn')}
@@ -2054,7 +2054,7 @@ function customWidgetsSection(){
   const dock=terminalAppearance.overviewDock||'desk';
   if(!customWidgets.length&&dock!=='custom')return '';
   if(!customWidgets.length){
-    return `<div class="pt-custom-grid pt-custom-empty panel"><div><h3>${L('Build your own custom widgets','Bygg dine egne moduler')}</h3><p class="p-meta">${L('Add live price boards, 1-click trade pads, price target gauges, position size calculators, market clocks, or checklists.','Legg til egne kursoversikter, 1-klikks handelskort, kursmål, posisjonskalkulator, klokker eller sjekklister.')}</p></div>${terminalButton(L('+ Add Custom Widget','+ Legg til egen modul'),'open-custom-widget-builder','plus','primary')}</div>`;
+    return `<div class="pt-custom-grid pt-custom-empty panel"><div><h3>${L('Build your own custom widgets','Bygg dine egne moduler')}</h3><p class="p-meta">${L('Add live price boards, 1-click trade pads, price target gauges, position size calculators, market clocks, or checklists.','Legg til egne kursoversikter, 1-klikks handelskort, kursmål, posisjonskalkulator, klokker eller sjekklister.')}</p></div>${terminalButton(L('Add Custom Widget','Legg til egen modul'),'open-custom-widget-builder','plus','primary')}</div>`;
   }
   return `<div class="pt-custom-grid">${customWidgets.map((w,i)=>customWidgetCard(w,i,customWidgets.length)).join('')}</div>`;
 }
@@ -2201,7 +2201,7 @@ function overviewArrangeToolbar(){
     <div class="pt-arrange-controls">
       <div class="pt-arrange-grp"><span>${L('Chart Height','Grafhøyde')}</span><div role="group">${[['compact','S'],['normal','M'],['tall','L'],['cinema','XL']].map(([v,lbl])=>`<button type="button" class="${a.chartH===v?'is-active':''}" data-product="set-chart-h" data-h="${v}">${lbl}</button>`).join('')}</div></div>
       <div class="pt-arrange-grp"><span>${L('Watchlist','Liste')}</span><div role="group">${[['xs','XS'],['sm','S'],['md','M'],['lg','L'],['xl','XL']].map(([v,lbl])=>`<button type="button" class="${a.railSize===v?'is-active':''}" data-product="set-rail-size" data-size="${v}">${lbl}</button>`).join('')}</div></div>
-      ${terminalButton(L('+ Custom Widget','+ Egen modul'),'open-custom-widget-builder','plus','primary')}
+      ${terminalButton(L('Custom Widget','Egen modul'),'open-custom-widget-builder','plus','primary')}
       ${terminalButton(L('Layouts','Oppsett'),'open-onboarding','stack-2')}
       ${terminalButton(L('Done','Ferdig'),'toggle-arrange-mode','check')}
     </div>
@@ -2285,7 +2285,7 @@ function overviewDockBar(){
     ['custom',L('Custom','Egne'),`<em class="pt-dock-count">${customWidgets.length}</em>`],
     ['all',L('Full Desk','Fullt skrivebord'),''],
   ];
-  return `<div class="pt-dock-bar" role="tablist" aria-label="${L('Lower workspace panels','Nedre paneler')}"><div class="pt-dock-tabs">${tabs.map(([id,label,meta])=>`<button type="button" role="tab" class="pt-dock-tab${dock===id?' is-active':''}" data-product="overview-dock" data-dock="${id}" aria-selected="${dock===id}"><span>${label}</span>${meta}</button>`).join('')}</div><div class="pt-dock-right">${terminalButton(`<span>${L('+ Widget','+ Modul')}</span>`,'open-custom-widget-builder','plus','pt-dock-customize','aria-haspopup="dialog"')}${terminalButton(`<span>${arrangeMode?L('Done','Ferdig'):L('Resize / Move','Endre / Flytt')}</span>`,'toggle-arrange-mode','arrows-maximize',`pt-dock-customize${arrangeMode?' is-active':''}`)}${terminalButton(`<span>${L('Layouts','Oppsett')}</span>`,'open-onboarding','stack-2','pt-dock-customize','aria-haspopup="dialog"')}</div></div>`;
+  return `<div class="pt-dock-bar" role="tablist" aria-label="${L('Lower workspace panels','Nedre paneler')}"><div class="pt-dock-tabs">${tabs.map(([id,label,meta])=>`<button type="button" role="tab" class="pt-dock-tab${dock===id?' is-active':''}" data-product="overview-dock" data-dock="${id}" aria-selected="${dock===id}"><span>${label}</span>${meta}</button>`).join('')}</div><div class="pt-dock-right">${terminalButton(`<span>${L('Widget','Modul')}</span>`,'open-custom-widget-builder','plus','pt-dock-customize','aria-haspopup="dialog"')}${terminalButton(`<span>${arrangeMode?L('Done','Ferdig'):L('Resize / Move','Endre / Flytt')}</span>`,'toggle-arrange-mode','arrows-maximize',`pt-dock-customize${arrangeMode?' is-active':''}`)}${terminalButton(`<span>${L('Layouts','Oppsett')}</span>`,'open-onboarding','stack-2','pt-dock-customize','aria-haspopup="dialog"')}</div></div>`;
 }
 function overviewDockIntelDrawer(){
   return `<div class="pt-dock-intel">${terminalNewsPanel()}${terminalCalendarPanel()}${terminalTrendPanel()}</div>`;
