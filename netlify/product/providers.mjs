@@ -249,6 +249,15 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
       const { cryptoSpotAction } = await import('./crypto-spot.mjs');
       return cryptoSpotAction(ctx, body, providers, op);
     }
+    if (['bot_state', 'bot_backtest', 'bot_start', 'bot_stop', 'bot_tick', 'bot_reset'].includes(op)) {
+      if (op === 'bot_state' && ctx.method !== 'GET') fail('METHOD_NOT_ALLOWED', 'Use GET.', 405);
+      if (op !== 'bot_state' && ctx.method !== 'POST') fail('METHOD_NOT_ALLOWED', 'Use POST.', 405);
+      if (typeof providers.cryptoCandles !== 'function') {
+        fail('INTEGRATION_NOT_CONFIGURED', "Automated crypto bots require Nortivo's Engine.", 503);
+      }
+      const { cryptoBotAction } = await import('./crypto-bot.mjs');
+      return cryptoBotAction(ctx, body, providers, op);
+    }
     const {cryptoAction}=await import('./crypto-paper.mjs');
     return cryptoAction(ctx,body);
   }
