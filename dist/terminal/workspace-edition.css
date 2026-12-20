@@ -3038,13 +3038,13 @@ dialog.p-dialog:has(.pt-appearance-modal) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(330px, 25.5vw, 368px);
-    height: clamp(368px, 46.5svh, 436px);
+    height: clamp(332px, 40.5svh, 368px);
     align-items: stretch;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):not(:has(> .left-column > [data-desk-widget="watchlist"])) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    height: clamp(368px, 46.5svh, 436px);
+    height: clamp(332px, 40.5svh, 368px);
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid > .chart-panel:not(.chart-expanded) {
     grid-column: 1;
@@ -3844,8 +3844,8 @@ dialog.p-dialog:has(.pt-options-modal) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-rail-size="xl"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     grid-template-columns: minmax(0, 1fr) 456px;
   }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="compact"]:not([data-overview-dock="all"]) > .main-grid { height: 344px; }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]) > .main-grid { height: clamp(354px, 43.8svh, 400px); }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="compact"]:not([data-overview-dock="all"]) > .main-grid { height: 318px; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]) > .main-grid { height: clamp(332px, 40.5svh, 368px); }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="tall"]:not([data-overview-dock="all"]) > .main-grid { height: 540px; }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="cinema"]:not([data-overview-dock="all"]) > .main-grid { height: 680px; }
 }
@@ -5366,10 +5366,10 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   margin: 6px 12px 2px;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr {
-  height: 42px;
+  height: 38px;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td {
-  padding: 4px 6px;
+  padding: 3px 6px;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-symbol {
   min-height: 32px;
@@ -5680,15 +5680,22 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
     align-items: stretch;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget {
-    height: auto;
-    min-height: 0;
-    max-height: 218px;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 222px !important;
+    overflow: hidden;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-hero {
-    padding: 6px 14px 5px;
+    padding: 5px 14px 4px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-hero-val {
-    font-size: 20px;
+    font-size: 19px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-alloc {
+    padding: 2px 14px 3px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-filters {
+    padding: 2px 12px 4px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launchpad {
     padding: 5px 12px 6px;
@@ -5711,49 +5718,53 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
     display: none;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-list {
-    max-height: 112px;
+    max-height: 76px;
     overflow-y: auto;
+    padding: 3px 12px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-watch-footer {
     padding: 4px 14px;
-    min-height: 30px;
+    min-height: 28px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine {
-    height: auto;
-    min-height: 0;
-    max-height: 218px;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 222px !important;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 4px;
+    overflow: hidden;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 7px;
-    padding: 7px 14px 4px;
+    padding: 6px 14px 2px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-step {
-    padding: 7px 9px;
+    padding: 6px 9px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-scan {
-    padding: 0 14px 4px;
+    padding: 0 14px 2px;
     margin: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-controls {
-    padding: 0 14px 8px;
+    padding: 4px 14px 8px;
+    margin-top: auto;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer {
-    margin-top: 6px;
-    padding-top: 6px;
+    margin-top: 4px;
+    padding-top: 4px;
   }
 
   /* Crypto Desk: Strict Zero-Scroll 16-Inch Lock & Crisp 3-Column Pair Table */
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-layout {
-    height: calc(100svh - 156px);
-    max-height: calc(100svh - 156px);
-    min-height: 480px;
+    height: calc(100svh - 178px);
+    max-height: calc(100svh - 178px);
+    min-height: 460px;
     overflow: hidden;
     align-items: stretch;
   }
@@ -5794,20 +5805,34 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
   }
 
   /* Bot Studio & Trade Subpages: Compact Controls Above the Fold on 16-Inch */
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack {
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 {
+    padding: 10px 16px;
     gap: 7px;
-    padding: 10px 12px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-kpis-v2 .pt-bot-kpi {
+    padding: 7px 12px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack {
+    gap: 5px;
+    padding: 8px 11px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack label {
+    gap: 3px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack select {
+    min-height: 30px;
+    padding-block: 4px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack .pt-bot-pills button {
-    min-height: 26px;
-    padding: 0 9px;
-    font-size: 11.5px;
+    min-height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-adv-rules {
-    padding: 7px 10px;
+    padding: 5px 9px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-launch-row button {
-    min-height: 36px;
+    min-height: 34px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout .chart-panel {
     height: clamp(300px, 39svh, 360px);
