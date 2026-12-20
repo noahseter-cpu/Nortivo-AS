@@ -69,7 +69,7 @@ test('guest terminals open on the entire localized workspace before a detail pan
     const image = html.match(/<a class="pt-entry-figure"[\s\S]*?<\/a>/)[0];
     const src = preview.workspacePreviewUrl(lang);
     assert.ok(image.includes(`href="${src}" data-enlarge`));
-    assert.ok(image.includes(`src="${src}" width="2880" height="1593"`));
+    assert.ok(image.includes(`src="${src}" width="2880" height="1854"`));
     assert.ok(html.includes('data-product="mode-sample"'));
   }
 });

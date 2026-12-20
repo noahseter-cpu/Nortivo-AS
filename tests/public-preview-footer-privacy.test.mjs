@@ -115,14 +115,14 @@ for (const surface of ['Invest', 'Homepage']) {
 for (const lang of ['en', 'nb']) {
   test(`Invest ${lang} exposes the current terminal screenshot and optional full size control`, () => {
     const html = investPage(lang, 'home');
-    const asset = `/terminal/workspace-preview-${lang}.webp?v=full-1`;
+    const asset = `/terminal/workspace-preview-${lang}.webp?v=full-2`;
     assert.ok(html.includes(`href="${asset}" data-enlarge`));
     const dialog = html.match(/<dialog class="iv-preview-dialog"[\s\S]*?<\/dialog>/)[0];
     assert.match(dialog, /data-zoomed="false"/);
     assert.match(dialog, /data-preview-zoom aria-pressed="false" aria-controls="iv-preview-image"/);
     assert.match(dialog, /id="iv-preview-image" tabindex="0" role="region"/);
     assert.ok(dialog.includes(`src="${asset}" loading="lazy"`));
-    assert.match(dialog, /width="2880" height="1593"/);
+    assert.match(dialog, /width="2880" height="1854"/);
     assert.ok(dialog.includes(lang === 'en' ? 'fictional market data.' : 'fiktive markedsdata.'));
   });
   test(`KORVNT ${lang} separates collection information from technical qualifications`, () => {

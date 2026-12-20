@@ -29,8 +29,8 @@ for (const lang of ['en','nb']) {
     const firstLink = opening.match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
     assert.equal(firstLink?.[1], `/${lang}/terminal/`);
     assert.ok(firstLink[2].includes(lang === 'en' ? 'Open Terminal Pro' : 'Åpne Terminal Pro'));
-    assert.ok(opening.includes(`href="/terminal/workspace-preview-${lang}.webp?v=full-1" data-enlarge`));
-    assert.ok(opening.includes(`<img src="/terminal/workspace-preview-${lang}.webp?v=full-1" width="2880" height="1593"`),
+    assert.ok(opening.includes(`href="/terminal/workspace-preview-${lang}.webp?v=full-2" data-enlarge`));
+    assert.ok(opening.includes(`<img src="/terminal/workspace-preview-${lang}.webp?v=full-2" width="2880" height="1854"`),
       'The complete localised terminal capture is visible in the page before the preview opens');
     assert.match(opening, /class="iv-long-arrow"/);
     assert.ok(main.indexOf('id="research-overview"') > main.indexOf(opening) + opening.length, 'Research follows the Terminal Pro opening');

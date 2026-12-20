@@ -3844,8 +3844,8 @@ dialog.p-dialog:has(.pt-options-modal) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-rail-size="xl"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     grid-template-columns: minmax(0, 1fr) 456px;
   }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="compact"]:not([data-overview-dock="all"]) > .main-grid { height: 318px; }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]) > .main-grid { height: clamp(332px, 40.5svh, 368px); }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="compact"]:not([data-overview-dock="all"]) > .main-grid { height: 328px; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]) > .main-grid { height: clamp(348px, 42svh, 382px); }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="tall"]:not([data-overview-dock="all"]) > .main-grid { height: 540px; }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="cinema"]:not([data-overview-dock="all"]) > .main-grid { height: 680px; }
 }
@@ -5366,10 +5366,14 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   margin: 6px 12px 2px;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr {
-  height: 38px;
+  height: 36px;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td {
-  padding: 3px 6px;
+  padding: 2px 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-footer {
+  min-height: 28px;
+  padding: 3px 12px;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-symbol {
   min-height: 32px;
@@ -5682,20 +5686,20 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget {
     height: auto !important;
     min-height: 0 !important;
-    max-height: 222px !important;
+    max-height: 256px !important;
     overflow: hidden;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-hero {
-    padding: 5px 14px 4px;
+    padding: 4px 14px 3px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-hero-val {
-    font-size: 19px;
+    font-size: 18px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-alloc {
-    padding: 2px 14px 3px;
+    padding: 1px 14px 2px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-filters {
-    padding: 2px 12px 4px;
+    display: none;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launchpad {
     padding: 5px 12px 6px;
@@ -5718,23 +5722,39 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
     display: none;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-list {
-    max-height: 76px;
+    max-height: 98px;
     overflow-y: auto;
     padding: 3px 12px;
+    gap: 4px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-row {
+    padding: 4px 9px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-watch-footer {
-    padding: 4px 14px;
-    min-height: 28px;
+    padding: 3px 14px;
+    min-height: 26px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine {
     height: auto !important;
     min-height: 0 !important;
-    max-height: 222px !important;
+    max-height: 256px !important;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
     gap: 4px;
     overflow: hidden;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-emblem {
+    width: 64px;
+    height: 74px;
+    object-fit: contain;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-steps {
+    gap: 3px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-layout {
+    padding: 6px 14px 4px;
+    align-items: center;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));

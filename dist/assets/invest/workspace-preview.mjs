@@ -1,8 +1,8 @@
 export const workspacePreviewDimensions = {
-  en: {width: 2880, height: 1593},
-  nb: {width: 2880, height: 1593},
+  en: {width: 2880, height: 1854},
+  nb: {width: 2880, height: 1854},
 };
-export const workspacePreviewUrl = locale => `/terminal/workspace-preview-${locale === 'nb' ? 'nb' : 'en'}.webp?v=full-1`;
+export const workspacePreviewUrl = locale => `/terminal/workspace-preview-${locale === 'nb' ? 'nb' : 'en'}.webp?v=full-2`;
 
 export function workspacePreviewDialog(locale) {
   const nb = locale === 'nb';
