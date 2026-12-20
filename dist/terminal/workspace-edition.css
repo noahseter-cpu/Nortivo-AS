@@ -3038,13 +3038,13 @@ dialog.p-dialog:has(.pt-appearance-modal) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(330px, 25.5vw, 368px);
-    height: clamp(476px, 59svh, 648px);
+    height: clamp(368px, 46.5svh, 436px);
     align-items: stretch;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):not(:has(> .left-column > [data-desk-widget="watchlist"])) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    height: clamp(476px, 59svh, 648px);
+    height: clamp(368px, 46.5svh, 436px);
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid > .chart-panel:not(.chart-expanded) {
     grid-column: 1;
@@ -3844,10 +3844,10 @@ dialog.p-dialog:has(.pt-options-modal) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-rail-size="xl"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     grid-template-columns: minmax(0, 1fr) 456px;
   }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="compact"]:not([data-overview-dock="all"]) > .main-grid { height: 420px; }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]) > .main-grid { height: clamp(490px, 60svh, 640px); }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="tall"]:not([data-overview-dock="all"]) > .main-grid { height: 690px; }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="cinema"]:not([data-overview-dock="all"]) > .main-grid { height: 810px; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="compact"]:not([data-overview-dock="all"]) > .main-grid { height: 356px; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]) > .main-grid { height: clamp(368px, 46.5svh, 436px); }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="tall"]:not([data-overview-dock="all"]) > .main-grid { height: 560px; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="cinema"]:not([data-overview-dock="all"]) > .main-grid { height: 700px; }
 }
 
 /* Tactile Drag-to-Resize Splitters */
@@ -5263,6 +5263,357 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-live-tape { display: none; }
   #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace { padding: 8px 12px 18px; }
   #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================================
+   16-INCH ZERO-SCROLL COCKPIT FIT, DE-CLUTTER & CUSTOMIZE WIDGETS STUDIO (v22)
+   ============================================================================ */
+
+/* Slimmer Top Header + Prominent Widgets Studio Trigger */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .appbar {
+  min-height: 46px;
+  padding: 0 18px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-widgets-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 31px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: #141720;
+  border: 1px solid rgba(255, 255, 255, .1);
+  color: #e4e8f2;
+  font-size: 12px;
+  font-weight: 580;
+  cursor: pointer;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-widgets-button:hover {
+  background: #1c212d;
+  border-color: rgba(255, 255, 255, .22);
+  color: #ffffff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace {
+  padding: 6px 18px 16px;
+}
+
+/* Sleeker Borderless Top Tape & Unified Portfolio Hero Ribbon */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace > .pt-modebar {
+  margin: 0 0 8px;
+  padding: 1px 0 6px;
+  min-height: 32px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis {
+  margin: 0 0 9px;
+  border-radius: 14px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis > .kpi:nth-child(n) {
+  min-height: 54px;
+  padding: 8px 14px;
+  gap: 1px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis > .pt-equity:nth-child(n) {
+  padding: 8px 18px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-label {
+  font-size: 10.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-value {
+  font-size: 15px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .pt-equity .kpi-value {
+  font-size: clamp(1.2rem, 1.75vw, 1.48rem);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-sub {
+  font-size: 10px;
+}
+
+/* Tighter Chart & Watchlist Chrome so Lower Holdings & Bot Fit Above the Fold */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .panel-heading {
+  min-height: 38px;
+  padding: 7px 14px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-header {
+  min-height: 44px;
+  padding: 6px 14px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-symbol strong {
+  font-size: 17px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-price {
+  font-size: 21px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-meta {
+  padding: 3px 14px;
+  min-height: 25px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-chart-telemetry {
+  padding: 2px 14px;
+  min-height: 22px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-footer {
+  padding: 5px 12px;
+  gap: 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-footer button {
+  min-height: 27px;
+  padding: 0 11px;
+  font-size: 11.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .segmented {
+  margin: 6px 12px 2px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr {
+  height: 42px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td {
+  padding: 4px 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-symbol {
+  min-height: 32px;
+  padding: 1px 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-overview-frame > .pt-dock-bar {
+  margin: 4px 0 8px;
+  min-height: 34px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tab {
+  height: 34px;
+  min-height: 34px;
+  font-size: 12.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-holdings-widget .pt-h-hero {
+  padding: 10px 14px 8px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-holdings-widget .pt-h-list {
+  padding: 6px 12px;
+  gap: 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-holdings-widget .pt-h-row,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-holdings-widget .pt-h-lp-row {
+  padding: 6px 10px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-holdings-widget .pt-watch-footer {
+  padding: 6px 14px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-engine .engine-layout {
+  padding: 8px 14px 6px;
+  gap: 12px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-engine .pt-engine-bot-grid {
+  padding: 8px 14px 6px;
+  gap: 8px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-engine .pt-engine-bot-scan {
+  padding: 0 14px 6px;
+  font-size: 11.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-engine .engine-controls {
+  padding: 0 14px 10px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .pt-engine .engine-description {
+  padding: 0 14px 10px;
+  margin: 0;
+  font-size: 11.5px;
+}
+
+/* Hairline Shimmer Progress Bar on Uncached Chart Fetches (Zero Blank Flash) */
+#app > .pt-terminal-shell:not(.pt-entry-shell) #chart-panel {
+  position: relative;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) #chart-panel.is-loading::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #1ee396, #f3f2ee, transparent);
+  background-size: 200% 100%;
+  animation: pt-shimmer 1.1s linear infinite;
+  pointer-events: none;
+  z-index: 6;
+}
+@keyframes pt-shimmer {
+  from { background-position: 180% 0; }
+  to { background-position: -180% 0; }
+}
+
+/* Compact Single-Line Subpage Headers (Kills 120px Dead Masthead on Every Subpage!) */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-view-context:empty {
+  display: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 2px 2px 8px;
+  margin: 0 0 10px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head > div:first-child::before {
+  display: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head h1 {
+  font-family: var(--nortivo-display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  margin: 0;
+  color: #ffffff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head p {
+  font-size: 12px;
+  color: #7c8598;
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* 16-Inch Zero-Scroll Fit on Subpages: Trading Bots, Crypto, Markets, Trade */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 {
+  padding: 13px 18px;
+  gap: 10px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 h2 {
+  font-size: 20px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-kpis-v2 .pt-bot-kpi {
+  padding: 9px 14px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-kpis-v2 .pt-bot-kpi strong {
+  font-size: 17px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tab-btn {
+  min-height: 36px;
+  font-size: 13px;
+}
+@media (min-width: 1180px) {
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-setup-layout {
+    grid-template-columns: minmax(0, 1.6fr) minmax(290px, 340px);
+    gap: 10px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-presets-v2 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+    padding: 11px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-hit {
+    padding: 12px 13px;
+    gap: 6px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-hit h3 {
+    font-size: 14.5px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-plain {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack {
+    padding: 12px;
+    gap: 10px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-layout {
+    height: calc(100svh - 148px);
+    min-height: 520px;
+    align-items: stretch;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-layout > .panel,
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-layout > .pt-crypto-trade {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-market-page {
+    height: calc(100svh - 148px);
+    min-height: 520px;
+    align-items: stretch;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout .chart-panel {
+    height: clamp(340px, 45svh, 430px);
+  }
+}
+
+/* Customize Widgets Studio (Options → Widgets + Overview Custom Tab Gallery) */
+dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+dialog.p-dialog:has(.pt-appearance-modal) .pt-cw-active-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+dialog.p-dialog:has(.pt-appearance-modal) .pt-cw-active-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(255, 255, 255, .08);
+}
+dialog.p-dialog:has(.pt-appearance-modal) .pt-cw-active-row > span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+dialog.p-dialog:has(.pt-appearance-modal) .pt-cw-active-row strong {
+  font-size: 12.5px;
+  color: #ffffff;
+}
+dialog.p-dialog:has(.pt-appearance-modal) .pt-cw-active-row small {
+  font-size: 11px;
+  color: #7c8598;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-custom-gallery-wrap {
+  grid-template-columns: 1fr;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-custom-gallery {
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-cg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-cg-head h3 {
+  font-family: var(--nortivo-display);
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 2px;
+  color: #ffffff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-cg-head p {
+  margin: 0;
+  font-size: 12px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-cg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-cg-grid,
+  dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-studio-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

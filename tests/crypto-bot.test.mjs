@@ -400,6 +400,10 @@ test('Terminal UI renders all 6 institutional bots, BTC/Funding/OBI telemetry, m
     ...preview,
     researchCompanies,
     esc: core.escapeHtml,
+    METRICS: ['equity','winRate','profitFactor','pnl','trades','regime'],
+    WIDGETS: ['equity','winRate','profitFactor','pnl','trades','regime','watchlist','positions','chart','engine','crypto','news','calendar','trend','signals','risk','report'],
+    normalizeLayout: (l) => l || { order: ['equity','winRate','profitFactor','pnl','trades','regime','watchlist','positions','chart','engine','crypto','news','calendar','trend','signals','risk','report'], hidden: [] },
+    widgetNames: () => ({ chart:'Chart', watchlist:'Watchlist', positions:'Holdings', engine:'Trading engine', crypto:'Crypto', news:'News', calendar:'Calendar', trend:'Trend', signals:'Signals', risk:'Risk', report:'Report' }),
     MarketChart: class {},
     URL,
     URLSearchParams,
@@ -515,4 +519,12 @@ test('Terminal UI renders all 6 institutional bots, BTC/Funding/OBI telemetry, m
   assert.match(watchHtml, /data-watch-price/);
   assert.match(watchHtml, /data-watch-chg/);
   assert.doesNotMatch(watchHtml, /style=/);
+
+  const headerHtml = vm.runInContext('terminalHeader()', context);
+  assert.match(headerHtml, /data-product="open-options-widgets"/);
+  const widgetsStudioHtml = vm.runInContext("optionsModalMarkup('widgets')", context);
+  assert.match(widgetsStudioHtml, /pt-cwb-studio-grid/);
+  assert.match(widgetsStudioHtml, /data-product="cwb-pick-type"/);
+  assert.match(widgetsStudioHtml, /data-product="set-rail-size"/);
+  assert.doesNotMatch(widgetsStudioHtml, /style=/);
 });
