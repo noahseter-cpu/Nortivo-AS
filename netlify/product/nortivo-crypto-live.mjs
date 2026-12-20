@@ -400,6 +400,42 @@ export function consolidateCryptoQuotes(
   };
 }
 
+export function computeOrderBookMetrics(bids, asks, depth = 10) {
+  const cleanBids = (Array.isArray(bids) ? bids : [])
+    .slice(0, depth)
+    .map(r => [posNum(r?.[0]), nonNegNum(r?.[1])])
+    .filter(([p, q]) => p !== null && q !== null && q > 0);
+  const cleanAsks = (Array.isArray(asks) ? asks : [])
+    .slice(0, depth)
+    .map(r => [posNum(r?.[0]), nonNegNum(r?.[1])])
+    .filter(([p, q]) => p !== null && q !== null && q > 0);
+  if (!cleanBids.length || !cleanAsks.length) return null;
+  const bestBid = cleanBids[0][0], bestBidQty = cleanBids[0][1];
+  const bestAsk = cleanAsks[0][0], bestAskQty = cleanAsks[0][1];
+  if (bestBid > bestAsk) return null;
+  const mid = (bestBid + bestAsk) / 2;
+  const bidDepthUsd = cleanBids.reduce((s, [p, q]) => s + p * q, 0);
+  const askDepthUsd = cleanAsks.reduce((s, [p, q]) => s + p * q, 0);
+  const totalDepthUsd = bidDepthUsd + askDepthUsd;
+  const obi = totalDepthUsd > 0 ? (bidDepthUsd - askDepthUsd) / totalDepthUsd : 0;
+  const topSum = bestBidQty + bestAskQty;
+  const microPrice = topSum > 0 ? (bestAsk * bestBidQty + bestBid * bestAskQty) / topSum : mid;
+  const microEdgeBps = mid > 0 ? ((microPrice - mid) / mid) * 10_000 : 0;
+  const spreadBps = mid > 0 ? ((bestAsk - bestBid) / mid) * 10_000 : 0;
+  return {
+    bestBid: Number(bestBid.toFixed(8)),
+    bestAsk: Number(bestAsk.toFixed(8)),
+    mid: Number(mid.toFixed(8)),
+    microPrice: Number(microPrice.toFixed(8)),
+    microEdgeBps: Number(microEdgeBps.toFixed(3)),
+    spreadBps: Number(spreadBps.toFixed(2)),
+    bidDepthUsd: Math.round(bidDepthUsd),
+    askDepthUsd: Math.round(askDepthUsd),
+    obi: Number(obi.toFixed(4)),
+    levels: Math.min(cleanBids.length, cleanAsks.length),
+  };
+}
+
 function validateAndFormatBar(timeMs, open, high, low, close, volume) {
   const o = posNum(open), h = posNum(high), l = posNum(low), c = posNum(close);
   const v = nonNegNum(volume) ?? 0;
@@ -780,6 +816,101 @@ export function createNortivoCryptoProvider({ fetcher = fetch, clock = Date.now,
         asOf: new Date(clock()).toISOString(),
         indicators: computeIndicators(bars),
         risk: computeRiskAnalytics(bars, { benchmarkBars, riskFreeRateAnnual: 0.04, periodsPerYear }),
+      };
+    },
+
+    async cryptoMicrostructure({ pair, pairs, includeBook = true } = {}) {
+      const requested = Array.isArray(pairs) && pairs.length
+        ? pairs.map(p => cryptoInstrument(p))
+        : pair
+          ? [cryptoInstrument(pair)]
+          : LIVE_CRYPTO_CATALOG.slice(0, 8);
+      const now = clock();
+
+      // 1. Live Kraken Futures perpetual funding rates, predicted funding, basis & open interest (30s batch cache)
+      let fundingMap = getCache('cf:kraken');
+      if (!fundingMap) {
+        fundingMap = new Map();
+        try {
+          const json = await fetchJson('kraken', 'https://futures.kraken.com/derivatives/api/v3/tickers', 3500);
+          for (const t of Array.isArray(json?.tickers) ? json.tickers : []) {
+            if (typeof t?.symbol !== 'string' || !t.symbol.startsWith('PF_') || !t.symbol.endsWith('USD')) continue;
+            const rawBase = t.symbol.slice(3, -3);
+            const base = rawBase === 'XBT' ? 'BTC' : rawBase;
+            const mark = posNum(t.markPrice);
+            const index = posNum(t.indexPrice);
+            if (!mark) continue;
+            // Kraken PF_* fundingRate is absolute USD per contract per hour -> divide by markPrice for hourly rate
+            const rawFund = Number(t.fundingRate);
+            const rawPred = Number(t.fundingRatePrediction);
+            const hourlyRate = Number.isFinite(rawFund) ? rawFund / mark : null;
+            const predHourly = Number.isFinite(rawPred) ? rawPred / mark : null;
+            const annualizedPct = hourlyRate !== null ? Number((hourlyRate * 24 * 365 * 100).toFixed(2)) : null;
+            const predictedAnnualizedPct = predHourly !== null ? Number((predHourly * 24 * 365 * 100).toFixed(2)) : null;
+            const basisBps = index ? Number((((mark - index) / index) * 10_000).toFixed(2)) : null;
+            const oiContracts = nonNegNum(t.openInterest);
+            const openInterestUsd = oiContracts !== null ? Math.round(oiContracts * mark) : null;
+            const regime = annualizedPct === null ? 'neutral'
+              : annualizedPct >= 55 ? 'crowded_long'
+              : annualizedPct <= -12 ? 'short_squeeze_fuel'
+              : annualizedPct >= 20 ? 'bullish_carry'
+              : annualizedPct <= -4 ? 'hedged_bearish'
+              : 'neutral';
+            fundingMap.set(`${base}-USD`, {
+              venue: 'kraken_futures',
+              contract: t.symbol,
+              fundingAnnualizedPct: annualizedPct,
+              predictedFundingAnnualizedPct: predictedAnnualizedPct,
+              basisBps,
+              openInterestUsd,
+              regime,
+            });
+          }
+          if (fundingMap.size) setCache('cf:kraken', fundingMap, 30_000);
+        } catch {
+          // Derivatives overlay is advisory; spot engine remains 100% operational if unavailable.
+        }
+      }
+
+      // 2. Live L2 Order Book Imbalance (OBI) & Micro-Price (5s cache per pair)
+      const bookEntries = includeBook
+        ? await Promise.all(requested.map(async item => {
+          const bkKey = `cbk:${item.pair}`;
+          const cachedBk = getCache(bkKey);
+          if (cachedBk) return [item.pair, cachedBk];
+          let book = null;
+          if (item.coinbase) {
+            try {
+              const json = await fetchJson('coinbase', `https://api.exchange.coinbase.com/products/${encodeURIComponent(item.coinbase)}/book?level=2`, 2500);
+              const metrics = computeOrderBookMetrics(json?.bids, json?.asks, 10);
+              if (metrics) book = { venue: 'coinbase', ...metrics };
+            } catch {}
+          }
+          if (!book && item.krakenRest) {
+            try {
+              const json = await fetchJson('kraken', `https://api.kraken.com/0/public/Depth?pair=${encodeURIComponent(item.krakenRest)}&count=10`, 2500);
+              const hit = krakenEntryFor(json?.result, item);
+              const metrics = computeOrderBookMetrics(hit?.row?.bids, hit?.row?.asks, 10);
+              if (metrics) book = { venue: 'kraken', ...metrics };
+            } catch {}
+          }
+          if (book) setCache(bkKey, book, 5_000);
+          return [item.pair, book];
+        }))
+        : [];
+      const bookMap = new Map(bookEntries);
+
+      const items = requested.map(item => ({
+        pair: item.pair,
+        symbol: item.base,
+        derivatives: fundingMap.get(item.pair) || null,
+        orderBook: bookMap.get(item.pair) || null,
+      }));
+      return {
+        asOf: new Date(now).toISOString(),
+        source: `${NORTIVO_CRYPTO_SOURCE} · L2 Book & Kraken Perps`,
+        items,
+        byPair: Object.fromEntries(items.map(it => [it.pair, it])),
       };
     },
 

@@ -388,6 +388,7 @@ export function createDataProviders(env, fetcher, store, clock = Date.now) {
     cryptoQuotesBatch: engine.cryptoQuotesBatch,
     cryptoCandles: engine.cryptoCandles,
     cryptoAnalytics: engine.cryptoAnalytics,
+    cryptoMicrostructure: engine.cryptoMicrostructure,
     engineStats: engine.engineStats,
   };
 }

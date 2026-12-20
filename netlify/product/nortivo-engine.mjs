@@ -1632,5 +1632,6 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
     cryptoQuotesBatch: cryptoProvider.cryptoQuotesBatch,
     cryptoCandles: cryptoProvider.cryptoCandles,
     cryptoAnalytics: cryptoProvider.cryptoAnalytics,
+    cryptoMicrostructure: cryptoProvider.cryptoMicrostructure,
   };
 }

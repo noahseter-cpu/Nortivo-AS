@@ -221,7 +221,7 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
   }
   if (action === 'product-crypto') {
     const op = body?.operation ?? params?.operation;
-    if (['catalog', 'quote', 'batch', 'candles', 'analytics'].includes(op)) {
+    if (['catalog', 'quote', 'batch', 'candles', 'analytics', 'microstructure'].includes(op)) {
       await ctx.requireFeature('market.read');
       if (typeof providers.cryptoQuotes !== 'function') {
         fail('INTEGRATION_NOT_CONFIGURED', "Live crypto data requires Nortivo's Engine.", 503);
@@ -239,6 +239,11 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
         return providers.cryptoCandles({ pair: body?.pair ?? params?.pair, instrumentId: body?.instrumentId ?? params?.instrumentId, interval: body?.interval ?? params?.interval ?? '5m', ...(Number.isInteger(limit) ? { limit } : {}) });
       }
       if (op === 'analytics') return providers.cryptoAnalytics({ pair: body?.pair ?? params?.pair, instrumentId: body?.instrumentId ?? params?.instrumentId, interval: body?.interval ?? params?.interval ?? '1d', benchmarkPair: body?.benchmarkPair ?? params?.benchmarkPair });
+      if (op === 'microstructure' && typeof providers.cryptoMicrostructure === 'function') {
+        const rawPairs = body?.pairs ?? (typeof params?.pairs === 'string' && params.pairs.trim()
+          ? params.pairs.split(',').map(v => v.trim()).filter(Boolean) : undefined);
+        return providers.cryptoMicrostructure({ pair: body?.pair ?? params?.pair, pairs: rawPairs });
+      }
     }
     if (['spot_state', 'spot_buy', 'spot_sell', 'spot_reset'].includes(op)) {
       if (op === 'spot_state' && ctx.method !== 'GET') fail('METHOD_NOT_ALLOWED', 'Use GET.', 405);
