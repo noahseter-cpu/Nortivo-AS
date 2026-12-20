@@ -759,18 +759,22 @@ export function runBotBacktest(rawBars, { pair, interval = '5m', config = {}, no
     const holdoutSummary = summarizeBotLedger(holdout, cfg, last.close);
     const stressSummary = summarizeBotLedger(stressed, stressedCfg, last.close);
 
-    // Composite risk-adjusted score to rank the 4 bots objectively on live market data
-    const ddPenalty = netSummary.maxDrawdownPct * 1.4;
-    const tradeBonus = Math.min(6, netSummary.closedTrades * 1.2);
-    const stressBonus = stressSummary.returnPct > 0 ? 3 : stressSummary.returnPct < -2 ? -3 : 0;
+    // Composite risk-adjusted score: only reward trade count when the strategy is net-positive,
+    // so a losing bot never outranks a capital-preserving bot during choppy/down regimes.
+    const ddPenalty = netSummary.maxDrawdownPct * 1.6;
+    const profitQualityBonus = netSummary.returnPct > 0
+      ? Math.min(4, netSummary.closedTrades * 0.7) + Math.min(3, netSummary.partialTps * 0.75)
+      : 0;
+    const stressBonus = netSummary.returnPct > 0 && stressSummary.returnPct > 0
+      ? 2.5
+      : stressSummary.returnPct < -1 ? -2.5 : 0;
     const compositeScore = round(
-      netSummary.returnPct * 1.5
-      + holdoutSummary.returnPct * 1.1
-      + (netSummary.partialTps * 0.6)
-      + tradeBonus
+      netSummary.returnPct * 2.0
+      + holdoutSummary.returnPct * 1.2
+      + profitQualityBonus
       + stressBonus
       - ddPenalty
-      - (netSummary.halted ? 20 : 0),
+      - (netSummary.halted ? 25 : 0),
       2,
     );
 
