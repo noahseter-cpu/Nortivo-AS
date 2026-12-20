@@ -185,12 +185,14 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
         bars:chart?.bars ?? [],streamOnly:!chart?.bars?.length,
         ...(chart ? {history:chart.history,barsFetchedAt:chart.barsFetchedAt} : {})};
     }
-    // Watchlist refresh: one batched read for up to 12 comma-separated instrument IDs.
+    // Watchlist refresh / batch chart prewarm: one batched read for up to 12 comma-separated instrument IDs.
     if (typeof params.instrumentIds === 'string' && !params.instrumentId && typeof providers.quotesBatch === 'function') {
       const ids = [...new Set(params.instrumentIds.split(',').map(value => value.trim()).filter(Boolean))];
       if (!ids.length || ids.length > 12) fail('INVALID_BATCH', 'Provide 1–12 instrument IDs.', 400);
+      if (params.resolution && !['1min','5min','15min','30min','1h','1day'].includes(params.resolution))
+        fail('INVALID_TIMEFRAME', 'Choose a supported chart interval.', 400);
       for (const id of ids) instrument(id);
-      return providers.quotesBatch({ instrumentIds: ids });
+      return providers.quotesBatch({ instrumentIds: ids, ...(params.resolution ? { resolution: params.resolution } : {}) });
     }
     return providers.quotes(params);
   }

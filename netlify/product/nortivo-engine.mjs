@@ -1531,7 +1531,7 @@ export function createNortivoEngineProviders(env = {}, fetcher = fetch, store, c
       await runBounded(unique, 8, async id => {
         if (fast.has(id)) { quotes.push(fast.get(id)); return; }
         try {
-          quotes.push(await this.quotes({ instrumentId: id, resolution }));
+          quotes.push({ instrumentId: id, ...(await this.quotes({ instrumentId: id, resolution })) });
         } catch (err) {
           errors.push({ instrumentId: id, code: err instanceof TerminalError ? err.code : 'PROVIDER_UNAVAILABLE' });
         }
