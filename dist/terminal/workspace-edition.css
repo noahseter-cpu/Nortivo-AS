@@ -3703,3 +3703,112 @@ dialog.p-dialog:has(.pt-options-modal) {
     & .pt-conn-row { flex-direction: column; align-items: flex-start; }
   }
 }
+
+
+/* ============================================================================
+   Nortivo Signature Frosted Glass Cards Mode (Default Workspace Surface)
+   Preserves Nortivo's unique obsidian glass panels & depth with cleaner UX.
+   ============================================================================ */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] {
+  background: radial-gradient(90% 55% at 50% -10%, rgba(242, 241, 236, .048), transparent 62%),
+    var(--app-bg, #07080b);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace {
+  padding: 12px 16px 20px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace > .pt-modebar {
+  margin: 0 0 11px;
+  padding: 6px 12px;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .042), rgba(15, 18, 25, .92) 44%, rgba(10, 12, 16, .96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 8px 24px rgba(0, 0, 0, .24);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .panel {
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, .095);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .046), rgba(16, 19, 26, .94) 36%, rgba(10, 12, 16, .98));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .075), 0 12px 34px rgba(0, 0, 0, .34);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .panel-heading {
+  min-height: 42px;
+  padding: 9px 14px;
+  background: rgba(255, 255, 255, .024);
+  border-bottom: 1px solid rgba(255, 255, 255, .075);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis {
+  gap: 9px;
+  margin: 0 0 11px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis > .kpi:nth-child(n) {
+  min-height: 60px;
+  padding: 9px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .045), rgba(15, 18, 25, .94) 45%, rgba(10, 12, 16, .98));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .075), 0 8px 22px rgba(0, 0, 0, .24);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis > .pt-equity:nth-child(n) {
+  background: linear-gradient(145deg, rgba(242, 241, 237, .09), rgba(18, 21, 29, .96) 52%, rgba(11, 13, 18, .98));
+  border-color: rgba(242, 241, 237, .17);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-overview-frame > .main-grid {
+  gap: 11px;
+  margin: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-overview-frame > .pt-dock-bar {
+  margin: 11px 0 10px;
+  padding: 4px 10px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .095);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .042), rgba(14, 17, 24, .94) 48%, rgba(10, 12, 16, .98));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .075), 0 8px 24px rgba(0, 0, 0, .24);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tabs {
+  gap: 4px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tab {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tab:hover {
+  background: rgba(255, 255, 255, .05);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tab.is-active {
+  background: linear-gradient(155deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .05));
+  border-color: rgba(255, 255, 255, .17);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+  color: #ffffff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-overview-frame > .bottom-grid {
+  gap: 11px;
+  margin: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-overview-frame > .bottom-grid > .panel {
+  max-height: 430px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-intel {
+  gap: 11px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-intel > .panel {
+  max-height: 410px;
+  overflow: auto;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace > .pt-quiet-footer {
+  margin-top: 14px;
+  padding: 10px 4px 12px;
+  border-top: 1px solid rgba(255, 255, 255, .07);
+}
+dialog.p-dialog:has(.pt-options-modal) {
+  border: 1px solid rgba(255, 255, 255, .15);
+  background: linear-gradient(160deg, rgba(20, 24, 33, .96), rgba(10, 12, 17, .98));
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .11), 0 32px 96px rgba(0, 0, 0, .84);
+}

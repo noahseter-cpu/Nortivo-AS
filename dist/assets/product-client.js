@@ -43,14 +43,15 @@ const TERMINAL_PRESETS={
   P2:{id:'P2',nameEn:'Standard',nameNb:'Standard',buy:[250,1000,2500,5000],sellPct:[20,35,50,100],slippageBps:5},
   P3:{id:'P3',nameEn:'Size',nameNb:'Størrelse',buy:[1000,5000,10000,25000],sellPct:[15,25,50,100],slippageBps:10},
 };
-const DEFAULT_TERMINAL_APPEARANCE={theme:'obsidian',accent:'platinum',font:'editorial',density:'compact',nav:'top',surface:'flush',overviewDock:'desk'};
-let terminalAppearance=(()=>{try{const raw=JSON.parse(localStorage.getItem('nortivo.terminal.appearance')||'null')||{};return {
+const DEFAULT_TERMINAL_APPEARANCE={v:2,theme:'obsidian',accent:'platinum',font:'editorial',density:'comfortable',nav:'top',surface:'cards',overviewDock:'desk'};
+let terminalAppearance=(()=>{try{const raw=JSON.parse(localStorage.getItem('nortivo.terminal.appearance')||'null')||{};const v2=raw.v===2;return {
+  v:2,
   theme:TERMINAL_THEMES.some(t=>t.id===raw.theme)?raw.theme:DEFAULT_TERMINAL_APPEARANCE.theme,
   accent:TERMINAL_ACCENTS.some(c=>c.id===raw.accent)?raw.accent:DEFAULT_TERMINAL_APPEARANCE.accent,
   font:TERMINAL_FONTS.some(f=>f.id===raw.font)?raw.font:DEFAULT_TERMINAL_APPEARANCE.font,
-  density:raw.density==='comfortable'?'comfortable':'compact',
+  density:v2&&raw.density==='compact'?'compact':'comfortable',
   nav:raw.nav==='side'?'side':'top',
-  surface:raw.surface==='cards'?'cards':'flush',
+  surface:v2&&raw.surface==='flush'?'flush':'cards',
   overviewDock:TERMINAL_DOCKS.includes(raw.overviewDock)?raw.overviewDock:'desk',
 };}catch{return {...DEFAULT_TERMINAL_APPEARANCE};}})();
 let optionsTab='themes';
@@ -164,22 +165,22 @@ function optionsModalMarkup(tab=optionsTab){
           <button type="button" class="pt-visual-card${a.nav==='top'?' is-active':''}" data-product="set-nav" data-nav="top" aria-pressed="${a.nav==='top'}">
             <span class="pt-mini-ui pt-mini-top" aria-hidden="true"><i class="pt-mu-head"></i><i class="pt-mu-main"></i><i class="pt-mu-rail"></i></span>
             <strong>${L('Top navigation bar','Toppmeny')}</strong>
-            <small>${L('Full-width chart canvas · Axiom-style clean chrome','Full bredde for graf · ren toppnavigasjon')}</small>
+            <small>${L('Full-width chart canvas with clean top navigation','Full bredde for graf med ryddig toppnavigasjon')}</small>
           </button>
           <button type="button" class="pt-visual-card${a.nav==='side'?' is-active':''}" data-product="set-nav" data-nav="side" aria-pressed="${a.nav==='side'}">
             <span class="pt-mini-ui pt-mini-side" aria-hidden="true"><i class="pt-mu-nav"></i><i class="pt-mu-main"></i><i class="pt-mu-rail"></i></span>
             <strong>${L('Left sidebar','Venstre sidemeny')}</strong>
             <small>${L('Docked vertical navigation rail across all views','Fast sidemeny langs venstre kant')}</small>
           </button>
+          <button type="button" class="pt-visual-card${a.surface==='cards'?' is-active':''}" data-product="set-surface" data-surface="cards" aria-pressed="${a.surface==='cards'}">
+            <span class="pt-mini-ui pt-mini-cards" aria-hidden="true"><i class="pt-mu-main"></i><i class="pt-mu-rail"></i><i class="pt-mu-dock"></i></span>
+            <strong>${L('Nortivo glass cards','Nortivo glasskort')}</strong>
+            <small>${L('Signature frosted glass panels with soft depth (default)','Signaturpaneler i frostet glass med myk dybde (standard)')}</small>
+          </button>
           <button type="button" class="pt-visual-card${a.surface==='flush'?' is-active':''}" data-product="set-surface" data-surface="flush" aria-pressed="${a.surface==='flush'}">
             <span class="pt-mini-ui pt-mini-flush" aria-hidden="true"><i class="pt-mu-main"></i><i class="pt-mu-rail"></i><i class="pt-mu-dock"></i></span>
             <strong>${L('Flush hairline grid','Sømløse linjer')}</strong>
-            <small>${L('Edge-to-edge 1px obsidian dividers, zero card clutter','1px obsidian-linjer uten tunge kortrammer')}</small>
-          </button>
-          <button type="button" class="pt-visual-card${a.surface==='cards'?' is-active':''}" data-product="set-surface" data-surface="cards" aria-pressed="${a.surface==='cards'}">
-            <span class="pt-mini-ui pt-mini-cards" aria-hidden="true"><i class="pt-mu-main"></i><i class="pt-mu-rail"></i><i class="pt-mu-dock"></i></span>
-            <strong>${L('Glass cards','Glasskort')}</strong>
-            <small>${L('Elevated frosted panels with soft depth','Hevede glasspaneler med dybde')}</small>
+            <small>${L('Optional flat 1px obsidian dividers without card gaps','Valgfrie flate 1px skillelinjer uten kortavstand')}</small>
           </button>
         </div>
       </section>

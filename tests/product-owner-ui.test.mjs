@@ -282,4 +282,5 @@ test('Axiom-inspired top-bar chrome, focused overview dock, and 4-tab visual Opt
   assert.match(h.run(`optionsModalMarkup('interface')`), /data-product="set-surface"/);
   assert.match(h.run(`optionsModalMarkup('widgets')`), /data-product="toggle-widget-vis"/);
   assert.match(h.run(`optionsModalMarkup('connections')`), /Nortivo Market Engine/);
+  assert.equal(h.run('DEFAULT_TERMINAL_APPEARANCE.surface'), 'cards');
 });
