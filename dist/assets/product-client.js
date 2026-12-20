@@ -3678,7 +3678,7 @@ function prewarmWatchlistCharts(requestedResolution=resolution,version=sessionVe
     }
     if(altTasks.length)runGentleWarmup(altTasks,version);
   };
-  void warmStockBatch();
+  setTimeout(()=>{if(version===sessionVersion&&terminalMode==='provider'&&!document.hidden)void warmStockBatch();},80);
 }
 async function refreshWatchlistBatch(version=sessionVersion){
   if(!pro()||terminalMode!=='provider'||watchlist.length<1)return;
