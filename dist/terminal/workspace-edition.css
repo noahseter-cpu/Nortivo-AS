@@ -2808,11 +2808,11 @@ dialog.p-dialog:has(.pt-appearance-modal) {
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar #terminal-chart-access {
   font-size: 11px;
-  color: var(--app-subtle, #6a7388);
+  color: var(--app-subtle, #727b90);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 220px;
+  max-width: 360px;
 }
 @media (max-width: 1380px) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar #terminal-chart-access {
@@ -2867,17 +2867,34 @@ dialog.p-dialog:has(.pt-appearance-modal) {
   }
 }
 
-/* Hide Noisy 6-Dot Drag Handles At Rest — Reveal Calmly On Hover / Focus */
-#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace [data-desk-widget] .tw-grip {
+/* Hide Noisy 6-Dot Drag Handles At Rest (Higher Specificity Over widget-movement.css) */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface] .workspace [data-desk-widget] .tw-grip,
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface] .workspace .kpi .tw-grip {
   opacity: 0;
+  pointer-events: none;
   width: 18px;
   height: 24px;
   margin-inline-start: -4px;
   transition: opacity 130ms ease, background-color 130ms ease;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace [data-desk-widget]:is(:hover, :focus-within) .tw-grip,
-#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace [data-desk-widget] .tw-grip:is(:hover, :focus-visible, :active) {
-  opacity: .76;
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface] .workspace [data-desk-widget]:is(:hover, :focus-within) > .panel-heading .tw-grip,
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface] .workspace [data-desk-widget]:is(:hover, :focus-within) > .chart-header .tw-grip,
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface] .workspace .kpi:is(:hover, :focus-within) .tw-grip,
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface] .workspace [data-desk-widget] .tw-grip:is(:hover, :focus-visible, :active) {
+  opacity: .78;
+  pointer-events: auto;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="flush"] .workspace .kpi:is(:hover, :focus-within) .tw-grip {
+  background: color-mix(in srgb, var(--app-bg, #06070a) 88%, #ffffff 8%);
+  border-radius: 5px;
+  top: 5px;
+  right: 4px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface] .workspace .chart-footer button:disabled {
+  background: rgba(255, 255, 255, .04);
+  border-color: var(--app-border-strong, #272d3d);
+  color: var(--app-muted, #8b93a7);
+  opacity: .56;
 }
 
 /* Flush Hairline Obsidian Surface Mode (Default — Zero Box-in-Box Card Soup) */
@@ -2940,7 +2957,8 @@ dialog.p-dialog:has(.pt-appearance-modal) {
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="flush"] .workspace .kpis > .kpi:nth-child(n) {
   min-height: 34px;
-  padding: 6px 12px;
+  height: 34px;
+  padding: 4px 12px;
   border: 0;
   border-right: 1px solid var(--app-border, #1c202b);
   border-radius: 0;
@@ -2948,7 +2966,7 @@ dialog.p-dialog:has(.pt-appearance-modal) {
   box-shadow: none;
   display: flex;
   flex-direction: row;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
@@ -2974,12 +2992,12 @@ dialog.p-dialog:has(.pt-appearance-modal) {
   white-space: nowrap;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="flush"] .workspace .kpis .kpi-sub,
-#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="flush"] .workspace .kpis .regime-icon {
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="flush"] .workspace .kpis .kpi-regime > .regime-icon {
   display: none;
 }
-#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="flush"] .workspace .kpis .kpi-regime > div {
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="flush"] .workspace .kpis .kpi-regime > div:not(.regime-icon) {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
@@ -3328,9 +3346,9 @@ dialog.p-dialog:has(.pt-options-modal) {
   }
   & .pt-options-pane {
     display: grid;
-    gap: 18px;
-    padding: 16px 18px 18px;
-    max-height: min(64dvh, 520px);
+    gap: 13px;
+    padding: 14px 18px 15px;
+    max-height: min(76dvh, 660px);
     overflow-y: auto;
   }
 
@@ -3469,9 +3487,9 @@ dialog.p-dialog:has(.pt-options-modal) {
   }
   & .pt-visual-card {
     display: grid;
-    gap: 6px;
-    padding: 10px;
-    border-radius: 11px;
+    gap: 5px;
+    padding: 8px 10px;
+    border-radius: 10px;
     border: 1px solid #1f2432;
     background: #0e1118;
     color: var(--app-text, #f4f5f8);
@@ -3484,11 +3502,11 @@ dialog.p-dialog:has(.pt-options-modal) {
     background: color-mix(in srgb, var(--app-ivory, #f2f1ec) 10%, #0e1118);
   }
   & .pt-visual-card strong { font-size: 12.5px; font-weight: 640; }
-  & .pt-visual-card small { font-size: 11px; color: #8b93a7; line-height: 1.35; }
+  & .pt-visual-card small { font-size: 11px; color: #8b93a7; line-height: 1.3; }
   & .pt-mini-ui {
     display: grid;
-    height: 44px;
-    padding: 4px;
+    height: 36px;
+    padding: 3px;
     border-radius: 6px;
     background: #06070a;
     border: 1px solid #222736;
