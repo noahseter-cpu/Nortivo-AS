@@ -6,6 +6,7 @@ import { webcrypto } from 'node:crypto';
 import * as core from '../dist/assets/product-core.js';
 import * as preview from '../dist/assets/invest/workspace-preview.mjs';
 import { researchCompanies } from '../dist/assets/invest/research-directory.mjs';
+import { WIDGETS, METRICS, widgetNames, normalizeLayout } from '../dist/terminal/widget-layout.mjs';
 
 const source = (await readFile(new URL('../dist/assets/product-client.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '')
@@ -17,7 +18,7 @@ function harness({ owner = true, locale = 'en', billing = { status: 'none' }, us
     querySelector: () => ({}), addEventListener() {},
   };
   const nodes = new Map([['#billing-plan-form', form], ['#billing-readiness-note', {}], ['#billing-plan-disclosure', {}]]);
-  const context = vm.createContext({ ...core, ...preview, researchCompanies, esc: core.escapeHtml, MarketChart: class {}, URL, URLSearchParams, Intl, Set, Map, Date,
+  const context = vm.createContext({ ...core, ...preview, researchCompanies, WIDGETS, METRICS, widgetNames, normalizeLayout, esc: core.escapeHtml, MarketChart: class {}, URL, URLSearchParams, Intl, Set, Map, Date,
     console, crypto: webcrypto,
     location: { pathname: `/${locale}/portfolio/`, search: '', origin: 'https://invest.nortivo.no', assign: () => {} },
     history: { replaceState() {} },
@@ -248,4 +249,37 @@ test('Axiom & Padre upgrades render telemetry strip, P1-P3 presets, Instant Trad
   const cryptoWatch = h.run('marketListPanel()');
   assert.match(cryptoWatch, /data-product="watchlist-tab"/);
   assert.match(cryptoWatch, /data-pair="BTC-USD"/);
+});
+
+test('Axiom-inspired top-bar chrome, focused overview dock, and 4-tab visual Options modal stay CSP-clean', () => {
+  const h = harness();
+  h.run(`terminalMode='provider';terminalView='overview';snapshot.entitlements={tier:'pro',features:['market.read','ai.advanced'],reason:'owner',billingExempt:true,unlimited:true};`);
+  const header = h.run('terminalHeader()');
+  assert.match(header, /class="pt-topnav"/);
+  assert.match(header, /class="pt-nav-more/);
+  assert.match(header, /data-product="terminal-appearance"/);
+  assert.match(header, />Options</);
+  assert.doesNotMatch(header, /pt-connection-button/);
+  assert.doesNotMatch(header, /\sstyle=/i);
+
+  const overviewPage = h.run('terminalPage()');
+  assert.match(overviewPage, /class="pt-overview-frame" data-overview-dock="desk"/);
+  assert.match(overviewPage, /class="pt-dock-bar"/);
+  assert.match(overviewPage, /data-product="overview-dock" data-dock="desk"/);
+  assert.match(overviewPage, /data-product="overview-dock" data-dock="crypto"/);
+  assert.match(overviewPage, /data-product="overview-dock" data-dock="intel"/);
+  assert.match(overviewPage, /data-product="overview-dock" data-dock="all"/);
+  assert.doesNotMatch(overviewPage, /\sstyle=/i);
+
+  for (const tab of ['themes', 'interface', 'widgets', 'connections']) {
+    const html = h.run(`optionsModalMarkup('${tab}')`);
+    assert.match(html, new RegExp(`data-options-tab="${tab}"`));
+    assert.doesNotMatch(html, /\sstyle=/i);
+  }
+  assert.match(h.run(`optionsModalMarkup('themes')`), /pt-theme-preview/);
+  assert.match(h.run(`optionsModalMarkup('themes')`), /data-product="set-accent"/);
+  assert.match(h.run(`optionsModalMarkup('interface')`), /data-product="set-nav"/);
+  assert.match(h.run(`optionsModalMarkup('interface')`), /data-product="set-surface"/);
+  assert.match(h.run(`optionsModalMarkup('widgets')`), /data-product="toggle-widget-vis"/);
+  assert.match(h.run(`optionsModalMarkup('connections')`), /Nortivo Market Engine/);
 });
