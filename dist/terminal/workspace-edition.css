@@ -4976,6 +4976,8 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   width: 76px;
   padding-inline: 6px;
   white-space: nowrap;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td:nth-child(3) {
   font-size: 12.5px;
   font-weight: 580;
   color: #eef1f7;
@@ -4988,29 +4990,42 @@ dialog.p-dialog:has(.pt-onboard-modal) {
   white-space: nowrap;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-symbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
   max-width: 100%;
-  overflow: hidden;
+  height: auto !important;
+  min-height: 34px;
+  max-height: none;
+  padding: 2px 0;
+  overflow: visible;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tr.selected {
   background: rgba(255, 255, 255, .055);
   box-shadow: inset 2px 0 0 var(--app-ivory, #f3f2ee);
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-name {
-  display: grid;
-  gap: 1px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
+  flex: 1 1 auto;
   text-align: left;
-  overflow: hidden;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-name b {
+  display: block;
   font-size: 13px;
   font-weight: 680;
   color: #f3f4f7;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-name small {
+  display: block;
   font-size: 10.5px;
   font-weight: 450;
+  line-height: 1.25;
   color: #6e778a;
   overflow: hidden;
   text-overflow: ellipsis;
