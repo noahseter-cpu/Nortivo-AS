@@ -3038,13 +3038,13 @@ dialog.p-dialog:has(.pt-appearance-modal) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(330px, 25.5vw, 368px);
-    height: clamp(332px, 40.5svh, 368px);
+    height: clamp(360px, 46svh, 540px);
     align-items: stretch;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):not(:has(> .left-column > [data-desk-widget="watchlist"])) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    height: clamp(332px, 40.5svh, 368px);
+    height: clamp(360px, 46svh, 540px);
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid > .chart-panel:not(.chart-expanded) {
     grid-column: 1;
@@ -3844,8 +3844,8 @@ dialog.p-dialog:has(.pt-options-modal) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-rail-size="xl"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel):has(> .left-column > [data-desk-widget="watchlist"]) {
     grid-template-columns: minmax(0, 1fr) 456px;
   }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="compact"]:not([data-overview-dock="all"]) > .main-grid { height: 328px; }
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]) > .main-grid { height: clamp(348px, 42svh, 382px); }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="compact"]:not([data-overview-dock="all"]) > .main-grid { height: 340px; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]) > .main-grid { height: clamp(360px, 46svh, 540px); }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="tall"]:not([data-overview-dock="all"]) > .main-grid { height: 540px; }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="cinema"]:not([data-overview-dock="all"]) > .main-grid { height: 680px; }
 }
@@ -5678,41 +5678,72 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
   line-height: 1.35;
 }
 
-/* Overview Lower Desk Cards: Fit Completely Inside 900px 16-Inch Screen! */
+/* Overview Fluid Full-Viewport Fill: Zero Blank Space on 16-Inch & Desktop Displays! */
 @media (min-width: 1100px) {
-  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .bottom-grid {
+  #app > .pt-terminal-shell:not(.pt-entry-shell):has(.pt-overview-frame:not([data-overview-dock="all"])) {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell):has(.pt-overview-frame:not([data-overview-dock="all"])) > .layout {
+    flex: 1 1 auto;
+    min-height: calc(100svh - 46px);
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace:has(.pt-overview-frame:not([data-overview-dock="all"])) {
+    min-height: calc(100svh - 46px);
+    display: flex;
+    flex-direction: column;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-view-slot:has(> .pt-overview-frame:not([data-overview-dock="all"])) {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .bottom-grid,
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-dock-intel {
+    flex: 1 1 250px;
+    min-height: 248px;
     align-items: stretch;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget {
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: 256px !important;
+    height: 100% !important;
+    min-height: 248px !important;
+    max-height: none !important;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-hero {
-    padding: 4px 14px 3px;
+    padding: 8px 14px 6px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-hero-val {
-    font-size: 18px;
+    font-size: 20px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-alloc {
-    padding: 1px 14px 2px;
+    padding: 2px 14px 4px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-filters {
-    display: none;
+    display: flex;
+    padding: 3px 12px 4px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launchpad {
-    padding: 5px 12px 6px;
-    gap: 5px;
-    overflow: hidden;
+    flex: 1 1 auto;
+    padding: 6px 12px 8px;
+    gap: 6px;
+    overflow-y: auto;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    gap: 7px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-card {
-    padding: 6px 8px;
-    gap: 4px;
+    padding: 8px 10px;
+    gap: 5px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-top {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -5722,47 +5753,108 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
     display: none;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-list {
-    max-height: 98px;
+    flex: 1 1 auto;
+    min-height: 92px;
+    max-height: none;
     overflow-y: auto;
-    padding: 3px 12px;
-    gap: 4px;
+    padding: 4px 12px;
+    gap: 6px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-row {
-    padding: 4px 9px;
+    padding: 6px 10px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-watch-footer {
-    padding: 3px 14px;
-    min-height: 26px;
+    padding: 6px 14px;
+    min-height: 32px;
+    margin-top: auto;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine {
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: 256px !important;
+    height: 100% !important;
+    min-height: 248px !important;
+    max-height: none !important;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    gap: 4px;
+    gap: 6px;
     overflow: hidden;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-emblem {
-    width: 64px;
-    height: 74px;
+    width: 72px;
+    height: 84px;
     object-fit: contain;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-steps {
-    gap: 3px;
+    gap: 5px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-layout {
-    padding: 6px 14px 4px;
+    padding: 10px 14px 6px;
     align-items: center;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 7px;
-    padding: 6px 14px 2px;
+    gap: 8px;
+    padding: 8px 14px 2px;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-step {
-    padding: 6px 9px;
+    padding: 8px 10px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-radar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    padding: 2px 14px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-er-tile {
+    display: grid;
+    gap: 4px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .07);
+    background: #12151d;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-er-tile:hover {
+    border-color: rgba(255, 255, 255, .2);
+    background: #181c26;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-er-top {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-er-top strong {
+    font-size: 12px;
+    font-weight: 680;
+    color: #ffffff;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-er-top .pt-chg-pill {
+    margin-left: auto;
+    min-width: 0;
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-er-bot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-er-bot b {
+    font-size: 12px;
+    font-weight: 620;
+    color: #e4e8f2;
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-er-bot small {
+    font-size: 10px;
+    color: #798296;
+    text-transform: capitalize;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-scan {
     padding: 0 14px 2px;
@@ -5772,12 +5864,12 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
     text-overflow: ellipsis;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-controls {
-    padding: 4px 14px 8px;
+    padding: 4px 14px 10px;
     margin-top: auto;
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer {
-    margin-top: 4px;
-    padding-top: 4px;
+    margin-top: 8px;
+    padding-top: 6px;
   }
 
   /* Crypto Desk: Strict Zero-Scroll 16-Inch Lock & Crisp 3-Column Pair Table */
@@ -5856,5 +5948,13 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
   }
   #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout .chart-panel {
     height: clamp(300px, 39svh, 360px);
+  }
+}
+@media (max-width: 1099px) {
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .pt-engine-radar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 4px 14px;
   }
 }
