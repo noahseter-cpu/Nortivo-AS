@@ -4604,3 +4604,574 @@ dialog.p-dialog:has(.pt-onboard-modal) {
 @media (max-width: 680px) {
   #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-presets-v2 { grid-template-columns: 1fr; }
 }
+
+
+/* ============================================================================
+   NORTIVO ATELIER OBSIDIAN — Revolut X × Nordnet × Pump.fun × Fomo × Axiom
+   True Nordic matte-obsidian hierarchy, Schibsted Grotesk display scale,
+   unified Portfolio Hero Banner, live Market Tape, Watchlist sparklines & pills.
+   ============================================================================ */
+
+#app > .pt-terminal-shell:not(.pt-entry-shell) {
+  --app-positive: #1ee396;
+  --app-negative: #f24865;
+  --chart-up: #1ee396;
+  --chart-up-hi: #4ff2b2;
+  --chart-down: #f24865;
+  --chart-down-hi: #ff6e86;
+  --nortivo-display: 'Schibsted Grotesk', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Deep Calm Matte Canvas (Zero Muddy Milky Gradients) */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] {
+  background: radial-gradient(65% 38% at 50% 0%, rgba(243, 242, 238, .028), transparent 64%), #08090c;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .appbar {
+  min-height: 54px;
+  padding: 0 20px;
+  background: rgba(8, 9, 12, .92);
+  border-bottom: 1px solid rgba(255, 255, 255, .065);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace {
+  padding: 10px 20px 24px;
+}
+
+/* Whisper-Quiet Borderless Live Market Tape & AI Command Strip (No Box-on-Box!) */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace > .pt-modebar {
+  margin: 0 0 12px;
+  padding: 2px 0 8px;
+  min-height: 36px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-feed-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .08);
+  color: #b4bccd;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-feed-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1ee396;
+  box-shadow: 0 0 8px rgba(30, 227, 150, .75);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-feed-pill[data-state="sample"] .pt-feed-dot,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-feed-pill[data-state="closed"] .pt-feed-dot {
+  background: #e6ba6c;
+  box-shadow: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-live-tape {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tape-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .065);
+  background: #101218;
+  color: #cdd3e0;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tape-chip:hover,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tape-chip.is-active {
+  border-color: rgba(255, 255, 255, .2);
+  background: #171a22;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tape-chip strong {
+  color: #ffffff;
+  font-weight: 660;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tape-chip em {
+  font-style: normal;
+  font-weight: 620;
+  font-size: 11px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar > .pt-mode-actions > .pt-ai-pill {
+  background: #f3f2ee;
+  border-color: #f3f2ee;
+  color: #08090c;
+  font-weight: 680;
+  padding: 0 12px;
+  box-shadow: 0 4px 18px rgba(243, 242, 238, .14);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar > .pt-mode-actions > .pt-ai-pill .icon-svg {
+  color: #08090c;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar > .pt-mode-actions > .pt-ai-pill:hover {
+  background: #ffffff;
+}
+
+/* Unified Revolut × Nordnet Asymmetric Portfolio Hero Banner (Kills 6-Box Template!) */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis {
+  display: grid;
+  grid-template-columns: 1.65fr repeat(5, minmax(0, 1fr));
+  gap: 0;
+  margin: 0 0 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .078);
+  background: linear-gradient(110deg, rgba(243, 242, 238, .048) 0%, #101218 28%, #0d0f14 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 12px 32px rgba(0, 0, 0, .28);
+  overflow: hidden;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis > .kpi:nth-child(n) {
+  min-height: 70px;
+  padding: 13px 16px;
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, .055);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis > .kpi:last-child {
+  border-right: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis > .pt-equity:nth-child(n) {
+  padding: 14px 20px;
+  background: transparent;
+  border-color: rgba(255, 255, 255, .07);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-label {
+  font-size: 11px;
+  font-weight: 520;
+  color: #7f8799;
+  margin: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-value {
+  font-family: var(--nortivo-display);
+  font-size: 17px;
+  font-weight: 660;
+  letter-spacing: -.02em;
+  color: #f3f4f7;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .pt-equity .kpi-value {
+  font-family: var(--nortivo-display);
+  font-size: clamp(1.38rem, 2.1vw, 1.72rem);
+  font-weight: 720;
+  letter-spacing: -.03em;
+  color: #ffffff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-sub {
+  font-size: 10.5px;
+  color: #636b7d;
+  margin: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-regime {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis .kpi-regime .regime-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .04);
+  border-color: rgba(255, 255, 255, .08);
+}
+
+/* True 3-Tier Matte Obsidian Panel Hierarchy (Revolut X × Nordnet × Fomo) */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .panel {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .068);
+  background: #0d0f14;
+  box-shadow: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .main-grid > .chart-panel {
+  background: #101218;
+  border-color: rgba(255, 255, 255, .095);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .085), 0 18px 48px rgba(0, 0, 0, .38);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .panel-heading {
+  min-height: 44px;
+  padding: 10px 16px;
+  background: transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, .055);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .panel-heading h2 {
+  font-family: var(--nortivo-display);
+  font-size: 14px;
+  font-weight: 660;
+  letter-spacing: -.018em;
+  color: #f3f4f7;
+}
+
+/* Monumental Nordnet × Revolut Chart Header & Lightened Sub-bars */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-header {
+  min-height: 58px;
+  padding: 10px 16px;
+  background: transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, .055);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-symbol strong {
+  font-family: var(--nortivo-display);
+  font-size: 19px;
+  font-weight: 720;
+  letter-spacing: -.025em;
+  color: #ffffff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-price {
+  font-family: var(--nortivo-display);
+  font-size: 24px;
+  font-weight: 720;
+  letter-spacing: -.03em;
+  color: #ffffff;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-change {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 660;
+  background: rgba(255, 255, 255, .06);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-change.positive {
+  background: rgba(30, 227, 150, .14);
+  color: #1ee396;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-change.negative {
+  background: rgba(242, 72, 101, .15);
+  color: #f24865;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .timeframes {
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #0a0c10;
+  border: 1px solid rgba(255, 255, 255, .065);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .timeframes button {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 0;
+  font-size: 11.5px;
+  font-weight: 560;
+  color: #828a9c;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .timeframes button:is(.active, .selected) {
+  background: #1c202a;
+  color: #ffffff;
+  font-weight: 650;
+  border-radius: 7px;
+  border-bottom-color: transparent;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-meta,
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-chart-telemetry {
+  background: transparent;
+  border-bottom-color: rgba(255, 255, 255, .045);
+  padding-block: 4px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-footer {
+  background: transparent;
+  border-top: 1px solid rgba(255, 255, 255, .055);
+  padding: 8px 14px;
+  gap: 7px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-footer button {
+  border-radius: 999px;
+  padding: 0 13px;
+  min-height: 30px;
+  background: #161921;
+  border: 1px solid rgba(255, 255, 255, .08);
+  font-size: 12px;
+  font-weight: 580;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .chart-footer button:hover:not(:disabled) {
+  background: #1f232e;
+  border-color: rgba(255, 255, 255, .18);
+}
+
+/* Nordnet × Pump.fun × Revolut Watchlist (2-Line Rows, Inline Sparklines & % Pills) */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .segmented {
+  margin: 8px 14px 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #080a0e;
+  border: 1px solid rgba(255, 255, 255, .06);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .segmented button {
+  border-radius: 7px;
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 580;
+  color: #828a9c;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .segmented button:is(.active, .selected) {
+  background: #191d26;
+  color: #ffffff;
+  border-radius: 7px;
+  border-bottom-color: transparent;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th {
+  font-size: 10.5px;
+  font-weight: 550;
+  color: #6b7385;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, .05);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr {
+  height: 48px;
+  transition: background-color 120ms ease;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .045);
+  vertical-align: middle;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tr.selected {
+  background: rgba(255, 255, 255, .055);
+  box-shadow: inset 2px 0 0 var(--app-ivory, #f3f2ee);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-name {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-name b {
+  font-size: 13px;
+  font-weight: 680;
+  color: #f3f4f7;
+  line-height: 1.2;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-name small {
+  font-size: 10.5px;
+  font-weight: 450;
+  color: #6e778a;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark-col {
+  width: 52px;
+  padding-inline: 4px !important;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark {
+  display: block;
+  width: 44px;
+  height: 17px;
+  overflow: visible;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark-line {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark.is-pos .pt-w-spark-line { stroke: #1ee396; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark.is-pos .pt-w-spark-area { fill: rgba(30, 227, 150, .14); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark.is-neg .pt-w-spark-line { stroke: #f24865; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark.is-neg .pt-w-spark-area { fill: rgba(242, 72, 101, .14); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark.is-flat .pt-w-spark-line { stroke: #6e778a; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-spark.is-flat .pt-w-spark-area { fill: rgba(110, 119, 138, .08); }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-chg-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, .045);
+  color: #8f98ab;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-chg-pill.positive {
+  background: rgba(30, 227, 150, .13);
+  color: #1ee396;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-chg-pill.negative {
+  background: rgba(242, 72, 101, .14);
+  color: #f24865;
+}
+
+/* Borderless Scandinavian Bottom Dock Bar (Nordnet × Axiom Underline Precision) */
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-overview-frame > .pt-dock-bar {
+  margin: 10px 0 12px;
+  padding: 0 2px;
+  min-height: 42px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tabs {
+  gap: 6px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tab {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 560;
+  color: #7d8597;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tab:hover {
+  background: transparent;
+  color: #e4e7f0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-tab.is-active {
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--app-ivory, #f3f2ee);
+  box-shadow: none;
+  color: #ffffff;
+  font-weight: 660;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .pt-dock-customize {
+  border-radius: 999px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 11px;
+  background: #13161d;
+  border: 1px solid rgba(255, 255, 255, .085);
+}
+
+/* Luxury Nordic Trading Bots Studio v2 Polish */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 {
+  background: linear-gradient(125deg, rgba(30, 227, 150, .055) 0%, #101218 38%, #0d0f14 100%) !important;
+  border-color: rgba(255, 255, 255, .09) !important;
+  padding: 22px 24px;
+  gap: 18px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 h2 {
+  font-family: var(--nortivo-display);
+  font-size: 24px;
+  font-weight: 720;
+  letter-spacing: -.03em;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-kpis-v2 {
+  gap: 0;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, .065);
+  background: rgba(8, 9, 12, .55);
+  overflow: hidden;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-kpis-v2 .pt-bot-kpi {
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 0;
+  background: transparent;
+  padding: 13px 16px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-kpis-v2 .pt-bot-kpi:last-child { border-right: 0; }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-kpis-v2 .pt-bot-kpi strong {
+  font-family: var(--nortivo-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tabs {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, .075) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 8px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tab-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font-size: 13.5px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tab-btn.is-active {
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--app-ivory, #f3f2ee);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2 {
+  background: #12151c;
+  border-color: rgba(255, 255, 255, .075);
+  border-radius: 14px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2.is-selected {
+  background: #161a23;
+  border-color: var(--app-ivory, #f3f2ee);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-hit {
+  padding: 16px 17px;
+  gap: 9px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-hit h3 {
+  font-family: var(--nortivo-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-radio {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, .24);
+  display: inline-block;
+  flex: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-radio.is-on {
+  border-color: var(--app-ivory, #f3f2ee);
+  background: radial-gradient(circle, var(--app-ivory, #f3f2ee) 42%, transparent 48%);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-activate-btn {
+  background: #1ee396 !important;
+  border-color: #1ee396 !important;
+  color: #04160e !important;
+  border-radius: 999px !important;
+  font-weight: 720 !important;
+  box-shadow: 0 6px 24px rgba(30, 227, 150, .24);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-activate-btn:hover {
+  background: #42efaa !important;
+  box-shadow: 0 8px 28px rgba(30, 227, 150, .36);
+}
+@media (max-width: 1120px) {
+  #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis > .kpi:nth-child(n) {
+    border-bottom: 1px solid rgba(255, 255, 255, .055);
+  }
+}
+@media (max-width: 760px) {
+  #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-live-tape { display: none; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace { padding: 8px 12px 18px; }
+  #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"] .workspace .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

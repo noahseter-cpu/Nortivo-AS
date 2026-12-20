@@ -574,20 +574,20 @@ let cryptoBotForm={strategy:'alpha_ensemble',pair:'AUTO',interval:'1h',initialCa
 const CRYPTO_BOT_PRESETS_UI=Object.freeze([
   Object.freeze({
     id:'alpha_ensemble',
-    name:'Alpha Sovereign Ensemble',
-    badge:'Recommended · All Markets',
-    metricA:'All-Weather',
-    metricB:'Auto-Sizing',
-    plainSummary:'Adapts automatically to every market — trades breakouts in trends, buys dips in quiet markets, and stays safely in cash during crashes.',
+    name:'Smart Auto-Pilot',
+    badge:'Best All-Around',
+    metricA:'All Markets',
+    metricB:'Auto Risk',
+    plainSummary:'Adapts automatically to every market — trades breakouts in trends, buys dips in quiet markets, and stays in cash during crashes.',
     lineage:'4-regime quant allocator: ADX + Kaufman ER + BB/KC Squeeze + 4× HTF + VWAP/OBV + BTC Shield + Perp Funding/L2 OBI',
     summary:'Dynamically classifies live markets into Squeeze, Trend, Range, or Risk-Off Cash, scaling via volatility targeting and 3-tier Chandelier exits.',
     rules:['Switches automatically between Trend, Squeeze, Range, and Safe Cash','Checks Bitcoin market health, order book balance & futures funding','Takes profits in 3 steps and trails winners with a protective stop','Slows down automatically if drawdown rises or a trade stalls'],
   }),
   Object.freeze({
     id:'confirmed_leader',
-    name:'Confirmed Leader v2',
+    name:'Breakout Hunter',
     badge:'Steady Breakout',
-    metricA:'+50.4% study',
+    metricA:'+50.4% Study',
     metricB:'Low Drop',
     plainSummary:'Waits for a coin to break cleanly above recent highs for 2 candles in a row, skipping choppy fakeouts.',
     lineage:'Nortivo 2017–2026 study #1 upgraded with ADX/ER chop filter, 4× HTF alignment & Chandelier runner',
@@ -596,44 +596,44 @@ const CRYPTO_BOT_PRESETS_UI=Object.freeze([
   }),
   Object.freeze({
     id:'squeeze_breakout',
-    name:'Volatility Squeeze Breakout',
-    badge:'Calm-to-Surge',
-    metricA:'Tight Squeeze',
-    metricB:'High R:R',
-    plainSummary:'Spots coins coiling tightly in low volatility and enters the moment price breaks upward with strong buyer volume.',
+    name:'Coil & Surge',
+    badge:'Explosive Moves',
+    metricA:'Tight Coil',
+    metricB:'High Reward',
+    plainSummary:'Spots coins coiling tightly in quiet markets and buys the moment price breaks upward with strong buyer volume.',
     lineage:'Institutional compression-expansion engine: Bollinger inside Keltner squeeze release + VWAP breach + OBV accumulation',
     summary:'Waits patiently for Bollinger Bands to compress inside Keltner Channels, then strikes the release expansion above VWAP with volume & OBV.',
     rules:['Detects volatility compression (Bollinger Bands inside Keltner Channel)','Enters on upward expansion above average traded price (VWAP)','Requires strong buyer volume flow (OBV rising & DI+ > DI−)','Scales out in 3 profit steps with a trailing stop on the runner'],
   }),
   Object.freeze({
     id:'volume_momentum',
-    name:'Momentum Runner v2',
-    badge:'Top Trend Leaders',
-    metricA:'63/136 Wins',
-    metricB:'Leader Pick',
-    plainSummary:'Finds the strongest trending coins across the market and rides upward momentum while pausing if Bitcoin turns weak.',
+    name:'Trend Rider',
+    badge:'Top Climbers',
+    metricA:'Strong Trends',
+    metricB:'BTC Shield',
+    plainSummary:'Finds the fastest-climbing coins across the market and rides upward momentum while pausing if Bitcoin weakens.',
     lineage:'Mint Cup #1 archetype (trending-list-follower) upgraded with Vol-Normalized CNMS, OBV accumulation & BTC Shield',
     summary:'Rotates into the highest risk-adjusted momentum leaders (CNMS) with EMA 9 > 21 > 50 + VWAP + OBV confirmation and Chandelier trailing.',
     rules:['Ranks all top coins by momentum strength (CNMS) and picks the leaders','Requires clean aligned upward trend (EMA 9 > 21 > 50 + higher timeframe)','Bitcoin Macro Shield pauses altcoin entries during broad selloffs','Locks profits in 3 stages and lets the final 25% ride the trend'],
   }),
   Object.freeze({
     id:'turbo_scalper',
-    name:'Turbo Volume Scalper v2',
-    badge:'Fast Volume Spike',
+    name:'Quick Spike Scalper',
+    badge:'Fast Surges',
     metricA:'Fast Entries',
-    metricB:'4/day Cap',
-    plainSummary:'Catches sudden heavy buying spikes for quick profits, with strict daily trade limits and fast fee protection.',
+    metricB:'4/Day Limit',
+    plainSummary:'Catches sudden heavy buying spikes for quick profits, with strict daily trade limits and automatic fee protection.',
     lineage:'Mint Cup 02 Champion Turbo Tuk-Tuk upgraded with VWAP alignment, DI+ flow check, friction floor & 12-bar time-stop',
     summary:'Strikes sharp ≥1.9× volume surges with strong bullish candle closes above VWAP, locking rapid 3-tier profits with tight Chandelier trail.',
     rules:['Enters on ≥1.9× volume bursts with strong bullish closes above VWAP','Skips tiny moves where exchange fees would eat the reward','Strict discipline: max 4 trades/day, 4-bar cooldown, 12-bar exit cap','Takes 45% profit fast at 1.4R and trails the remaining runner'],
   }),
   Object.freeze({
     id:'range_rebound',
-    name:'VWAP Range Rebound',
-    badge:'Sideways Dip Buyer',
-    metricA:'Dip Rebound',
-    metricB:'No Crash Buy',
-    plainSummary:'Buys sharp dips ONLY in calm, sideways markets after buyers step back in — never tries to catch crashing coins.',
+    name:'Safe Dip Buyer',
+    badge:'Calm Markets',
+    metricA:'Dip Bounce',
+    metricB:'Crash Guard',
+    plainSummary:'Buys sharp dips only in calm, sideways markets after buyers step back in — never tries to catch crashing coins.',
     lineage:'Disciplined flat-regime mean reversion: ADX < 22 + Kaufman ER < 0.28 + VWAP/BB lower-band bullish reclaim',
     summary:'Never catches falling knives: buys oversold lower-band sweeps strictly inside verified flat regimes after bullish recovery, targeting VWAP & upper band.',
     rules:['Trades strictly inside verified sideways markets (ADX < 22, low trend)','Waits for a dip to the lower band plus a green recovery candle','Takes 50% profit at the average price (VWAP) and secures break-even','Exits immediately if the sideways range breaks downward'],
@@ -1597,7 +1597,62 @@ function activeAvgEntryPrice(){
   const pos=(currentConnection()?.positions||[]).find(p=>p.instrumentId===selectedInstrument?.id||p.symbol===selectedInstrument?.symbol);
   return Number.isFinite(Number(pos?.averagePrice))?Number(pos.averagePrice):null;
 }
-function terminalModebar(){const sample=terminalMode==='sample',c=currentConnection(),feed=terminalFeedStatus();return `<div class="modebar pt-modebar"><div class="pt-context"><span class="badge ${sample?'amber':''}">${sample?L('Sample data','Eksempeldata'):snapshot?.simulatedQuotes?L('Simulated quotes','Simulerte kurser'):L('Provider data','Leverandørdata')}</span>${!sample&&owner()?`<span class="badge">${L('Owner access','Eiertilgang')}</span>`:''}<span id="terminal-chart-access">${terminalAccessLabel(sample,c)}</span>${!sample?`<span class="p-status" data-state="${esc(feed.state)}">${esc(feed.label)}</span>`:''}</div><div class="pt-mode-actions">${terminalBotPill()}${engineAccess()?terminalButton(L('AI Adviser','KI-rådgiver'),'stock-check','activity','pt-ai-pill','aria-haspopup="dialog"'):''}${!sample?`<button type="button" class="pt-instant-pill${instantTradeOpen?' is-active':''}" data-product="toggle-instant-trade" aria-pressed="${instantTradeOpen}">${L('+ Instant Trade','+ Hurtighandel')}</button>`:''}${terminalView==='overview'?terminalButton(L('Widgets','Paneler'),'terminal-widgets','adjustments-horizontal','pt-edit-widgets','aria-haspopup="dialog"'):''}<div role="group" aria-label="${L('Data mode','Datamodus')}">${button(L('Provider','Leverandør'),'mode-provider',!sample?'selected':'',`aria-pressed="${!sample}"`)}${button(L('Sample','Eksempel'),'mode-sample',sample?'selected':'',`aria-pressed="${sample}"`)}</div>${terminalIconButton(L('Refresh workspace','Oppdater arbeidsområdet'),'refresh-terminal','refresh')}${!user()&&sample?button(canRegister()?L('Create account','Opprett konto'):L('Log in','Logg inn'),canRegister()?'signup':'login','primary'):''}</div></div>`;}
+function watchMiniSparkSvg(barsOrNull,changePct,seedText=''){
+  let pts=[];
+  if(Array.isArray(barsOrNull)&&barsOrNull.length>=4){
+    pts=barsOrNull.slice(-18).map(b=>Number(b.close??b.c)).filter(Number.isFinite);
+  }
+  if(pts.length<4){
+    const pct=Number.isFinite(Number(changePct))?Number(changePct):0;
+    let h=2166136261;
+    for(const ch of String(seedText))h=Math.imul(h^ch.charCodeAt(0),16777619);
+    const dir=pct>0.03?1:pct<-0.03?-1:0;
+    let v=50-(dir*14);
+    pts=[v];
+    for(let i=1;i<12;i++){
+      h=Math.imul(h^(i*31),16777619);
+      const jitter=(((h>>>0)%100)/100-0.5)*11;
+      v+=dir*2.5+jitter;
+      pts.push(v);
+    }
+    pts.push(50+(dir*16));
+  }
+  const min=Math.min(...pts),max=Math.max(...pts),span=max-min||1;
+  const coords=pts.map((v,i)=>[Number(((i/(pts.length-1))*44).toFixed(1)),Number((15-((v-min)/span)*12).toFixed(1))]);
+  const line=coords.map(([x,y],i)=>`${i?'L':'M'}${x} ${y}`).join(' ');
+  const area=`${line} L44 17 L0 17 Z`;
+  const tone=Number(changePct)>0?'is-pos':Number(changePct)<0?'is-neg':'is-flat';
+  return `<svg class="pt-w-spark ${tone}" viewBox="0 0 44 17" preserveAspectRatio="none" aria-hidden="true"><path class="pt-w-spark-area" d="${area}"/><path class="pt-w-spark-line" d="${line}"/></svg>`;
+}
+function terminalTapeChips(sample){
+  const chips=[];
+  if(sample){
+    for(const item of (sampleState?.catalog||[]).slice(0,4)){
+      const q=sampleState?.markets?.[item.symbol]?.quote;
+      const p=q?.priceMinor!=null?decimal(String(q.priceMinor/100)):'—';
+      const c=q?.changePercent;
+      const tone=c>0?'positive':c<0?'negative':'muted';
+      const active=selectedInstrument?.symbol===item.symbol;
+      chips.push(`<button type="button" class="pt-tape-chip${active?' is-active':''}" data-product="market-select" data-instrument="${esc(item.symbol)}"><strong>${esc(item.symbol)}</strong><span class="number">${p}</span><em class="number ${tone}">${c!=null?`${c>0?'+':''}${terminalPercent(c)}%`:'—'}</em></button>`);
+    }
+  }else{
+    for(const item of (watchlist||[]).slice(0,2)){
+      const q=item.id===selectedInstrument?.id?(marketData?.quote||watchPrice(item.id)):watchPrice(item.id);
+      const p=q?.price!=null?decimal(q.price):'—';
+      const c=q?.changePercent;
+      const tone=c>0?'positive':c<0?'negative':'muted';
+      chips.push(`<button type="button" class="pt-tape-chip${item.id===selectedInstrument?.id?' is-active':''}" data-product="market-select" data-instrument="${esc(item.id)}"><strong>${esc(item.symbol)}</strong><span class="number">${p}</span><em class="number ${tone}">${c!=null?`${c>0?'+':''}${terminalPercent(c)}%`:''}</em></button>`);
+    }
+    for(const pair of ['BTC-USD','ETH-USD','SOL-USD']){
+      const q=cryptoQuoteFor(pair);
+      if(!q)continue;
+      const sym=pair.split('-')[0],c=q.change24hPct,tone=c>0?'positive':c<0?'negative':'muted';
+      chips.push(`<button type="button" class="pt-tape-chip" data-product="holding-open-crypto" data-pair="${esc(pair)}"><strong>${sym}</strong><span class="number">$${cryptoPriceText(q.price)}</span><em class="number ${tone}">${c!=null?`${c>0?'+':''}${terminalPercent(c)}%`:''}</em></button>`);
+    }
+  }
+  return chips.length?`<div class="pt-live-tape" aria-label="${L('Live market tape','Direkte markedsbånd')}">${chips.join('')}</div>`:'';
+}
+function terminalModebar(){const sample=terminalMode==='sample',c=currentConnection(),feed=terminalFeedStatus();return `<div class="modebar pt-modebar"><div class="pt-context"><span class="pt-feed-pill" data-state="${esc(sample?'sample':feed.state)}"><i class="pt-feed-dot" aria-hidden="true"></i>${sample?L('Sample','Eksempel'):esc(feed.label)}</span><span class="sr-only" id="terminal-chart-access">${terminalAccessLabel(sample,c)}</span>${!sample?`<span class="sr-only p-status" data-state="${esc(feed.state)}">${esc(feed.label)}</span>`:''}${terminalTapeChips(sample)}</div><div class="pt-mode-actions">${engineAccess()?terminalButton(L('AI Adviser','KI-rådgiver'),'stock-check','activity','pt-ai-pill','aria-haspopup="dialog"'):''}${!sample?`<button type="button" class="pt-instant-pill${instantTradeOpen?' is-active':''}" data-product="toggle-instant-trade" aria-pressed="${instantTradeOpen}">${L('Instant Trade','Hurtighandel')}</button>`:''}<div role="group" aria-label="${L('Data mode','Datamodus')}">${button(L('Provider','Leverandør'),'mode-provider',!sample?'selected':'',`aria-pressed="${!sample}"`)}${button(L('Sample','Eksempel'),'mode-sample',sample?'selected':'',`aria-pressed="${sample}"`)}</div>${terminalIconButton(L('Refresh workspace','Oppdater arbeidsområdet'),'refresh-terminal','refresh')}${!user()&&sample?button(canRegister()?L('Create account','Opprett konto'):L('Log in','Logg inn'),canRegister()?'signup':'login','primary'):''}</div></div>`;}
 function terminalMetrics(){const sample=terminalMode==='sample',a=sample?sampleState?.account:null,c=currentConnection(),b=!sample?c?.balances:null,r=sample?sampleState?.regime:null;const value=sample&&a?money(String(a.equityMinor/100),'USD'):b?.equity!==undefined?money(b.equity,b.currency):'—';const card=(label,value,sub,cls='')=>`<div class="panel kpi ${cls}"><span class="kpi-label">${label}</span><strong class="kpi-value number">${value}</strong><span class="kpi-sub muted">${sub}</span></div>`;return [
   card(sample?L('Sample portfolio value','Eksempelporteføljens verdi'):L('Broker portfolio value','Meglerporteføljens verdi'),value,sample?L('Virtual USD ledger','Virtuell USD-hovedbok'):b?L('Broker-synchronized equity','Meglersynkronisert egenkapital'):L('Connect an eligible account','Koble til en kvalifisert konto'),'pt-equity'),
   card(L('Win rate','Treffprosent'),a?.winRate!=null?decimal(Number(a.winRate).toFixed(1))+'%':'—',L('Closed account trades','Lukkede handler på kontoen')),
@@ -2431,7 +2486,7 @@ function updateWatchRow(id,q){
   percent.classList.toggle('positive',change>0);percent.classList.toggle('negative',change<0);
   row.title=current?terminalChartProvenance(current,false):'';
 }
-function marketListPanel(){const sample=terminalMode==='sample',showCrypto=!sample&&watchlistTab==='crypto',instruments=sample?(sampleState?.catalog||[]).map(item=>({...item,id:item.symbol,venue:'SAMPLE',currency:'USD'})):watchlist;return `<section class="panel pt-watchlist"><div class="panel-heading"><h2>${L('Watchlist','Overvåkingsliste')}</h2><div class="heading-actions">${terminalIconButton(L('Find an instrument','Finn et instrument'),'terminal-search','plus')}${selectedInstrument&&!sample?terminalIconButton(L('Add selected instrument','Legg til valgt instrument'),'watchlist-add','list'):''}</div></div><div class="segmented">${terminalButton(L('Stocks','Aksjer'),'watchlist-tab','',!showCrypto?'selected':'',`data-tab="stocks" aria-pressed="${!showCrypto}"`)}${!sample?terminalButton(L('Crypto','Krypto'),'watchlist-tab','',showCrypto?'selected':'',`data-tab="crypto" aria-pressed="${showCrypto}"`):terminalButton(L('Markets','Markeder'),'terminal-search')}</div><div class="table-wrap">${showCrypto?`<table class="watch-table"><thead><tr><th>${L('Coin','Mynt')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">24h %</th></tr></thead><tbody>${CRYPTO_CATALOG.slice(0,8).map(item=>{const q=cryptoQuoteFor(item.pair),chg=q?.change24hPct;return `<tr data-product="crypto-select" data-pair="${esc(item.pair)}" data-crypto-row="${esc(item.pair)}" class="${cryptoSelectedPair===item.pair?'selected':''}"><td>${terminalButton(`${terminalCryptoGlyph(item.symbol)}<span>${esc(item.symbol)}</span>`,'crypto-select','','pt-watch-symbol',`data-pair="${esc(item.pair)}" title="${esc(item.name)}"`)}</td><td class="right number" data-crypto-price>${q?cryptoPriceText(q.price):'—'}</td><td class="right number ${chg>0?'positive':chg<0?'negative':''}" data-crypto-chg>${chg!=null?`${chg>0?'+':''}${terminalPercent(chg)}%`:'—'}</td></tr>`;}).join('')}</tbody></table>`:`<table class="watch-table"><thead><tr><th>${L('Symbol','Symbol')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">% ${L('Chg','Endr.')}</th></tr></thead><tbody>${instruments.map(item=>{const quote=sample?sampleState?.markets?.[item.symbol]?.quote:item.id===selectedInstrument?.id?marketData?.quote||watchPrice(item.id):watchPrice(item.id),price=sample&&quote?String(quote.priceMinor/100):quote?.price,change=quote?.changePercent;return `<tr data-product="market-select" data-instrument="${esc(item.id)}" class="${(sample?item.symbol===selectedInstrument?.symbol:item.id===selectedInstrument?.id)?'selected':''}"${!sample&&quote?' title="'+esc(terminalChartProvenance(quote,false))+'"':''}><td>${terminalButton(`${terminalInstrumentGlyph(item.symbol)}<span>${esc(item.symbol)}</span>`,'market-select','','pt-watch-symbol',`data-instrument="${esc(item.id)}" title="${esc(item.name||item.symbol)} · ${esc(item.venue)}"`)}</td><td class="right number">${price!==undefined?decimal(price):'—'}</td><td class="right number ${change>0?'positive':change<0?'negative':''}">${change!=null?`${change>0?'+':''}${terminalPercent(change)}%`:'—'}</td></tr>`;}).join('')}</tbody></table>${!instruments.length?`<div class="pt-compact-empty"><strong>${L('Your markets, in one list','Markedene dine, i én liste')}</strong><p>${L('Find an exact instrument and venue to build your watchlist.','Finn riktig instrument og handelsplass for å bygge listen.')}</p>${terminalButton(L('Find instrument','Finn instrument'),'terminal-search','plus')}</div>`:''}`}</div>${!sample?`<div class="pt-watch-footer">${showCrypto?`<span>${L('24/7 live WebSocket · Click to chart','24/7 direkte WebSocket · Klikk for graf')}</span>${terminalButton(L('All 15','Alle 15'),'terminal-view','','',`data-view="crypto"`)}`:selectedInstrument?`<span>${esc(selectedInstrument.symbol)} · ${esc(selectedInstrument.venue)}</span>${terminalIconButton(L('Remove selected instrument','Fjern valgt instrument'),'watchlist-remove','trash',`data-instrument="${esc(selectedInstrument.id)}"`)}`:`<span>${L('Prices require licensed coverage','Kurser krever lisensiert dekning')}</span>`}</div>`:''}</section>`;}
+function marketListPanel(){const sample=terminalMode==='sample',showCrypto=!sample&&watchlistTab==='crypto',instruments=sample?(sampleState?.catalog||[]).map(item=>({...item,id:item.symbol,venue:'SAMPLE',currency:'USD'})):watchlist;return `<section class="panel pt-watchlist"><div class="panel-heading"><h2>${L('Watchlist','Overvåkingsliste')}</h2><div class="heading-actions">${terminalIconButton(L('Find an instrument','Finn et instrument'),'terminal-search','plus')}${selectedInstrument&&!sample?terminalIconButton(L('Add selected instrument','Legg til valgt instrument'),'watchlist-add','list'):''}</div></div><div class="segmented">${terminalButton(L('Stocks','Aksjer'),'watchlist-tab','',!showCrypto?'selected':'',`data-tab="stocks" aria-pressed="${!showCrypto}"`)}${!sample?terminalButton(L('Crypto','Krypto'),'watchlist-tab','',showCrypto?'selected':'',`data-tab="crypto" aria-pressed="${showCrypto}"`):terminalButton(L('Markets','Markeder'),'terminal-search')}</div><div class="table-wrap">${showCrypto?`<table class="watch-table"><thead><tr><th>${L('Asset','Aktiva')}</th><th class="pt-w-spark-col">${L('Trend','Trend')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">24h</th></tr></thead><tbody>${CRYPTO_CATALOG.slice(0,8).map(item=>{const q=cryptoQuoteFor(item.pair),chg=q?.change24hPct,tone=chg>0?'positive':chg<0?'negative':'flat',cachedBars=cryptoChartCache.get(`${item.pair}|5m`)?.data?.bars;return `<tr data-product="crypto-select" data-pair="${esc(item.pair)}" data-crypto-row="${esc(item.pair)}" class="${cryptoSelectedPair===item.pair?'selected':''}"><td>${terminalButton(`${terminalCryptoGlyph(item.symbol)}<span class="pt-w-name"><b>${esc(item.symbol)}</b><small>${esc(item.name)}</small></span>`,'crypto-select','','pt-watch-symbol',`data-pair="${esc(item.pair)}" title="${esc(item.name)}"`)}</td><td class="pt-w-spark-col">${watchMiniSparkSvg(cachedBars,chg,item.pair)}</td><td class="right number" data-crypto-price>${q?cryptoPriceText(q.price):'—'}</td><td class="right number"><span class="pt-chg-pill ${tone}" data-crypto-chg>${chg!=null?`${chg>0?'+':''}${terminalPercent(chg)}%`:'—'}</span></td></tr>`;}).join('')}</tbody></table>`:`<table class="watch-table"><thead><tr><th>${L('Asset','Aktiva')}</th><th class="pt-w-spark-col">${L('Trend','Trend')}</th><th class="right">${L('Price','Kurs')}</th><th class="right">${L('Change','Endr.')}</th></tr></thead><tbody>${instruments.map(item=>{const m=sample?sampleState?.markets?.[item.symbol]:null,quote=sample?m?.quote:item.id===selectedInstrument?.id?marketData?.quote||watchPrice(item.id):watchPrice(item.id),price=sample&&quote?String(quote.priceMinor/100):quote?.price,change=quote?.changePercent,tone=change>0?'positive':change<0?'negative':'flat',bars=sample?(m?.bars5m||m?.bars):item.id===selectedInstrument?.id?marketData?.bars:null;return `<tr data-product="market-select" data-instrument="${esc(item.id)}" class="${(sample?item.symbol===selectedInstrument?.symbol:item.id===selectedInstrument?.id)?'selected':''}"${!sample&&quote?' title="'+esc(terminalChartProvenance(quote,false))+'"':''}><td>${terminalButton(`${terminalInstrumentGlyph(item.symbol)}<span class="pt-w-name"><b>${esc(item.symbol)}</b><small>${esc(item.name||item.symbol)}</small></span>`,'market-select','','pt-watch-symbol',`data-instrument="${esc(item.id)}" title="${esc(item.name||item.symbol)} · ${esc(item.venue)}"`)}</td><td class="pt-w-spark-col">${watchMiniSparkSvg(bars,change,item.symbol)}</td><td class="right number">${price!==undefined?decimal(price):'—'}</td><td class="right number"><span class="pt-chg-pill ${tone}">${change!=null?`${change>0?'+':''}${terminalPercent(change)}%`:'—'}</span></td></tr>`;}).join('')}</tbody></table>${!instruments.length?`<div class="pt-compact-empty"><strong>${L('Your markets, in one list','Markedene dine, i én liste')}</strong><p>${L('Find an exact instrument and venue to build your watchlist.','Finn riktig instrument og handelsplass for å bygge listen.')}</p>${terminalButton(L('Find instrument','Finn instrument'),'terminal-search','plus')}</div>`:''}`}</div>${!sample?`<div class="pt-watch-footer">${showCrypto?`<span>${L('24/7 live feed · Click any coin to chart','24/7 direkte kurser · Klikk for graf')}</span>${terminalButton(L('All 15','Alle 15'),'terminal-view','','',`data-view="crypto"`)}`:selectedInstrument?`<span>${esc(selectedInstrument.symbol)} · ${esc(selectedInstrument.venue)}</span>${terminalIconButton(L('Remove selected instrument','Fjern valgt instrument'),'watchlist-remove','trash',`data-instrument="${esc(selectedInstrument.id)}"`)}`:`<span>${L('Prices require licensed coverage','Kurser krever lisensiert dekning')}</span>`}</div>`:''}</section>`;}
 
 const normalizedChartBars = new WeakMap();
 function terminalChartBars(bars) {
@@ -2535,7 +2590,7 @@ function cryptoBotStudioPanel(){
       <button type="button" class="pt-bot-card-hit" data-product="crypto-bot-select-preset" data-strategy="${esc(p.id)}" aria-pressed="${isSel}">
         <div class="pt-bot-preset-top">
           <span class="pt-bot-preset-badge${p.id==='alpha_ensemble'?' is-top':''}">${esc(p.badge)}</span>
-          ${isLive?`<span class="badge positive">${L('Running','Kjører')}</span>`:isSel?`<span class="pt-bot-sel-dot">${L('Selected','Valgt')}</span>`:''}
+          ${isLive?`<span class="badge positive">${L('Running','Kjører')}</span>`:`<i class="pt-bot-radio${isSel?' is-on':''}" aria-hidden="true"></i>`}
         </div>
         <h3>${esc(p.name)}</h3>
         <p class="pt-bot-plain">${esc(p.plainSummary||p.summary)}</p>
@@ -2580,10 +2635,10 @@ function cryptoBotStudioPanel(){
   </div>`:`<div class="pt-bot-empty-tab"><h3>${L('Test all 6 strategies on live market history','Test alle 6 strategiene på ferske markedsdata')}</h3><p class="p-meta">${L('Runs a fair apples-to-apples simulation across recent live candles — including realistic trading fees, slippage, and 2× stress tests — so you can pick the best bot with real numbers.','Kjører en rettferdig simulering på ferske lysestaker inkludert gebyrer, glidning og 2× stresstest.')}</p>${terminalButton(cryptoBotBusy?L('Running test…','Kjører test…'):L('Compare All 6 Bots Live','Sammenlign alle 6 direkte'),'crypto-bot-backtest','chart-histogram','primary',cryptoBotBusy?'disabled':'')}</div>`;
 
   const subTabs=[
-    ['setup',L('1. Strategy & Setup','1. Strategi og oppsett'),''],
-    ['scanner',L('2. Live Market Radar','2. Direkte markedsradar'),leaders.length?`<em class="pt-dock-count">${leaders.length}</em>`:''],
-    ['backtest',L('3. Compare Bots Live','3. Sammenlign direkte'),bt?`<em class="pt-dock-count">6</em>`:''],
-    ['activity',L('4. Fills & Log','4. Handler og logg'),fills.length?`<em class="pt-dock-count">${fills.length}</em>`:''],
+    ['setup',L('Strategies','Strategier'),''],
+    ['scanner',L('Live Radar','Direkte radar'),leaders.length?`<em class="pt-dock-count">${leaders.length}</em>`:''],
+    ['backtest',L('Backtest','Tilbaketest'),bt?`<em class="pt-dock-count">6</em>`:''],
+    ['activity',L('History','Historikk'),fills.length?`<em class="pt-dock-count">${fills.length}</em>`:''],
   ];
 
   return `<div class="pt-bot-studio" data-bot-tab="${tab}">

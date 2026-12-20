@@ -432,12 +432,12 @@ test('Terminal UI renders all 6 institutional bots, BTC/Funding/OBI telemetry, m
   `, context);
 
   const modebarReady = vm.runInContext('terminalModebar()', context);
-  assert.match(modebarReady, /pt-bot-pill/);
-  assert.match(modebarReady, /Auto Bot · Activate/);
+  assert.doesNotMatch(modebarReady, /pt-bot-pill|Auto Bot · Activate/);
+  assert.match(modebarReady, /pt-ai-pill/);
   assert.doesNotMatch(modebarReady, /style=/);
 
   const overviewBotCard = vm.runInContext('terminalEnginePanel()', context);
-  assert.match(overviewBotCard, /Alpha Sovereign Ensemble/);
+  assert.match(overviewBotCard, /Smart Auto-Pilot/);
   assert.match(overviewBotCard, /data-product="crypto-bot-quick-start"/);
   assert.doesNotMatch(overviewBotCard, /style=/);
 
@@ -488,12 +488,12 @@ test('Terminal UI renders all 6 institutional bots, BTC/Funding/OBI telemetry, m
   `, context);
 
   const studioHtml = vm.runInContext('cryptoBotStudioPanel()', context);
-  assert.match(studioHtml, /Alpha Sovereign Ensemble/);
-  assert.match(studioHtml, /Confirmed Leader v2/);
-  assert.match(studioHtml, /Volatility Squeeze Breakout/);
-  assert.match(studioHtml, /Momentum Runner v2/);
-  assert.match(studioHtml, /Turbo Volume Scalper v2/);
-  assert.match(studioHtml, /VWAP Range Rebound/);
+  assert.match(studioHtml, /Smart Auto-Pilot/);
+  assert.match(studioHtml, /Breakout Hunter/);
+  assert.match(studioHtml, /Coil &amp; Surge|Coil & Surge/);
+  assert.match(studioHtml, /Trend Rider/);
+  assert.match(studioHtml, /Quick Spike Scalper/);
+  assert.match(studioHtml, /Safe Dip Buyer/);
   assert.match(studioHtml, /pt-bot-intel-strip/);
   assert.match(studioHtml, /BTC Macro/);
   assert.match(studioHtml, /Perp Funding/);

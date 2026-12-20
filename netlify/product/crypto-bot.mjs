@@ -31,7 +31,7 @@ export const AUTO_SCAN_PAIRS = Object.freeze([
 export const CRYPTO_BOT_PRESETS = Object.freeze([
   Object.freeze({
     id: 'alpha_ensemble',
-    name: 'Alpha Sovereign Ensemble',
+    name: 'Smart Auto-Pilot',
     badge: 'Flagship · Adaptive Meta-Bot',
     lineage: 'Multi-regime quant allocator: ADX + Kaufman ER + BB/KC Squeeze + 4× HTF + VWAP/OBV + BTC Shield + Perp Funding/L2 OBI',
     summary: 'Dynamically classifies live markets into Squeeze, Trend, Range, or Risk-Off Cash, scaling via volatility targeting and 3-tier Chandelier exits.',
@@ -56,7 +56,7 @@ export const CRYPTO_BOT_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'confirmed_leader',
-    name: 'Confirmed Leader v2',
+    name: 'Breakout Hunter',
     badge: '#1 Study · ADX/HTF Upgraded',
     lineage: 'Nortivo 2017–2026 study #1 (+50.4% · 4.8–7.7% DD) upgraded with ADX/ER chop filter, 4× HTF alignment & Chandelier runner',
     summary: '2-bar confirmed breakout above 20-bar high only when Kaufman ER, Wilder ADX, VWAP, and 4× HTF confirm clean directional flow.',
@@ -81,7 +81,7 @@ export const CRYPTO_BOT_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'squeeze_breakout',
-    name: 'Volatility Squeeze Breakout',
+    name: 'Coil & Surge',
     badge: 'Institutional BB-in-KC',
     lineage: 'Institutional compression-expansion engine: Bollinger inside Keltner squeeze release + VWAP breach + OBV accumulation',
     summary: 'Waits patiently for Bollinger Bands to compress inside Keltner Channels, then strikes the release expansion above VWAP with volume & OBV.',
@@ -106,7 +106,7 @@ export const CRYPTO_BOT_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'volume_momentum',
-    name: 'Momentum Runner v2',
+    name: 'Trend Rider',
     badge: 'Mint Cup #1 · CNMS Ranked',
     lineage: 'Mint Cup #1 archetype (trending-list-follower: 63/136 wins) upgraded with Vol-Normalized CNMS, OBV accumulation & BTC Shield',
     summary: 'Rotates into the highest risk-adjusted momentum leaders (CNMS) with EMA 9 > 21 > 50 + VWAP + OBV confirmation and Chandelier trailing.',
@@ -131,7 +131,7 @@ export const CRYPTO_BOT_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'turbo_scalper',
-    name: 'Turbo Volume Scalper v2',
+    name: 'Quick Spike Scalper',
     badge: 'Mint Cup 02 Champ',
     lineage: 'Mint Cup 02 Champion Turbo Tuk-Tuk upgraded with VWAP alignment, DI+ flow check, fee-ceiling & 12-bar time-stop',
     summary: 'Strikes sharp ≥1.9× volume surges with strong bullish candle closes above VWAP, locking rapid 3-tier profits with tight Chandelier trail.',
@@ -156,7 +156,7 @@ export const CRYPTO_BOT_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'range_rebound',
-    name: 'VWAP Range Rebound',
+    name: 'Safe Dip Buyer',
     badge: 'Anti-Falling-Knife',
     lineage: 'Disciplined flat-regime mean reversion: ADX < 22 + Kaufman ER < 0.28 + VWAP/BB lower-band bullish reclaim',
     summary: 'Never catches falling knives: buys oversold lower-band sweeps strictly inside verified flat regimes after bullish recovery, targeting VWAP & upper band.',
