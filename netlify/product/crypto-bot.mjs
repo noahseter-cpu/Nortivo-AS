@@ -3,6 +3,22 @@ import { fail, commandDigest } from '../terminal/security.mjs';
 import { deriveEntitlements } from './entitlements.mjs';
 import { change, recordPages, requestId } from './providers-core.mjs';
 import { cryptoInstrument, LIVE_CRYPTO_CATALOG } from './nortivo-crypto-live.mjs';
+import {
+  buildVolumeBars,
+  computeSignalOrthogonality,
+  generateConditionalPaths,
+  evaluateTripleBarrier,
+  optimizeStopTarget,
+  prunePathsWithObservation,
+  purgedEmbargoSplit,
+  runSameTimestampRandomTraders,
+  dayBlockBootstrap,
+  makerVsTakerSensitivity,
+  benchmarkClassicSignals,
+  runThetaQuantStudy,
+} from './nortivo-theta.mjs';
+
+export { runThetaQuantStudy };
 
 export const BOT_KEY_PREFIX = 'crypto-bot:';
 export const BOT_INTERVALS = Object.freeze(['5m', '15m', '1h']);
@@ -328,6 +344,10 @@ export function buildIndicatorCache(bars) {
   const logRet = new Array(n);
   const realizedVol20 = new Array(n);
   const volScalar = new Array(n);
+  const volRegimeZ = new Array(n);
+  const flowZScore = new Array(n);
+  const vwapZScore = new Array(n);
+  const barPressure = new Array(n);
   const cnms = new Array(n);
   const htfAligned = new Array(n);
   const htfFalling = new Array(n);
@@ -498,7 +518,28 @@ export function buildIndicatorCache(bars) {
     const baseVol = Math.sqrt(bVar / bCount);
     volScalar[i] = rv20 > 1e-6 && baseVol > 1e-6 ? clamp(baseVol / rv20, 0.45, 1.35) : 1.0;
 
-    // Composite Normalized Momentum Score (CNMS)
+    // 6 Orthogonal Quantitative Pillars:
+    // 1. Volatility expansion/compression regime (log ratio of short vs baseline realized vol)
+    volRegimeZ[i] = rv20 > 1e-6 && baseVol > 1e-6 ? round(clamp(Math.log(rv20 / baseVol), -2.5, 2.5), 4) : 0;
+
+    // 2. Anchored fair-value location (VWAP z-score)
+    const vwapDenom = Math.max(vwapStd48[i], atr14[i] * 0.25, closes[i] * 1e-4);
+    vwapZScore[i] = round(clamp((closes[i] - vwap48[i]) / vwapDenom, -4, 4), 4);
+
+    // 3. Intrabar rejection / candle efficiency pressure
+    const rng = bars[i].high - bars[i].low;
+    barPressure[i] = rng > 1e-12 ? round(clamp((bars[i].close - bars[i].open) / rng, -1, 1), 4) : 0;
+
+    // 4. Independent volume participation shock (relative volume surprise)
+    const vLookStart = Math.max(0, i - 19);
+    let vAvg = 0;
+    for (let j = vLookStart; j < i; j++) vAvg += bars[j].volume;
+    const vCount = Math.max(1, i - vLookStart);
+    vAvg /= vCount;
+    const rvolLog = vAvg > 1e-9 ? clamp(Math.log((bars[i].volume + 1e-9) / vAvg), -2.5, 2.5) : 0;
+    flowZScore[i] = round(rvolLog, 4);
+
+    // 5. Composite Normalized Momentum Score (CNMS)
     const ret12 = i >= 12 && closes[i - 12] > 0 ? (closes[i] / closes[i - 12] - 1) : 0;
     const ret36 = i >= 36 && closes[i - 36] > 0 ? (closes[i] / closes[i - 36] - 1) : ret12;
     const denom = Math.max(rv20 * Math.sqrt(12), 0.004);
@@ -530,7 +571,8 @@ export function buildIndicatorCache(bars) {
     atr14, adx14, plusDi14, minusDi14, rsi14, er14,
     obv, obvEma20, vwap48, vwapStd48,
     bbMid, bbUpper, bbLower, kcUpper, kcLower, squeeze, squeezeCount,
-    realizedVol20, volScalar, cnms, htfAligned, htfFalling,
+    realizedVol20, volScalar, volRegimeZ, flowZScore, vwapZScore, barPressure,
+    cnms, htfAligned, htfFalling,
   };
 }
 
@@ -657,6 +699,21 @@ export function evaluateBotSignal(bars, idx, strategyId, cache = null, { pair = 
   const barRange = bar.high - bar.low;
   const body = Math.max(0, bar.close - bar.open);
   const closeStrength = barRange > 0 ? (bar.close - bar.low) / barRange : 0.5;
+  const volRegime = ind.volRegimeZ?.[idx] ?? 0;
+  const vwapZ = ind.vwapZScore?.[idx] ?? 0;
+  const flowZ = ind.flowZScore?.[idx] ?? 0;
+  const barPress = ind.barPressure?.[idx] ?? 0;
+
+  // Orthogonal conviction adjustment: rewards independent factor confirmation
+  // (efficiency + volume surprise + candle absorption + clean volatility) and penalizes
+  // chasing overextended VWAP blow-offs (>2.4σ) instead of double-counting collinear oscillators.
+  const orthogonalBonus = Math.round(
+    clamp(er * 14, 0, 8)
+    + clamp(flowZ * 4.5, -4, 7)
+    + clamp(barPress * 6, -4, 6)
+    + (volRegime >= -0.4 && volRegime <= 0.65 ? 3 : -3)
+    - (vwapZ > 2.4 ? Math.min(12, (vwapZ - 2.4) * 6) : 0),
+  );
 
   // Individual strategy signal detectors
   const detectConfirmedLeader = () => {
@@ -664,10 +721,10 @@ export function evaluateBotSignal(bars, idx, strategyId, cache = null, { pair = 
     const highEffBreak = bar.close > channelHigh20 && prev.close > ema20 && bar.close > bar.open && er >= 0.30 && relativeVolume >= 1.35;
     const ok = rising && htfBull && adx >= 19 && er >= 0.24 && plusDi > minusDi && bar.close > vwap * 0.999 && (twoBar || highEffBreak) && relativeVolume >= 1.05;
     const exitRule = (bar.close < ema50 && ema20 < ema50) || (htfBear && minusDi > plusDi + 6);
-    const sc = ok ? Math.min(100, Math.round(
-      54 + Math.min(16, er * 30) + Math.min(14, (adx - 16) * 0.65) + Math.min(10, relativeVolume * 6) + (twoBar ? 9 : 4) + (obvRising ? 5 : 0),
-    )) : 0;
-    return { ok, exitRule, score: sc, reason: twoBar ? '2-bar HTF confirmed breakout' : 'high-efficiency ADX breakout' };
+    const sc = ok ? clamp(Math.round(
+      52 + Math.min(14, cnms * 6) + Math.min(12, er * 26) + (twoBar ? 8 : 4) + (obvRising ? 4 : 0) + orthogonalBonus,
+    ), 1, 100) : 0;
+    return { ok, exitRule, score: sc, reason: twoBar ? '2-bar HTF confirmed breakout' : 'high-efficiency orthogonal breakout' };
   };
 
   const detectSqueezeBreakout = () => {
@@ -675,9 +732,9 @@ export function evaluateBotSignal(bars, idx, strategyId, cache = null, { pair = 
     const bullishBar = bar.close > bar.open && closeStrength >= 0.62 && bar.close > vwap && bar.close > ema20;
     const ok = release && bullishBar && !htfBear && plusDi > minusDi && obvRising && relativeVolume >= 1.2 && rsi >= 50 && rsi <= 75;
     const exitRule = (bar.close < ema21 && bar.close < vwap) || (minusDi > plusDi + 8 && bar.close < ema20);
-    const sc = ok ? Math.min(100, Math.round(
-      60 + Math.min(16, recentSqueezeBars * 3) + Math.min(14, (relativeVolume - 1) * 14) + Math.min(12, closeStrength * 12),
-    )) : 0;
+    const sc = ok ? clamp(Math.round(
+      58 + Math.min(14, recentSqueezeBars * 3) + orthogonalBonus,
+    ), 1, 100) : 0;
     return { ok, exitRule, score: sc, reason: `BB/KC squeeze release (${recentSqueezeBars}b coil · VWAP+OBV)` };
   };
 
@@ -687,10 +744,10 @@ export function evaluateBotSignal(bars, idx, strategyId, cache = null, { pair = 
     const notStretched = atr > 0 && (bar.close - ema9) <= 2.1 * atr;
     const ok = stack && htfBull && adx >= 20 && er >= 0.25 && plusDi > minusDi && push && notStretched && bar.close > vwap && obvRising && cnms >= 0.45 && relativeVolume >= 1.25 && rsi >= 52 && rsi <= 74;
     const exitRule = (bar.close < ema21 && ema9 < ema21) || htfBear;
-    const sc = ok ? Math.min(100, Math.round(
-      52 + Math.min(18, cnms * 9) + Math.min(16, (relativeVolume - 1) * 15) + Math.min(10, closeStrength * 10) + (er >= 0.32 ? 6 : 0),
-    )) : 0;
-    return { ok, exitRule, score: sc, reason: `CNMS ${cnms} leader + OBV momentum` };
+    const sc = ok ? clamp(Math.round(
+      50 + Math.min(18, cnms * 9) + orthogonalBonus + (er >= 0.32 ? 5 : 0),
+    ), 1, 100) : 0;
+    return { ok, exitRule, score: sc, reason: `CNMS ${cnms} orthogonal leader + flow` };
   };
 
   const detectTurboScalper = () => {
@@ -698,9 +755,9 @@ export function evaluateBotSignal(bars, idx, strategyId, cache = null, { pair = 
     const continuation = bar.close > prev.high || (bar.close > prev.close && prev.close >= prev2.close);
     const ok = bar.close > ema21 && bar.close > vwap && ema9 >= ema21 * 0.999 && plusDi > minusDi && bullishImpulse && continuation && relativeVolume >= 1.9 && rsi <= 77;
     const exitRule = bar.close < ema9 && bar.close < bar.open;
-    const sc = ok ? Math.min(100, Math.round(
-      56 + Math.min(24, (relativeVolume - 1.5) * 12) + Math.min(16, closeStrength * 16) + (obvRising ? 6 : 0),
-    )) : 0;
+    const sc = ok ? clamp(Math.round(
+      54 + Math.min(20, (relativeVolume - 1.5) * 11) + orthogonalBonus + (obvRising ? 4 : 0),
+    ), 1, 100) : 0;
     return { ok, exitRule, score: sc, reason: `turbo ${round(relativeVolume, 1)}× vol + VWAP surge` };
   };
 
@@ -710,9 +767,9 @@ export function evaluateBotSignal(bars, idx, strategyId, cache = null, { pair = 
     const rsiTurn = prevRsi <= 35 && rsi > prevRsi + 1;
     const ok = flatRange && sigma20 > 0 && sweptLower && bullishRecovery && rsiTurn && !btcMacro?.riskOff;
     const exitRule = bar.close >= upperMidTarget || falling || htfBear;
-    const sc = ok ? Math.min(100, Math.round(
-      52 + Math.min(18, ((mean20 - bar.close) / Math.max(atr, 1e-8)) * 11) + Math.min(16, (38 - prevRsi) * 0.9) + Math.min(12, closeStrength * 12),
-    )) : 0;
+    const sc = ok ? clamp(Math.round(
+      52 + Math.min(16, Math.abs(Math.min(0, vwapZ)) * 8) + Math.min(14, (38 - prevRsi) * 0.8) + Math.min(10, closeStrength * 10),
+    ), 1, 100) : 0;
     return { ok, exitRule, score: sc, reason: 'flat-regime deep VWAP/BB rebound' };
   };
 
@@ -858,6 +915,7 @@ export function initialBotLedger(cfg) {
     positions: [],
     fills: [],
     tradeReturns: [],
+    datedTrades: [],
     equityCurve: [round2(cfg.initialCash)],
     realizedPnl: 0,
     grossWinPnl: 0,
@@ -867,6 +925,7 @@ export function initialBotLedger(cfg) {
     consecutiveLosses: 0,
     partialTps: 0,
     timeStops: 0,
+    thetaInvalidations: 0,
     costSkips: 0,
     dailySkips: 0,
     shieldSkips: 0,
@@ -948,6 +1007,17 @@ export function advanceBotBar(state, cfg, signal, bar, pair, screenConfig = cfg,
     state.tradeReturns.push(round(tradeReturnPct, 3));
     if (state.tradeReturns.length > 200) state.tradeReturns.shift();
 
+    const rawRetPct = pos.entryPrice > 0 ? ((refPrice - pos.entryPrice) / pos.entryPrice) * 100 : tradeReturnPct;
+    state.datedTrades = Array.isArray(state.datedTrades) ? state.datedTrades : [];
+    state.datedTrades.push({
+      dateKey: iso(bar.time).slice(0, 10),
+      direction: 1,
+      rawReturnPct: round(rawRetPct, 4),
+      grossReturnPct: round(rawRetPct, 4),
+      netReturnPct: round(tradeReturnPct, 4),
+    });
+    if (state.datedTrades.length > 500) state.datedTrades.shift();
+
     if (totalTradePnl > 0) {
       state.winningTrades++;
       state.grossWinPnl += totalTradePnl;
@@ -957,6 +1027,7 @@ export function advanceBotBar(state, cfg, signal, bar, pair, screenConfig = cfg,
       state.consecutiveLosses = (state.consecutiveLosses || 0) + 1;
     }
     if (reason === 'time_stop') state.timeStops = (state.timeStops || 0) + 1;
+    if (reason === 'theta_invalidation') state.thetaInvalidations = (state.thetaInvalidations || 0) + 1;
     state.positions = state.positions.filter(p => p.pair !== pos.pair);
     syncPositionsList(state);
     state.cooldown = preset.stats.cooldownBars + ((state.consecutiveLosses || 0) >= 2 ? 2 : 0);
@@ -1004,6 +1075,13 @@ export function advanceBotBar(state, cfg, signal, bar, pair, screenConfig = cfg,
 
   if (existingPos && (signal.exit || bar.open <= existingPos.stop)) {
     closeFull(existingPos, bar.open, bar.open <= existingPos.stop ? 'gap_stop' : 'rule_exit');
+  } else if (
+    existingPos
+    && signal.theta?.earlyInvalidation === true
+    && (!existingPos.partialTaken || signal.theta?.forceExit === true)
+  ) {
+    // Bayesian / particle-filter early invalidation: cut losing trades fast when conditional posterior flips
+    closeFull(existingPos, bar.open, 'theta_invalidation');
   } else if (!existingPos && state.positions.length === 0 && state.cooldown > 0 && advanceClock) {
     state.cooldown--;
   } else if (!existingPos && state.positions.length < maxSlots && state.cooldown === 0 && allowedOpen) {
@@ -1274,6 +1352,17 @@ export function summarizeBotLedger(state, cfg, markQuoteMapOrPrice = null, inter
   const unrealizedPnlPct = totalBasis > 0 ? round((totalUnrealizedUsd / totalBasis) * 100, 2) : 0;
   const ratios = computeRiskRatios(state.equityCurve, state.tradeReturns, interval, returnPct, maxDrawdownPct);
 
+  const winReturns = (Array.isArray(state.tradeReturns) ? state.tradeReturns : []).filter(r => r > 0);
+  const lossReturns = (Array.isArray(state.tradeReturns) ? state.tradeReturns : []).filter(r => r < 0);
+  const avgWinPct = winReturns.length ? round(avg(winReturns), 3) : null;
+  const avgLossPct = lossReturns.length ? round(avg(lossReturns), 3) : null;
+  const payoffRatio = avgWinPct !== null && avgLossPct !== null && Math.abs(avgLossPct) > 1e-6
+    ? round(avgWinPct / Math.abs(avgLossPct), 2)
+    : null;
+  const breakEvenWinPct = avgWinPct !== null && avgLossPct !== null && (avgWinPct + Math.abs(avgLossPct)) > 1e-6
+    ? round((Math.abs(avgLossPct) / (avgWinPct + Math.abs(avgLossPct))) * 100, 1)
+    : null;
+
   return {
     cashUsd: round2(state.cash),
     equityUsd: equity,
@@ -1286,6 +1375,10 @@ export function summarizeBotLedger(state, cfg, markQuoteMapOrPrice = null, inter
     closedTrades: state.closedTrades || 0,
     winningTrades: state.winningTrades || 0,
     winRatePct,
+    avgWinPct,
+    avgLossPct,
+    payoffRatio,
+    breakEvenWinPct,
     profitFactor,
     expectancyUsd,
     sharpe: ratios.sharpe,
@@ -1295,6 +1388,7 @@ export function summarizeBotLedger(state, cfg, markQuoteMapOrPrice = null, inter
     monteCarloMedianPct: ratios.monteCarloMedianPct,
     partialTps: state.partialTps || 0,
     timeStops: state.timeStops || 0,
+    thetaInvalidations: state.thetaInvalidations || 0,
     costSkips: state.costSkips || 0,
     shieldSkips: state.shieldSkips || 0,
     dailySkips: state.dailySkips || 0,
@@ -1332,6 +1426,167 @@ function scoreStrategyResult(netSummary, holdoutSummary, stressSummary, wfPositi
   );
 }
 
+/**
+ * Attaches strictly causal Theta conditional path density, Triple-Barrier Stop-Hunt Trap
+ * analysis, optimal stop/target geometry, and optional live particle-filter early-invalidation
+ * checks onto any crypto bot signal without mutating historical bars or peeking forward.
+ */
+export function attachThetaOverlay(bars, idx, signal, cfg, {
+  horizonSteps = 12,
+  numPaths = 256,
+  openPos = null,
+  observedPricesSinceEntry = null,
+  entryPathModel = null,
+} = {}) {
+  if (!Array.isArray(bars) || idx < BOT_WARMUP - 1 || idx >= bars.length) return signal;
+  const preset = PRESET_BY_ID.get(signal.strategy) || CRYPTO_BOT_PRESETS[0];
+  const prefix = bars.slice(0, idx + 1);
+  const model = generateConditionalPaths(prefix, {
+    horizonSteps,
+    numPaths,
+    retainPaths: true,
+    feeBps: cfg.feeBps,
+    slippageBps: cfg.slippageBps,
+    seedKey: `bot-theta|${signal.strategy}|${bars[idx].time}|${horizonSteps}|${numPaths}`,
+  });
+  if (!model) return signal;
+
+  const stopPct = signal.close > 0 && signal.atr > 0
+    ? Math.max(0.2, ((preset.stats.stopAtr * signal.atr) / signal.close) * 100)
+    : 1.0;
+  const tpPct = stopPct * preset.stats.split1R;
+  const barrier = evaluateTripleBarrier(model, {
+    side: 'long',
+    stopLossPct: stopPct,
+    takeProfitPct: tpPct,
+    makerFeeBps: Math.max(1, Math.round(cfg.feeBps * 0.4)),
+    takerFeeBps: cfg.feeBps,
+    slippageBps: cfg.slippageBps,
+  });
+  const optimal = optimizeStopTarget(model, {
+    side: 'long',
+    makerFeeBps: Math.max(1, Math.round(cfg.feeBps * 0.4)),
+    takerFeeBps: cfg.feeBps,
+    slippageBps: cfg.slippageBps,
+  });
+
+  let particleUpdate = null;
+  let earlyInvalidation = false;
+  if (openPos && entryPathModel && Array.isArray(observedPricesSinceEntry) && observedPricesSinceEntry.length >= 1) {
+    particleUpdate = prunePathsWithObservation(entryPathModel, observedPricesSinceEntry, {
+      positionSide: 'long',
+      exitFeeBps: cfg.feeBps + cfg.slippageBps,
+    });
+    earlyInvalidation = Boolean(particleUpdate?.earlyInvalidation);
+  } else if (openPos && model.direction === 'short' && model.sureness >= 0.65 && model.directionalNetEvPct > 0) {
+    earlyInvalidation = true;
+  }
+
+  return {
+    ...signal,
+    theta: {
+      method: model.method,
+      direction: model.direction,
+      pUp: model.pUp,
+      pDown: model.pDown,
+      sureness: model.sureness,
+      expectedReturnPct: model.expectedReturnPct,
+      garchBaselineBand: model.garchBaselineBand,
+      tripleBarrier: barrier,
+      noiseStopTrap: Boolean(barrier?.noiseStopTrap),
+      optimalStopPct: optimal?.best?.stopLossPct ?? null,
+      optimalTargetPct: optimal?.best?.takeProfitPct ?? null,
+      particleUpdate,
+      earlyInvalidation,
+      _model: model,
+    },
+  };
+}
+
+function buildStrategyValidation(ledger, cfg) {
+  const trades = Array.isArray(ledger.datedTrades) ? ledger.datedTrades : [];
+  const makerFeeBps = Math.max(1, Math.round(cfg.feeBps * 0.4));
+  const takerFeeBps = cfg.feeBps;
+  const slippageBps = cfg.slippageBps;
+  const feeAudit = makerVsTakerSensitivity(trades, { makerFeeBps, takerFeeBps, slippageBps });
+  const randomTraders = runSameTimestampRandomTraders(trades, {
+    trials: 500,
+    roundTripFeePct: 2 * ((cfg.feeBps + cfg.slippageBps) / 100),
+    seedKey: `bot-rand|${trades.length}|${cfg.feeBps}`,
+  });
+  const dayBootstrap = dayBlockBootstrap(trades, {
+    resamples: 500,
+    seedKey: `bot-boot|${trades.length}|${cfg.feeBps}`,
+  });
+  return {
+    makerVsTaker: {
+      makerNetPct: feeAudit.maker.totalNetReturnPct,
+      takerNetPct: feeAudit.taker.totalNetReturnPct,
+      feeDeltaPct: feeAudit.feeDeltaMakerToTakerPct,
+      feeSensitive: feeAudit.feeSensitive,
+    },
+    payoffSkew: {
+      winRatePct: feeAudit.taker.winRatePct,
+      avgWinPct: feeAudit.taker.avgWinPct,
+      avgLossPct: feeAudit.taker.avgLossPct,
+      payoffRatio: feeAudit.taker.payoffRatio,
+      breakEvenWinPct: feeAudit.taker.breakEvenWinPct,
+      netExpectancyPct: feeAudit.taker.netExpectancyPct,
+    },
+    randomTraders: {
+      trials: randomTraders.trials,
+      pValueReturn: randomTraders.pValueReturn,
+      beatAllRandomReturn: randomTraders.beatAllRandomReturn,
+      luckiestRandomReturnPct: randomTraders.luckiestRandomReturnPct,
+      randomReturnBand95: randomTraders.randomReturnBand95,
+    },
+    dayBootstrap: {
+      dayCount: dayBootstrap.dayCount,
+      resamples: dayBootstrap.resamples,
+      ci95TotalReturnPct: dayBootstrap.ci95TotalReturnPct,
+      probPositive: dayBootstrap.probPositive,
+      statisticallyPositive: dayBootstrap.statisticallyPositive,
+    },
+  };
+}
+
+function buildIndicatorOrthogonalityForCache(ind, startIdx) {
+  const slice = arr => (Array.isArray(arr) ? arr.slice(startIdx) : []);
+  // Audit the 6 de-correlated quant pillars driving bot scoring (momentum, efficiency,
+  // volatility regime, volume surprise, VWAP structure, and intrabar absorption).
+  const orthogonalAudit = computeSignalOrthogonality({
+    cnms: slice(ind.cnms),
+    er14: slice(ind.er14),
+    volRegimeZ: slice(ind.volRegimeZ),
+    flowZScore: slice(ind.flowZScore),
+    vwapZScore: slice(ind.vwapZScore),
+    barPressure: slice(ind.barPressure),
+  });
+  // Keep legacy collinear oscillator baseline for transparent before/after comparison
+  const bbPos = slice(ind.closes).map((c, idx) => {
+    const hi = ind.bbUpper[startIdx + idx];
+    const lo = ind.bbLower[startIdx + idx];
+    return hi > lo ? (c - lo) / (hi - lo) : 0.5;
+  });
+  const diSpread = slice(ind.plusDi14).map((p, idx) => p - ind.minusDi14[startIdx + idx]);
+  const legacyAudit = computeSignalOrthogonality({
+    rsi14: slice(ind.rsi14),
+    adx14: slice(ind.adx14),
+    diSpread,
+    er14: slice(ind.er14),
+    cnms: slice(ind.cnms),
+    bbPosition: bbPos,
+  });
+  return {
+    ...orthogonalAudit,
+    legacyEffectiveRank: legacyAudit.effectiveRank,
+    legacyRedundancyRatio: legacyAudit.redundancyRatio,
+    decorrelationGainPct: legacyAudit.effectiveRank > 0
+      ? round(((orthogonalAudit.effectiveRank - legacyAudit.effectiveRank) / legacyAudit.effectiveRank) * 100, 1)
+      : 0,
+  };
+}
+
 export function runBotBacktest(rawBars, { pair, interval = '5m', config = {}, now = Date.now(), source = "Nortivo's Engine (Consolidated Crypto)", btcBars = null } = {}) {
   const cfg = botConfig({ ...config, maxPositions: 1 });
   const validInterval = validateBotInterval(interval);
@@ -1346,7 +1601,9 @@ export function runBotBacktest(rawBars, { pair, interval = '5m', config = {}, no
   const btcIdxByTime = normBtc ? new Map(normBtc.map((b, i) => [b.time, i])) : null;
 
   const evalSpan = bars.length - BOT_WARMUP;
-  const split = Math.max(BOT_WARMUP + 5, bars.length - Math.floor(evalSpan * 0.25));
+  const embargoBars = Math.min(12, Math.max(2, Math.floor(evalSpan * 0.05)));
+  const splitInfo = purgedEmbargoSplit(bars.slice(BOT_WARMUP), { trainRatio: 0.72, embargoBars });
+  const split = Math.max(BOT_WARMUP + 5, BOT_WARMUP + splitInfo.testStartIndex);
   const foldSize = Math.max(15, Math.floor(evalSpan / 3));
   const stressedCfg = { ...cfg, feeBps: Math.min(150, cfg.feeBps * 2), slippageBps: Math.min(150, cfg.slippageBps * 2) };
 
@@ -1421,12 +1678,16 @@ export function runBotBacktest(rawBars, { pair, interval = '5m', config = {}, no
         maxDrawdownPct: stressSummary.maxDrawdownPct,
         closedTrades: stressSummary.closedTrades,
       },
+      validation: buildStrategyValidation(full, cfg),
       fills: full.fills.slice(-14),
     };
   });
 
   const ranked = [...comparisons].sort((a, b) => b.compositeScore - a.compositeScore);
   const recommendedStrategy = ranked[0]?.strategy || 'alpha_ensemble';
+  const volBarsAudit = buildVolumeBars(bars);
+  const orthogonality = buildIndicatorOrthogonalityForCache(ind, BOT_WARMUP);
+  const classicSignals = bars.length >= 218 ? benchmarkClassicSignals(bars, { horizonBars: 8, feeBps: cfg.feeBps }) : null;
 
   return {
     mode: 'paper_backtest',
@@ -1438,9 +1699,16 @@ export function runBotBacktest(rawBars, { pair, interval = '5m', config = {}, no
     barsEvaluated: bars.length - BOT_WARMUP,
     start: iso(holdStart.time),
     holdoutStart: iso(bars[split].time),
+    embargoBars: splitInfo.embargoBars,
     buyHoldPct,
     config: cfg,
     recommendedStrategy,
+    quantAudit: {
+      embargoBars: splitInfo.embargoBars,
+      signalOrthogonality: orthogonality,
+      volumeBarDiagnostics: volBarsAudit.diagnostics,
+      classicSignalsBenchmark: classicSignals,
+    },
     comparisons,
   };
 }
@@ -1470,8 +1738,11 @@ export function runPortfolioBacktest(seriesMap, { interval = '5m', config = {}, 
   }
 
   const btcEntry = precomputed.find(s => s.pair === 'BTC-USD') || precomputed[0];
-  const timeline = btcEntry.bars.slice(BOT_WARMUP).map(b => b.time);
-  const splitIdx = Math.max(5, timeline.length - Math.floor(timeline.length * 0.25));
+  const evalBars = btcEntry.bars.slice(BOT_WARMUP);
+  const timeline = evalBars.map(b => b.time);
+  const embargoBars = Math.min(12, Math.max(2, Math.floor(timeline.length * 0.05)));
+  const splitInfo = purgedEmbargoSplit(evalBars, { trainRatio: 0.72, embargoBars });
+  const splitIdx = Math.max(5, Math.min(timeline.length - 5, splitInfo.testStartIndex));
   const stressedCfg = { ...cfg, feeBps: Math.min(150, cfg.feeBps * 2), slippageBps: Math.min(150, cfg.slippageBps * 2) };
 
   // Equal-weight universe Buy & Hold benchmark
@@ -1579,12 +1850,18 @@ export function runPortfolioBacktest(seriesMap, { interval = '5m', config = {}, 
         maxDrawdownPct: stressSummary.maxDrawdownPct,
         closedTrades: stressSummary.closedTrades,
       },
+      validation: buildStrategyValidation(full, cfg),
       fills: full.fills.slice(-14),
     };
   });
 
   const ranked = [...comparisons].sort((a, b) => b.compositeScore - a.compositeScore);
   const recommendedStrategy = ranked[0]?.strategy || 'alpha_ensemble';
+  const orthogonality = buildIndicatorOrthogonalityForCache(btcEntry.ind, BOT_WARMUP);
+  const volBarsAudit = buildVolumeBars(btcEntry.bars);
+  const classicSignals = btcEntry.bars.length >= 218
+    ? benchmarkClassicSignals(btcEntry.bars, { horizonBars: 8, feeBps: cfg.feeBps })
+    : null;
 
   return {
     mode: 'paper_portfolio_backtest',
@@ -1597,9 +1874,16 @@ export function runPortfolioBacktest(seriesMap, { interval = '5m', config = {}, 
     barsEvaluated: timeline.length,
     start: iso(timeline[0]),
     holdoutStart: iso(timeline[splitIdx]),
+    embargoBars: splitInfo.embargoBars,
     buyHoldPct,
     config: cfg,
     recommendedStrategy,
+    quantAudit: {
+      embargoBars: splitInfo.embargoBars,
+      signalOrthogonality: orthogonality,
+      volumeBarDiagnostics: volBarsAudit.diagnostics,
+      classicSignalsBenchmark: classicSignals,
+    },
     comparisons,
   };
 }
@@ -1767,6 +2051,21 @@ export async function evaluateRunningBot(record, providers, now = Date.now()) {
       strategy,
       cfg,
     );
+    const latestTheta = attachThetaOverlay(bars, bars.length - 1, latestSig, cfg, { horizonSteps: 12, numPaths: 192 }).theta;
+    const publicTheta = latestTheta
+      ? {
+          direction: latestTheta.direction,
+          pUp: latestTheta.pUp,
+          pDown: latestTheta.pDown,
+          sureness: latestTheta.sureness,
+          expectedReturnPct: latestTheta.expectedReturnPct,
+          noiseStopTrap: latestTheta.noiseStopTrap,
+          trueOddsRatio: latestTheta.tripleBarrier?.trueOddsRatio ?? null,
+          optimalStopPct: latestTheta.optimalStopPct,
+          optimalTargetPct: latestTheta.optimalTargetPct,
+          garchBaselineBand: latestTheta.garchBaselineBand,
+        }
+      : null;
     record.lastScan = {
       mode: 'single_pair',
       pairsScanned: 1,
@@ -1785,6 +2084,7 @@ export async function evaluateRunningBot(record, providers, now = Date.now()) {
       price: round(bars.at(-1).close, 6),
       fundingAnnualizedPct: microByPair[target.pair]?.derivatives?.fundingAnnualizedPct ?? null,
       obi: microByPair[target.pair]?.orderBook?.obi ?? null,
+      theta: publicTheta,
       at: iso(now),
     };
   } else {
@@ -1889,6 +2189,24 @@ export async function evaluateRunningBot(record, providers, now = Date.now()) {
     }).sort((a, b) => (b.score - a.score) || (b.cnms - a.cnms) || (b.relativeVolume - a.relativeVolume));
 
     const top = latestSignals[0];
+    const topSeries = precomputed.find(s => s.pair === top?.pair) || precomputed[0];
+    const topThetaRaw = topSeries && top
+      ? attachThetaOverlay(topSeries.bars, topSeries.bars.length - 1, { strategy, close: topSeries.bars.at(-1).close, atr: topSeries.ind.atr14.at(-1) }, cfg, { horizonSteps: 12, numPaths: 192 }).theta
+      : null;
+    const topTheta = topThetaRaw
+      ? {
+          direction: topThetaRaw.direction,
+          pUp: topThetaRaw.pUp,
+          pDown: topThetaRaw.pDown,
+          sureness: topThetaRaw.sureness,
+          expectedReturnPct: topThetaRaw.expectedReturnPct,
+          noiseStopTrap: topThetaRaw.noiseStopTrap,
+          trueOddsRatio: topThetaRaw.tripleBarrier?.trueOddsRatio ?? null,
+          optimalStopPct: topThetaRaw.optimalStopPct,
+          optimalTargetPct: topThetaRaw.optimalTargetPct,
+          garchBaselineBand: topThetaRaw.garchBaselineBand,
+        }
+      : null;
     record.lastScan = {
       mode: 'auto_portfolio',
       pairsScanned: latestSignals.length,
@@ -1911,6 +2229,7 @@ export async function evaluateRunningBot(record, providers, now = Date.now()) {
       price: top?.price ?? null,
       fundingAnnualizedPct: top?.fundingAnnualizedPct ?? null,
       obi: top?.obi ?? null,
+      theta: topTheta,
       leaders: latestSignals.slice(0, 8),
       at: iso(now),
     };

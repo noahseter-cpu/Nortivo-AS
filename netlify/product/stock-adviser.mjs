@@ -1,6 +1,6 @@
 import {researchContext} from './stock-context.mjs';
 import {filterOpinions} from './stock-opinion.mjs';
-import {adviserTicket,forwardPaths,SCENARIO_METHOD,displayPrice as usd} from './stock-scenarios.mjs';
+import {adviserTicket,forwardPaths,conditionalPathAnalysis,SCENARIO_METHOD,displayPrice as usd} from './stock-scenarios.mjs';
 import {fail} from '../terminal/security.mjs';
 import {rightsFor,providerEvidenceScope,dataProviderFor} from './providers-core.mjs';
 
@@ -253,6 +253,19 @@ export function composeAdvisor(a,terms,sample,peer,watch,demo){
     }
   }
   const s=result.scenarios=forwardPaths({...a,bars,decisionAt},terms);
+  if(bars.length>=36){
+    const rawTheta=conditionalPathAnalysis({
+      bars,
+      analysis:a.analysis,
+      instrumentId:a.instrumentId,
+      barAsOf:a.barAsOf,
+      numPaths:512,
+    },terms);
+    if(rawTheta){
+      const {_model,...publicTheta}=rawTheta;
+      result.theta=publicTheta;
+    }
+  }
   const {supports,issue}=scenarioReview(s);
   if(s){
     const {aboveEntryCount,p50}=s.endpoint;

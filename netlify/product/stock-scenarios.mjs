@@ -1,6 +1,12 @@
 // Price-path sensitivity analysis. The eight assumptions have equal representation by
 // design, not estimated odds. Costs are applied once, at the end of a single round trip.
 import {fail} from '../terminal/security.mjs';
+import {
+  generateConditionalPaths,
+  evaluateTripleBarrier,
+  optimizeStopTarget,
+  prunePathsWithObservation,
+} from './nortivo-theta.mjs';
 
 export const PATHS=4096;
 export const SCENARIO_METHOD='block-resample-v2';
@@ -178,4 +184,70 @@ export function forwardPaths({bars,analysis,asOf,decisionAt=asOf,session,instrum
     worstDecilePct:round(lowerTailMean(ordered,10)),stressMedianPct:round(quantile(stressed,.5)),
     cases,majority:good>PATHS/2,robustCases:cases.filter(t=>t.medianPct>0).length,
     thinHistory:steps>returns.length||bars.length<20,calibrated:false,payoff};
+}
+
+/**
+ * State-conditioned autoregressive path analysis p_theta(x_{t+1} | x_{1:t}) with
+ * Triple-Barrier First-Passage Odds, Stop-Hunt Trap detection, Optimal Bracket search,
+ * Limit-Order Fill Probability Grid, and GARCH(1,1) volatility baseline.
+ */
+export function conditionalPathAnalysis({
+  bars,
+  analysis = 'intraday',
+  instrumentId = 'UNKNOWN',
+  barAsOf = null,
+  horizonSteps = null,
+  numPaths = 1024,
+  side = null,
+  stopLossPct = null,
+  takeProfitPct = null,
+} = {}, terms = null) {
+  if (!Array.isArray(bars) || bars.length < 36) return null;
+  const intra = analysis === 'intraday';
+  const defaultSteps = horizonSteps
+    ?? (intra ? (terms?.horizon === '30m' ? 6 : terms?.horizon === '60m' ? 12 : 18) : (terms?.horizon === '5d' ? 5 : 20));
+  const feeBps = terms && terms.positionUsd > 0 ? Math.max(0, (terms.roundTripFeeUsd / terms.positionUsd) * 5000) : 5;
+  const slipBps = Number.isFinite(terms?.slippageBps) ? terms.slippageBps : 2;
+  const model = generateConditionalPaths(bars, {
+    horizonSteps: defaultSteps,
+    numPaths,
+    seedKey: `cond|${instrumentId}|${barAsOf || bars.length}|${defaultSteps}|${numPaths}`,
+    retainPaths: true,
+    feeBps,
+    slippageBps: slipBps,
+  });
+  if (!model) return null;
+
+  const evalSide = side || (model.direction === 'short' ? 'short' : 'long');
+  const defaultStop = Number.isFinite(stopLossPct) ? stopLossPct : Math.max(0.25, Number((model.horizonSigmaPct * 0.75).toFixed(3)));
+  const defaultTarget = Number.isFinite(takeProfitPct) ? takeProfitPct : Number((defaultStop * 2.0).toFixed(3));
+  const tripleBarrier = evaluateTripleBarrier(model, {
+    side: evalSide,
+    stopLossPct: defaultStop,
+    takeProfitPct: defaultTarget,
+    makerFeeBps: Math.max(1, feeBps * 0.4),
+    takerFeeBps: feeBps,
+    slippageBps: slipBps,
+  });
+  const optimalBracket = optimizeStopTarget(model, {
+    side: evalSide,
+    makerFeeBps: Math.max(1, feeBps * 0.4),
+    takerFeeBps: feeBps,
+    slippageBps: slipBps,
+  });
+
+  const { _paths, ...publicModel } = model;
+  return {
+    ...publicModel,
+    tripleBarrier,
+    optimalBracket: optimalBracket
+      ? { side: optimalBracket.side, testedCount: optimalBracket.testedCount, best: optimalBracket.best }
+      : null,
+    _model: model,
+  };
+}
+
+export function updateConditionalForecastWithTick(analysisResult, observedPrices, opts = {}) {
+  const model = analysisResult?._model || analysisResult;
+  return prunePathsWithObservation(model, observedPrices, opts);
 }

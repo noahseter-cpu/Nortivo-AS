@@ -474,3 +474,93 @@ export function crossSourcePriceCheck(primaryPrice, secondaryPrice, { maxDiverge
     alert: verified ? null : 'price_divergence',
   };
 }
+
+import {
+  buildVolumeBars,
+  buildDollarBars,
+  computeSignalOrthogonality,
+  fitEwmaVolatility,
+  generateConditionalPaths,
+  evaluateTripleBarrier,
+  optimizeStopTarget,
+  prunePathsWithObservation,
+  evaluateCausalSelectivityGate,
+  purgedEmbargoSplit,
+  runSameTimestampRandomTraders,
+  dayBlockBootstrap,
+  computeCalibrationMetrics,
+  makerVsTakerSensitivity,
+  benchmarkClassicSignals,
+  generateRandomWalkPlaceboBars,
+  runThetaQuantStudy,
+} from './nortivo-theta.mjs';
+
+export {
+  buildVolumeBars,
+  buildDollarBars,
+  computeSignalOrthogonality,
+  fitEwmaVolatility,
+  generateConditionalPaths,
+  evaluateTripleBarrier,
+  optimizeStopTarget,
+  prunePathsWithObservation,
+  evaluateCausalSelectivityGate,
+  purgedEmbargoSplit,
+  runSameTimestampRandomTraders,
+  dayBlockBootstrap,
+  computeCalibrationMetrics,
+  makerVsTakerSensitivity,
+  benchmarkClassicSignals,
+  generateRandomWalkPlaceboBars,
+  runThetaQuantStudy,
+};
+
+/**
+ * Computes spectral effective rank (N_eff) and pairwise collinearity across
+ * core technical indicator streams extracted directly from completed OHLCV bars.
+ */
+export function computeIndicatorOrthogonalityFromBars(rawBars, { window = 60 } = {}) {
+  const bars = Array.isArray(rawBars) ? rawBars.map(normalizeBar).filter(Boolean) : [];
+  if (bars.length < 40) return computeSignalOrthogonality({});
+  const closes = bars.map(b => b.close);
+  const n = closes.length;
+  const e12 = emaSeries(closes, 12);
+  const e26 = emaSeries(closes, 26);
+  const offset = 26 - 12;
+  const macdLine = e26.map((v, i) => e12[i + offset] - v);
+  const macdSig = emaSeries(macdLine, 9);
+  const sigOffset = 26 + 9 - 2;
+
+  const rsiArr = [];
+  const macdArr = [];
+  const bbArr = [];
+  const rocArr = [];
+  const volArr = [];
+  const start = Math.max(35, n - Math.max(20, window));
+
+  for (let i = start; i < n; i++) {
+    const r = computeRsi14(closes.slice(0, i + 1), 14);
+    const bb = computeBollinger(closes.slice(0, i + 1), 20, 2);
+    const mIdx = i - sigOffset;
+    const mh = mIdx >= 0 && mIdx < macdSig.length ? macdLine[i - 25] - macdSig[mIdx] : 0;
+    const roc10 = closes[i - 10] > 0 ? (closes[i] / closes[i - 10] - 1) * 100 : 0;
+    const vSlice = bars.slice(i - 19, i + 1);
+    const vMean = vSlice.reduce((a, b) => a + b.volume, 0) / vSlice.length;
+    const rvol = vMean > 0 ? bars[i].volume / vMean : 1;
+    if (r !== null && bb) {
+      rsiArr.push(r);
+      macdArr.push(mh);
+      bbArr.push(bb.percentB);
+      rocArr.push(roc10);
+      volArr.push(rvol);
+    }
+  }
+
+  return computeSignalOrthogonality({
+    rsi14: rsiArr,
+    macdHist: macdArr,
+    bollingerPercentB: bbArr,
+    roc10: rocArr,
+    relativeVolume20: volArr,
+  });
+}

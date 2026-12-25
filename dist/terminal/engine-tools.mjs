@@ -204,6 +204,28 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
         <tbody>${s.cases.map(c=>`<tr><th scope="row">${esc(c.label)}</th><td>${change(c.medianPct)}</td><td>${pct(c.positivePct)}</td></tr>`).join('')}</tbody></table></div>
       </details></section>`;
   }
+  function thetaAuditPanel(theta){
+    if(!theta||!theta.tripleBarrier)return '';
+    const tb=theta.tripleBarrier,opt=theta.optimalBracket?.best,gb=theta.garchBaselineBand;
+    const surePct=Math.round((theta.sureness||0.5)*100);
+    const dirLabel=theta.direction==='long'?L('Upside Tilt','Oppgangstilt'):theta.direction==='short'?L('Downside Tilt','Nedgangstilt'):L('Balanced','Balansert');
+    const fillRows=(theta.limitFillGrid||[]).filter(g=>[-1,-0.5,0.5,1].includes(g.sigmaOffset));
+    const oddsText=tb.trueOddsRatio!=null?`${tb.trueOddsRatio}:1`:L('Stop dominant','Stopp dominerer');
+    return `<section class="et-scenarios et-theta-card">
+      <div class="et-flex">
+        <h3>${L('Theta First-Passage & Stop-Hunt Audit','Theta førstetreff- og stoppjakt-analyse')}</h3>
+        <span class="et-theta-pill${tb.noiseStopTrap?' is-trap':''}">${tb.noiseStopTrap?L('Stop-Hunt Trap Detected','Stoppjakt-felle oppdaget'):`θ ${surePct}% ${esc(dirLabel)}`}</span>
+      </div>
+      <small>${L('State-conditioned autoregressive density pθ(xₜ₊₁|x₁:ₜ) ·','Tilstandsbetinget tetthet pθ(xₜ₊₁|x₁:ₜ) ·')} ${formatCount(theta.numPaths)} ${L('futures','utfallsbaner')} · ${L('GARCH 90% cone','GARCH 90 %-kjegle')} ${gb?pct(gb.widthPct):'—'}</small>
+      <div class="et-theta-grid">
+        <div><small>${L('Stop Hit First','Stopp truffet først')}</small><strong class="number negative">${pct(tb.pStopFirst*100)}</strong><span>${formatCount(tb.hitStopFirst)} / ${formatCount(tb.totalPaths)}</span></div>
+        <div><small>${L('Target Hit First','Mål truffet først')}</small><strong class="number positive">${pct(tb.pTargetFirst*100)}</strong><span>${formatCount(tb.hitTargetFirst)} / ${formatCount(tb.totalPaths)}</span></div>
+        <div><small>${L('Nominal vs True Odds','Nominell vs reell odds')}</small><strong class="number${tb.noiseStopTrap?' negative':''}">1:${tb.nominalRiskReward} → ${esc(oddsText)}</strong><span>${tb.noiseStopTrap?L('Stop sits inside noise','Stopp ligger i støy'):L('Clears intrabar noise','Klarer støykonus')}</span></div>
+        ${opt?`<div><small>${L('Optimal Noise-Cleared Bracket','Optimal stopp / mål')}</small><strong class="number">${pct(opt.stopLossPct)} SL · ${pct(opt.takeProfitPct)} TP</strong><span>${L('Maker EV','Maker EV')} ${change(opt.netEvMakerPct)} · ${L('Taker','Taker')} ${change(opt.netEvTakerPct)}</span></div>`:''}
+      </div>
+      ${fillRows.length?`<div class="et-fill-strip"><span>${L('Limit-Order Fill Odds','Limitordre-fyllsjanse')}</span><div class="et-fill-pills">${fillRows.map(g=>`<span class="number"><b>${g.sigmaOffset>0?'+':''}${g.sigmaOffset}σ</b> ${Math.round((g.horizonFillProb||0)*100)}%</span>`).join('')}</div></div>`:''}
+    </section>`;
+  }
   function forecastLearning({learning:l,scenarios:s,demo}){
     if(!l)return '';
     if(demo||l.status==='demo')return `<small>${L('Simulated prices are excluded from learning.','Simulerte kurser brukes ikke til læring.')}</small>`;
@@ -287,6 +309,7 @@ export function openEngine({dialog,showDialog,L,esc,date,post,api,errorText,inst
       <div class="et-board">
         <div class="et-board-main">
           ${d&&observed?scenarios(d.scenarios,d.positionUsd):''}
+          ${d&&observed?thetaAuditPanel(d.theta):''}
           ${d&&observed?forecastLearning(d):''}
           ${b?`<section class="et-index"><div class="et-flex"><strong>${esc(a.symbol)} ${change(b.stockChangePct)} · ${esc(b.symbol)} ${change(b.changePct)}</strong>
               <span>${L('Difference','Forskjell')} ${Number.isFinite(b.relativePct)?b.relativePct.toFixed(2)+' '+L('pp','prosentpoeng'):'—'}</span></div>

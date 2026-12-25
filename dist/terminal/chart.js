@@ -25,6 +25,125 @@ export function vwapSeries(bars) {
     return volume ? value / volume : null;
   });
 }
+// Strictly causal lightweight state-conditioned empirical density cone p_theta(x_{t+1:t+H} | x_{1:t})
+// for zero-latency live chart rendering on both equities and crypto.
+export function thetaCloudSeries(bars, { steps = 8, paths = 192 } = {}) {
+  if (!Array.isArray(bars) || bars.length < 28) return null;
+  const n = bars.length;
+  const rets = new Float64Array(n);
+  const ranges = new Float64Array(n);
+  let varSum = 0;
+  for (let i = 1; i < n; i++) {
+    const prev = bars[i - 1].close, cur = bars[i].close;
+    if (!(prev > 0 && cur > 0)) return null;
+    const r = Math.log(cur / prev);
+    rets[i] = r;
+    varSum += r * r;
+    ranges[i] = (bars[i].high - bars[i].low) / cur;
+  }
+  const uncondVar = Math.max(varSum / Math.max(1, n - 1), 1e-10);
+  const sig = new Float64Array(n);
+  let h = uncondVar;
+  sig[0] = Math.sqrt(h);
+  for (let i = 1; i < n; i++) {
+    h = Math.max(1e-10, 0.04 * uncondVar + 0.08 * rets[i] * rets[i] + 0.88 * h);
+    sig[i] = Math.sqrt(h);
+  }
+  const curIdx = n - 1, curPrice = bars[curIdx].close, curSig = Math.max(sig[curIdx], 1e-5);
+  const stateAt = idx => {
+    const s = Math.max(sig[idx], 1e-5);
+    const m3 = idx >= 3 ? Math.log(bars[idx].close / bars[idx - 3].close) / (s * 1.732) : 0;
+    const m10 = idx >= 10 ? Math.log(bars[idx].close / bars[idx - 10].close) / (s * 3.162) : m3;
+    const vr = Math.log(s / Math.sqrt(uncondVar));
+    return [Math.max(-4, Math.min(4, m3)), Math.max(-4, Math.min(4, m10)), Math.max(-2.5, Math.min(2.5, vr))];
+  };
+  const curS = stateAt(curIdx);
+  const maxStart = curIdx - steps;
+  if (maxStart < 12) return null;
+  const scored = [];
+  for (let a = 10; a <= maxStart; a++) {
+    const st = stateAt(a);
+    const d = (curS[0] - st[0]) ** 2 + (curS[1] - st[1]) ** 2 + (curS[2] - st[2]) ** 2;
+    scored.push({ a, d });
+  }
+  scored.sort((x, y) => x.d - y.d);
+  const pool = scored.slice(0, Math.min(scored.length, 32));
+  const minD = pool[0].d;
+  const weights = pool.map(p => Math.exp(-(p.d - minD) / 3.6));
+  const wSum = weights.reduce((a, b) => a + b, 0);
+  const cdf = [];
+  let acc = 0;
+  for (const w of weights) { acc += w / wSum; cdf.push(acc); }
+  cdf[cdf.length - 1] = 1;
+
+  // Deterministic PRNG seeded by symbol-agnostic candle close & time
+  let seed = (Math.floor(curPrice) ^ (n * 2654435761)) >>> 0 || 1337;
+  const rand = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+  const pickPool = () => {
+    const u = rand();
+    for (let i = 0; i < cdf.length; i++) if (u <= cdf[i]) return pool[i].a;
+    return pool.at(-1).a;
+  };
+
+  const perStep = Array.from({ length: steps }, () => new Float64Array(paths));
+  const sampleLines = [];
+  let upCount = 0, touchUp1 = 0, touchDn1 = 0;
+  const horizonSig = curSig * Math.sqrt(steps);
+  const upLvl = curPrice * Math.exp(horizonSig);
+  const dnLvl = curPrice * Math.exp(-horizonSig);
+
+  for (let p = 0; p < paths; p++) {
+    let lp = 0, stSig = curSig, hitU = false, hitD = false;
+    let aIdx = pickPool();
+    const trace = p < 18 ? [curPrice] : null;
+    for (let s = 0; s < steps; s++) {
+      if (s > 0 && s % 3 === 0) aIdx = pickPool();
+      const k = Math.min(curIdx, aIdx + 1 + s);
+      const baseSig = Math.max(sig[aIdx], 1e-5);
+      const stepR = Math.max(-6, Math.min(6, rets[k] / baseSig)) * stSig;
+      lp += stepR;
+      const px = curPrice * Math.exp(lp);
+      perStep[s][p] = px;
+      if (px >= upLvl) hitU = true;
+      if (px <= dnLvl) hitD = true;
+      if (trace) trace.push(px);
+      stSig = Math.sqrt(Math.max(1e-10, 0.04 * uncondVar + 0.08 * stepR * stepR + 0.88 * stSig * stSig));
+    }
+    if (lp > 0) upCount++;
+    if (hitU) touchUp1++;
+    if (hitD) touchDn1++;
+    if (trace) sampleLines.push(trace);
+  }
+
+  const qAt = (arr, q) => {
+    const idx = Math.max(0, Math.min(arr.length - 1, Math.floor(q * (arr.length - 1))));
+    return arr[idx];
+  };
+  const p05 = [curPrice], p15 = [curPrice], p50 = [curPrice], p85 = [curPrice], p95 = [curPrice];
+  for (let s = 0; s < steps; s++) {
+    const sorted = Array.from(perStep[s]).sort((a, b) => a - b);
+    p05.push(qAt(sorted, 0.05));
+    p15.push(qAt(sorted, 0.15));
+    p50.push(qAt(sorted, 0.50));
+    p85.push(qAt(sorted, 0.85));
+    p95.push(qAt(sorted, 0.95));
+  }
+  const pUp = upCount / paths;
+  const pDown = 1 - pUp;
+  const sureness = Math.max(pUp, pDown);
+  return {
+    steps,
+    entry: curPrice,
+    p05, p15, p50, p85, p95,
+    sampleLines,
+    pUp, pDown, sureness,
+    direction: sureness < 0.55 ? 'quiet' : pUp >= pDown ? 'long' : 'short',
+    upLvl, dnLvl,
+    fillUp1Pct: Math.round((touchUp1 / paths) * 100),
+    fillDn1Pct: Math.round((touchDn1 / paths) * 100),
+    horizonSigPct: horizonSig * 100,
+  };
+}
 export function aggregateBars(bars, minutes) {
   if (minutes === 1) return bars;
   // Exchange sessions stay separate. Only complete consecutive groups are exposed.
@@ -162,6 +281,10 @@ export class MarketChart {
     }
     const rawVwap=vwapSeries(market.bars||[]),vwapByTime=new Map((market.bars||[]).map((bar,index)=>[bar.time,rawVwap[index]]));
     this.series={ema9:emaSeries(this.bars,9),ema20:emaSeries(this.bars,20),vwap:this.bars.map(bar=>vwapByTime.get(bar.time)??null)};
+    const thetaKey=`${this.symbol}|${this.timeframe}|${this.bars.length}|${this.bars.at(-1)?.time||''}|${this.bars.at(-1)?.close||''}`;
+    if(settings.indicators?.theta&&this.bars.length>=28){
+      if(this.thetaKey!==thetaKey){this.thetaCloud=thetaCloudSeries(this.bars);this.thetaKey=thetaKey;}
+    }else{this.thetaCloud=null;this.thetaKey=null;}
     // Resolve events against the full series. Panning must not move an older event onto a later candle.
     const eventTime=marker?.time ? +new Date(marker.time) : NaN;
     this.markerIndex=this.bars.length && eventTime>=+new Date(this.bars[0].time)
@@ -250,7 +373,9 @@ export class MarketChart {
     const labelFont=`11px ${p.numbers}`;
     c.font=labelFont;c.textBaseline='middle';
     if(!visible.length){this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,pitch:pw,slotCount:1,min:0,max:1,visible};c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);this.drawCrosshair();return;}
-    const rightPad=!this.offset&&visible.length>=6?Math.max(2,Math.min(4,Math.round(visible.length*.12))):0;
+    const showTheta=Boolean(this.settings.indicators?.theta&&!this.offset&&this.thetaCloud&&visible.length>=12);
+    const basePad=!this.offset&&visible.length>=6?Math.max(2,Math.min(4,Math.round(visible.length*.12))):0;
+    const rightPad=showTheta?Math.max(basePad,Math.min(10,this.thetaCloud.steps+1)):basePad;
     const slotCount=visible.length+rightPad,pitch=pw/slotCount;
     const tick=!this.offset && this.market.quote?.streamed ? this.market.quote.priceMinor : visible.at(-1).close;
     const low=Math.min(tick,...visible.map(b=>b.low)),high=Math.max(tick,...visible.map(b=>b.high)),range=Math.max(this.priceScale,high-low),min=low-range*.08,max=high+range*.08;
@@ -327,6 +452,55 @@ export class MarketChart {
       });
       c.stroke();c.globalAlpha=1;
     });
+    // Theta Conditional Probability Cloud & Limit-Order Fill Contours right off latest live candle.
+    if(showTheta){
+      const tc=this.thetaCloud,anchorIdx=visible.length-1,anchorPrice=tick;
+      const ratio=tc.entry>0?anchorPrice/tc.entry:1;
+      const clampY=val=>Math.max(top+2,Math.min(priceBottom-2,y(val*ratio)));
+      const xStep=s=>Math.min(w-right-1,x(anchorIdx+s));
+      c.save();
+      c.beginPath();c.rect(left,top,pw,ph);c.clip();
+      // Outer 90% density band (p05..p95)
+      c.beginPath();
+      for(let s=0;s<=tc.steps;s++){const xx=xStep(s),yy=clampY(tc.p95[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
+      for(let s=tc.steps;s>=0;s--)c.lineTo(xStep(s),clampY(tc.p05[s]));
+      c.closePath();
+      const grad=c.createLinearGradient(xStep(0),0,xStep(tc.steps),0);
+      grad.addColorStop(0,'rgba(96, 165, 250, 0.28)');
+      grad.addColorStop(1,'rgba(96, 165, 250, 0.06)');
+      c.fillStyle=grad;c.fill();
+      // Inner 70% core density cloud (p15..p85)
+      c.beginPath();
+      for(let s=0;s<=tc.steps;s++){const xx=xStep(s),yy=clampY(tc.p85[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
+      for(let s=tc.steps;s>=0;s--)c.lineTo(xStep(s),clampY(tc.p15[s]));
+      c.closePath();
+      c.fillStyle='rgba(56, 189, 248, 0.16)';c.fill();
+      // Subtle individual simulated trajectories inside cloud
+      c.strokeStyle='rgba(147, 197, 253, 0.14)';c.lineWidth=.8;
+      for(const line of tc.sampleLines){
+        c.beginPath();
+        for(let s=0;s<line.length;s++){const xx=xStep(s),yy=clampY(line[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
+        c.stroke();
+      }
+      // Conditional median p50 trajectory
+      c.strokeStyle='#60a5fa';c.lineWidth=1.6;c.beginPath();
+      for(let s=0;s<=tc.steps;s++){const xx=xStep(s),yy=clampY(tc.p50[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
+      c.stroke();
+      // Limit-order first-passage fill contour ticks (+1σ / -1σ)
+      const x0=xStep(0),xEnd=xStep(tc.steps);
+      if(xEnd-x0>=34){
+        c.font=`600 9.5px ${p.numbers}`;c.textAlign='right';
+        for(const [lvl,fillPct] of [[tc.upLvl,tc.fillUp1Pct],[tc.dnLvl,tc.fillDn1Pct]]){
+          const ly=clampY(lvl);
+          if(ly<=top+12||ly>=priceBottom-10)continue;
+          c.setLineDash([2,3]);c.strokeStyle='rgba(147, 197, 253, 0.42)';c.lineWidth=.9;
+          c.beginPath();c.moveTo(x0,ly);c.lineTo(xEnd,ly);c.stroke();c.setLineDash([]);
+          c.fillStyle='rgba(191, 219, 254, 0.85)';
+          c.fillText(`${fillPct}% fill`,xEnd-3,ly-6);
+        }
+      }
+      c.restore();
+    }
     // Padre-style Avg. Entry position horizontal line when holding the symbol.
     const entryVal=Number(this.settings?.avgEntryPrice);
     if(Number.isFinite(entryVal)&&entryVal>0){
@@ -391,6 +565,11 @@ export class MarketChart {
         const txt=`${label} ${fmtP(val)}`;
         c.fillStyle=color;c.fillText(txt,cursorX,11);
         cursorX+=c.measureText(txt).width+10;
+      }
+      if(showTheta&&cursorX+96<=w-right){
+        const tc=this.thetaCloud,dirTag=tc.direction==='long'?'UP':tc.direction==='short'?'DOWN':'QUIET';
+        const txt=`θ ${Math.round(tc.sureness*100)}% ${dirTag}`;
+        c.fillStyle='#60a5fa';c.fillText(txt,cursorX,11);
       }
     }
     if(this.markerIndex>=start && this.markerIndex<end){
