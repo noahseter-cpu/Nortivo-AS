@@ -27,8 +27,15 @@ import {
   signGateIoRequest,
   signBitstampV2,
 } from './broker-adapters-global.mjs';
+import {
+  STOCK_BROKERS_EXT,
+  extractStockExtCredentials,
+  createStockExtAdapter,
+  signEtradeOAuth1,
+  signWebullOpenApi,
+} from './broker-adapters-stocks.mjs';
 
-export { signBitgetRequest, signKucoinRequest, signGateIoRequest, signBitstampV2 };
+export { signBitgetRequest, signKucoinRequest, signGateIoRequest, signBitstampV2, signEtradeOAuth1, signWebullOpenApi };
 
 const CORE_BROKERS = Object.freeze([
   {
@@ -327,7 +334,7 @@ const CORE_BROKERS = Object.freeze([
   },
 ]);
 
-export const DIRECT_BROKERS = Object.freeze([...CORE_BROKERS, ...GLOBAL_BROKERS]);
+export const DIRECT_BROKERS = Object.freeze([...CORE_BROKERS, ...STOCK_BROKERS_EXT, ...GLOBAL_BROKERS]);
 export const DIRECT_BROKER_MAP = Object.freeze(Object.fromEntries(DIRECT_BROKERS.map(b => [b.id, b])));
 export const isDirectAdapter = adapter => typeof adapter === 'string' && Object.hasOwn(DIRECT_BROKER_MAP, adapter);
 
@@ -2495,6 +2502,8 @@ function adapterFor(adapter, creds, mode, fetcher, clock, env) {
   if (adapter === 'revolut_x') return createRevolutXAdapter(creds, fetcher, clock);
   if (adapter === 'kraken') return createKrakenAdapter(creds, fetcher, clock);
   if (adapter === 'ibkr_flex') return createIbkrFlexAdapter(creds, fetcher);
+  const stockExtClient = createStockExtAdapter(adapter, creds, mode, fetcher, clock);
+  if (stockExtClient) return stockExtClient;
   const globalClient = createGlobalAdapter(adapter, creds, mode, fetcher, clock, env);
   if (globalClient) return globalClient;
   fail('UNKNOWN_BROKER', 'Unsupported broker adapter.', 400);
@@ -2592,6 +2601,8 @@ function extractCredentials(adapter, body, env) {
     if (!/^[0-9]{1,12}$/.test(queryId)) fail('INVALID_CREDENTIALS', 'IBKR Flex Query ID must be numeric.', 400);
     return { flexToken, queryId };
   }
+  const stockExtCreds = extractStockExtCredentials(adapter, body);
+  if (stockExtCreds) return stockExtCreds;
   const globalCreds = extractGlobalCredentials(adapter, body, env);
   if (globalCreds) return globalCreds;
   fail('UNKNOWN_BROKER', 'Unsupported broker adapter.', 400);
@@ -2699,7 +2710,7 @@ export async function submitDirectBrokerOrder(ctx, body) {
   const symbol = conn.adapter === 'trading212' && String(body.symbol || '').includes('_')
     ? toTrading212Ticker(body.symbol)
     : cleanSymbol(body.symbol || body.instrumentId?.split(':')[1] || '', {
-      allowColon: conn.adapter === 'saxo' || conn.adapter === 'zerodha_kite',
+      allowColon: ['saxo', 'zerodha_kite', 'upstox', 'dhan', 'angelone', 'fyers'].includes(conn.adapter),
     });
   const meta = DIRECT_BROKER_MAP[conn.adapter];
   if (!meta) fail('UNKNOWN_BROKER', 'This connection is not a direct broker.', 400);

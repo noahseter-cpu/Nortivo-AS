@@ -1,13 +1,13 @@
 /* Nortivo Terminal Pro — Client-side Multi-Broker Statement & CSV/XLSX Importer.
    Reads broker exports 100% locally in the browser (files never leave the device).
-   Supports 27 global brokerages & crypto exchanges across US, Europe, Nordics, UK, Canada & APAC. */
+   Supports 35 global stock brokerages & crypto exchanges across US, Europe, Nordics, UK, Canada & APAC. */
 
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
 
 export const EXTERNAL_BROKERS = [
-  { id: 'Robinhood', name: 'Robinhood', region: 'US', hintEn: 'Account → Reports & Statements → Generate Activity CSV (all dates)', hintNb: 'Account → Reports & Statements → Generer aktivitets-CSV (alle datoer)' },
+  { id: 'Revolut', name: 'Revolut Invest (Stocks & ETFs)', region: 'Global / EU / Norway / UK / US', hintEn: 'Invest → More → Documents → Account statement (Excel/CSV, all dates)', hintNb: 'Invest → Mer → Dokumenter → Kontoutskrift (Excel/CSV, alle datoer)' },
   { id: 'Trading 212', name: 'Trading 212', region: 'Europe / Norway / UK', hintEn: 'Menu → History → Export CSV (all dates)', hintNb: 'Meny → Historikk → Eksporter CSV (alle datoer)' },
-  { id: 'Revolut', name: 'Revolut', region: 'Global / EU / Norway', hintEn: 'Invest → More → Documents → Account statement (Excel/CSV, all dates)', hintNb: 'Invest → Mer → Dokumenter → Kontoutskrift (Excel/CSV, alle datoer)' },
+  { id: 'Robinhood', name: 'Robinhood (Stocks & Options)', region: 'US', hintEn: 'Account → Reports & Statements → Generate Activity CSV (all dates)', hintNb: 'Account → Reports & Statements → Generer aktivitets-CSV (alle datoer)' },
   { id: 'Nordnet', name: 'Nordnet', region: 'Norway / Nordics', hintEn: 'My Pages → Transactions & Notes → Export CSV (all dates)', hintNb: 'Mine sider → Transaksjoner og sluttsedler → Eksporter CSV (alle datoer)' },
   { id: 'DNB / Kron / Nordea', name: 'DNB / Kron / Nordea (Nordic)', region: 'Norway / Nordics', hintEn: 'Spare / Aksjer / Fond → Export portfolio holdings or transactions CSV/XLSX', hintNb: 'Spare / Aksjer / Fond → Eksporter beholdning eller transaksjoner (CSV/XLSX)' },
   { id: 'Avanza', name: 'Avanza', region: 'Sweden / Nordics', hintEn: 'Min Ekonomi → Transaktioner → Exportera CSV', hintNb: 'Min Ekonomi → Transaktioner → Eksporter CSV' },
@@ -22,6 +22,7 @@ export const EXTERNAL_BROKERS = [
   { id: 'Wealthsimple', name: 'Wealthsimple', region: 'Canada', hintEn: 'Activity → Export CSV (monthly/all trade activity)', hintNb: 'Activity → Eksporter CSV (handelshistorikk)' },
   { id: 'Questrade CSV', name: 'Questrade (CSV)', region: 'Canada / US', hintEn: 'Reports → Account Activity or Positions → Export CSV/XLSX', hintNb: 'Reports → Posisjoner eller aktivitet → Eksporter CSV/XLSX' },
   { id: 'CommSec', name: 'CommSec', region: 'Australia (ASX)', hintEn: 'Portfolio → Holdings → Download CSV', hintNb: 'Portfolio → Holdings → Last ned CSV' },
+  { id: 'Stake', name: 'Stake (AU / NZ / US)', region: 'Australia / NZ / US', hintEn: 'Reports → Trade Activity / Portfolio CSV', hintNb: 'Reports → Handelsaktivitet / Portefølje CSV' },
   { id: 'Interactive Brokers CSV', name: 'Interactive Brokers (CSV)', region: 'Global / Oslo Børs', hintEn: 'Performance & Reports → Statements → Open Positions CSV', hintNb: 'Performance & Reports → Statements → Open Positions CSV' },
   { id: 'Saxo Bank', name: 'Saxo Bank', region: 'Europe / Nordics / Global', hintEn: 'Portfolio → Positions → Export to Excel / CSV', hintNb: 'Portefølje → Posisjoner → Eksporter til Excel / CSV' },
   { id: 'eToro', name: 'eToro', region: 'Global / Europe', hintEn: 'Portfolio → History → Account Statement → Export Excel/CSV', hintNb: 'Portefølje → Historikk → Kontoutskrift → Eksporter Excel/CSV' },
@@ -29,6 +30,13 @@ export const EXTERNAL_BROKERS = [
   { id: 'Trade Republic', name: 'Trade Republic', region: 'Europe', hintEn: 'Profile → Account Statements → Transaction Export (CSV)', hintNb: 'Profil → Kontoutskrifter → Transaksjonseksport (CSV)' },
   { id: 'Scalable Capital', name: 'Scalable Capital', region: 'Europe', hintEn: 'Transactions → Export CSV (all dates)', hintNb: 'Transaksjoner → Eksporter CSV (alle datoer)' },
   { id: 'XTB', name: 'XTB', region: 'Europe', hintEn: 'Account History → Cash Operations → Export (CSV/XLSX)', hintNb: 'Kontohistorikk → Cash Operations → Eksporter (CSV/XLSX)' },
+  { id: 'Lightyear', name: 'Lightyear', region: 'Europe / UK', hintEn: 'Account → Statements → Download CSV (all dates)', hintNb: 'Konto → Kontoutskrifter → Last ned CSV (alle datoer)' },
+  { id: 'Freetrade', name: 'Freetrade', region: 'United Kingdom', hintEn: 'Activity → Export Activity CSV', hintNb: 'Activity → Eksporter aktivitets-CSV' },
+  { id: 'Hargreaves Lansdown', name: 'Hargreaves Lansdown', region: 'United Kingdom (ISA / SIPP)', hintEn: 'Portfolio → Holdings → Export to CSV / Excel', hintNb: 'Portfolio → Holdings → Eksporter til CSV / Excel' },
+  { id: 'AJ Bell', name: 'AJ Bell', region: 'United Kingdom (ISA / SIPP)', hintEn: 'Portfolio → Export Holdings CSV', hintNb: 'Portfolio → Eksporter beholdning CSV' },
+  { id: 'Swissquote', name: 'Swissquote', region: 'Switzerland / Europe', hintEn: 'Portfolio → Transactions → Export CSV', hintNb: 'Portefølje → Transaksjoner → Eksporter CSV' },
+  { id: 'Flatex / Finanzen.net', name: 'Flatex / Finanzen.net ZERO', region: 'Germany / Austria', hintEn: 'Depot → Umsätze / Bestand → CSV Export', hintNb: 'Depot → Beholdning / Transaksjoner → CSV-eksport' },
+  { id: 'BoursoBank / Fortuneo', name: 'BoursoBank / Fortuneo (PEA / CTO)', region: 'France / Europe', hintEn: 'Bourse → Portefeuille → Export CSV', hintNb: 'Bourse → Portefølje → Eksporter CSV' },
   { id: 'Coinbase CSV', name: 'Coinbase (CSV)', region: 'Global / US', hintEn: 'Taxes & Reports → Statements → Transaction History CSV', hintNb: 'Taxes & Reports → Statements → Transaksjonshistorikk CSV' },
   { id: 'Kraken CSV', name: 'Kraken (CSV)', region: 'Global / US', hintEn: 'History → Export → Trades CSV', hintNb: 'Historikk → Eksporter → Trades CSV' },
   { id: 'Binance CSV', name: 'Binance (CSV)', region: 'Global / US', hintEn: 'Orders → Spot Order → Trade History → Export CSV', hintNb: 'Ordrer → Spot → Handelshistorikk → Eksporter CSV' },
@@ -741,6 +749,126 @@ const READERS = {
       return { on: parseStamp(r['date(utc)']) || '2026-01-01T00:00', s: sym, n: pair, u: 'USD', q: /SELL/.test(side) ? -q : q, p: parseNumber(r.price), how: 'trade' };
     }).filter(Boolean);
     return list.length ? replayMovements(list, 'USD') : null;
+  },
+  Lightyear(rows) {
+    const t = rowsUnder(rows, ['date', 'ticker', 'isin', 'type', 'quantity', 'ccy'])
+      || rowsUnder(rows, ['date', 'ticker', 'type', 'quantity', 'price/share']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const typ = String(r.type || '').toUpperCase();
+      const s = String(r.ticker || '').trim().toUpperCase();
+      const q = Math.abs(parseNumber(r.quantity) || 0);
+      if (!s || !q || !/BUY|SELL|SPLIT/.test(typ)) return null;
+      return { on: parseStamp(r.date) || '2026-01-01T00:00', i: ISIN.test(r.isin || '') ? r.isin : '', s, n: r.name || s, u: String(r.ccy || r.currency || 'EUR').toUpperCase(), q: /SELL/.test(typ) ? -q : q, p: parseNumber(r['price/share'] || r.price), how: /SPLIT/.test(typ) ? 'same' : 'trade' };
+    }).filter(Boolean);
+    return list.length ? replayMovements(list, mostCommon(list.map(x => x.u)) || 'EUR') : null;
+  },
+  Freetrade(rows) {
+    const t = rowsUnder(rows, ['title', 'type', 'timestamp', 'ticker', 'isin', 'quantity', 'price per share in account currency'])
+      || rowsUnder(rows, ['type', 'timestamp', 'ticker', 'quantity', 'buy / sell']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const side = String(r['buy / sell'] || r.type || '').toUpperCase();
+      const s = String(r.ticker || '').trim().toUpperCase();
+      const q = Math.abs(parseNumber(r.quantity) || 0);
+      if (!s || !q || !/BUY|SELL/.test(side)) return null;
+      return { on: parseStamp(r.timestamp) || '2026-01-01T00:00', i: ISIN.test(r.isin || '') ? r.isin : '', s, n: r.title || s, u: String(r['account currency'] || 'GBP').toUpperCase(), q: /SELL/.test(side) ? -q : q, p: parseNumber(r['price per share in account currency'] || r['price per share']), how: 'trade' };
+    }).filter(Boolean);
+    return list.length ? replayMovements(list, 'GBP') : null;
+  },
+  'Hargreaves Lansdown'(rows) {
+    const t = rowsUnder(rows, ['code', 'stock', 'units held', 'price (p)'])
+      || rowsUnder(rows, ['code', 'stock', 'units held', 'value (£)']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const s = String(r.code || '').trim().toUpperCase();
+      const q = parseNumber(r['units held']);
+      if (!s || !q || !(q > 0)) continue;
+      const val = parseNumber(r['value (£)']);
+      const pence = parseNumber(r['price (p)']);
+      const p = pence != null ? pence / 100 : (val && q ? val / q : null);
+      const cost = parseNumber(r['cost (£)']);
+      const c = cost != null && q ? cost / q : p;
+      pos.push({ i: '', s, n: r.stock || s, a: '', u: 'GBP', q, p, on: null, c, d: null });
+    }
+    return pos.length ? { base: 'GBP', asof: null, cash: [], pos } : null;
+  },
+  'AJ Bell'(rows) {
+    const t = rowsUnder(rows, ['epic', 'investment', 'quantity', 'price'])
+      || rowsUnder(rows, ['sedol', 'investment', 'quantity', 'value']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const s = String(r.epic || r.sedol || '').trim().toUpperCase();
+      const q = parseNumber(r.quantity);
+      if (!s || !q || !(q > 0)) continue;
+      const val = parseNumber(r.value);
+      const p = parseNumber(r.price) ?? (val && q ? val / q : null);
+      const c = parseNumber(r['book cost']) && q ? parseNumber(r['book cost']) / q : p;
+      pos.push({ i: '', s, n: r.investment || s, a: '', u: 'GBP', q, p, on: null, c, d: null });
+    }
+    return pos.length ? { base: 'GBP', asof: null, cash: [], pos } : null;
+  },
+  Stake(rows) {
+    const t = rowsUnder(rows, ['settlement date', 'symbol', 'side', 'units', 'effective price'])
+      || rowsUnder(rows, ['date', 'symbol', 'side', 'units', 'price']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const side = String(r.side || '').toUpperCase();
+      const s = String(r.symbol || '').trim().toUpperCase();
+      const q = Math.abs(parseNumber(r.units) || 0);
+      if (!s || !q || !/BUY|SELL/.test(side)) return null;
+      return { on: parseStamp(r['settlement date'] || r.date) || '2026-01-01T00:00', s, n: r.name || s, u: String(r.currency || 'USD').toUpperCase(), q: /SELL/.test(side) ? -q : q, p: parseNumber(r['effective price'] || r.price), how: 'trade' };
+    }).filter(Boolean);
+    return list.length ? replayMovements(list, mostCommon(list.map(x => x.u)) || 'USD') : null;
+  },
+  Swissquote(rows) {
+    const t = rowsUnder(rows, ['date', 'order #', 'transaction', 'symbol', 'isin', 'quantity', 'unit price'])
+      || rowsUnder(rows, ['date', 'transaction', 'symbol', 'quantity', 'unit price']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const typ = String(r.transaction || '').toUpperCase();
+      const s = String(r.symbol || '').trim().toUpperCase();
+      const q = Math.abs(parseNumber(r.quantity) || 0);
+      if (!s || !q || !/BUY|SELL|KAUF|VERKAUF|ACHAT|VENTE/.test(typ)) return null;
+      const sell = /SELL|VERKAUF|VENTE/.test(typ);
+      return { on: parseStamp(r.date) || '2026-01-01T00:00', i: ISIN.test(r.isin || '') ? r.isin : '', s, n: r.name || s, u: String(r.currency || 'CHF').toUpperCase(), q: sell ? -q : q, p: parseNumber(r['unit price']), how: 'trade' };
+    }).filter(Boolean);
+    return list.length ? replayMovements(list, mostCommon(list.map(x => x.u)) || 'CHF') : null;
+  },
+  'Flatex / Finanzen.net'(rows) {
+    const t = rowsUnder(rows, ['bezeichnung', 'isin', 'stück', 'kurs'])
+      || rowsUnder(rows, ['wertpapier', 'isin', 'bestand', 'kurs'])
+      || rowsUnder(rows, ['name', 'isin', 'stücke', 'einstandskurs']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const isin = String(r.isin || '').trim().toUpperCase();
+      const name = String(r.bezeichnung || r.wertpapier || r.name || '').trim();
+      const q = parseNumber(r['stück'] || r['stücke'] || r.bestand, ',');
+      if ((!isin && !name) || !q || !(q > 0)) continue;
+      const p = parseNumber(r.kurs || r['aktueller kurs'], ',');
+      const c = parseNumber(r.einstandskurs || r.kaufkurs, ',') ?? p;
+      pos.push({ i: ISIN.test(isin) ? isin : '', s: isin || name.split(/\s+/)[0].toUpperCase(), n: name || isin, a: '', u: String(r.währung || 'EUR').toUpperCase(), q, p, on: null, c, d: null });
+    }
+    return pos.length ? { base: 'EUR', asof: null, cash: [], pos } : null;
+  },
+  'BoursoBank / Fortuneo'(rows) {
+    const t = rowsUnder(rows, ['libellé', 'isin', 'quantité', 'cours'])
+      || rowsUnder(rows, ['valeur', 'isin', 'qté', 'pru']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const isin = String(r.isin || '').trim().toUpperCase();
+      const name = String(r['libellé'] || r.valeur || '').trim();
+      const q = parseNumber(r['quantité'] || r['qté'], ',');
+      if ((!isin && !name) || !q || !(q > 0)) continue;
+      const p = parseNumber(r.cours, ',');
+      const c = parseNumber(r.pru || r['prix de revient'], ',') ?? p;
+      pos.push({ i: ISIN.test(isin) ? isin : '', s: isin || name.split(/\s+/)[0].toUpperCase(), n: name || isin, a: '', u: String(r.devise || 'EUR').toUpperCase(), q, p, on: null, c, d: null });
+    }
+    return pos.length ? { base: 'EUR', asof: null, cash: [], pos } : null;
   },
 };
 

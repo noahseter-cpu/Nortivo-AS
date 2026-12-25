@@ -21,6 +21,8 @@ import {
   signKucoinRequest,
   signGateIoRequest,
   signBitstampV2,
+  signEtradeOAuth1,
+  signWebullOpenApi,
   trading212AuthHeader,
   toTrading212Ticker,
 } from '../netlify/product/broker-hub.mjs';
@@ -53,19 +55,20 @@ async function makeCtx(t, { fetcher, owner = true, extraEnv = {} } = {}) {
   };
 }
 
-test('Catalog exposes 31 US & Global direct API brokers/bridges (20 US-ready) and 27 local CSV/Excel brokers', () => {
-  assert.equal(DIRECT_BROKERS.length, 31);
-  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 20);
+test('Catalog exposes 42 US & Global direct API brokers/bridges (25 US-ready) and 35 local CSV/Excel brokers', () => {
+  assert.equal(DIRECT_BROKERS.length, 42);
+  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 25);
   const ids = new Set(DIRECT_BROKERS.map(b => b.id));
   for (const id of [
     'trading212', 'robinhood_crypto', 'alpaca_key', 'tastytrade', 'tradier', 'public_com', 'snaptrade',
     'coinbase', 'gemini', 'binance_us', 'binance', 'okx', 'bybit', 'revolut_x', 'kraken', 'ibkr_flex',
+    'etoro', 'webull', 'etrade', 'capital_com', 'lime_trading', 'longbridge', 'powens', 'upstox', 'dhan', 'angelone', 'fyers',
     'charles_schwab', 'tradestation', 'saxo', 'oanda', 'ig', 'metaapi', 'plaid', 'questrade', 'zerodha_kite',
     'bitget', 'kucoin', 'gateio', 'mexc', 'bitstamp', 'hyperliquid',
   ]) {
     assert.ok(ids.has(id), `missing broker ${id}`);
   }
-  assert.equal(EXTERNAL_BROKERS.length, 27);
+  assert.equal(EXTERNAL_BROKERS.length, 35);
 });
 
 test('tastytrade OAuth refresh token, Binance.US, and Gemini Exchange HMAC-SHA384 all sync, trade & cancel', async t => {
@@ -1040,4 +1043,152 @@ test('Global FX, MT4/MT5 & Crypto: OANDA, IG, MetaApi MT5, Bitget, KuCoin, Gate.
   const hl = await handleIntegrations(hlCtx, 'product-broker-connect', { requestId: 'req-hl-c', provider: 'hyperliquid', mode: 'live', walletAddress: hlAddr });
   assert.equal(hl.connection.canTrade, false);
   assert.equal(hl.connection.positions[0].symbol, 'BTC-PERP');
+});
+
+test('Extended Stock Brokers: eToro, Webull, E*TRADE OAuth 1.0a, Capital.com, Lime, Longbridge, Powens EU, Upstox, Dhan, Angel One & FYERS', async t => {
+  // Cryptographic signers
+  const etAuth = signEtradeOAuth1({ method: 'GET', url: 'https://apisb.etrade.com/v1/accounts/list.json', consumerKey: 'ck', consumerSecret: 'cs', accessToken: 'at', tokenSecret: 'ts', timestamp: 1700000000, nonce: 'n1' });
+  assert.ok(etAuth.startsWith('OAuth ') && etAuth.includes('oauth_signature_method="HMAC-SHA1"'));
+  const wbSig = signWebullOpenApi({ host: 'api.sandbox.webull.com', path: '/account/list', appKey: 'ak', appSecret: 'as', timestamp: '2026-12-25T16:00:00Z', nonce: 'abc' });
+  assert.ok(wbSig.length > 20);
+
+  // 1. eToro Public API Demo (Stocks & ETFs)
+  const etoroCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.equal(opts.headers['x-api-key'], 'etoro-api-k');
+      assert.equal(opts.headers['x-user-key'], 'etoro-user-k');
+      if (url.endsWith('/trading/info/demo/portfolio')) {
+        return Response.json({ clientPortfolio: { credit: 50000, positions: [{ instrumentID: 1001, symbol: 'NVDA', units: 20, amount: 2800, openRate: 130, currentRate: 140, netProfit: 200, isBuy: true }], orders: [] } });
+      }
+      if (url.includes('/market-data/search')) return Response.json({ items: [{ instrumentId: 1001, internalSymbolFull: 'NVDA' }] });
+      if (opts.method === 'POST' && url.endsWith('/trading/execution/demo/market-open-orders/by-amount')) return Response.json({ orderForOpen: { orderID: 'et-ord-1' } });
+      if (opts.method === 'DELETE' && url.endsWith('/trading/execution/demo/market-open-orders/et-ord-1')) return new Response(null, { status: 204 });
+      throw new Error(`Unexpected eToro URL: ${url}`);
+    },
+  });
+  const etoro = await handleIntegrations(etoroCtx, 'product-broker-connect', { requestId: 'req-etoro-c', provider: 'etoro', mode: 'paper', apiKey: 'etoro-api-k', userKey: 'etoro-user-k' });
+  assert.equal(etoro.connection.positions[0].symbol, 'NVDA');
+  const etOrd = await handleIntegrations(etoroCtx, 'product-broker-order', { requestId: 'req-etoro-o', connectionId: etoro.connection.id, symbol: 'NVDA', side: 'buy', type: 'market', quantity: '500', confirmed: true });
+  assert.equal(etOrd.intent.brokerOrderId, 'et-ord-1');
+  await handleIntegrations(etoroCtx, 'product-broker-cancel', { requestId: 'req-etoro-x', connectionId: etoro.connection.id, brokerOrderId: 'et-ord-1' });
+
+  // 2. Webull OpenAPI Sandbox
+  const wbCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.ok(url.startsWith('https://api.sandbox.webull.com/'));
+      assert.equal(opts.headers['x-app-key'], 'wb-key');
+      if (url.includes('/account/list')) return Response.json([{ account_id: 'WB-ACC-1' }]);
+      if (url.includes('/account/balance')) return Response.json({ total_asset_currency: 'USD', total_cash_balance: '10000', total_net_liquidation_value: '14200' });
+      if (url.includes('/openapi/account/positions')) return Response.json([{ symbol: 'AAPL', instrument_type: 'EQUITY', quantity: '15', market_value: '4200', cost_price: '260' }]);
+      if (url.includes('/open-orders/list')) return Response.json([]);
+      if (opts.method === 'POST' && url.endsWith('/trade/order/place')) return Response.json({ client_order_id: 'wb-ord-1' });
+      if (opts.method === 'POST' && url.endsWith('/trade/order/cancel')) return Response.json({ ok: true });
+      throw new Error(`Unexpected Webull URL: ${url}`);
+    },
+  });
+  const wb = await handleIntegrations(wbCtx, 'product-broker-connect', { requestId: 'req-wb-c', provider: 'webull', mode: 'paper', appKey: 'wb-key', appSecret: 'wb-sec' });
+  assert.equal(wb.connection.positions[0].symbol, 'AAPL');
+  const wbOrd = await handleIntegrations(wbCtx, 'product-broker-order', { requestId: 'req-wb-o', connectionId: wb.connection.id, symbol: 'AAPL', side: 'buy', type: 'limit', quantity: '2', limitPrice: '240', confirmed: true });
+  assert.equal(wbOrd.intent.brokerOrderId, 'wb-ord-1');
+
+  // 3. E*TRADE Sandbox OAuth 1.0a (Preview + Place + Cancel)
+  const etdCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.ok(String(opts.headers.Authorization || '').startsWith('OAuth '));
+      if (url.endsWith('/accounts/list.json')) return Response.json({ AccountListResponse: { Accounts: { Account: [{ accountId: '123456', accountIdKey: 'KEY99' }] } } });
+      if (url.includes('/accounts/KEY99/balance.json')) return Response.json({ BalanceResponse: { Computed: { cashAvailableForInvestment: 12000, RealTimeValues: { totalAccountValue: 20000 } } } });
+      if (url.includes('/accounts/KEY99/portfolio.json')) return Response.json({ PortfolioResponse: { AccountPortfolio: [{ Position: [{ Product: { symbol: 'MSFT', securityType: 'EQ' }, quantity: 10, marketValue: 4400, pricePaid: 410 }] }] } });
+      if (url.includes('/accounts/KEY99/orders.json')) return Response.json({ OrdersResponse: { Order: [] } });
+      if (url.endsWith('/orders/preview.json')) return Response.json({ PreviewOrderResponse: { PreviewIds: [{ previewId: 881122 }] } });
+      if (url.endsWith('/orders/place.json')) return Response.json({ PlaceOrderResponse: { OrderIds: [{ orderId: 991122 }] } });
+      if (url.endsWith('/orders/cancel.json')) return Response.json({ CancelOrderResponse: { orderId: 991122 } });
+      throw new Error(`Unexpected E*TRADE URL: ${url}`);
+    },
+  });
+  const etd = await handleIntegrations(etdCtx, 'product-broker-connect', { requestId: 'req-etd-c', provider: 'etrade', mode: 'paper', consumerKey: 'ck', consumerSecret: 'cs', accessToken: 'at', tokenSecret: 'ts' });
+  assert.equal(etd.connection.positions[0].symbol, 'MSFT');
+  const etdOrd = await handleIntegrations(etdCtx, 'product-broker-order', { requestId: 'req-etd-o', connectionId: etd.connection.id, symbol: 'MSFT', side: 'buy', type: 'market', quantity: '1', confirmed: true });
+  assert.equal(etdOrd.intent.brokerOrderId, '991122');
+  await handleIntegrations(etdCtx, 'product-broker-cancel', { requestId: 'req-etd-x', connectionId: etd.connection.id, brokerOrderId: '991122' });
+
+  // 4. Capital.com Demo, Lime Trading, Longbridge Paper, Powens EU (Revolut/Trade Republic/DEGIRO), Upstox, Dhan Sandbox, Angel One & FYERS
+  const capCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      if (url.endsWith('/accounts')) return Response.json({ accounts: [{ accountId: 'CAP1', currency: 'EUR', balance: { balance: 10000, available: 9000 } }] });
+      if (url.endsWith('/positions') && (opts.method || 'GET') === 'GET') return Response.json({ positions: [{ position: { direction: 'BUY', size: 2, level: 140 }, market: { epic: 'NVDA', instrumentType: 'SHARES', bid: 145 } }] });
+      if (url.endsWith('/workingorders')) return Response.json({ workingOrders: [] });
+      if (opts.method === 'POST' && url.endsWith('/positions')) return Response.json({ dealReference: 'CAP-ORD-1' });
+      throw new Error(`Unexpected Capital URL: ${url}`);
+    },
+  });
+  const cap = await handleIntegrations(capCtx, 'product-broker-connect', { requestId: 'req-cap-c', provider: 'capital_com', mode: 'paper', apiKey: 'k', cstToken: 'cst', securityToken: 'sec' });
+  assert.equal(cap.connection.positions[0].symbol, 'NVDA');
+
+  const limeCtx = await makeCtx(t, {
+    owner: true,
+    fetcher: async (url, opts = {}) => {
+      if (url.endsWith('/accounts')) return Response.json([{ account_number: '12345@vision', cash: 8000, account_value_total: 12000 }]);
+      if (url.endsWith('/positions')) return Response.json([{ symbol: 'SPY', quantity: 5, market_value: 3000 }]);
+      if (url.endsWith('/orders') && opts.method === 'POST') return Response.json({ order_id: 'lime-1' });
+      return Response.json([]);
+    },
+  });
+  const lime = await handleIntegrations(limeCtx, 'product-broker-connect', { requestId: 'req-lime-c', provider: 'lime_trading', mode: 'live', liveConfirmed: true, accessToken: 'lime-tok' });
+  assert.equal(lime.connection.positions[0].symbol, 'SPY');
+
+  const lbCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.equal(opts.headers['x-papertrading'], 'true');
+      if (url.endsWith('/v1/asset/account')) return Response.json({ code: 0, data: { list: [{ currency: 'USD', total_cash: '20000', net_assets: '25000' }] } });
+      if (url.endsWith('/v1/asset/stock')) return Response.json({ code: 0, data: { list: [{ stock_info: [{ symbol: 'NVDA.US', quantity: '10', market_value: '1420', cost_price: '130' }] }] } });
+      if (opts.method === 'POST' && url.endsWith('/v1/trade/order')) return Response.json({ code: 0, data: { order_id: 'lb-ord-1' } });
+      return Response.json({ code: 0, data: { orders: [] } });
+    },
+  });
+  const lb = await handleIntegrations(lbCtx, 'product-broker-connect', { requestId: 'req-lb-c', provider: 'longbridge', mode: 'paper', accessToken: 'lb-tok' });
+  assert.equal(lb.connection.positions[0].symbol, 'NVDA');
+
+  const powCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async url => {
+      assert.ok(url.startsWith('https://nortivo-eu.biapi.pro/2.0/'));
+      if (url.includes('/users/me/accounts')) return Response.json({ accounts: [{ id: 101, name: 'Revolut Invest', type: 'market', balance: 6400, currency: { id: 'EUR' } }] });
+      if (url.includes('/users/me/investments')) return Response.json({ investments: [{ code: 'US67066G1040', label: 'NVIDIA Corp', quantity: 12, valuation: 1700, unitprice: 125, unitvalue: 141.66 }] });
+      throw new Error(`Unexpected Powens URL: ${url}`);
+    },
+  });
+  const pow = await handleIntegrations(powCtx, 'product-broker-connect', { requestId: 'req-pow-c', provider: 'powens', mode: 'live', domain: 'nortivo-eu', accessToken: 'pow-tok' });
+  assert.equal(pow.connection.canTrade, false);
+  assert.equal(pow.connection.positions[0].isin, 'US67066G1040');
+
+  for (const [provider, payload, handler] of [
+    ['upstox', { accessToken: 'upx-tok' }, (u, o) => o.method === 'POST' ? Response.json({ status: 'success', data: { order_id: 'upx-1' } }) : u.includes('funds') ? Response.json({ status: 'success', data: { equity: { available_margin: 50000 } } }) : u.includes('holdings') ? Response.json({ status: 'success', data: [{ trading_symbol: 'TCS', quantity: 5, last_price: 4100 }] }) : Response.json({ status: 'success', data: [] })],
+    ['dhan', { mode: 'paper', clientId: '100001', accessToken: 'dh-tok' }, (u, o) => o.method === 'POST' ? Response.json({ orderId: 'dh-1', orderStatus: 'PENDING' }) : u.includes('fundlimit') ? Response.json({ availableBalance: 75000 }) : u.includes('holdings') ? Response.json([{ tradingSymbol: 'INFY', totalQty: 10, avgCostPrice: 1800 }]) : Response.json([])],
+    ['angelone', { apiKey: 'ang-k', jwtToken: 'ang-jwt' }, (u, o) => o.method === 'POST' ? Response.json({ status: true, data: { orderid: 'ang-1' } }) : u.includes('getRMS') ? Response.json({ status: true, data: { availablecash: 40000 } }) : u.includes('getHolding') ? Response.json({ status: true, data: [{ tradingsymbol: 'HDFCBANK', symboltoken: '1333', quantity: 8, ltp: 1750 }] }) : Response.json({ status: true, data: [] })],
+    ['fyers', { appId: 'FY1234-100', accessToken: 'fyr-tok' }, (u, o) => o.method === 'POST' ? Response.json({ s: 'ok', id: 'fyr-1' }) : u.includes('funds') ? Response.json({ s: 'ok', fund_limit: [{ title: 'Available Balance', equityAmount: 30000 }] }) : u.includes('holdings') ? Response.json({ s: 'ok', holdings: [{ symbol: 'NSE:SBIN-EQ', quantity: 15, ltp: 840 }] }) : Response.json({ s: 'ok', orderBook: [] })],
+  ]) {
+    const cx = await makeCtx(t, { owner: true, fetcher: async (u, o = {}) => handler(u, o) });
+    const c = await handleIntegrations(cx, 'product-broker-connect', { requestId: `req-${provider}-c`, provider, mode: payload.mode || 'live', liveConfirmed: true, ...payload });
+    assert.equal(c.connection.adapter, provider);
+    const o = await handleIntegrations(cx, 'product-broker-order', { requestId: `req-${provider}-o`, connectionId: c.connection.id, symbol: 'NSE:RELIANCE', side: 'buy', type: 'market', quantity: '1', confirmed: true });
+    assert.equal(o.submitted, true);
+  }
+
+  // New European / UK / CH / AU Stock CSV Parsers
+  const lyCsv = `Date,Ticker,ISIN,Type,Quantity,Price/Share,CCY\n2026-11-20,NVDA,US67066G1040,Buy,6,138.50,USD`;
+  assert.equal(parseBrokerRows([{ name: 'ly.csv', day: '2026-12-25', rows: parseCsvText(lyCsv) }], 'Lightyear').book.pos[0].q, 6);
+
+  const hlCsv = `Code,Stock,Units held,Price (p),Value (£),Cost (£)\nVWRL,Vanguard FTSE All-World,40,11250,4500,3900`;
+  assert.equal(parseBrokerRows([{ name: 'hl.csv', day: '2026-12-25', rows: parseCsvText(hlCsv) }], 'Hargreaves Lansdown').book.pos[0].p, 112.5);
+
+  const sqCsv = `Date;Order #;Transaction;Symbol;ISIN;Quantity;Unit price;Currency\n2026-12-01;12345;Buy;NESN;CH0038863350;15;78.40;CHF`;
+  assert.equal(parseBrokerRows([{ name: 'sq.csv', day: '2026-12-25', rows: parseCsvText(sqCsv) }], 'Swissquote').book.pos[0].s, 'NESN');
+
+  const flCsv = `Bezeichnung;ISIN;Stück;Kurs;Einstandskurs;Währung\nSAP SE;DE0007164600;12;238,50;195,00;EUR`;
+  assert.equal(parseBrokerRows([{ name: 'fl.csv', day: '2026-12-25', rows: parseCsvText(flCsv) }], 'Flatex / Finanzen.net').book.pos[0].i, 'DE0007164600');
 });
