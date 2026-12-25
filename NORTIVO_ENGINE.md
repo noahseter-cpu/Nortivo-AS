@@ -142,6 +142,7 @@ Never put secrets in code, logs, or commits. Keep `.env` gitignored.
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Terminal Pro accounts, encrypted broker vault, 24/7 crypto bots, OKX liquidation snapshots |
 | `PRODUCT_BROKER_TOKEN_KEY` | 32-byte Base64 AES-256-GCM key for encrypted broker credentials (`broker.mjs` & `broker-hub.mjs`) |
 | `ALPACA_OAUTH_CLIENT_ID`, `ALPACA_OAUTH_CLIENT_SECRET`, `ALPACA_OAUTH_REDIRECT_URI` | Optional Alpaca commercial OAuth flow (direct Alpaca API keys work without this!) |
+| `SNAPTRADE_CLIENT_ID`, `SNAPTRADE_CONSUMER_KEY` | Optional workspace-level SnapTrade API keys enabling Robinhood Stocks, Fidelity, Schwab, Webull, E*TRADE & 20+ brokers |
 | `PRODUCT_ADMIN_USER_IDS` | Comma-separated owner/admin user UUIDs authorized to connect live-money direct broker APIs |
 | `PRODUCT_ENABLED`, `RESEND_API_KEY`, `AUTH_FROM_EMAIL`, `OPENAI_API_KEY` | Terminal Pro runtime, transactional email, AI Adviser |
 
@@ -149,17 +150,24 @@ Never put secrets in code, logs, or commits. Keep `.env` gitignored.
 
 ## 5. Multi-Broker Connections & Trading Tools (Terminal Pro)
 
-Accessible inside Terminal Pro via **Options → Connections** or **Trade → Manage connection**:
+Accessible inside Terminal Pro via **Options → Connections**, **Trade → Connect broker**, or **Manage Brokers** (13 official live/paper APIs + 17 local CSV/Excel formats):
 
 | Broker / Tool | Asset Classes | Holdings Sync | Buy / Sell / Cancel | Connection Method |
 |---|---|---|---|---|
-| **Alpaca (Direct API Key)** | US Stocks, ETFs, Crypto | Live & Paper | Market & Limit Buy/Sell/Cancel | API Key ID + Secret (`paper-api.alpaca.markets` / `api.alpaca.markets`) |
-| **Trading 212** | EU, Norway (Oslo Børs), UK, US Stocks & ETFs | Live & Practice | Market & Limit Buy/Sell/Cancel | Trading 212 API Key (`demo.trading212.com` / `live.trading212.com`) |
-| **Revolut X** | Crypto Spot | Live | Market & Limit Buy/Sell/Cancel | 64-char API Key + Ed25519 Private Key PEM (`revx.revolut.com/api/1.0`) |
-| **Kraken** | Crypto Spot | Live | Market & Limit Buy/Sell/Cancel | API Key + Private Key HMAC-SHA512 (`api.kraken.com`) |
-| **Interactive Brokers (Flex)** | Global Stocks, ETFs, Bonds, Options, Futures | Live Auto-Sync | Read-only (no trading API in cloud without local TWS/IB Gateway) | Flex Web Service Token + Query ID |
-| **Alpaca OAuth** | US Stocks & ETFs | Paper & Live | Market & Limit + Automated SMA Strategies | OAuth 2.0 (`broker.mjs` + `execution.mjs`) |
-| **CSV / Excel Local Sync** | Revolut Stocks, Nordnet, DEGIRO, Trade Republic, Scalable Capital, XTB, IBKR CSV | Local Browser Import | Read-only (Revolut Retail Stocks & Nordnet have no public retail trading APIs) | 100% client-side (`dist/terminal/broker-import.mjs`) |
+| **Trading 212** | EU, Norway (Oslo Børs `EQNRo_EQ`), UK, US Stocks & ETFs | Live & Practice Paper | Market, Limit, Stop, Stop-Limit | API Key + API Secret (HTTP Basic Auth, or legacy single key) |
+| **Robinhood (Crypto API)** | Crypto Spot | Live | Market, Limit, Stop-Loss, Stop-Limit | `rh-api-...` Key + Ed25519 Private Key (Base64 32-byte seed or PKCS8 PEM) |
+| **Alpaca (Direct API Key & OAuth)** | US Stocks, ETFs, Crypto | Paper & Live | Market, Limit, Stop, Stop-Limit | API Key ID + Secret (`paper-api.alpaca.markets` / `api.alpaca.markets`) or OAuth 2.0 |
+| **Tradier** | US Stocks, ETFs, Options | Sandbox Paper & Live | Market, Limit, Stop, Stop-Limit | Bearer Access Token (auto-discovers account ID) |
+| **Public.com** | US Stocks, ETFs, Crypto | Live | Market, Limit, Stop, Stop-Limit | Personal API Secret → short-lived JWT Bearer exchange |
+| **SnapTrade Universal Bridge** | Robinhood Stocks, Fidelity, Charles Schwab, Webull, E*TRADE, Questrade, Wealthsimple, Vanguard & 20+ brokers | Live | Market, Limit, Stop, Stop-Limit (where permitted by linked broker) | SnapTrade API v1 HMAC-SHA256 (`userId`, `userSecret` + workspace or user Client ID/Consumer Key) |
+| **Coinbase Advanced** | Crypto Spot | Live | Market, Limit, Stop-Limit | CDP API Key Name + EC (ES256) or Ed25519 PEM JWT |
+| **Binance Spot** | Crypto Spot | Testnet Paper & Live | Market, Limit, Stop-Limit | API Key + HMAC-SHA256 Secret (`testnet.binance.vision` / `api.binance.com`) |
+| **OKX Spot** | Crypto Spot | Simulated Demo Paper & Live | Market & Limit | API Key + Secret + Passphrase (`x-simulated-trading: 1` for paper) |
+| **Bybit Spot V5** | Crypto Spot | Testnet Paper & Live | Market & Limit | API Key + HMAC-SHA256 Secret (`api-testnet.bybit.com` / `api.bybit.com`) |
+| **Revolut X** | Crypto Spot | Live | Market & Limit | 64-char API Key + Ed25519 Private Key PEM (`revx.revolut.com/api/1.0`) |
+| **Kraken Pro** | Crypto Spot | Live | Market, Limit, Stop, Stop-Limit | API Key + Private Key HMAC-SHA512 (`api.kraken.com`) |
+| **Interactive Brokers (Flex)** | Global Stocks, ETFs, Bonds, Options, Futures | Live Auto-Sync | Read-only (no cloud execution without local TWS/IB Gateway) | Flex Web Service Token + Query ID |
+| **CSV / Excel Local Sync (17 Brokers)** | Robinhood, Trading 212, Revolut, Nordnet, Avanza, Fidelity, Charles Schwab, Webull, Vanguard, E*TRADE, IBKR, Saxo Bank, eToro, DEGIRO, Trade Republic, Scalable Capital, XTB | Local Browser Import (auto-detect) | Read-only | 100% client-side (`dist/terminal/broker-import.mjs`) |
 
 *Security:* All server-side broker keys are encrypted at rest with **AES-256-GCM**, never sent back to the browser, and never logged. Live-money direct execution requires explicit confirmation (`liveConfirmed: true`) plus owner/admin status or signed live release (`broker-release.mjs`). Paper/Practice accounts and IBKR Flex sync work immediately for Pro workspaces.
 

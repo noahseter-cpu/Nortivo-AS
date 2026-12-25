@@ -6,14 +6,23 @@
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
 
 export const EXTERNAL_BROKERS = [
-  { id: 'Revolut', name: 'Revolut', region: 'Global / EU', hintEn: 'Invest → More → Documents → Account statement (Excel/CSV, all dates)', hintNb: 'Invest → Mer → Dokumenter → Kontoutskrift (Excel/CSV, alle datoer)' },
+  { id: 'Robinhood', name: 'Robinhood', region: 'US', hintEn: 'Account → Reports & Statements → Generate Activity CSV (all dates)', hintNb: 'Account → Reports & Statements → Generer aktivitets-CSV (alle datoer)' },
+  { id: 'Trading 212', name: 'Trading 212', region: 'Europe / Norway / UK', hintEn: 'Menu → History → Export CSV (all dates)', hintNb: 'Meny → Historikk → Eksporter CSV (alle datoer)' },
+  { id: 'Revolut', name: 'Revolut', region: 'Global / EU / Norway', hintEn: 'Invest → More → Documents → Account statement (Excel/CSV, all dates)', hintNb: 'Invest → Mer → Dokumenter → Kontoutskrift (Excel/CSV, alle datoer)' },
   { id: 'Nordnet', name: 'Nordnet', region: 'Norway / Nordics', hintEn: 'My Pages → Transactions & Notes → Export CSV (all dates)', hintNb: 'Mine sider → Transaksjoner og sluttsedler → Eksporter CSV (alle datoer)' },
-  { id: 'Trading 212', name: 'Trading 212', region: 'Europe / UK', hintEn: 'Menu → History → Export CSV (all dates)', hintNb: 'Meny → Historikk → Eksporter CSV (alle datoer)' },
+  { id: 'Avanza', name: 'Avanza', region: 'Sweden / Nordics', hintEn: 'Min Ekonomi → Transaktioner → Exportera CSV', hintNb: 'Min Ekonomi → Transaktioner → Eksporter CSV' },
+  { id: 'Fidelity', name: 'Fidelity', region: 'US', hintEn: 'Accounts & Trade → Portfolio → Positions → Download CSV', hintNb: 'Accounts & Trade → Portfolio → Positions → Last ned CSV' },
+  { id: 'Charles Schwab', name: 'Charles Schwab', region: 'US', hintEn: 'Accounts → Positions → Export CSV (or Transaction History CSV)', hintNb: 'Accounts → Positions → Eksporter CSV (eller transaksjonshistorikk)' },
+  { id: 'Webull', name: 'Webull', region: 'US / Global', hintEn: 'Orders / Positions → Export CSV', hintNb: 'Ordrer / Posisjoner → Eksporter CSV' },
+  { id: 'Vanguard', name: 'Vanguard', region: 'US / UK', hintEn: 'My Accounts → Balances & Holdings → Download CSV', hintNb: 'My Accounts → Balances & Holdings → Last ned CSV' },
+  { id: 'E*TRADE', name: 'E*TRADE', region: 'US', hintEn: 'Portfolios → Download CSV', hintNb: 'Porteføljer → Last ned CSV' },
+  { id: 'Interactive Brokers CSV', name: 'Interactive Brokers (CSV)', region: 'Global / Oslo Børs', hintEn: 'Performance & Reports → Statements → Open Positions CSV', hintNb: 'Performance & Reports → Statements → Open Positions CSV' },
+  { id: 'Saxo Bank', name: 'Saxo Bank', region: 'Europe / Nordics / Global', hintEn: 'Portfolio → Positions → Export to Excel / CSV', hintNb: 'Portefølje → Posisjoner → Eksporter til Excel / CSV' },
+  { id: 'eToro', name: 'eToro', region: 'Global / Europe', hintEn: 'Portfolio → History → Account Statement → Export Excel/CSV', hintNb: 'Portefølje → Historikk → Kontoutskrift → Eksporter Excel/CSV' },
   { id: 'DEGIRO', name: 'DEGIRO', region: 'Europe', hintEn: 'Portfolio → Export → CSV', hintNb: 'Portefølje → Eksporter → CSV' },
   { id: 'Trade Republic', name: 'Trade Republic', region: 'Europe', hintEn: 'Profile → Account Statements → Transaction Export (CSV)', hintNb: 'Profil → Kontoutskrifter → Transaksjonseksport (CSV)' },
   { id: 'Scalable Capital', name: 'Scalable Capital', region: 'Europe', hintEn: 'Transactions → Export CSV (all dates)', hintNb: 'Transaksjoner → Eksporter CSV (alle datoer)' },
   { id: 'XTB', name: 'XTB', region: 'Europe', hintEn: 'Account History → Cash Operations → Export (CSV/XLSX)', hintNb: 'Kontohistorikk → Cash Operations → Eksporter (CSV/XLSX)' },
-  { id: 'Interactive Brokers CSV', name: 'Interactive Brokers (CSV)', region: 'Global', hintEn: 'Performance & Reports → Statements → Open Positions CSV', hintNb: 'Performance & Reports → Statements → Open Positions CSV' },
 ];
 
 const KNOWN_INSTRUMENTS = {
@@ -374,6 +383,165 @@ const READERS = {
       pos.push({ i: ISIN.test(r.isin || '') ? r.isin : '', s, n: r.description || s, a: '', u, q, p, on: null, c, d: null });
     }
     return pos.length ? { base: mostCommon(pos.map(x => x.u)) || 'USD', asof: null, cash: [], pos } : null;
+  },
+  Robinhood(rows) {
+    const t = rowsUnder(rows, ['activity date', 'instrument', 'trans code', 'quantity', 'price'])
+      || rowsUnder(rows, ['activity date', 'instrument', 'trans code', 'quantity', 'amount']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const code = String(r['trans code'] || '').trim().toUpperCase();
+      const sym = String(r.instrument || '').trim().toUpperCase();
+      const q0 = Math.abs(parseNumber(r.quantity) || 0);
+      if (!sym || !q0) return null;
+      const buy = /^(BUY|BTO|REC|MRG)$/.test(code);
+      const sell = /^(SELL|STC|SLD)$/.test(code);
+      const split = /^(SPL|SPLIT)$/.test(code);
+      if (!buy && !sell && !split) return null;
+      const rawDt = String(r['activity date'] || '').trim();
+      const usDt = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(rawDt);
+      const on = usDt ? `${usDt[3]}-${usDt[1].padStart(2, '0')}-${usDt[2].padStart(2, '0')}T00:00` : parseStamp(rawDt);
+      return { on: on || '2026-01-01T00:00', s: sym, n: r.description || sym, u: 'USD', q: sell ? -q0 : q0, p: parseNumber(r.price), how: split ? 'same' : 'trade' };
+    }).filter(Boolean);
+    return list.length ? replayMovements(list, 'USD') : null;
+  },
+  Avanza(rows) {
+    const t = rowsUnder(rows, ['datum', 'typ av transaktion', 'värdepapper/beskrivning', 'antal', 'kurs']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const typ = String(r['typ av transaktion'] || '').toUpperCase();
+      const sec = String(r['värdepapper/beskrivning'] || '').trim();
+      const isin = String(r.isin || '').trim().toUpperCase();
+      const q = Math.abs(parseNumber(r.antal, ',') || 0);
+      const buy = /KÖP|TECKNING/.test(typ);
+      const sell = /SÄLJ|INLÖSEN/.test(typ);
+      const split = /SPLIT/.test(typ);
+      if (!q || (!sec && !isin) || (!buy && !sell && !split)) return null;
+      const u = String(r.valuta || 'SEK').trim().toUpperCase();
+      return { on: parseStamp(r.datum), i: ISIN.test(isin) ? isin : '', s: sec.split(/\s+/)[0] || isin, n: sec, u, q: sell ? -q : q, p: parseNumber(r.kurs, ','), how: split ? 'same' : 'trade' };
+    }).filter(Boolean);
+    return list.length ? replayMovements(list, mostCommon(list.map(x => x.u)) || 'SEK') : null;
+  },
+  Fidelity(rows) {
+    const t = rowsUnder(rows, ['symbol', 'description', 'quantity', 'last price'])
+      || rowsUnder(rows, ['symbol', 'quantity', 'last price', 'current value']);
+    if (!t) return null;
+    const pos = [];
+    const cash = [];
+    for (const r of t) {
+      const s = String(r.symbol || '').trim().replace(/\*+$/, '');
+      if (!s || /^pending|^account total|^cash|^spaxx$|^fdrxx$|^fcash$/i.test(s) || /money market/i.test(String(r.description || ''))) {
+        const cv = parseNumber(r['current value']);
+        if (/cash|spaxx|fdrxx|fcash|money market/i.test(`${s} ${r.description || ''}`) && cv > 0) cash.push(['USD', round2(cv)]);
+        continue;
+      }
+      const q = parseNumber(r.quantity);
+      if (!q || !(q > 0)) continue;
+      const p = parseNumber(r['last price']);
+      const cb = parseNumber(r['cost basis total']);
+      const c = parseNumber(r['average cost basis']) || (cb != null && q ? Math.abs(cb / q) : p);
+      pos.push({ i: '', s: s.toUpperCase(), n: r.description || s, a: '', u: 'USD', q, p, on: null, c, d: null });
+    }
+    return (pos.length || cash.length) ? { base: 'USD', asof: null, cash, pos } : null;
+  },
+  'Charles Schwab'(rows) {
+    const t = rowsUnder(rows, ['symbol', 'description', 'quantity', 'price', 'market value'])
+      || rowsUnder(rows, ['symbol', 'quantity', 'price', 'mkt val (market value)']);
+    if (!t) return null;
+    const pos = [];
+    const cash = [];
+    for (const r of t) {
+      const s = String(r.symbol || '').trim();
+      if (!s || /^account total/i.test(s)) continue;
+      if (/^cash\b/i.test(s)) {
+        const cv = parseNumber(r['market value'] || r['mkt val (market value)']);
+        if (cv > 0) cash.push(['USD', round2(cv)]);
+        continue;
+      }
+      const q = parseNumber(r.quantity);
+      if (!q || !(q > 0)) continue;
+      const p = parseNumber(r.price);
+      const cb = parseNumber(r['cost basis']);
+      const c = cb != null && q ? Math.abs(cb / q) : p;
+      pos.push({ i: '', s: s.toUpperCase(), n: r.description || s, a: '', u: 'USD', q, p, on: null, c, d: null });
+    }
+    return (pos.length || cash.length) ? { base: 'USD', asof: null, cash, pos } : null;
+  },
+  Webull(rows) {
+    const t = rowsUnder(rows, ['symbol', 'side', 'status', 'filled', 'avg price'])
+      || rowsUnder(rows, ['ticker', 'side', 'status', 'filled', 'avg price']);
+    if (!t) return null;
+    const list = t.map(r => {
+      if (!/filled/i.test(String(r.status || ''))) return null;
+      const sym = String(r.symbol || r.ticker || '').trim().toUpperCase();
+      const q0 = Math.abs(parseNumber(r.filled) || 0);
+      const side = String(r.side || '').toUpperCase();
+      if (!sym || !q0 || !/BUY|SELL/.test(side)) return null;
+      const dt = r['filled time'] || r['placed time'] || '';
+      return { on: parseStamp(dt) || '2026-01-01T00:00', s: sym, n: r.name || sym, u: 'USD', q: /SELL/.test(side) ? -q0 : q0, p: parseNumber(r['avg price']), how: 'trade' };
+    }).filter(Boolean);
+    return list.length ? replayMovements(list, 'USD') : null;
+  },
+  Vanguard(rows) {
+    const t = rowsUnder(rows, ['symbol', 'investment name', 'shares', 'share price'])
+      || rowsUnder(rows, ['symbol', 'shares', 'share price', 'total value']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const s = String(r.symbol || '').trim().toUpperCase();
+      const q = parseNumber(r.shares);
+      if (!s || !q || !(q > 0)) continue;
+      const p = parseNumber(r['share price']);
+      pos.push({ i: '', s, n: r['investment name'] || s, a: '', u: 'USD', q, p, on: null, c: p, d: null });
+    }
+    return pos.length ? { base: 'USD', asof: null, cash: [], pos } : null;
+  },
+  'E*TRADE'(rows) {
+    const t = rowsUnder(rows, ['symbol', 'quantity', 'price paid $', 'last price $'])
+      || rowsUnder(rows, ['symbol', 'qty #', 'price paid $', 'last price $']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const s = String(r.symbol || '').trim().toUpperCase();
+      const q = parseNumber(r.quantity || r['qty #']);
+      if (!s || !q || !(q > 0) || /^TOTAL|^CASH/i.test(s)) continue;
+      const p = parseNumber(r['last price $']);
+      const c = parseNumber(r['price paid $']) ?? p;
+      pos.push({ i: '', s, n: s, a: '', u: 'USD', q, p, on: null, c, d: null });
+    }
+    return pos.length ? { base: 'USD', asof: null, cash: [], pos } : null;
+  },
+  'Saxo Bank'(rows) {
+    const t = rowsUnder(rows, ['instrument', 'amount', 'open price'])
+      || rowsUnder(rows, ['instrument', 'quantity', 'open price'])
+      || rowsUnder(rows, ['symbol', 'quantity', 'open price']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const rawSym = String(r.symbol || r.ticker || r.instrument || '').trim();
+      const q = parseNumber(r.amount || r.quantity);
+      if (!rawSym || !q || !(q > 0)) continue;
+      const u = String(r.currency || r.ccy || 'EUR').trim().toUpperCase();
+      const c = parseNumber(r['open price']);
+      const p = parseNumber(r['close price'] || r['current price'] || r['market price']) ?? c;
+      pos.push({ i: ISIN.test(r.isin || '') ? r.isin : '', s: rawSym.split(/[:\s]/)[0].toUpperCase(), n: r.instrument || rawSym, a: '', u, q, p, on: null, c, d: null });
+    }
+    return pos.length ? { base: mostCommon(pos.map(x => x.u)) || 'EUR', asof: null, cash: [], pos } : null;
+  },
+  eToro(rows) {
+    const t = rowsUnder(rows, ['action', 'amount', 'units', 'open rate'])
+      || rowsUnder(rows, ['position id', 'action', 'units', 'open rate']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const act = String(r.action || '').trim();
+      const q = parseNumber(r.units);
+      if (!act || !q || !(q > 0)) continue;
+      const sym = act.replace(/^Buy\s+/i, '').split(/\s+/)[0].toUpperCase();
+      const c = parseNumber(r['open rate']);
+      const p = parseNumber(r['close rate'] || r['current rate']) ?? c;
+      pos.push({ i: ISIN.test(r.isin || '') ? r.isin : '', s: sym, n: act.replace(/^Buy\s+/i, ''), a: '', u: 'USD', q, p, on: null, c, d: null });
+    }
+    return pos.length ? { base: 'USD', asof: null, cash: [], pos } : null;
   },
 };
 

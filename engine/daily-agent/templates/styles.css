@@ -28,14 +28,13 @@ html,body{
    nothing splits mid-block, but no page is padded with empty space. */
 .section{ break-inside:avoid; }
 
-.rule-top{ display:none; }
+.rule-top{ height:2.0pt; background:var(--ink); margin-bottom:2.8mm; }
 .runhead{ display:flex; align-items:center; justify-content:space-between;
-  margin:0 0 5.5mm 0; padding:4.4mm 5.6mm;
-  background:#0B0E12; color:#F4F6F9; border-bottom:1.4pt solid #303946;
-  -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-.runhead .mark{ font-size:9.8pt; font-weight:600; letter-spacing:.28em; text-transform:uppercase; color:#F4F6F9; }
-.runhead .ntv-mark{ color:#F4F6F9; }
-.runhead-meta{ font-size:6.0pt; letter-spacing:.15em; text-transform:uppercase; color:#A8B2C1; text-align:right; line-height:1.45; }
+  margin:0 0 5.5mm 0; padding:0 0 2.6mm 0;
+  background:transparent; color:var(--ink); border-bottom:.75pt solid var(--ink); }
+.runhead .mark{ display:inline-flex; align-items:center; gap:2.2mm; font-size:9.8pt; font-weight:700; letter-spacing:.26em; text-transform:uppercase; color:var(--ink); }
+.runhead .ntv-mark{ color:var(--ink); }
+.runhead-meta{ font-size:6.0pt; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); text-align:right; line-height:1.45; }
 
 .eyebrow{ font-size:6.2pt; font-weight:600; letter-spacing:.20em; text-transform:uppercase;
   color:var(--muted); display:flex; gap:5mm; margin:5.5mm 0 2.8mm 0; }

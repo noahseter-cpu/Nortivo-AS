@@ -79,7 +79,7 @@ async function recordBrokerHealth(ctx, mode) {
 export async function getBrokerStatus(ctx) {
   const rows = await listAllRecords(ctx.store, 'broker_connections', { ownerId: ctx.user.id, prefix: `${ctx.user.id}:` });
   const release = await liveRelease(ctx);
-  return { connections: rows.map(row => publicConnection(row.value)), supportedBrokers: DIRECT_BROKERS, liveReleaseEnabled: release.enabled, ...(release.enabled ? { liveReleaseExpiresAt: release.expiresAt } : {}), supportedModes: release.enabled ? ['paper', 'live'] : ['paper'], eligibility: 'Connect supported broker APIs (Alpaca, Trading 212, Revolut X, Kraken, IBKR Flex) or an authorized Alpaca OAuth account. Live real-money orders require explicit confirmation and eligible access.', manageUrl: BROKER_MANAGEMENT_URL };
+  return { connections: rows.map(row => publicConnection(row.value)), supportedBrokers: DIRECT_BROKERS, liveReleaseEnabled: release.enabled, ...(release.enabled ? { liveReleaseExpiresAt: release.expiresAt } : {}), supportedModes: release.enabled ? ['paper', 'live'] : ['paper'], eligibility: 'Connect 13 official broker APIs (Trading 212, Robinhood Crypto, Alpaca, Tradier, Public.com, SnapTrade for Robinhood Stocks/Fidelity/Schwab/Webull, Coinbase Advanced, Binance, OKX, Bybit, Revolut X, Kraken Pro, IBKR Flex) or Alpaca OAuth. Live real-money orders require explicit confirmation and eligible access.', manageUrl: BROKER_MANAGEMENT_URL };
 }
 export async function connectBroker(ctx, body) {
   requestId(body.requestId); await ctx.requireFeature('broker.connect'); await ctx.requireStepUp('broker');
