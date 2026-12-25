@@ -470,7 +470,7 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   assert.ok(client.includes('refreshCryptoBotSurfaces(true)'), 'Bot Studio actions must force-refresh even when trigger button retains focus');
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
-    assert.ok(html.includes('workspace-edition.css?v=27'), `${rel} must reference workspace-edition.css?v=27`);
+    assert.ok(html.includes('workspace-edition.css?v=28'), `${rel} must reference workspace-edition.css?v=28`);
     assert.ok(html.includes('product-client.js?v=28'), `${rel} must reference product-client.js?v=28`);
     assert.ok(html.includes('chart.js?v=11'), `${rel} must reference chart.js?v=11`);
     assert.ok(html.includes('entry.js?v=28'), `${rel} must reference entry.js?v=28`);

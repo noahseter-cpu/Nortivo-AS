@@ -6041,6 +6041,31 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
   background: rgba(242, 72, 101, .14);
   color: #fecdd3;
 }
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-studio .watch-table {
+  table-layout: auto;
+  width: 100%;
+  border-collapse: collapse;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-studio .watch-table th:first-child,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-studio .watch-table th:nth-child(2),
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-studio .watch-table th:nth-child(3) {
+  width: auto;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-studio .watch-table th,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-studio .watch-table td {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-backtest-out,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quant-audit {
+  min-width: 0;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-backtest-out > .table-wrap,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quant-classic > .table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
 #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quant-audit {
   display: grid;
   gap: 10px;
