@@ -440,10 +440,12 @@ export async function runDec25Refresh({ mirrorDir = DEFAULT_MIRROR, repoDir = DE
   }
 
   await importPage('portfolio-monitor/index.html', {
-    extraCss: ['/market-edition/assets/monitor.css?v=nortivo-pm-1'],
+    extraCss: ['/market-edition/assets/monitor.css?v=nortivo-pm-2'],
     transform: raw => raw
-      // Remove duplicate monitor.css link (we inject clean version above)
-      .replace(/<link\b[^>]*href="[^"]*monitor\.css[^"]*"[^>]*>\s*/gi, '')
+      // Remove only the original un-prefixed mirror monitor.css link, keeping our /market-edition/assets/monitor.css?v=nortivo-pm-2
+      .replace(/<link\b[^>]*href="\.\.\/assets\/monitor\.css[^"]*"[^>]*>\s*/gi, '')
+      // Remove Andra Cloudflare-worker /spark quote poller so /portfolio-monitor/ emits zero 404s
+      .replace(/<script\b[^>]*src="[^"]*live-core\.js[^"]*"[^>]*><\/script>\s*/gi, '')
       // Replace league-api.js with Nortivo local-first monitor storage shim so Simulated Broker + CSV/XLSX work immediately
       .replace(/<script\b[^>]*src="[^"]*league-api\.js[^"]*"[^>]*><\/script>/i,
         '<script src="/market-edition/assets/nortivo-monitor-shim.js?v=1" defer></script>')

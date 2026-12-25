@@ -98,9 +98,11 @@ test('Dec 25 Andra refresh preserves Nortivo design, adds 2026-12-24 data, 393 r
   assert.ok(researchItems >= 380, `expected >= 380 research items, got ${researchItems}`);
   assert.ok(fs.existsSync(new URL('../dist/market-edition/research/pdf/2026-443-ai-infrastructure.pdf', import.meta.url)) || researchItems >= 380);
 
-  // Portfolio Monitor uses Nortivo local-first shim & Nordnet support
+  // Portfolio Monitor uses Nortivo local-first shim, monitor.css stylesheet, zero live-core 404s & Nordnet support
   const pmHtml = edition('portfolio-monitor/index.html');
   assert.ok(pmHtml.includes('/market-edition/assets/nortivo-monitor-shim.js'));
+  assert.ok(pmHtml.includes('/market-edition/assets/monitor.css?v=nortivo-pm-2'), 'portfolio-monitor must include monitor.css stylesheet');
+  assert.equal(pmHtml.includes('live-core.js'), false, 'portfolio-monitor must not poll unrouted /spark endpoint');
   assert.ok(edition('assets/monitor-files.js').includes('"Nordnet":'));
   assert.ok(edition('assets/monitor.js').includes('"Nordnet":'));
 
