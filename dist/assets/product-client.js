@@ -2774,7 +2774,7 @@ function cryptoBotStudioPanel(){
     </div>
   </div>`;
 }
-function refreshCryptoBotSurfaces(){
+function refreshCryptoBotSurfaces(force=false){
   if(!root||!isTerminal()||surface!=='workspace'||terminalMode!=='provider')return;
   const pill=el('.pt-modebar .pt-bot-pill',root);
   if(pill){
@@ -2787,16 +2787,18 @@ function refreshCryptoBotSurfaces(){
     if(navBadge.textContent!==txt)navBadge.textContent=txt;
     navBadge.classList.toggle('is-running',running);
   }
+  const activeTag=document.activeElement?.tagName||'';
+  const editingField=/^(INPUT|SELECT|TEXTAREA)$/.test(activeTag);
   if(terminalView==='overview'){
     const eng=el('.pt-engine',root);
-    if(eng&&!eng.contains(document.activeElement)){
+    if(eng&&(force||!eng.contains(document.activeElement)||!editingField)){
       const nextHtml=deskWidget(eng.dataset.deskWidget||'engine',terminalEnginePanel());
       if(eng.outerHTML!==nextHtml)eng.outerHTML=nextHtml;
     }
     patchHoldingsWidget();
   }else if(terminalView==='bots'){
     const studio=el('.pt-bot-studio',root);
-    if(studio&&!studio.contains(document.activeElement)){
+    if(studio&&(force||!studio.contains(document.activeElement)||!editingField)){
       const nextHtml=cryptoBotStudioPanel();
       if(studio.outerHTML!==nextHtml)studio.outerHTML=nextHtml;
     }else if(!studio&&!dialog?.open)swapTerminalView();
@@ -2827,7 +2829,7 @@ async function loadCryptoBot(version=sessionVersion){
 async function cryptoBotStart(overrides={}){
   if(!pro()||terminalMode!=='provider'||cryptoBotBusy)return;
   cryptoBotBusy=true;
-  refreshCryptoBotSurfaces();
+  refreshCryptoBotSurfaces(true);
   try{
     const cfg={...cryptoBotForm,...overrides};
     cryptoBotForm=cfg;
@@ -2852,26 +2854,26 @@ async function cryptoBotStart(overrides={}){
     notify(`${L('Activated','Aktiverte')} ${cryptoBotPresetFor(cfg.strategy).name} (${cfg.pair==='AUTO'?`AUTO Top 8 · ${cfg.maxPositions||2}×`:cfg.pair} · ${cfg.interval}) — 24/7 ${L('quant engine live','quant-motor aktiv')}.`);
   }finally{
     cryptoBotBusy=false;
-    refreshCryptoBotSurfaces();
+    refreshCryptoBotSurfaces(true);
   }
 }
 async function cryptoBotStop(closePosition=false){
   if(!pro()||terminalMode!=='provider'||cryptoBotBusy)return;
   cryptoBotBusy=true;
-  refreshCryptoBotSurfaces();
+  refreshCryptoBotSurfaces(true);
   try{
     const res=await post('product-crypto',{operation:'bot_stop',closePosition});
     cryptoBotState=res.bot?{...res.bot,presets:cryptoBotState?.presets||CRYPTO_BOT_PRESETS_UI}:cryptoBotState;
     notify(closePosition?L('Automated crypto bot stopped and open position closed.','Automatisk kryptorobot stanset og åpen posisjon lukket.'):L('Automated crypto bot paused.','Automatisk kryptorobot satt på pause.'));
   }finally{
     cryptoBotBusy=false;
-    refreshCryptoBotSurfaces();
+    refreshCryptoBotSurfaces(true);
   }
 }
 async function cryptoBotTick(){
   if(!pro()||terminalMode!=='provider'||cryptoBotBusy)return;
   cryptoBotBusy=true;
-  refreshCryptoBotSurfaces();
+  refreshCryptoBotSurfaces(true);
   try{
     const res=await post('product-crypto',{operation:'bot_tick'});
     cryptoBotState=res.bot?{...res.bot,presets:cryptoBotState?.presets||CRYPTO_BOT_PRESETS_UI}:cryptoBotState;
@@ -2879,14 +2881,14 @@ async function cryptoBotTick(){
     notify(res.advancedBars>0?`${L('Evaluated','Evaluerte')} ${res.advancedBars} ${L('new candle(s)','nye lysestaker')} · ${res.newFills?.length||0} ${L('fill(s)','utførelser')}.`:L('Bot is synced with the latest completed candle.','Roboten er synkronisert med siste lukkede lysestake.'));
   }finally{
     cryptoBotBusy=false;
-    refreshCryptoBotSurfaces();
+    refreshCryptoBotSurfaces(true);
   }
 }
 async function cryptoBotRunBacktest(){
   if(!pro()||terminalMode!=='provider'||cryptoBotBusy)return;
   botStudioTab='backtest';
   cryptoBotBusy=true;
-  refreshCryptoBotSurfaces();
+  refreshCryptoBotSurfaces(true);
   try{
     const res=await post('product-crypto',{
       operation:'bot_backtest',
@@ -2906,20 +2908,20 @@ async function cryptoBotRunBacktest(){
     notify(`${L('Compared all 6 bots on','Sammenlignet alle 6 roboter på')} ${res.pair} (${res.interval}) — #1: ${cryptoBotPresetFor(res.recommendedStrategy).name}`);
   }finally{
     cryptoBotBusy=false;
-    refreshCryptoBotSurfaces();
+    refreshCryptoBotSurfaces(true);
   }
 }
 async function cryptoBotReset(){
   if(!pro()||terminalMode!=='provider'||cryptoBotBusy)return;
   cryptoBotBusy=true;
-  refreshCryptoBotSurfaces();
+  refreshCryptoBotSurfaces(true);
   try{
     const res=await post('product-crypto',{operation:'bot_reset'});
     cryptoBotState=res.bot?{...res.bot,presets:cryptoBotState?.presets||CRYPTO_BOT_PRESETS_UI}:cryptoBotState;
     notify(L('Automated crypto bot ledger reset.','Kryptorobotens regnskap er nullstilt.'));
   }finally{
     cryptoBotBusy=false;
-    refreshCryptoBotSurfaces();
+    refreshCryptoBotSurfaces(true);
   }
 }
 function terminalSignalPanel(){const signals=terminalMode==='sample'?(sampleState?.signals||[]):[],s=[...signals].reverse().find(item=>item.symbol===selectedInstrument?.symbol)||null;return `<section class="panel pt-signal"><div class="panel-heading"><h2>${terminalIcon('activity')}${L('Signal details','Signaldetaljer')}</h2><span class="muted tiny">${s?date(s.time):'—'}</span></div>${s?`<div class="signal-content"><div><strong>${esc(s.symbol)} · ${esc(s.decision||'')}</strong>${[[L('Reference','Referanse'),s.priceMinor!==undefined?money(String(s.priceMinor/100),'USD'):'—'],[L('Quantity','Antall'),s.quantity??'—'],[L('Target','Mål'),s.takeProfitMinor?money(String(s.takeProfitMinor/100),'USD'):'—'],[L('Stop','Stopp'),s.stopLossMinor?money(String(s.stopLossMinor/100),'USD'):'—']].map(([label,value])=>`<div class="signal-price-row"><span>${label}</span><span class="number">${value}</span></div>`).join('')}</div><div class="signal-rules">${(s.conditions||[]).filter(item=>item.enabled!==false).slice(0,4).map(item=>`<div class="signal-condition">${terminalIcon(item.met?'circle-check':'info-circle')}<span>${esc(item.label||item.id)}</span></div>`).join('')}<small class="muted">${L('Fixed sample evidence','Fast eksempelgrunnlag')}</small></div></div>`:`<div class="pt-compact-empty"><strong>${L('No evaluated signal','Ingen vurderte signaler')}</strong><p>${L('A signal needs a saved strategy and current, permitted market data.','Et signal trenger en lagret strategi og tillatte, oppdaterte markedsdata.')}</p>${terminalButton(L('Open research','Åpne analyse'),'terminal-view','file-search','',`data-view="research"`)}</div>`}</section>`;}
