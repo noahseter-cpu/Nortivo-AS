@@ -1,0 +1,55 @@
+name: Publish reports
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "engine/data/reports/inbox/**.pdf"
+      - "engine/data/reports/inbox/**.PDF"
+      - "engine/data/reports/inbox/**.json"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish-reports
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.import.outputs.published }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 20
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install PDF readers
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+          pip install pypdf==6.21.4
+      - name: Publish inbox reports
+        id: import
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 engine/fetchers/publish_inbox.py --push
+
+  deploy:
+    needs: import
+    if: ${{ always() && needs.import.outputs.published == 'true' }}
+    uses: ./.github/workflows/nortivo-data-deploy.yml
+    secrets:
+      AGENT_ARTIFACTS_TOKEN: ${{ secrets.AGENT_ARTIFACTS_TOKEN }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      CMC_API_KEY: ${{ secrets.CMC_API_KEY }}
+      ARCGIS_API_KEY: ${{ secrets.ARCGIS_API_KEY }}
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

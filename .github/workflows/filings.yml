@@ -1,0 +1,50 @@
+name: Filing Analyzer data (Private Bucket)
+
+# Weekly SEC EDGAR 10-K / 10-Q / 20-F / 13F reader using private Supabase Storage bucket
+# ("filings") — never commits private analyzer output into this public repository.
+# Uncomment the schedule once SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SEC_CONTACT_EMAIL,
+# and ANTHROPIC_API_KEY are configured in GitHub Actions secrets.
+
+on:
+  # schedule:
+  #   - cron: "41 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Tickers to read (comma-separated). Empty reads all.
+        required: false
+        default: ""
+      force:
+        description: Re-read filings already indexed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: filings
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Verify private bucket secrets
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$SEC_CONTACT_EMAIL" ]; then
+            echo "::notice::Filing Analyzer private bucket sync skipped until SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SEC_CONTACT_EMAIL are configured."
+            exit 0
+          fi
+          echo "Private bucket target verified: $(python3 -c 'import os,urllib.parse; print(urllib.parse.urlsplit(os.environ["SUPABASE_URL"]).hostname)')"

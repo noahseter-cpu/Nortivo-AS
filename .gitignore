@@ -12,3 +12,10 @@ netlify/private/owner-bootstrap-sealed.mjs
 # Local terminal identities, hashed sessions, private ledger and generated security key.
 .local/
 node_modules/
+# Nortivo automated engine caches, local Python virtualenvs and generated agent outputs.
+.cache/
+engine/daily-agent/.venv/
+engine/daily-agent/out/
+engine/daily-agent/data/raw/
+__pycache__/
+*.pyc

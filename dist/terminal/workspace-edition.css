@@ -6232,3 +6232,67 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
   text-transform: uppercase;
   vertical-align: middle;
 }
+.pt-broker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.pt-broker-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(255, 255, 255, .025);
+}
+.pt-broker-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+.pt-broker-cap {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.pt-broker-cap.is-trade {
+  border: 1px solid rgba(52, 211, 153, .4);
+  background: rgba(16, 185, 129, .14);
+  color: #6ee7b7;
+}
+.pt-broker-cap.is-read {
+  border: 1px solid rgba(96, 165, 250, .38);
+  background: rgba(56, 189, 248, .12);
+  color: #bfdbfe;
+}
+.pt-broker-meta {
+  font-size: 11px;
+  color: var(--app-muted, #9aa4b6);
+}
+.pt-broker-tile-act {
+  margin-top: auto;
+  padding-top: 4px;
+}
+.pt-conn-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pt-live-orders-head {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--app-ivory, #e6eefc);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-qs.is-buy {
+  border-color: color-mix(in srgb, var(--app-positive) 45%, transparent);
+  background: color-mix(in srgb, var(--app-positive) 14%, transparent);
+  color: var(--app-positive);
+}

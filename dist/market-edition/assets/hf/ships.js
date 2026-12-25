@@ -32,7 +32,7 @@ for (const c of PW.cp) {
 }
 
 // ---- vessels as GeoJSON ----
-const V = AIS.v;
+const V = AIS.v, OW = AIS.src === "openwaters", SRC = OW ? "Open Waters AIS" : "aisstream.io";
 const feats = V.map((v, i) => ({type: "Feature", id: i, geometry: {type: "Point", coordinates: [v[0], v[1]]},
   properties: {i, k: v[4], dir: v[2] ?? 0, moving: (v[3] ?? 0) >= 0.5 ? 1 : 0, big: (v[7] ?? 0) >= 150 ? 1 : 0}}));
 const counts = KINDS.map((_, k) => V.filter(v => v[4] === k).length);
@@ -46,7 +46,8 @@ document.getElementById("s-tk").textContent = counts[0].toLocaleString("en-US");
 document.getElementById("s-uw").textContent = V.filter(v => (v[3] ?? 0) >= 0.5).length.toLocaleString("en-US");
 const fall = PW.cp.filter(c => c.y >= 5).sort((a, b) => a.chg - b.chg)[0];
 document.getElementById("s-fall").innerHTML = `${short(fall.name)} <span class="${mv(fall.chg)}">${sign(fall.chg)}</span>`;
-document.getElementById("foot").textContent = `Positions: aisstream.io, sampled ${fmtD(sampled)} ${sampled.toISOString().slice(11, 16)} UTC, each vessel where it was last heard. Transits: IMF PortWatch, to ${fmtD(dateAt(lastIdx))}.`;
+document.getElementById("foot").textContent = `Positions: ${SRC}, sampled ${fmtD(sampled)} ${sampled.toISOString().slice(11, 16)} UTC, each vessel where it was last heard. Transits: IMF PortWatch, to ${fmtD(dateAt(lastIdx))}.`;
+if (OW) document.getElementById("foot").insertAdjacentHTML("afterend", '<p class="foot" translate="no"><a href="https://openwaters.io/ais/" rel="noopener">Open Waters AIS</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" rel="noopener">ODbL 1.0</a>) &middot; <a href="https://www.barentswatch.no/" rel="noopener">BarentsWatch</a>, Kystverket (<a href="https://data.norge.no/nlod/en/2.0" rel="noopener">NLOD 2.0</a>) &middot; Fintraffic / <a href="https://www.digitraffic.fi/" rel="noopener">digitraffic.fi</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>)' + (AIS.sampled < "2027" ? ' &middot; Data: <a href="https://www.aishub.net" rel="noopener">AISHub contributors</a>' : "") + '</p>');
 document.getElementById("foot").insertAdjacentHTML("beforeend", ' <span class="legal">Not investment advice &middot; <a href="https://nortivo.no/legal/">Legal notice</a> &middot; <a href="https://nortivo.no/privacy/">Privacy</a></span>');
 
 // ---- map ----
@@ -185,7 +186,7 @@ function selectVessel(i, fly) {
     <div class="g2" style="border-top:0"><div><span>Speed</span><b>${v[3] != null ? v[3].toFixed(1) + " <small>kn</small>" : "[n/a]"}</b></div><div><span>Course</span><b>${v[2] != null ? Math.round(v[2]) + "°" : "[n/a]"}</b></div>
     <div><span>Destination, as sent</span><b style="font-size:15px">${esc(v[6] || "[not sent]")}</b></div><div><span>Length</span><b>${v[7] ? v[7] + " <small>m</small>" : "[n/a]"}</b></div>
     <div><span>Last heard</span><b style="font-size:14px">${age}</b></div><div><span>Track held</span><b>${tr.length} <small>position${tr.length === 1 ? "" : "s"}</small></b></div></div>
-    <p class="src">AIS from aisstream.io. A vessel is drawn where it was last heard and is never moved between samples; its dashed track joins the positions held, up to six over twelve hours. Name and destination are what the crew typed into the transponder.</p>`);
+    <p class="src">AIS from ${SRC}. A vessel is drawn where it was last heard and is never moved between samples; its dashed track joins the positions held, up to six over twelve hours. Name and destination are what the crew typed into the transponder.</p>`);
   if (fly && map) map.flyTo({center: [v[0], v[1]], zoom: Math.max(map.getZoom(), 9), duration: reduce ? 0 : 1600, essential: true});
   inView(); listCp();
 }

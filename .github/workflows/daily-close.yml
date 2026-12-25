@@ -1,0 +1,115 @@
+name: Daily market close
+
+on:
+  schedule:
+    - cron: "30 20 * * 1-5"
+    - cron: "30 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      resend:
+        description: Send again even if this session's note was already sent
+        type: boolean
+        default: false
+      demo:
+        description: Synthetic demo run (no model call, no email, nothing committed)
+        type: boolean
+        default: false
+      check:
+        description: Live check run (model enabled, no email, nothing committed)
+        type: boolean
+        default: false
+      accept:
+        description: Suspect series manually reviewed and released (comma-separated keys)
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-close
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      NORTIVO_RESEND: ${{ inputs.resend || false }}
+      NORTIVO_DEMO: ${{ inputs.demo || false }}
+      NORTIVO_CHECK: ${{ inputs.check || false }}
+      NORTIVO_ACCEPT_SUSPECT: ${{ inputs.accept || '' }}
+    defaults:
+      run:
+        working-directory: engine/daily-agent
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install house fonts
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-texgyre fonts-liberation2
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+
+      - name: Build and verify daily close edition
+        if: env.NORTIVO_DEMO != 'true' && env.NORTIVO_CHECK != 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: python run_daily.py
+
+      - name: Build check edition
+        if: env.NORTIVO_DEMO != 'true' && env.NORTIVO_CHECK == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python run_daily.py --no-mail --force
+
+      - name: Build demo edition
+        if: env.NORTIVO_DEMO == 'true'
+        run: python run_daily.py --demo --no-mail
+
+      - name: Save publish state
+        if: always() && env.NORTIVO_DEMO != 'true' && env.NORTIVO_CHECK != 'true'
+        run: |
+          git config user.name "nortivo-bot"
+          git config user.email "actions@users.noreply.github.com"
+          [ -f .edition ] && git add .edition
+          [ -f .last_published ] && git add .last_published
+          [ -d data/history ] && git add data/history
+          git diff --cached --quiet || git commit -m "Daily close: update publish state [skip ci]"
+          git push
+
+      - name: Archive permanently
+        if: always() && env.NORTIVO_DEMO != 'true' && env.NORTIVO_CHECK != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python archive.py out || echo "::warning::Permanent archive skipped."
+
+      - name: Upload edition artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ env.NORTIVO_DEMO == 'true' && 'nortivo-demo' || env.NORTIVO_CHECK == 'true' && 'nortivo-check' || 'nortivo' }}-${{ github.run_id }}
+          path: engine/daily-agent/out/
+
+      - name: Dispatch note publisher
+        if: env.NORTIVO_DEMO != 'true' && env.NORTIVO_CHECK != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN || github.token }}
+        run: |
+          if ! ls out/Nortivo_Close_*.pdf >/dev/null 2>&1; then
+            echo "No close note built in this run."
+            exit 0
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-notes.yml/dispatches" \
+            -f ref=main >/dev/null || echo "::warning::Could not dispatch publish-notes.yml; schedule will pick it up."

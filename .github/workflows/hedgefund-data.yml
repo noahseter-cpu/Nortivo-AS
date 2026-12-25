@@ -1,0 +1,130 @@
+name: Hedge Fund Data
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "engine/fetchers/ships_data.py"
+      - "engine/fetchers/predictions_data.py"
+      - "engine/fetchers/jets_data.py"
+      - "engine/fetchers/positioning_data.py"
+      - "engine/fetchers/contracts_data.py"
+      - "engine/fetchers/attention_data.py"
+      - "engine/fetchers/power_data.py"
+      - "engine/fetchers/insiders_data.py"
+      - "engine/fetchers/orbit_data.py"
+      - "engine/fetchers/nightlights_data.py"
+      - ".github/workflows/hedgefund-data.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hedgefund-data
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install optional AIS/HDF5 readers
+        run: pip install websockets==15.0.1 h5py==3.12.1 numpy==2.1.3
+      - name: Restore Hedge Fund Data cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .cache/hf
+          key: hf-${{ github.run_id }}
+          restore-keys: hf-
+
+      - name: Ships (IMF PortWatch + Open Waters AIS / aisstream fallback)
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          OPENWATERS_API_KEY: ${{ secrets.OPENWATERS_API_KEY }}
+          AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
+        run: python3 engine/fetchers/ships_data.py --seconds 300
+
+      - name: Prediction markets (Polymarket + Kalshi)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python3 engine/fetchers/predictions_data.py
+
+      - name: Jets (OpenSky)
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          OPENSKY_CLIENT_ID: ${{ secrets.OPENSKY_CLIENT_ID }}
+          OPENSKY_CLIENT_SECRET: ${{ secrets.OPENSKY_CLIENT_SECRET }}
+        run: python3 engine/fetchers/jets_data.py
+
+      - name: Positioning (CFTC COT + FINRA short volume)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python3 engine/fetchers/positioning_data.py
+
+      - name: Government contracts (USAspending)
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python3 engine/fetchers/contracts_data.py
+
+      - name: Attention (Wikipedia pageviews)
+        continue-on-error: true
+        timeout-minutes: 8
+        run: python3 engine/fetchers/attention_data.py
+
+      - name: Power and passengers (EIA + TSA)
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+        run: python3 engine/fetchers/power_data.py
+
+      - name: Insiders (SEC EDGAR Form 4)
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+        run: python3 engine/fetchers/insiders_data.py
+
+      - name: From orbit (NASA FIRMS)
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          NASA_FIRMS_MAP_KEY: ${{ secrets.NASA_FIRMS_MAP_KEY }}
+        run: python3 engine/fetchers/orbit_data.py
+
+      - name: Night lights (NASA Black Marble)
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          NASA_EARTHDATA_TOKEN: ${{ secrets.NASA_EARTHDATA_TOKEN }}
+        run: python3 engine/fetchers/nightlights_data.py
+
+      - name: Save Hedge Fund Data cache
+        if: ${{ always() }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .cache/hf
+          key: hf-${{ github.run_id }}-${{ github.run_attempt }}
+
+  publish:
+    needs: collect
+    if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'push' }}
+    uses: ./.github/workflows/nortivo-data-deploy.yml
+    with:
+      strip_only: true
+    secrets:
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      ARCGIS_API_KEY: ${{ secrets.ARCGIS_API_KEY }}
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

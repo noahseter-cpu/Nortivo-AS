@@ -1,0 +1,26 @@
+{
+  "about": "Every fixed symbol of Live Markets and of the homepage's tape, as Yahoo Finance writes it: [symbol, name shown]. Edit here and nowhere else. The companies of the heatmap, the movers and the screener are the site's own list (tools/company_data.py). also: other names the chart's search finds a symbol by.",
+  "tape": ["^GSPC", "^NDX", "^STOXX50E", "^IBEX", "EURUSD=X", "NVDA", "AAPL", "BZ=F", "GC=F", "^TNX", "TSLA", "MSFT", "BTC-USD", "^N225", "USDJPY=X", "ETH-USD", "META"],
+  "home": ["^GSPC", "^NDX", "^STOXX50E", "^IBEX", "EURUSD=X", "BZ=F", "GC=F", "^TNX", "BTC-USD"],
+  "minis": ["^GSPC", "^NDX", "^STOXX50E", "GC=F", "BZ=F", "BTC-USD"],
+  "watch": ["^GSPC", "^NDX", "^STOXX50E", "^IBEX", "NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA", "EURUSD=X", "GC=F", "BZ=F", "BTC-USD"],
+  "quotes": {
+    "Indices": ["^GSPC", "^NDX", "^DJI", "^STOXX50E", "^GDAXI", "^IBEX", "^FTSE", "^N225"],
+    "Commodities": ["BZ=F", "CL=F", "GC=F", "SI=F", "HG=F", "NG=F"],
+    "Currencies": ["EURUSD=X", "GBPUSD=X", "USDJPY=X", "USDCHF=X", "EURGBP=X"],
+    "US yields": ["^FVX", "^TNX", "^TYX"],
+    "Crypto": ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"]
+  },
+  "also": {
+    "ITX.MC": "Inditex Zara", "GOOGL": "Google YouTube", "META": "Facebook Instagram WhatsApp", "BRK-B": "Berkshire Hathaway", "MC.PA": "LVMH Louis Vuitton", "IAG.MC": "Iberia British Airways",
+    "^GSPC": "SP500 S&P500 SPX", "^NDX": "Nasdaq NDX", "^IBEX": "IBEX35", "GC=F": "Oro XAU", "BZ=F": "Oil petroleo", "CL=F": "Oil crude petroleo", "BTC-USD": "BTC", "ETH-USD": "ETH Ethereum", "EURUSD=X": "Euro dollar"
+  },
+  "names": {
+    "^GSPC": "S&P 500", "^NDX": "Nasdaq 100", "^DJI": "Dow Jones", "^STOXX50E": "Euro Stoxx 50", "^GDAXI": "DAX", "^IBEX": "IBEX 35", "^FTSE": "FTSE 100", "^N225": "Nikkei 225",
+    "BZ=F": "Brent", "CL=F": "WTI", "GC=F": "Gold", "SI=F": "Silver", "HG=F": "Copper", "NG=F": "Natural gas",
+    "EURUSD=X": "EUR/USD", "GBPUSD=X": "GBP/USD", "USDJPY=X": "USD/JPY", "USDCHF=X": "USD/CHF", "EURGBP=X": "EUR/GBP",
+    "^FVX": "US 5Y yield", "^TNX": "US 10Y yield", "^TYX": "US 30Y yield",
+    "BTC-USD": "Bitcoin", "ETH-USD": "Ether", "SOL-USD": "Solana", "XRP-USD": "XRP",
+    "NVDA": "Nvidia", "AAPL": "Apple", "MSFT": "Microsoft", "GOOGL": "Alphabet", "AMZN": "Amazon", "META": "Meta", "TSLA": "Tesla"
+  }
+}

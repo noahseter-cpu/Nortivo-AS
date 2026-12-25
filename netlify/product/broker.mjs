@@ -5,6 +5,7 @@ import { liveRelease, requireLiveRelease } from './broker-release.mjs';
 import { brokerVenue } from './providers-data.mjs';
 import { requireEntitlement } from './entitlements.mjs';
 import { requireStepUp } from './mfa.mjs';
+import { DIRECT_BROKERS, isDirectAdapter, publicDirectConnection } from './broker-hub.mjs';
 
 export const BROKER_MANAGEMENT_URL = 'https://app.alpaca.markets/';
 export const brokerOAuthCookieName = env => isLocalRuntime(env) ? 'nortivo_broker_oauth_local' : '__Host-nortivo_broker_oauth';
@@ -51,7 +52,10 @@ export function decryptBrokerToken(value, ownerId, connectionId, env, mode = 'pa
 }
 export function brokerConfigured(env) { return Boolean(env.ALPACA_OAUTH_CLIENT_ID && env.ALPACA_OAUTH_CLIENT_SECRET && env.ALPACA_OAUTH_REDIRECT_URI && env.PRODUCT_BROKER_TOKEN_KEY); }
 export function brokerPaperApproved(env) { return env.PRODUCT_ALPACA_PAPER_COMMERCIAL_APPROVAL === 'true' && typeof env.PRODUCT_ALPACA_APPROVAL_REFERENCE === 'string' && env.PRODUCT_ALPACA_APPROVAL_REFERENCE.length >= 8; }
-export function publicConnection(value) { return { id: value.id, provider: 'Alpaca', mode: value.mode, accountLabel: value.accountLabel, status: value.status, authorized: value.status === 'connected', connectedAt: value.connectedAt, lastSyncAt: value.lastSyncAt || null, automationEnabled: value.automationEnabled === true, automationRevision: value.automationRevision ?? 0, risk: value.risk || null, positions: value.positions || [], balances: value.balances || null, orders: value.orders || [], stoppedReason: value.stoppedReason || null, manageUrl: BROKER_MANAGEMENT_URL }; }
+export function publicConnection(value) {
+  if (isDirectAdapter(value?.adapter)) return publicDirectConnection(value);
+  return { id: value.id, provider: 'Alpaca', adapter: 'alpaca_oauth', mode: value.mode, canTrade: true, assetClasses: ['stocks', 'etfs'], accountLabel: value.accountLabel, status: value.status, authorized: value.status === 'connected', connectedAt: value.connectedAt, lastSyncAt: value.lastSyncAt || null, automationEnabled: value.automationEnabled === true, automationRevision: value.automationRevision ?? 0, risk: value.risk || null, positions: value.positions || [], balances: value.balances || null, orders: value.orders || [], stoppedReason: value.stoppedReason || null, manageUrl: BROKER_MANAGEMENT_URL };
+}
 export function publicBrokerPosition(position, mode) {
   const venue = brokerVenue(position.exchange), identified = venue && /^[A-Z][A-Z0-9.-]{0,14}$/.test(position.symbol || '') && (!position.asset_class || position.asset_class === 'us_equity');
   return { symbol: position.symbol, assetId: position.asset_id, instrumentId: identified ? `${venue}:${position.symbol}:USD` : null, venue: identified ? venue : null, quantity: position.qty, marketValue: position.market_value, averageEntryPrice: position.avg_entry_price, currency: 'USD', source: `Alpaca ${mode}`, origin: 'broker_synchronized' };
@@ -75,7 +79,7 @@ async function recordBrokerHealth(ctx, mode) {
 export async function getBrokerStatus(ctx) {
   const rows = await listAllRecords(ctx.store, 'broker_connections', { ownerId: ctx.user.id, prefix: `${ctx.user.id}:` });
   const release = await liveRelease(ctx);
-  return { connections: rows.map(row => publicConnection(row.value)), liveReleaseEnabled: release.enabled, ...(release.enabled ? { liveReleaseExpiresAt: release.expiresAt } : {}), supportedModes: release.enabled ? ['paper', 'live'] : ['paper'], eligibility: 'Alpaca account eligibility and Nortivo commercial approval must be confirmed for each target country. Norwegian live availability is unverified until signed approval evidence exists.', manageUrl: BROKER_MANAGEMENT_URL };
+  return { connections: rows.map(row => publicConnection(row.value)), supportedBrokers: DIRECT_BROKERS, liveReleaseEnabled: release.enabled, ...(release.enabled ? { liveReleaseExpiresAt: release.expiresAt } : {}), supportedModes: release.enabled ? ['paper', 'live'] : ['paper'], eligibility: 'Connect supported broker APIs (Alpaca, Trading 212, Revolut X, Kraken, IBKR Flex) or an authorized Alpaca OAuth account. Live real-money orders require explicit confirmation and eligible access.', manageUrl: BROKER_MANAGEMENT_URL };
 }
 export async function connectBroker(ctx, body) {
   requestId(body.requestId); await ctx.requireFeature('broker.connect'); await ctx.requireStepUp('broker');
@@ -227,7 +231,7 @@ export async function syncBroker(ctx, connectionId) {
 export async function brokerControl(ctx, action, body) {
   requestId(body.requestId);
   const key = `${ctx.user.id}:${body.connectionId}`, row = await owned(ctx.store, 'broker_connections', key, ctx.user.id);
-  if (action !== 'product-broker-stop') await ctx.requireStepUp('broker');
+  if (action !== 'product-broker-stop' && !isDirectAdapter(row.value.adapter)) await ctx.requireStepUp('broker');
   if (action === 'product-broker-stop' || action === 'product-broker-disconnect') {
     const disconnect = action === 'product-broker-disconnect';
     const receiptKey = ctx.user.id + ':' + action + ':' + body.requestId;

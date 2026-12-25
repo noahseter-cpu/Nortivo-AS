@@ -5,6 +5,8 @@ import { securityHeaders } from '../../services/security-core/src/headers.mjs';
 import { createResearchCache } from '../research/cache.mjs';
 import { createOpenMarketEngine } from '../research/open-market-engine.mjs';
 import { readTencentQuote, readTencentQuoteBatch } from '../research/tencent-quote.mjs';
+import { createYahooLiveRoutes, parseYahooMarketArg, YAHOO_ROUTE_TTL } from '../research/yahoo-live-routes.mjs';
+import { pollOkxLiquidations, OKX_SNAPSHOT_KEY } from './okx-liquidations-cron.mjs';
 import { createSupabaseStore } from '../terminal/store.mjs';
 
 const endpoint = '/api/market-edition-data';
@@ -21,7 +23,13 @@ const routeTtl = {
   news: 900,
   analysts: 86_400,
   search: 86_400,
+  ...YAHOO_ROUTE_TTL,
+  totals: 120,
+  cascades: 120,
+  status: 60,
 };
+const YAHOO_LIVE_ROUTES = new Set(Object.keys(YAHOO_ROUTE_TTL));
+const LIQUIDATION_ROUTES = new Set(['totals', 'cascades', 'status']);
 const providers = {
   finnhub: { root: 'https://finnhub.io/api/v1/', keyName: 'NORTIVO_PUBLIC_FINNHUB_API_KEY' },
   fmp: { root: 'https://financialmodelingprep.com/stable/', keyName: 'NORTIVO_PUBLIC_FMP_API_KEY' },
@@ -376,12 +384,24 @@ export function createMarketEditionData({
   const store = createResearchCache(clock);
   const { check, read } = createProviders({ env, fetcher, clock, preview: Boolean(previewOrigin) });
   const routes = createRoutes(read, clock);
+  const yahooRoutes = createYahooLiveRoutes({ fetcher, clock });
   const reserveBudget = createBudgetReservation(env, budgetStore);
   const inFlight = new Map();
   const tencentQuote = !previewOrigin && env.NORTIVO_PUBLIC_QUOTE_PROVIDER !== 'finnhub';
   const openEngine = !previewOrigin && env.SEC_USER_AGENT?.trim()
     ? createOpenMarketEngine({ userAgent: env.SEC_USER_AGENT.trim(), fetcher, clock, store })
     : null;
+
+  async function readOkxSnapshot() {
+    if (!previewOrigin && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const db = createSupabaseStore(env, fetcher);
+        const row = await db.product.get('jobs', OKX_SNAPSHOT_KEY);
+        if (row?.value?.summary) return row.value.summary;
+      } catch { /* fall back to direct OKX REST poll */ }
+    }
+    return (await pollOkxLiquidations({ fetcher, clock })).summary;
+  }
 
   return async function handle(event) {
     const headers = {
@@ -396,9 +416,11 @@ export function createMarketEditionData({
     catch { return fail(400, 'bad_request', 'Invalid market data request.'); }
     const route = url.pathname.startsWith(endpoint + '/') ? url.pathname.slice(endpoint.length + 1).replace(/\/$/, '') : '';
     const isTape = route === 'tape';
+    const isYahoo = YAHOO_LIVE_ROUTES.has(route);
+    const isLiq = LIQUIDATION_ROUTES.has(route);
     const korvnt = url.origin === 'https://korvnt.no' || Boolean(previewOrigin && url.hostname === 'korvnt.localhost');
     const allowedHost = previewOrigin ? url.origin === previewOrigin : origins.has(url.origin) || korvnt;
-    if (!allowedHost || url.username || url.password || (!isTape && !Object.hasOwn(routes, route))
+    if (!allowedHost || url.username || url.password || (!isTape && !isYahoo && !isLiq && !Object.hasOwn(routes, route))
         || (isTape && url.pathname !== endpoint + '/tape')
         || (korvnt && (url.pathname !== endpoint + '/news' || event.httpMethod !== 'GET'))) {
       return fail(404, 'not_found', 'No such market data route.');
@@ -425,6 +447,16 @@ export function createMarketEditionData({
         if (!previewTape) return fail(503, 'config', 'The local price tape fixture is unavailable.');
         return reply(200, { quotes: previewTape, fixture: true });
       }
+    } else if (isYahoo) {
+      try {
+        value = parseYahooMarketArg(route, url.searchParams);
+      } catch (error) {
+        const err = error instanceof ApiError ? error : new ApiError('bad_request', 'Invalid market request.', 400);
+        return fail(err.status, err.code, err.message);
+      }
+    } else if (isLiq) {
+      if (url.search) return fail(400, 'bad_request', 'Liquidation snapshots do not accept query parameters.');
+      value = route;
     } else {
       const name = route === 'search' ? 'q' : 't';
       const parameters = [...url.searchParams];
@@ -462,6 +494,16 @@ export function createMarketEditionData({
             if (!tencentQuote) throw new ApiError('config', 'The price tape is unavailable with the configured provider.', 503);
             await reserveBudget('quote', event.clientIp);
             data = await readMarketTape(fetcher, clock);
+          } else if (isYahoo) {
+            if (!previewOrigin && (budgetStore || env.SECURITY_CORE_RATE_KEY || env.ADMIN_SESSION_SECRET)) {
+              await reserveBudget(route === 'find' ? 'search' : 'quote', event.clientIp);
+            }
+            data = await yahooRoutes[route](value);
+          } else if (isLiq) {
+            const snap = await readOkxSnapshot();
+            if (route === 'cascades') data = { cascades: snap.cascades, updatedAt: snap.updatedAt, source: snap.source };
+            else if (route === 'status') data = { connected: true, source: snap.source, updatedAt: snap.updatedAt, since: snap.since };
+            else data = { ...snap.windows, since: snap.since, updatedAt: snap.updatedAt, source: snap.source };
           } else if (route === 'quote' && tencentQuote) {
             await reserveBudget(route, event.clientIp);
             try {

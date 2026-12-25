@@ -5,6 +5,7 @@ import { rightsFor, providerEvidenceScope, publishedSession, dailyEvidence, SYST
 import { liveRelease } from './broker-release.mjs';
 import { getAiUsage, explainAi, AI_MODELS } from './ai.mjs';
 import { getBrokerStatus, connectBroker, brokerControl, syncBroker, brokerConfigured, brokerPaperApproved } from './broker.mjs';
+import { isDirectAdapter, connectDirectBroker, syncDirectBroker, submitDirectBrokerOrder, cancelDirectBrokerOrder } from './broker-hub.mjs';
 import { enqueueOrder, cancelOrder, listOrders } from './execution.mjs';
 import { handleStrategy } from './execution-strategy.mjs';
 import { deriveEntitlements } from './entitlements.mjs';
@@ -284,15 +285,44 @@ export async function handleIntegrations(ctx, action, body = {}, params = {}) {
   if (action === 'product-ai-usage') return getAiUsage(ctx, deriveEntitlements(ctx.account, ctx.now).tier);
   if (action === 'product-ai') return explainAi(ctx, body, providers);
   if (action === 'product-broker-status') return getBrokerStatus(ctx);
-  if (action === 'product-broker-connect') return connectBroker(ctx, body);
-  if (action === 'product-broker-sync') return { connection: await syncBroker(ctx, body.connectionId) };
+  if (action === 'product-broker-connect') {
+    if (isDirectAdapter(body?.provider)) return connectDirectBroker(ctx, body);
+    return connectBroker(ctx, body);
+  }
+  if (action === 'product-broker-sync') {
+    const existing = await ctx.store.get('broker_connections', `${ctx.user.id}:${body.connectionId}`);
+    if (existing?.ownerId === ctx.user.id && isDirectAdapter(existing.value?.adapter)) {
+      return { connection: await syncDirectBroker(ctx, body.connectionId) };
+    }
+    return { connection: await syncBroker(ctx, body.connectionId) };
+  }
   // Web forms must name the exact approval revision they displayed.
   if (action === 'product-broker-consent' && (!Number.isSafeInteger(body.expectedAutomationRevision) || body.expectedAutomationRevision < 0))
     fail('CONSENT_CONFLICT', 'Refresh the broker settings and review the current account before confirming.', 409);
   if (['product-broker-consent', 'product-broker-stop', 'product-broker-disconnect'].includes(action)) return brokerControl(ctx, action, body);
-  if (action === 'product-broker-order') return enqueueOrder(ctx, body);
+  if (action === 'product-broker-order') {
+    const existing = body?.connectionId ? await ctx.store.get('broker_connections', `${ctx.user.id}:${body.connectionId}`) : null;
+    if (existing?.ownerId === ctx.user.id && isDirectAdapter(existing.value?.adapter)) {
+      return submitDirectBrokerOrder(ctx, body);
+    }
+    return enqueueOrder(ctx, body);
+  }
   if (action === 'product-broker-orders') return listOrders(ctx, params);
-  if (action === 'product-broker-cancel') return cancelOrder(ctx, body);
+  if (action === 'product-broker-cancel') {
+    if (body?.connectionId && body?.brokerOrderId) {
+      const existing = await ctx.store.get('broker_connections', `${ctx.user.id}:${body.connectionId}`);
+      if (existing?.ownerId === ctx.user.id && isDirectAdapter(existing.value?.adapter)) {
+        return cancelDirectBrokerOrder(ctx, body);
+      }
+    }
+    if (body?.intentId) {
+      const intentRow = await ctx.store.get('order_intents', `${ctx.user.id}:${body.intentId}`);
+      if (intentRow?.ownerId === ctx.user.id && isDirectAdapter(intentRow.value?.adapter)) {
+        return cancelDirectBrokerOrder(ctx, body);
+      }
+    }
+    return cancelOrder(ctx, body);
+  }
   if (['product-strategy', 'product-backtest', 'product-scan'].includes(action)) return handleStrategy(ctx, action, body, params, providers);
   if (action === 'product-health') {
     if (!isOwnerContext(ctx) && !(ctx.env.PRODUCT_ADMIN_USER_IDS || '').split(',').map(id=>id.trim()).includes(ctx.user.id)) fail('ADMIN_REQUIRED', 'This operational view is restricted to the owner.', 403);

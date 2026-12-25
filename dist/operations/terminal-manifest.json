@@ -955,8 +955,8 @@
     },
     {
       "path": "assets/market-readings.json",
-      "bytes": 9610,
-      "sha256": "c0b273e83404ddfb8e51d6cf152df5aef06d528c7aa87e2c94132f5ffd592027"
+      "bytes": 9606,
+      "sha256": "843ad833390750ff501cd525b34675773d5f69f33e99e4bf3c4ffb2e08e64ec6"
     },
     {
       "path": "assets/market-ships.svg",
