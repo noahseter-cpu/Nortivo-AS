@@ -2,13 +2,13 @@
 
 /* Read surface: typography and rules from the market edition. */
 .nt-site.report-publication {
-  --ink: #09090d;
-  --surface: #111119;
-  --paper: #f0edf5;
-  --muted: #c3bdcc;
-  --line: #34313e;
-  --blue: #c3b9ff;
-  background: linear-gradient(180deg, #09090d88, #09090d 570px), url('/assets/field/space-cloud.webp') center top / min(100%, 1600px) auto no-repeat, var(--ink);
+  --ink: #08090c;
+  --surface: #0e1117;
+  --paper: #f0f2f5;
+  --muted: #a6afbd;
+  --line: #272d38;
+  --blue: #dce3ec;
+  background: linear-gradient(180deg, #08090c88, #08090c 570px), url('/assets/field/space-cloud.webp') center top / min(100%, 1600px) auto no-repeat, var(--ink);
   color: var(--paper);
   accent-color: var(--blue);
   font-family: var(--market-body-font);
@@ -26,8 +26,8 @@
 .nt-site.report-publication .report .market-title h1 { max-width: 20ch; font: 730 clamp(2.6rem, 5.5vw, 4.9rem)/1.06 var(--market-display-font); text-transform: none; text-wrap: balance; letter-spacing: -.035em; color: var(--paper); overflow-wrap: anywhere; hyphens: manual; }
 .report-publication .report .market-title .report-period { margin-top: 25px; color: var(--paper); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .report-publication .report .market-title .report-lead { margin-top: 18px; color: var(--muted); font-size: 1.0625rem; line-height: 1.75; max-width: 55ch; }
-.report-publication .report .market-title .invest-button { margin-top: 26px; border-radius: 0; background: #181526; color: var(--paper); border-color: #6f6596; }
-.report-publication .report .market-title .invest-button:hover { background: var(--blue); color: var(--ink); }
+.report-publication .report .market-title .invest-button { margin-top: 26px; border-radius: 0; background: #12161e; color: var(--paper); border-color: #3d4656; }
+.report-publication .report .market-title .invest-button:hover { background: var(--paper); color: var(--ink); }
 .report-publication .flight-report-highlight { display: grid; gap: 14px; container-type: inline-size; padding: 24px 0; background: transparent; border-top: 1px solid var(--blue); border-bottom: 1px solid var(--line); color: var(--paper); }
 .report-publication .flight-report-highlight > span { font-size: 1rem; }
 .nt-site.report-publication .flight-report-highlight strong { font: 400 clamp(1.6rem, 7.6cqi, 3rem)/1.25 'IBM Plex Mono', monospace; color: var(--paper); letter-spacing: -.025em; white-space: normal; overflow-wrap: anywhere; }
@@ -50,18 +50,19 @@
 .report-publication .report-session-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
 .report-publication .report-basis { margin-top: 18px; max-width: 75ch; }
 .report-publication .report-basis a, .report-publication .report-source-note a { color: var(--paper); }
-.report-publication .report-curve { margin: 0; padding: clamp(12px, 2vw, 28px); background: var(--paper); color: var(--ink); color-scheme: light; }
-.report-publication .report-curve figcaption { margin-bottom: 12px; font-size: 1rem; font-weight: 700; color: var(--ink); }
+.report-publication .report-curve { margin: 0; padding: clamp(16px, 2.2vw, 28px); background: #0c0e13; border: 1px solid var(--line); color: var(--paper); color-scheme: dark; }
+.report-publication .report-curve figcaption { margin-bottom: 14px; font-size: .875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .report-publication .report-plot { position: relative; }
 .report-publication .report-plot img { display: block; width: 100%; height: auto; }
-.report-publication .report-cursor { position: absolute; top: 7%; bottom: 12.6%; left: var(--plot-x); width: 1px; background: var(--ink); pointer-events: none; }
-.report-publication .report-cursor span { position: absolute; top: var(--plot-y); left: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); outline: 2px solid var(--paper); }
-.report-publication .report-explorer { padding: 20px 8px 2px; }
+.report-publication .report-cursor { position: absolute; top: 7%; bottom: 12.6%; left: var(--plot-x); width: 1px; background: rgba(220, 227, 236, .75); pointer-events: none; }
+.report-publication .report-cursor span { position: absolute; top: var(--plot-y); left: -4px; width: 9px; height: 9px; border-radius: 50%; background: #6ee7b7; outline: 2px solid #0c0e13; }
+.report-publication .report-explorer { padding: 20px 8px 2px; border-top: 1px solid var(--line); margin-top: 14px; }
 .report-publication .report-explorer-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; }
-.nt-site.report-publication .report-curve .report-explorer :is(label, output, p) { font-size: 1rem; color: var(--ink); }
-.report-publication .report-explorer output { font-variant-numeric: tabular-nums; }
-.report-publication .report-explorer input { width: 100%; min-height: 44px; accent-color: var(--ink); }
-.report-publication .report-explorer input:focus-visible { outline-color: var(--ink); background: transparent; }
+.nt-site.report-publication .report-curve .report-explorer :is(label, output, p) { font-size: .95rem; color: var(--paper); }
+.report-publication .report-curve .report-explorer p { color: var(--muted); }
+.report-publication .report-explorer output { font-variant-numeric: tabular-nums; font-family: 'IBM Plex Mono', monospace; color: #6ee7b7; }
+.report-publication .report-explorer input { width: 100%; min-height: 44px; accent-color: #6ee7b7; }
+.report-publication .report-explorer input:focus-visible { outline-color: var(--paper); background: transparent; }
 .report-publication .report-explorer p { line-height: 1.6; margin-top: 4px; }
 .report-publication .report-source-note { margin-top: 20px; max-width: 75ch; }
 .report-publication .report-data-view { margin-top: 28px; border-block: 1px solid var(--line); }

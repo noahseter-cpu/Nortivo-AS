@@ -7,10 +7,10 @@
    and every label is set here, in type.
    ========================================================================== */
 :root{
-  --paper:#FFFFFF; --ink:#0B0B0B; --field:#10553C;
-  --grey:#8C8C8C; --dim:#5E5E5E; --hair:#DCDCDC;
-  --pos:#15714E; --neg:#A83224;
-  --pos-d:#63C79B; --neg-d:#E0806C;
+  --paper:#FFFFFF; --ink:#08090C; --field:#12161E;
+  --grey:#8C939E; --dim:#575E69; --hair:#D9DFE7;
+  --pos:#0F7651; --neg:#B4282E;
+  --pos-d:#4FD19B; --neg-d:#F27474;
   --sans:"Inter","Neue Haas Grotesk Display","Helvetica Neue","TeX Gyre Heros","Liberation Sans",Arial,sans-serif;
 }
 *{ box-sizing:border-box; margin:0; padding:0; }
@@ -24,16 +24,17 @@ body{
 .f{ position:relative; overflow:hidden; display:flex; flex-direction:column;
     background:var(--paper); page-break-after:always; }
 .f:last-child{ page-break-after:auto; }
-.f.ink{ background:var(--ink); color:#FFFFFF; }
-.f.field{ background:var(--field); color:#FFFFFF; }
-.f.ink .muted,.f.field .muted{ color:rgba(255,255,255,.55); }
-.f.ink .hair,.f.field .hair{ background:rgba(255,255,255,.28); }
+.f.ink{ background:radial-gradient(ellipse 85% 65% at 50% 0%, #141923 0%, #08090C 72%); color:#F4F6F9; }
+.f.field{ background:linear-gradient(155deg, #161B24 0%, #0D1016 100%); color:#F4F6F9; }
+.f.ink .muted,.f.field .muted{ color:rgba(244,246,249,.56); }
+.f.ink .hair,.f.field .hair{ background:rgba(244,246,249,.20); }
 .muted{ color:var(--grey); }
 .hair{ background:var(--hair); height:1px; width:100%; }
 
 /* running head: the only element that repeats, and it stays tiny */
-.rh{ display:flex; justify-content:space-between; align-items:baseline;
+.rh{ display:flex; justify-content:space-between; align-items:center;
      letter-spacing:.26em; text-transform:uppercase; font-weight:600; }
+.rh-brand{ display:inline-flex; align-items:center; gap:14px; }
 .pg{ position:absolute; letter-spacing:.24em; text-transform:uppercase;
      font-weight:600; color:var(--grey); }
 .f.ink .pg,.f.field .pg{ color:rgba(255,255,255,.45); }
@@ -117,6 +118,6 @@ body{
 .tt .tenors span{ font-size:24px; }
 .tt .mark{ font-size:46px; }
 
-/* Nortivo geometric mark alignment */
-.mark { display: inline-flex; align-items: center; gap: 7px; }
+/* Nortivo approved circular aperture mark alignment */
+.mark { display: inline-flex; align-items: center; gap: 16px; }
 .ntv-mark { flex: 0 0 auto; display: inline-block; vertical-align: middle; }

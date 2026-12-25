@@ -1,10 +1,10 @@
-/* The hero shares the homepage sky. A solid reading plane takes over below the fold. */
+/* The hero shares the homepage sky. A solid obsidian reading plane takes over below the fold. */
 .edition-document, .edition-recovery, .edition-workspace {
-  --edition-ink: #f0f0f3;
-  --edition-muted: #afb0b9;
-  --edition-line: #34353e;
-  --edition-accent: #c6bcf7;
-  background: linear-gradient(168deg, rgb(6 6 9 / .92), rgb(6 6 9 / .26) 13rem, #08090c 29rem);
+  --edition-ink: #f2f4f7;
+  --edition-muted: #9ca5b4;
+  --edition-line: #272d38;
+  --edition-accent: #dce4ee;
+  background: linear-gradient(168deg, rgb(6 7 10 / .72), rgb(6 7 10 / .24) 14rem, #07080c 30rem);
 }
 main:is(.edition-document,.edition-recovery,.edition-workspace) { padding-block-start: calc(var(--nav-h,64px) + clamp(16px, 3vw, 46px)); }
 .edition-up {
@@ -57,7 +57,7 @@ main:is(.edition-document,.edition-recovery,.edition-workspace) { padding-block-
 .edition-document .page__body :is(h2[id], h3[id]) { scroll-margin-top: 6rem; }
 .edition-document .page__body :is(.edition-index,.legal__toc) {
   padding: 1.25rem 0 1.6rem;
-  border-top: 1px solid #716b89;
+  border-top: 1px solid #3c4556;
 }
 .edition-document .page__body :is(.edition-index,.legal__toc) h2 {
   margin: 0 0 .85rem;
@@ -71,7 +71,7 @@ main:is(.edition-document,.edition-recovery,.edition-workspace) { padding-block-
 .edition-document .page__body :is(.edition-index,.legal__toc) li { margin: 0; padding: 0; border-top: 1px solid var(--edition-line); }
 .edition-document .page__body :is(.edition-index,.legal__toc) a {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 44px; color: #d8d7df; font-size: .90rem; text-decoration: none;
+  min-height: 44px; color: #d5dce6; font-size: .90rem; text-decoration: none;
 }
 .edition-document .edition-index summary {
   display: flex; align-items: center; gap: 14px; min-height: 44px;
@@ -81,13 +81,88 @@ main:is(.edition-document,.edition-recovery,.edition-workspace) { padding-block-
 .edition-document .edition-index summary span { margin-inline-start: auto; font-size: .85rem; color: var(--edition-muted); }
 .edition-document .edition-index summary::after { content: '+'; color: var(--edition-accent); font-size: 1.35rem; }
 .edition-document .edition-index details[open] summary::after { content: '−'; }
-.edition-document .page__body :is(.edition-index,.legal__toc) a::after { content: '↓'; color: #aaa3bc; }
-.edition-document .page__body :is(.edition-index,.legal__toc) a:is(:hover,:focus-visible) { color: var(--edition-accent); }
+.edition-document .page__body :is(.edition-index,.legal__toc) a::after { content: '↓'; color: #8c96a6; }
+.edition-document .page__body :is(.edition-index,.legal__toc) a:is(:hover,:focus-visible) { color: #ffffff; }
 .edition-document .page__body .src-list li { padding-block: clamp(20px, 3vw, 36px); border-color: var(--edition-line); }
 .edition-document .page__body .src-list h3 { margin-bottom: .7rem; font-weight: 570; font-size: clamp(1.18rem, 1.8vw, 1.55rem); }
-.edition-document .page__body .src-list h3 a { color: #e2dcef; text-underline-offset: .2em; }
-.edition-document .src-meta { border-inline-start: 2px solid #6d648b; padding-inline-start: 14px; }
-.edition-document .src-meta dt { color: #bcb3cf; }
+.edition-document .page__body .src-list h3 a { color: #e6ebf2; text-underline-offset: .2em; }
+.edition-document .src-meta { border-inline-start: 2px solid #495468; padding-inline-start: 14px; }
+.edition-document .src-meta dt { color: #b5bfce; }
+
+/* Nortivo Methodology institutional pipeline specification strip & cards */
+.method-specs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0 0 clamp(28px, 4vw, 48px);
+  background: var(--edition-line);
+  border: 1px solid var(--edition-line);
+}
+.method-spec {
+  background: rgba(12, 14, 19, 0.92);
+  padding: clamp(16px, 2vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.method-spec__k {
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--edition-muted);
+}
+.method-spec__v {
+  font-size: clamp(1.12rem, 1.6vw, 1.4rem);
+  font-weight: 550;
+  letter-spacing: -.025em;
+  color: var(--edition-ink);
+  font-variant-numeric: tabular-nums;
+}
+.method-spec__d {
+  font-size: .84rem;
+  line-height: 1.5;
+  color: var(--edition-muted);
+  margin: 0;
+}
+.method-gates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0 8px;
+}
+.method-gate {
+  padding: 16px 18px;
+  border: 1px solid var(--edition-line);
+  background: rgba(14, 17, 23, 0.85);
+}
+.method-gate__n {
+  display: inline-block;
+  font-size: .7rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #6ee7b7;
+  margin-bottom: 6px;
+}
+.method-gate h3 {
+  margin: 0 0 6px;
+  font-size: .98rem;
+  font-weight: 560;
+  color: var(--edition-ink);
+}
+.method-gate p {
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.55;
+  color: var(--edition-muted);
+}
+@media (max-width: 960px) {
+  .method-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .method-specs, .method-gates { grid-template-columns: minmax(0, 1fr); }
+}
 
 .edition-workspace .at-board {
   align-items: stretch;

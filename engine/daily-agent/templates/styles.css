@@ -7,10 +7,10 @@
    No justified text, no drop caps, no running prose columns.
    ========================================================================== */
 :root{
-  --ink:#0E0E0E; --text:#2B2B2B; --muted:#767676; --faint:#A6A6A6;
-  --rule:#D2D2D2; --soft:#EBEBEB; --panel:#F5F5F5; --paper:#FFFFFF;
-  --pos:#12684A; --neg:#9C2A22; --flat:#767676;
-  --pos-bg:#EAF1ED; --neg-bg:#F6EAE9;
+  --ink:#0B0E12; --text:#232830; --muted:#68707C; --faint:#939BA7;
+  --rule:#D2D7DF; --soft:#E8ECF1; --panel:#F4F6F9; --paper:#FFFFFF;
+  --pos:#0F7651; --neg:#B4282E; --flat:#68707C;
+  --pos-bg:#E8F4EE; --neg-bg:#FBECEC;
   --sans:"Inter","Neue Haas Grotesk Display","Helvetica Neue","TeX Gyre Heros","Liberation Sans",Arial,sans-serif;
 }
 @page{ size:A4; margin:13mm 17mm 12mm 17mm; }
@@ -28,11 +28,14 @@ html,body{
    nothing splits mid-block, but no page is padded with empty space. */
 .section{ break-inside:avoid; }
 
-.rule-top{ height:1.7pt; background:var(--ink); margin-bottom:2.6mm; }
-.runhead{ display:flex; align-items:baseline; justify-content:space-between;
-  padding-bottom:2.2mm; border-bottom:.4pt solid var(--rule); }
-.mark{ font-size:9.4pt; font-weight:700; letter-spacing:.25em; text-transform:uppercase; color:var(--ink); }
-.runhead-meta{ font-size:6.1pt; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); text-align:right; }
+.rule-top{ display:none; }
+.runhead{ display:flex; align-items:center; justify-content:space-between;
+  margin:0 0 5.5mm 0; padding:4.4mm 5.6mm;
+  background:#0B0E12; color:#F4F6F9; border-bottom:1.4pt solid #303946;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.runhead .mark{ font-size:9.8pt; font-weight:600; letter-spacing:.28em; text-transform:uppercase; color:#F4F6F9; }
+.runhead .ntv-mark{ color:#F4F6F9; }
+.runhead-meta{ font-size:6.0pt; letter-spacing:.15em; text-transform:uppercase; color:#A8B2C1; text-align:right; line-height:1.45; }
 
 .eyebrow{ font-size:6.2pt; font-weight:600; letter-spacing:.20em; text-transform:uppercase;
   color:var(--muted); display:flex; gap:5mm; margin:5.5mm 0 2.8mm 0; }
@@ -221,6 +224,6 @@ figure img{ width:100%; display:block; }
 .tt .ledger .dl{ min-width:210px; }
 .tt .rail{ left:76px; bottom:62px; }
 
-/* Nortivo geometric mark alignment */
-.mark { display: inline-flex; align-items: center; gap: 7px; }
+/* Nortivo approved circular aperture mark alignment */
+.mark { display: inline-flex; align-items: center; gap: 8px; }
 .ntv-mark { flex: 0 0 auto; display: inline-block; vertical-align: middle; }

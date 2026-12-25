@@ -409,3 +409,83 @@ body.has-scene:has(.dboard,.fr__panel,.cw,.cotd,.cs-page) :is(.space,.space__clo
 @media (min-width: 681px) and (max-width: 1080px) {
   .co-tab time { display: block; }
 }
+/* nortivo-dec25-polish-v1 */
+.has-scene .site-header.is-solid:not(.is-open),
+.site-header.is-solid:not(.is-open) {
+  background: rgba(6, 7, 10, 0.90) !important;
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+.has-scene .site-header.is-solid:not(.is-open)::before,
+.site-header.is-solid:not(.is-open)::before {
+  opacity: 0 !important;
+}
+.site-footer .foot__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.site-footer .foot__contact {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+  min-height: 36px;
+  padding-right: 0;
+  gap: 10px;
+  color: rgba(242, 243, 245, 0.78) !important;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+}
+.site-footer .foot__contact:first-of-type { margin-top: 18px; }
+.site-footer .foot__contact::after { width: 22px; opacity: 0.45; }
+.site-footer .foot__contact:hover { color: #ffffff !important; }
+html[lang="en"] .in-en { display: none; }
+.fc-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: rgba(214, 222, 232, 0.58);
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+.fc-send:hover, .fc-send:focus-visible { color: #f2f4f7; }
+@media print { .fc-send { display: none; } }
+@media (max-width: 699px) { .fgh .vr__ctl { gap: 22px; } }
+.cw__region {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.cw__region select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  padding-right: 14px;
+}
+.dash-wall__screen {
+  height: 196px !important;
+  padding: 14px 16px !important;
+  transform-style: flat !important;
+  backface-visibility: hidden;
+  animation: none !important;
+}
+.dash-wall__chart {
+  min-height: 0 !important;
+  height: 118px !important;
+  margin-top: 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
+}
+.dash-wall__chart svg {
+  display: block !important;
+  width: auto !important;
+  height: 114px;
+  max-width: 100% !important;
+  overflow: visible !important;
+}

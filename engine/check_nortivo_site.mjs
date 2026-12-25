@@ -23,6 +23,7 @@ const REQUIRED_PAGES = [
   'market-edition/dashboards/index.html',
   'market-edition/calendar/index.html',
   'market-edition/reports/index.html',
+  'market-edition/methodology/index.html',
   'market-edition/fx/index.html',
   'market-edition/crypto/index.html',
   'market-edition/crypto/fear-greed/index.html',
@@ -63,11 +64,18 @@ export async function checkNortivoSite({ distDir = DIST } = {}) {
     }
   }
 
-  // 2. Forbidden Andra brand asset must not exist anywhere in dist/market-edition
-  try {
-    await stat(path.join(editionDir, 'andra-horse.png'));
-    errors.push('Forbidden brand file exists: dist/market-edition/andra-horse.png');
-  } catch { /* expected absent */ }
+  // 2. Forbidden Andra brand assets must not exist anywhere in dist/market-edition
+  for (const forbidden of [
+    'andra-horse.png',
+    'assets/andra-horse.png',
+    'assets/andra-mark-dark.png',
+    'assets/andra-mark-light.png',
+  ]) {
+    try {
+      await stat(path.join(editionDir, forbidden));
+      errors.push(`Forbidden brand file exists: dist/market-edition/${forbidden}`);
+    } catch { /* expected absent */ }
+  }
 
   // 3. All 8 Hedge Fund Data modules must have valid window.HFDATA payloads
   for (const mod of HF_MODULES) {

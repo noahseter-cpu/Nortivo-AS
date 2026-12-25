@@ -370,15 +370,20 @@ export async function runDec25Refresh({ mirrorDir = DEFAULT_MIRROR, repoDir = DE
     await importPage(`dashboards/${dash}/index.html`);
   }
 
-  // 4. Refresh Macro & Economic Calendar to Dec 24 / Jan 23, 2027
+  // 4. Refresh Macro & Economic Calendar to Dec 24 / Jan 23, 2027 (Oslo CET/CEST labels)
+  const osloTz = raw => raw
+    .replaceAll('New York and Madrid', 'New York and Oslo')
+    .replaceAll(' Madrid</small>', ' Oslo</small>')
+    .replaceAll('Europe/Madrid', 'Europe/Oslo');
   await importPage('recession-watch/index.html');
   await importPage('central-banks/index.html');
   await importPage('calendar/index.html', {
     extraCss: ['/market-edition/assets/andra-refresh-site.css?v=77e45b06f2', '/market-edition/assets/andra-refresh-theme.css?v=7aacf6e510'],
+    transform: osloTz,
   });
   for (const wk of ['2027-01-04', '2027-01-11', '2027-01-18']) {
     if (mirrorEntries.has(`calendar/week/${wk}/index.html`)) {
-      await importPage(`calendar/week/${wk}/index.html`);
+      await importPage(`calendar/week/${wk}/index.html`, { transform: osloTz });
     }
   }
 
