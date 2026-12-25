@@ -3,7 +3,7 @@ const collectionPaths = new Set([
   'central-banks', 'chart-of-the-day', 'companies', 'contact', 'crypto', 'cv-builder',
   'dashboards', 'division-test', 'fed-rates', 'firms', 'fx', 'hedge-fund-data', 'interview-prep',
   'interview-simulator', 'lab', 'leagues', 'legal', 'live-markets', 'market-history',
-  'markets', 'methodology', 'privacy', 'recession-watch', 'recruiting-calendar',
+  'markets', 'methodology', 'portfolio-monitor', 'privacy', 'recession-watch', 'recruiting-calendar',
   'reports', 'research', 'research-map', 'simulators', 'sources', 'tools-map', 'world',
 ]);
 const publicFiles = new Set(['/404.html', '/feed.xml', '/robots.txt', '/sitemap.xml']);

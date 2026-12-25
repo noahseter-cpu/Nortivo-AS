@@ -6145,3 +6145,90 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* External Brokerage CSV/Excel Sync (Revolut, Nordnet, Trading 212, DEGIRO, IBKR) */
+.pt-ext-brokers {
+  display: grid;
+  gap: 10px;
+}
+.pt-ext-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pt-ext-controls select {
+  flex: 1 1 220px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(10, 12, 17, .92);
+  color: var(--app-text, #f3f5fa);
+  font-size: 12.5px;
+}
+.pt-ext-monitor-link {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 560;
+  color: #93c5fd;
+  text-decoration: none;
+}
+.pt-ext-monitor-link:hover { text-decoration: underline; }
+.pt-ext-hint {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, .07);
+  background: rgba(255, 255, 255, .025);
+  font-size: 12px;
+  color: var(--app-muted, #9aa4b6);
+}
+.pt-ext-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.pt-ext-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 165, 250, .34);
+  background: rgba(56, 189, 248, .09);
+  font-size: 12px;
+  color: #e6eefc;
+}
+.pt-ext-chip small { color: #93c5fd; font-size: 11px; }
+.pt-ext-rm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .06);
+  color: #eef2ff;
+  font-size: 12px;
+  line-height: 1;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-h-broker-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 165, 250, .35);
+  background: rgba(56, 189, 248, .12);
+  color: #bfdbfe;
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}

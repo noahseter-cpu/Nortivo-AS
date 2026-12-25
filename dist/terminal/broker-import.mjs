@@ -1,0 +1,471 @@
+/* Nortivo Terminal Pro — Client-side Multi-Broker Statement & CSV/XLSX Importer.
+   Reads broker exports 100% locally in the browser (files never leave the device).
+   Supports Revolut, Nordnet (NO/SE/DK/EN), Trading 212, DEGIRO, Trade Republic,
+   Scalable Capital, XTB, and Interactive Brokers (IBKR CSV). */
+
+const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
+
+export const EXTERNAL_BROKERS = [
+  { id: 'Revolut', name: 'Revolut', region: 'Global / EU', hintEn: 'Invest → More → Documents → Account statement (Excel/CSV, all dates)', hintNb: 'Invest → Mer → Dokumenter → Kontoutskrift (Excel/CSV, alle datoer)' },
+  { id: 'Nordnet', name: 'Nordnet', region: 'Norway / Nordics', hintEn: 'My Pages → Transactions & Notes → Export CSV (all dates)', hintNb: 'Mine sider → Transaksjoner og sluttsedler → Eksporter CSV (alle datoer)' },
+  { id: 'Trading 212', name: 'Trading 212', region: 'Europe / UK', hintEn: 'Menu → History → Export CSV (all dates)', hintNb: 'Meny → Historikk → Eksporter CSV (alle datoer)' },
+  { id: 'DEGIRO', name: 'DEGIRO', region: 'Europe', hintEn: 'Portfolio → Export → CSV', hintNb: 'Portefølje → Eksporter → CSV' },
+  { id: 'Trade Republic', name: 'Trade Republic', region: 'Europe', hintEn: 'Profile → Account Statements → Transaction Export (CSV)', hintNb: 'Profil → Kontoutskrifter → Transaksjonseksport (CSV)' },
+  { id: 'Scalable Capital', name: 'Scalable Capital', region: 'Europe', hintEn: 'Transactions → Export CSV (all dates)', hintNb: 'Transaksjoner → Eksporter CSV (alle datoer)' },
+  { id: 'XTB', name: 'XTB', region: 'Europe', hintEn: 'Account History → Cash Operations → Export (CSV/XLSX)', hintNb: 'Kontohistorikk → Cash Operations → Eksporter (CSV/XLSX)' },
+  { id: 'Interactive Brokers CSV', name: 'Interactive Brokers (CSV)', region: 'Global', hintEn: 'Performance & Reports → Statements → Open Positions CSV', hintNb: 'Performance & Reports → Statements → Open Positions CSV' },
+];
+
+const KNOWN_INSTRUMENTS = {
+  NVDA: 'XNAS:NVDA:USD', AAPL: 'XNAS:AAPL:USD', MSFT: 'XNAS:MSFT:USD', GOOGL: 'XNAS:GOOGL:USD',
+  GOOG: 'XNAS:GOOGL:USD', AMZN: 'XNAS:AMZN:USD', META: 'XNAS:META:USD', TSLA: 'XNAS:TSLA:USD',
+  AMD: 'XNAS:AMD:USD', AVGO: 'XNAS:AVGO:USD', PLTR: 'XNAS:PLTR:USD', NFLX: 'XNAS:NFLX:USD',
+  SPY: 'ARCX:SPY:USD', QQQ: 'XNAS:QQQ:USD', VOO: 'ARCX:VOO:USD', JPM: 'XNYS:JPM:USD',
+  LLY: 'XNYS:LLY:USD', V: 'XNYS:V:USD', MA: 'XNYS:MA:USD', WMT: 'XNYS:WMT:USD',
+  KO: 'XNYS:KO:USD', XOM: 'XNYS:XOM:USD', COST: 'XNAS:COST:USD', ORCL: 'XNYS:ORCL:USD',
+};
+
+const REFERENCE_PRICES = {
+  NVDA: 141.83, AAPL: 345.67, MSFT: 438.20, GOOGL: 196.40, AMZN: 224.90,
+  META: 612.50, TSLA: 421.10, AMD: 126.80, SPY: 598.40, QQQ: 522.15,
+  EQNR: 26.40, DNB: 22.85, NOVO: 94.10, ASML: 742.00,
+};
+
+export function normalizeExternalSymbol(pos) {
+  const raw = String(pos?.s || pos?.symbol || '').trim().toUpperCase();
+  const base = raw.replace(/\.[A-Z]+$/, '').replace(/[^A-Z0-9.-]/g, '');
+  return {
+    symbol: raw || String(pos?.i || pos?.n || 'ASSET').slice(0, 12),
+    instrumentId: KNOWN_INSTRUMENTS[base] || KNOWN_INSTRUMENTS[raw] || null,
+    refPrice: REFERENCE_PRICES[base] || null,
+  };
+}
+
+function parseNumber(s, mark) {
+  if (typeof s === 'number') return Number.isFinite(s) ? s : null;
+  let str = String(s == null ? '' : s).replace(/[\s\u00a0\u202f'’]/g, '').replace(/−/g, '-').replace(/[A-Za-z€$£¥%]/g, '');
+  if (!/^[+-]?[\d.,]*\d[\d.,]*$/.test(str)) return null;
+  const dot = str.lastIndexOf('.');
+  const com = str.lastIndexOf(',');
+  let dec = '';
+  if (dot >= 0 && com >= 0) dec = dot > com ? '.' : ',';
+  else if (dot >= 0 || com >= 0) {
+    const c = dot >= 0 ? '.' : ',';
+    const parts = str.split(c);
+    if (parts.length === 2 && (c === (mark || '.') || parts[1].length !== 3 || /^[+-]?0?$/.test(parts[0]))) dec = c;
+  }
+  const clean = str.split('').filter(x => /[\d+-]/.test(x) || x === dec).join('').replace(',', '.');
+  const v = Number(clean);
+  return Number.isFinite(v) ? v : null;
+}
+
+function parseStamp(s) {
+  const str = String(s == null ? '' : s).trim();
+  const p = n => (`0${n}`).slice(-2);
+  let m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d:\d\d(?::\d\d(?:\.\d+)?)?))?/.exec(str);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}T${m[4] || '00:00'}`;
+  m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:,?\s+(\d{1,2}:\d\d(?::\d\d)?))?/.exec(str);
+  if (m) return `${m[3]}-${p(m[2])}-${p(m[1])}T${m[4] ? (`0${m[4]}`).slice(-(m[4].length > 5 ? 8 : 5)) : '00:00'}`;
+  if (/^\d{5}(\.\d+)?$/.test(str) && +str > 36000 && +str < 73000) {
+    return new Date(Math.round((+str - 25569) * 864e5)).toISOString().slice(0, 19);
+  }
+  return '';
+}
+
+function decodeBytes(b) {
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); }
+  catch { return new TextDecoder('windows-1252').decode(b); }
+}
+
+export function parseCsvText(t) {
+  const text = String(t || '').replace(/^\ufeff/, '');
+  const head = text.slice(0, 4000);
+  const sep = [';', '\t', ','].map(c => [c, head.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else q = false;
+    } else if (c === '"' && !cell.trim()) {
+      q = true; cell = '';
+    } else if (c === sep) {
+      row.push(cell.trim()); cell = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell.trim()); rows.push(row); row = []; cell = '';
+    } else {
+      cell += c;
+    }
+  }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows.filter(r => r.some(Boolean));
+}
+
+function unescapeXml(s) {
+  return s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(amp|lt|gt|quot|apos));/gi, (_, d, h, n) => {
+    if (n) return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[n.toLowerCase()];
+    return String.fromCodePoint(Math.min(0x10ffff, parseInt(d || h, d ? 10 : 16)));
+  });
+}
+function xmlTexts(s) {
+  return (s.replace(/<(\w+:)?rPh[\s\S]*?<\/(\w+:)?rPh>/g, '').match(/<(?:\w+:)?t(?:\s[^>]*)?>[^<]*/g) || [])
+    .map(x => unescapeXml(x.slice(x.indexOf('>') + 1))).join('');
+}
+async function unzipXlsx(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let end = b.length - 22;
+  const out = {};
+  let left = 6e7;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('zip');
+  let n = v.getUint16(end + 10, true);
+  let at = v.getUint32(end + 16, true);
+  for (; n-- && v.getUint32(at, true) === 0x02014b50;) {
+    const how = v.getUint16(at + 10, true);
+    const size = v.getUint32(at + 20, true);
+    const nl = v.getUint16(at + 28, true);
+    const o = v.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(b.subarray(at + 46, at + 46 + nl));
+    at += 46 + nl + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    if (!/^xl\/(sharedStrings|worksheets\/[^/]+)\.xml$/.test(name)) continue;
+    const from = o + 30 + v.getUint16(o + 26, true) + v.getUint16(o + 28, true);
+    const raw = b.subarray(from, from + size);
+    if (how === 0) { out[name] = new TextDecoder().decode(raw); continue; }
+    if (how !== 8) throw new Error('zip');
+    const rd = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    const d = new TextDecoder();
+    let t = '';
+    for (;;) {
+      const x = await rd.read();
+      if (x.done) break;
+      left -= x.value.length;
+      if (left < 0) throw new Error('zip');
+      t += d.decode(x.value, { stream: true });
+    }
+    out[name] = t + d.decode();
+  }
+  return out;
+}
+async function readXlsxSheets(b) {
+  const f = await unzipXlsx(b);
+  const shared = ((f['xl/sharedStrings.xml'] || '').match(/<(?:\w+:)?si[\s>][\s\S]*?<\/(?:\w+:)?si>/g) || []).map(xmlTexts);
+  return Object.keys(f).filter(k => /worksheets/.test(k)).sort().map(k =>
+    (f[k].match(/<(?:\w+:)?row[\s>][\s\S]*?<\/(?:\w+:)?row>/g) || []).map(r => {
+      const row = [];
+      let next = 0;
+      (r.match(/<(?:\w+:)?c(?:\s[^>]*)?(?:\/>|>[\s\S]*?<\/(?:\w+:)?c>)/g) || []).forEach(c => {
+        const ref = /\sr="([A-Z]{1,3})\d+"/.exec(c);
+        const type = (/\st="(\w+)"/.exec(c) || [])[1];
+        const val = (/<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)/.exec(c) || [])[1];
+        const j = ref ? ref[1].split('').reduce((s, l) => s * 26 + l.charCodeAt(0) - 64, 0) - 1 : next;
+        if (j > 200) return;
+        while (row.length < j) row.push('');
+        row[j] = (type === 's' ? shared[+val] || '' : type === 'inlineStr' ? xmlTexts(c) : val == null ? '' : type === 'str' ? unescapeXml(val) : /^-?[\d.]+(E[+-]?\d+)?$/i.test(val) ? String(Number(val)) : unescapeXml(val)).trim();
+        next = j + 1;
+      });
+      return row;
+    }).filter(r => r.some(Boolean)),
+  );
+}
+
+function rowsUnder(rows, need) {
+  for (let i = 0; i < Math.min(rows.length, 60); i++) {
+    const h = rows[i].map(x => String(x || '').toLowerCase());
+    if (need.every(n => h.includes(n))) {
+      return rows.slice(i + 1).map(r => {
+        const o = {};
+        h.forEach((k, j) => { if (k && !(k in o)) o[k] = r[j] || ''; });
+        return o;
+      });
+    }
+  }
+  return null;
+}
+
+function mostCommon(list) {
+  const n = {};
+  list.forEach(x => { if (x) n[x] = (n[x] || 0) + 1; });
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+}
+const round2 = v => Math.round(v * 100) / 100;
+
+function replayMovements(list, base, cash = []) {
+  const on = list.filter(m => m && m.on);
+  if (on.length > 1 && on[0].on > on[on.length - 1].on) on.reverse();
+  const ordered = on.map((m, i) => [m, i])
+    .sort((a, b) => (a[0].on < b[0].on ? -1 : a[0].on > b[0].on ? 1 : a[1] - b[1]))
+    .map(x => x[0]);
+  const at = {};
+  for (const m of ordered) {
+    const k = m.i || m.s;
+    if (!k || !m.q) continue;
+    const h = at[k] || (at[k] = { i: m.i || '', s: m.s || '', n: '', a: m.a || '', u: m.u || 'USD', q: 0, cost: 0, d: null, p: null, on: null, o: 0 });
+    h.n = m.n || h.n;
+    h.s = m.s || h.s;
+    if (m.how === 'odd') h.o = 1;
+    if (m.q > 0) {
+      if (h.q < 1e-9 && m.how !== 'same') { h.d = null; h.cost = 0; h.u = m.u || h.u; }
+      h.d = h.d || m.on.slice(0, 10);
+      if (m.how === 'trade') h.cost = h.cost == null || m.p == null || h.u !== m.u ? null : h.cost + m.q * m.p;
+      else if (m.how === 'odd') h.cost = null;
+    } else if (m.how !== 'same' && h.cost != null) {
+      h.cost = h.q > 0 ? h.cost * Math.max(0, 1 + m.q / h.q) : 0;
+    }
+    h.q += m.q;
+    if (Math.abs(h.q) < 1e-7) h.q = 0;
+    if (m.p) {
+      if (h.u !== m.u) { h.cost = null; h.u = m.u; }
+      h.p = m.p;
+      h.on = m.on.slice(0, 10);
+    }
+  }
+  const pos = Object.values(at).filter(h => h.q > 1e-7).map(h => ({
+    i: h.i, s: h.s, n: h.n || h.s || h.i, a: h.a, u: h.u,
+    q: +h.q.toFixed(8), p: h.p, on: h.on,
+    c: h.cost == null ? null : +(h.cost / h.q).toFixed(6),
+    d: h.d,
+  }));
+  return { base: base || 'USD', asof: ordered.length ? ordered.at(-1).on.slice(0, 10) : null, cash, pos };
+}
+
+const READERS = {
+  Revolut(rows) {
+    const t = rowsUnder(rows, ['date', 'ticker', 'type', 'quantity', 'price per share', 'currency']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const q0 = parseNumber(r.quantity) || 0;
+      const y = String(r.type || '').toUpperCase();
+      let q = q0;
+      let how = 'trade';
+      if (!q || !r.ticker || /^(DIVIDEND|CASH|CUSTODY|TRANSFER FROM REVOLUT|ROBO|.*\bFEE\b)/.test(y)) return null;
+      if (/^SELL/.test(y)) q = -Math.abs(q);
+      else if (/SPLIT/.test(y)) how = 'same';
+      else if (!/^BUY/.test(y)) how = 'odd';
+      return { on: parseStamp(r.date), s: r.ticker, u: r.currency || 'USD', q, p: parseNumber(r['price per share']), how };
+    }).filter(Boolean);
+    return replayMovements(list, mostCommon(t.map(r => r.currency)) || 'USD');
+  },
+  Nordnet(rows) {
+    const t = rowsUnder(rows, ['bokføringsdag', 'transaksjonstype', 'verdipapir', 'antall', 'kurs'])
+      || rowsUnder(rows, ['bokföringsdag', 'transaktionstyp', 'värdepapper', 'antal', 'kurs'])
+      || rowsUnder(rows, ['bogføringsdag', 'transaktionstype', 'værdipapir', 'antal', 'kurs'])
+      || rowsUnder(rows, ['booking date', 'transaction type', 'security', 'quantity', 'price']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const dt = r.handelsdag || r['affärsdag'] || r.handelsdato || r['trade date'] || r['bokføringsdag'] || r['bokföringsdag'] || r['bogføringsdag'] || r['booking date'] || '';
+      const typ = String(r.transaksjonstype || r.transaktionstyp || r['transaction type'] || '').toUpperCase();
+      const sec = String(r.verdipapir || r['värdepapper'] || r['værdipapir'] || r.security || '').trim();
+      const isin = String(r.isin || '').trim().toUpperCase();
+      const q = parseNumber(r.antall || r.antal || r.quantity, ',') || 0;
+      const p = parseNumber(r.kurs || r.price, ',');
+      const u = String(r.valuta || r.currency || 'NOK').trim().toUpperCase();
+      if (!q || (!sec && !isin)) return null;
+      const buy = /KJØP|KØB|KÖP|BUY|TEGNING|INNSKUDD VERDIPAPIR/.test(typ);
+      const sell = /SALG|SÄLJ|SELL|INNLØSNING/.test(typ);
+      const split = /SPLITT|SPLIT/.test(typ);
+      if (!buy && !sell && !split) return null;
+      return { on: parseStamp(dt), i: ISIN.test(isin) ? isin : '', s: sec.split(/\s+/)[0] || isin, n: sec, u, q: sell ? -Math.abs(q) : Math.abs(q), p, how: split ? 'same' : 'trade' };
+    }).filter(Boolean);
+    return replayMovements(list, mostCommon(t.map(r => String(r.valuta || r.currency || 'NOK').trim().toUpperCase())) || 'NOK');
+  },
+  'Trading 212'(rows) {
+    const t = rowsUnder(rows, ['action', 'time', 'isin', 'ticker', 'no. of shares', 'price / share']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const a = String(r.action || '').toLowerCase();
+      let q = Math.abs(parseNumber(r['no. of shares']) || 0);
+      let how = 'trade';
+      if (!q || !r.isin || /^(dividend|interest|deposit|withdrawal|result|lending)/.test(a)) return null;
+      if (/\bsell\b/.test(a)) q = -q;
+      else if (/split/.test(a)) { how = 'same'; if (/close/.test(a)) q = -q; }
+      else if (/distribution/.test(a)) how = 'free';
+      else if (/transfer out/.test(a)) q = -q;
+      else if (!/\bbuy\b|transfer in/.test(a)) how = 'odd';
+      return { on: parseStamp(r.time), i: r.isin, s: r.ticker, n: r.name, u: r['currency (price / share)'] || 'EUR', q, p: how === 'free' ? null : parseNumber(r['price / share']), how };
+    }).filter(Boolean);
+    return replayMovements(list, mostCommon(t.map(r => r['currency (total)'])) || 'EUR');
+  },
+  DEGIRO(rows, meta) {
+    const idx = rows.findIndex(r => r.length >= 7 && /ISIN/i.test(r[1]) && !/^\d/.test(r[0]));
+    if (idx < 0) return null;
+    const body = rows.slice(idx + 1).filter(r => /^[A-Z]{3}$/.test(r[4] || ''));
+    if (!body.length) return null;
+    const all = body.map(r => [r[3], r[5], r[6]].join(' ')).join(' ');
+    const mark = /,\d{1,2}(?!\d)/.test(all) ? ',' : '.';
+    const cash = {};
+    const pos = [];
+    for (const r of body) {
+      const u = r[4];
+      const val = parseNumber(r[5], mark);
+      const q = parseNumber(r[2], mark);
+      if (!r[1] && !r[2]) { cash[u] = (cash[u] || 0) + (val || 0); continue; }
+      if (!q) continue;
+      pos.push({ i: ISIN.test(r[1]) ? r[1] : '', s: ISIN.test(r[1]) ? '' : r[1], n: r[0], a: '', u, q, p: val == null ? parseNumber(r[3], mark) : Math.abs(val / q), on: meta.day, c: null, d: null });
+    }
+    return { base: (/\b([A-Z]{3})\s*$/.exec(rows[idx][6]) || [])[1] || 'EUR', asof: meta.day, cash: Object.entries(cash).map(([u, v]) => [u, round2(v)]), pos };
+  },
+  'Trade Republic'(rows) {
+    const t = rowsUnder(rows, ['date', 'category', 'type', 'symbol', 'shares', 'price', 'amount', 'currency']);
+    if (!t) return null;
+    let cash = 0;
+    const list = t.map(r => {
+      const q = parseNumber(r.shares) || 0;
+      const type = String(r.type || '').toUpperCase();
+      const buy = /^BUY|_BUY$|SAVINGS_PLAN/.test(type);
+      const sell = /^SELL|_SELL$/.test(type);
+      [r.amount, r.fee, r.tax].forEach(x => { cash += parseNumber(x) || 0; });
+      if (!q || String(r.category || '').toUpperCase() === 'CASH') return null;
+      return { on: parseStamp(r.datetime || r.date), i: ISIN.test(r.symbol) ? r.symbol : '', s: ISIN.test(r.symbol) ? '' : r.symbol, n: r.name, u: r.currency || 'EUR', q: buy ? Math.abs(q) : sell ? -Math.abs(q) : q, p: parseNumber(r.price), how: buy || sell ? 'trade' : /SPLIT/.test(type) ? 'same' : 'odd' };
+    }).filter(Boolean);
+    return replayMovements(list, 'EUR', cash >= 0 ? [['EUR', round2(cash)]] : []);
+  },
+  'Scalable Capital'(rows) {
+    const t = rowsUnder(rows, ['date', 'status', 'description', 'type', 'isin', 'shares', 'price', 'currency']);
+    if (!t) return null;
+    const list = t.map(r => {
+      const q = parseNumber(r.shares, ',') || 0;
+      const y = String(r.type || '').toLowerCase();
+      const buy = /^(buy|savings plan)/.test(y);
+      const sell = /^sell/.test(y);
+      if (String(r.status || '').toLowerCase() !== 'executed' || !q || !ISIN.test(r.isin) || /^(distribution|dividend|interest|fee|tax|deposit|withdrawal)/.test(y)) return null;
+      return { on: parseStamp(`${r.date} ${r.time || ''}`), i: r.isin, s: r.isin, n: r.description, u: r.currency || 'EUR', q: buy ? Math.abs(q) : sell ? -Math.abs(q) : q, p: parseNumber(r.price, ','), how: buy || sell ? 'trade' : 'odd' };
+    }).filter(Boolean);
+    return replayMovements(list, 'EUR');
+  },
+  XTB(rows, meta) {
+    const t = rowsUnder(rows, ['type', 'time', 'comment', 'amount']);
+    if (!t) return null;
+    const valid = t.filter(r => String(r.type || '').toLowerCase() !== 'total' && parseStamp(r.time));
+    const mark = valid.some(r => /,\d{1,2}$/.test(r.amount)) ? ',' : '.';
+    const u = (/^([A-Z]{3})_/.exec(meta.name || '') || [])[1] || 'EUR';
+    let cash = 0;
+    const list = valid.map(r => {
+      const v = parseNumber(r.amount, mark) || 0;
+      const m = /^(OPEN|CLOSE) (?:BUY|SELL) (\d+(?:\.\d+)?)(?:\/\d+(?:\.\d+)?)? @/i.exec(r.comment || '');
+      const s = r.ticker || r.symbol;
+      cash += v;
+      if (!m || !s) return null;
+      const q = +m[2];
+      return { on: parseStamp(r.time), s, n: r.instrument || '', u, q: /open/i.test(m[1]) ? q : -q, p: q ? Math.abs(v) / q : null, how: 'trade' };
+    }).filter(Boolean);
+    return replayMovements(list, u, cash >= 0 ? [[u, round2(cash)]] : []);
+  },
+  'Interactive Brokers CSV'(rows) {
+    const t = rowsUnder(rows, ['symbol', 'quantity', 'cost basis'])
+      || rowsUnder(rows, ['symbol', 'quantity', 't. price'])
+      || rowsUnder(rows, ['symbol', 'quantity', 'mark price']);
+    if (!t) return null;
+    const pos = [];
+    for (const r of t) {
+      const s = String(r.symbol || '').trim();
+      const q = parseNumber(r.quantity);
+      if (!s || !q || /^total/i.test(s)) continue;
+      const u = String(r.currency || 'USD').trim().toUpperCase();
+      const p = parseNumber(r['close price'] || r['mark price'] || r['t. price']);
+      const cb = parseNumber(r['cost basis']);
+      const c = parseNumber(r['cost price']) || (cb != null && q ? Math.abs(cb / q) : p);
+      pos.push({ i: ISIN.test(r.isin || '') ? r.isin : '', s, n: r.description || s, a: '', u, q, p, on: null, c, d: null });
+    }
+    return pos.length ? { base: mostCommon(pos.map(x => x.u)) || 'USD', asof: null, cash: [], pos } : null;
+  },
+};
+
+export function parseBrokerRows(files, brokerName) {
+  const ISODAY = /\d{4}-\d\d-\d\d|\d\d?[./-]\d\d?[./-]\d{4}/;
+  const seen = {};
+  const rows = [];
+  for (const f of files) {
+    const mine = {};
+    for (const r of f.rows) {
+      const k = r.join('\u0001');
+      if (seen[k] && ISODAY.test(k)) continue;
+      mine[k] = 1;
+      rows.push(r);
+    }
+    Object.keys(mine).forEach(k => { seen[k] = 1; });
+  }
+  const meta = { name: files[0]?.name || '', day: files[0]?.day || new Date().toISOString().slice(0, 10) };
+  const reader = READERS[brokerName];
+  if (!reader) return { error: 'unknown' };
+  let book = reader(brokerName === 'DEGIRO' ? files.at(-1).rows : rows, meta);
+  if (!book) {
+    const other = Object.keys(READERS).find(b => b !== brokerName && READERS[b](rows, meta));
+    if (other) {
+      // Auto-adopt detected broker cleanly so users never hit friction when uploading a valid file
+      book = READERS[other](other === 'DEGIRO' ? files.at(-1).rows : rows, meta);
+      if (book && (book.pos.length || book.cash.length)) {
+        book.asof = files.at(-1).day || book.asof;
+        return { broker: other, book, autoDetected: true };
+      }
+      return { error: 'other', other };
+    }
+    return { error: 'unknown' };
+  }
+  if (!book.pos.length && !book.cash.length) return { error: 'empty' };
+  book.asof = files.at(-1).day || book.asof;
+  return { broker: brokerName, book, autoDetected: false };
+}
+
+export async function parseBrokerFileBytes(list, brokerName) {
+  const files = [];
+  for (const item of list) {
+    const b = item.bytes;
+    if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44) return { error: 'pdf' };
+    if (b[0] === 0xd0 && b[1] === 0xcf) return { error: 'xls' };
+    if (b[0] === 0x50 && b[1] === 0x4b) {
+      try {
+        const sheets = await readXlsxSheets(b);
+        const meta = { name: item.name, day: item.day };
+        const matched = sheets.find(r => READERS[brokerName]?.(r, meta)) || sheets.find(r => Object.values(READERS).some(fn => fn(r, meta))) || sheets[0] || [];
+        files.push({ name: item.name, day: item.day, rows: matched });
+      } catch {
+        return { error: 'unknown' };
+      }
+    } else {
+      files.push({ name: item.name, day: item.day, rows: parseCsvText(decodeBytes(b)) });
+    }
+  }
+  return parseBrokerRows(files, brokerName);
+}
+
+export function demoExternalBrokerBooks() {
+  const today = new Date().toISOString().slice(0, 10);
+  return [
+    {
+      broker: 'Revolut',
+      importedAt: new Date().toISOString(),
+      demo: true,
+      book: {
+        base: 'USD',
+        asof: today,
+        cash: [['USD', 420]],
+        pos: [
+          { s: 'NVDA', n: 'NVIDIA Corporation', u: 'USD', q: 14, c: 124.50, p: 141.83, d: '2026-08-14' },
+          { s: 'AAPL', n: 'Apple Inc.', u: 'USD', q: 5, c: 318.20, p: 345.67, d: '2026-06-22' },
+          { s: 'MSFT', n: 'Microsoft Corporation', u: 'USD', q: 4, c: 412.00, p: 438.20, d: '2026-07-03' },
+        ],
+      },
+    },
+    {
+      broker: 'Nordnet',
+      importedAt: new Date().toISOString(),
+      demo: true,
+      book: {
+        base: 'USD',
+        asof: today,
+        cash: [['USD', 290]],
+        pos: [
+          { s: 'AMZN', n: 'Amazon.com, Inc.', u: 'USD', q: 6, c: 205.40, p: 224.90, d: '2026-09-10' },
+          { s: 'SPY', n: 'SPDR S&P 500 ETF', u: 'USD', q: 3, c: 572.10, p: 598.40, d: '2026-05-19' },
+        ],
+      },
+    },
+  ];
+}
