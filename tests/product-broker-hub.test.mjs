@@ -17,6 +17,10 @@ import {
   signOkxRequest,
   signBybitV5Request,
   signSnapTradeRequest,
+  signBitgetRequest,
+  signKucoinRequest,
+  signGateIoRequest,
+  signBitstampV2,
   trading212AuthHeader,
   toTrading212Ticker,
 } from '../netlify/product/broker-hub.mjs';
@@ -49,14 +53,19 @@ async function makeCtx(t, { fetcher, owner = true, extraEnv = {} } = {}) {
   };
 }
 
-test('Catalog exposes 16 US & Global direct API brokers (12 US-ready) and 17 local CSV/Excel brokers', () => {
-  assert.equal(DIRECT_BROKERS.length, 16);
-  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 12);
+test('Catalog exposes 31 US & Global direct API brokers/bridges (20 US-ready) and 27 local CSV/Excel brokers', () => {
+  assert.equal(DIRECT_BROKERS.length, 31);
+  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 20);
   const ids = new Set(DIRECT_BROKERS.map(b => b.id));
-  for (const id of ['trading212', 'robinhood_crypto', 'alpaca_key', 'tastytrade', 'tradier', 'public_com', 'snaptrade', 'coinbase', 'gemini', 'binance_us', 'binance', 'okx', 'bybit', 'revolut_x', 'kraken', 'ibkr_flex']) {
+  for (const id of [
+    'trading212', 'robinhood_crypto', 'alpaca_key', 'tastytrade', 'tradier', 'public_com', 'snaptrade',
+    'coinbase', 'gemini', 'binance_us', 'binance', 'okx', 'bybit', 'revolut_x', 'kraken', 'ibkr_flex',
+    'charles_schwab', 'tradestation', 'saxo', 'oanda', 'ig', 'metaapi', 'plaid', 'questrade', 'zerodha_kite',
+    'bitget', 'kucoin', 'gateio', 'mexc', 'bitstamp', 'hyperliquid',
+  ]) {
     assert.ok(ids.has(id), `missing broker ${id}`);
   }
-  assert.ok(EXTERNAL_BROKERS.length >= 17);
+  assert.equal(EXTERNAL_BROKERS.length, 27);
 });
 
 test('tastytrade OAuth refresh token, Binance.US, and Gemini Exchange HMAC-SHA384 all sync, trade & cancel', async t => {
@@ -755,4 +764,280 @@ test('Local CSV importer parses Robinhood, Fidelity, Charles Schwab, Webull, and
   const avRes = parseBrokerRows([{ name: 'avanza.csv', day: '2026-12-25', rows: parseCsvText(avCsv) }], 'Avanza');
   assert.equal(avRes.broker, 'Avanza');
   assert.equal(avRes.book.pos[0].q, 25);
+
+  const sofiCsv = `Date,Type,Symbol,Shares,Price,Amount\n2026-11-12,Buy,MSFT,5,430.00,-2150.00`;
+  const sofiRes = parseBrokerRows([{ name: 'sofi.csv', day: '2026-12-25', rows: parseCsvText(sofiCsv) }], 'SoFi Invest');
+  assert.equal(sofiRes.book.pos[0].s, 'MSFT');
+  assert.equal(sofiRes.book.pos[0].q, 5);
+
+  const merrillCsv = `Symbol,Description,Quantity,Price,Value ($),Cost Basis\nJPM,JPMORGAN CHASE,10,$240.00,$2400.00,$2100.00\nCASH,Cash Balance,,,$1250.00,`;
+  const merRes = parseBrokerRows([{ name: 'merrill.csv', day: '2026-12-25', rows: parseCsvText(merrillCsv) }], 'Merrill Edge');
+  assert.equal(merRes.book.pos[0].s, 'JPM');
+  assert.equal(merRes.book.cash[0][1], 1250);
+
+  const wsCsv = `date,transaction,symbol,quantity,price,currency\n2026-10-01,BUY,SHOP,8,110.00,CAD`;
+  const wsRes = parseBrokerRows([{ name: 'ws.csv', day: '2026-12-25', rows: parseCsvText(wsCsv) }], 'Wealthsimple');
+  assert.equal(wsRes.book.pos[0].s, 'SHOP');
+  assert.equal(wsRes.book.base, 'CAD');
+
+  const dnbCsv = `Verdipapir;ISIN;Antall;Kurs;Markedsverdi;Snittkurs;Valuta\nEquinor ASA;NO0010096985;40;280,50;11220,00;260,00;NOK`;
+  const dnbRes = parseBrokerRows([{ name: 'dnb.csv', day: '2026-12-25', rows: parseCsvText(dnbCsv) }], 'DNB / Kron / Nordea');
+  assert.equal(dnbRes.book.pos[0].i, 'NO0010096985');
+  assert.equal(dnbRes.book.pos[0].q, 40);
+
+  const cbCsv = `Timestamp,Transaction Type,Asset,Quantity Transacted,Spot Price at Transaction,Spot Price Currency\n2026-11-15T10:00:00Z,Buy,BTC,0.15,92000,USD`;
+  const cbRes = parseBrokerRows([{ name: 'cb.csv', day: '2026-12-25', rows: parseCsvText(cbCsv) }], 'Coinbase CSV');
+  assert.equal(cbRes.book.pos[0].s, 'BTC-USD');
+  assert.equal(cbRes.book.pos[0].q, 0.15);
+
+  const bnCsv = `Date(UTC),Pair,Side,Price,Executed\n2026-12-01 12:00:00,SOLUSDT,BUY,210.0,12.5`;
+  const bnRes = parseBrokerRows([{ name: 'bn.csv', day: '2026-12-25', rows: parseCsvText(bnCsv) }], 'Binance CSV');
+  assert.equal(bnRes.book.pos[0].s, 'SOL-USD');
+  assert.equal(bnRes.book.pos[0].q, 12.5);
+});
+
+test('Global Stocks & Bridges: Charles Schwab, TradeStation SIM, Saxo Bank, Questrade, Zerodha Kite & Plaid all sync/trade/cancel', async t => {
+  // 1. Charles Schwab
+  const swCtx = await makeCtx(t, {
+    owner: true,
+    fetcher: async (url, opts = {}) => {
+      if (url === 'https://api.schwabapi.com/v1/oauth/token') return Response.json({ access_token: 'schw-tok-1' });
+      assert.equal(opts.headers.Authorization, 'Bearer schw-tok-1');
+      if (url.endsWith('/trader/v1/accounts/accountNumbers')) return Response.json([{ accountNumber: '12345678', hashValue: 'HASH9988' }]);
+      if (url.includes('/trader/v1/accounts/HASH9988?fields=positions')) {
+        return Response.json({ securitiesAccount: { currentBalances: { cashBalance: 9500, liquidationValue: 24500, buyingPower: 19000 }, positions: [{ instrument: { symbol: 'NVDA', assetType: 'EQUITY' }, longQuantity: 100, shortQuantity: 0, marketValue: 15000, averagePrice: 120 }] } });
+      }
+      if (url.includes('/trader/v1/accounts/HASH9988/orders?')) return Response.json([]);
+      if (opts.method === 'POST' && url.endsWith('/trader/v1/accounts/HASH9988/orders')) {
+        return new Response(null, { status: 201, headers: { location: 'https://api.schwabapi.com/trader/v1/accounts/HASH9988/orders/99887766' } });
+      }
+      if (opts.method === 'DELETE' && url.endsWith('/trader/v1/accounts/HASH9988/orders/99887766')) return new Response(null, { status: 204 });
+      throw new Error(`Unexpected Schwab URL: ${url}`);
+    },
+  });
+  const sw = await handleIntegrations(swCtx, 'product-broker-connect', {
+    requestId: 'req-sw-c', provider: 'charles_schwab', mode: 'live', liveConfirmed: true, clientId: 'sw-cid', clientSecret: 'sw-sec', refreshToken: 'sw-rt',
+  });
+  assert.equal(sw.connection.positions[0].symbol, 'NVDA');
+  const swOrd = await handleIntegrations(swCtx, 'product-broker-order', {
+    requestId: 'req-sw-o', connectionId: sw.connection.id, symbol: 'NVDA', side: 'buy', type: 'limit', quantity: '2', limitPrice: '140', confirmed: true,
+  });
+  assert.equal(swOrd.intent.brokerOrderId, '99887766');
+  await handleIntegrations(swCtx, 'product-broker-cancel', { requestId: 'req-sw-x', connectionId: sw.connection.id, brokerOrderId: '99887766' });
+
+  // 2. TradeStation SIM
+  const tsCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      if (url === 'https://signin.tradestation.com/oauth/token') return Response.json({ access_token: 'ts-tok-1' });
+      assert.ok(url.startsWith('https://sim-api.tradestation.com/v3/'));
+      if (url.endsWith('/brokerage/accounts')) return Response.json({ Accounts: [{ AccountID: 'SIM12345' }] });
+      if (url.endsWith('/brokerage/accounts/SIM12345/balances')) return Response.json({ Balances: [{ CashBalance: '100000', Equity: '104000', BuyingPower: '200000' }] });
+      if (url.endsWith('/brokerage/accounts/SIM12345/positions')) return Response.json({ Positions: [{ Symbol: 'AAPL', AssetType: 'STOCK', Quantity: '20', MarketValue: '4000', AveragePrice: '190' }] });
+      if (url.endsWith('/brokerage/accounts/SIM12345/orders')) return Response.json({ Orders: [] });
+      if (opts.method === 'POST' && url.endsWith('/orderexecution/orders')) return Response.json({ Orders: [{ OrderID: 'TS-ORD-1' }] });
+      if (opts.method === 'DELETE' && url.endsWith('/orderexecution/orders/TS-ORD-1')) return Response.json({ OrderID: 'TS-ORD-1' });
+      throw new Error(`Unexpected TS URL: ${url}`);
+    },
+  });
+  const ts = await handleIntegrations(tsCtx, 'product-broker-connect', {
+    requestId: 'req-ts-c', provider: 'tradestation', mode: 'paper', clientId: 'cid', clientSecret: 'sec', refreshToken: 'rt',
+  });
+  assert.equal(ts.connection.positions[0].symbol, 'AAPL');
+  const tsOrd = await handleIntegrations(tsCtx, 'product-broker-order', {
+    requestId: 'req-ts-o', connectionId: ts.connection.id, symbol: 'AAPL', side: 'buy', type: 'market', quantity: '1', confirmed: true,
+  });
+  assert.equal(tsOrd.intent.brokerOrderId, 'TS-ORD-1');
+
+  // 3. Saxo Bank Sim (UIC lookup + order + cancel)
+  const sxCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.ok(url.startsWith('https://gateway.saxobank.com/sim/openapi/'));
+      if (url.endsWith('/port/v1/accounts/me')) return Response.json({ Data: [{ AccountKey: 'ACCKEY1', ClientKey: 'CLIKEY1', AccountId: 'SX01', Currency: 'NOK' }] });
+      if (url.includes('/port/v1/balances')) return Response.json({ Currency: 'NOK', CashBalance: 50000, TotalValue: 75000, CashAvailableForTrading: 50000 });
+      if (url.includes('/port/v1/positions/me')) return Response.json({ Data: [{ PositionBase: { Uic: 211, AssetType: 'Stock', Amount: 10, OpenPrice: 200 }, PositionView: { MarketValue: 2200, CurrentPrice: 220 }, DisplayAndFormat: { Symbol: 'AAPL:xnas', Currency: 'USD' } }] });
+      if (url.endsWith('/port/v1/orders/me')) return Response.json({ Data: [] });
+      if (url.includes('/ref/v1/instruments')) return Response.json({ Data: [{ Identifier: 211, AssetType: 'Stock' }] });
+      if (opts.method === 'POST' && url.endsWith('/trade/v2/orders')) return Response.json({ OrderId: '774411' });
+      if (opts.method === 'DELETE' && url.includes('/trade/v2/orders/774411')) return new Response(null, { status: 204 });
+      throw new Error(`Unexpected Saxo URL: ${url}`);
+    },
+  });
+  const sx = await handleIntegrations(sxCtx, 'product-broker-connect', {
+    requestId: 'req-sx-c', provider: 'saxo', mode: 'paper', accessToken: 'saxo-sim-tok',
+  });
+  assert.equal(sx.connection.balances.currency, 'NOK');
+  const sxOrd = await handleIntegrations(sxCtx, 'product-broker-order', {
+    requestId: 'req-sx-o', connectionId: sx.connection.id, symbol: 'Stock:211', side: 'buy', type: 'market', quantity: '1', confirmed: true,
+  });
+  assert.equal(sxOrd.intent.brokerOrderId, '774411');
+  await handleIntegrations(sxCtx, 'product-broker-cancel', { requestId: 'req-sx-x', connectionId: sx.connection.id, brokerOrderId: '774411' });
+
+  // 4. Plaid Sandbox (12,000+ institutions) + Questrade + Zerodha Kite
+  const plCtx = await makeCtx(t, {
+    owner: false,
+    extraEnv: { PLAID_CLIENT_ID: 'pl-cid', PLAID_SECRET: 'pl-sec' },
+    fetcher: async url => {
+      assert.equal(url, 'https://sandbox.plaid.com/investments/holdings/get');
+      return Response.json({
+        item: { item_id: 'item-fid-1' },
+        accounts: [{ account_id: 'acc-1', name: 'Fidelity Brokerage', balances: { current: 42000, available: 5000, iso_currency_code: 'USD' } }],
+        securities: [{ security_id: 'sec-1', ticker_symbol: 'VOO', name: 'Vanguard S&P 500 ETF', type: 'etf', iso_currency_code: 'USD' }],
+        holdings: [{ security_id: 'sec-1', quantity: 60, institution_value: 37000, cost_basis: 31000, institution_price: 616.66 }],
+      });
+    },
+  });
+  const pl = await handleIntegrations(plCtx, 'product-broker-connect', {
+    requestId: 'req-pl-c', provider: 'plaid', mode: 'paper', accessToken: 'access-sandbox-123',
+  });
+  assert.equal(pl.connection.positions[0].symbol, 'VOO');
+  assert.equal(pl.connection.canTrade, false);
+
+  const qtCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async url => {
+      if (url.startsWith('https://login.questrade.com/oauth2/token')) return Response.json({ access_token: 'qt-tok', api_server: 'https://api01.iq.questrade.com/' });
+      if (url.endsWith('/v1/accounts')) return Response.json({ accounts: [{ number: '26598145', type: 'TFSA' }] });
+      if (url.endsWith('/balances')) return Response.json({ combinedBalances: [{ currency: 'CAD', cash: 4200, totalEquity: 14200 }] });
+      if (url.endsWith('/positions')) return Response.json({ positions: [{ symbol: 'SHOP.TO', openQuantity: 100, currentMarketValue: 10000, averageEntryPrice: 88 }] });
+      throw new Error(`Unexpected Questrade URL: ${url}`);
+    },
+  });
+  const qt = await handleIntegrations(qtCtx, 'product-broker-connect', {
+    requestId: 'req-qt-c', provider: 'questrade', mode: 'live', refreshToken: 'qt-rt',
+  });
+  assert.equal(qt.connection.positions[0].symbol, 'SHOP.TO');
+
+  const zdCtx = await makeCtx(t, {
+    owner: true,
+    fetcher: async (url, opts = {}) => {
+      assert.equal(opts.headers.Authorization, 'token kite-k:kite-tok');
+      if (url.endsWith('/user/margins')) return Response.json({ status: 'success', data: { equity: { available: { cash: 150000 } } } });
+      if (url.endsWith('/portfolio/holdings')) return Response.json({ status: 'success', data: [{ tradingsymbol: 'RELIANCE', exchange: 'NSE', quantity: 10, last_price: 2950, average_price: 2700, pnl: 2500 }] });
+      if (url.endsWith('/orders')) return Response.json({ status: 'success', data: [] });
+      if (opts.method === 'POST' && url.endsWith('/orders/regular')) return Response.json({ status: 'success', data: { order_id: '2401010001' } });
+      if (opts.method === 'DELETE' && url.endsWith('/orders/regular/2401010001')) return Response.json({ status: 'success', data: { order_id: '2401010001' } });
+      throw new Error(`Unexpected Kite URL: ${url}`);
+    },
+  });
+  const zd = await handleIntegrations(zdCtx, 'product-broker-connect', {
+    requestId: 'req-zd-c', provider: 'zerodha_kite', mode: 'live', liveConfirmed: true, apiKey: 'kite-k', accessToken: 'kite-tok',
+  });
+  assert.equal(zd.connection.positions[0].symbol, 'RELIANCE');
+  const zdOrd = await handleIntegrations(zdCtx, 'product-broker-order', {
+    requestId: 'req-zd-o', connectionId: zd.connection.id, symbol: 'NSE:RELIANCE', side: 'buy', type: 'market', quantity: '1', confirmed: true,
+  });
+  assert.equal(zdOrd.intent.brokerOrderId, '2401010001');
+});
+
+test('Global FX, MT4/MT5 & Crypto: OANDA, IG, MetaApi MT5, Bitget, KuCoin, Gate.io, MEXC, Bitstamp & Hyperliquid', async t => {
+  // 1. OANDA Practice
+  const oanCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.ok(url.startsWith('https://api-fxpractice.oanda.com/v3/'));
+      if (url.endsWith('/accounts')) return Response.json({ accounts: [{ id: '101-001-999' }] });
+      if (url.endsWith('/accounts/101-001-999')) return Response.json({ account: { currency: 'USD', balance: '20000', NAV: '20450', marginAvailable: '19000', positions: [{ instrument: 'EUR_USD', long: { units: '10000', averagePrice: '1.085' }, short: { units: '0' }, unrealizedPL: '450' }] } });
+      if (url.endsWith('/pendingOrders')) return Response.json({ orders: [] });
+      if (opts.method === 'POST' && url.endsWith('/orders')) return Response.json({ orderFillTransaction: { id: '5511', price: '1.090' } });
+      if (opts.method === 'PUT' && url.endsWith('/orders/5511/cancel')) return Response.json({ orderCancelTransaction: { id: '5512' } });
+      throw new Error(`Unexpected OANDA URL: ${url}`);
+    },
+  });
+  const oan = await handleIntegrations(oanCtx, 'product-broker-connect', { requestId: 'req-oan-c', provider: 'oanda', mode: 'paper', accessToken: 'oan-tok' });
+  assert.equal(oan.connection.positions[0].symbol, 'EUR_USD');
+  const oanOrd = await handleIntegrations(oanCtx, 'product-broker-order', { requestId: 'req-oan-o', connectionId: oan.connection.id, symbol: 'EUR_USD', side: 'buy', type: 'market', quantity: '1000', confirmed: true });
+  assert.equal(oanOrd.intent.brokerOrderId, '5511');
+
+  // 2. IG Demo
+  const igCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.ok(url.startsWith('https://demo-api.ig.com/gateway/deal/'));
+      if (url.endsWith('/accounts')) return Response.json({ accounts: [{ accountId: 'Z6DEMO', currency: 'USD', balance: { balance: 15000, available: 14000 } }] });
+      if (url.endsWith('/positions')) return Response.json({ positions: [{ position: { direction: 'BUY', size: 1, level: 1.09, currency: 'USD' }, market: { instrumentName: 'EUR/USD', epic: 'CS.D.EURUSD.CFD.IP', bid: 1.091 } }] });
+      if (url.endsWith('/workingorders')) return Response.json({ workingOrders: [] });
+      if (opts.method === 'POST' && url.endsWith('/positions/otc')) return Response.json({ dealReference: 'IG-REF-99' });
+      throw new Error(`Unexpected IG URL: ${url}`);
+    },
+  });
+  const ig = await handleIntegrations(igCtx, 'product-broker-connect', { requestId: 'req-ig-c', provider: 'ig', mode: 'paper', apiKey: 'ig-k', cstToken: 'ig-oauth' });
+  assert.equal(ig.connection.positions[0].brokerSymbol, 'CS.D.EURUSD.CFD.IP');
+  const igOrd = await handleIntegrations(igCtx, 'product-broker-order', { requestId: 'req-ig-o', connectionId: ig.connection.id, symbol: 'CS.D.EURUSD.CFD.IP', side: 'buy', type: 'market', quantity: '1', confirmed: true });
+  assert.equal(igOrd.intent.brokerOrderId, 'IG-REF-99');
+
+  // 3. MetaApi Cloud (MT4/MT5 — FTMO / IC Markets / Pepperstone / 1,000+ brokers)
+  const mtCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.ok(url.startsWith('https://mt-client-api-v1.london.agiliumtrade.ai/users/current/accounts/mt-acc-1/'));
+      assert.equal(opts.headers['auth-token'], 'mt-tok-1');
+      if (url.endsWith('/account-information')) return Response.json({ broker: 'FTMO', platform: 'mt5', login: 501234, currency: 'USD', balance: 100000, equity: 101250, freeMargin: 98000 });
+      if (url.endsWith('/positions')) return Response.json([{ symbol: 'XAUUSD', type: 'POSITION_TYPE_BUY', volume: 0.5, openPrice: 2640, currentPrice: 2665, profit: 1250 }]);
+      if (url.endsWith('/orders')) return Response.json([]);
+      if (opts.method === 'POST' && url.endsWith('/trade')) {
+        const b = JSON.parse(opts.body);
+        if (b.actionType === 'ORDER_CANCEL') return Response.json({ stringCode: 'TRADE_RETCODE_DONE' });
+        assert.equal(b.actionType, 'ORDER_TYPE_BUY');
+        return Response.json({ orderId: '776655', stringCode: 'TRADE_RETCODE_DONE' });
+      }
+      throw new Error(`Unexpected MetaApi URL: ${url}`);
+    },
+  });
+  const mt = await handleIntegrations(mtCtx, 'product-broker-connect', { requestId: 'req-mt-c', provider: 'metaapi', mode: 'paper', authToken: 'mt-tok-1', accountId: 'mt-acc-1', region: 'london' });
+  assert.ok(mt.connection.accountLabel.includes('FTMO (MT5)'));
+  const mtOrd = await handleIntegrations(mtCtx, 'product-broker-order', { requestId: 'req-mt-o', connectionId: mt.connection.id, symbol: 'XAUUSD', side: 'buy', type: 'market', quantity: '0.1', confirmed: true });
+  assert.equal(mtOrd.intent.brokerOrderId, '776655');
+  await handleIntegrations(mtCtx, 'product-broker-cancel', { requestId: 'req-mt-x', connectionId: mt.connection.id, brokerOrderId: '776655' });
+
+  // 4. Bitget, KuCoin, Gate.io, MEXC, Bitstamp cryptographic signature vectors & execution + Hyperliquid 0x sync
+  assert.ok(signBitgetRequest({ timestamp: '1000', method: 'GET', requestPath: '/api/v2/spot/account/assets', apiSecret: 'sec' }).length > 20);
+  const kcSig = signKucoinRequest({ timestamp: '1000', method: 'GET', endpoint: '/api/v1/accounts', apiSecret: 'sec', passphrase: 'pass' });
+  assert.ok(kcSig.sig.length > 20 && kcSig.passSig.length > 20);
+  assert.equal(signGateIoRequest({ method: 'GET', path: '/api/v4/spot/accounts', timestamp: '1000', apiSecret: 'sec' }).length, 128);
+  assert.equal(signBitstampV2({ apiKey: 'k', method: 'POST', path: '/api/v2/account_balances/', nonce: 'n', timestamp: '1000', apiSecret: 'sec' }).length, 64);
+
+  for (const [provider, urlChecks] of [
+    ['bitget', { acc: '/api/v2/spot/account/assets', accRes: { code: '00000', data: [{ coin: 'USDT', available: '5000', frozen: '0' }] }, ord: '/api/v2/spot/trade/place-order', ordRes: { code: '00000', data: { orderId: 'bgt-1' } }, extra: { passphrase: 'p' } }],
+    ['kucoin', { acc: '/api/v1/accounts', accRes: { code: '200000', data: [{ currency: 'USDT', balance: '4000', available: '4000' }] }, ord: '/api/v1/orders', ordRes: { code: '200000', data: { orderId: 'kcs-1' } }, extra: { passphrase: 'p' } }],
+    ['gateio', { acc: '/api/v4/spot/accounts', accRes: [{ currency: 'USDT', available: '3000', locked: '0' }], ord: '/api/v4/spot/orders', ordRes: { id: 'gate-1', status: 'open' }, extra: {} }],
+    ['mexc', { acc: '/api/v3/account', accRes: { balances: [{ asset: 'USDT', free: '2500', locked: '0' }] }, ord: '/api/v3/order', ordRes: { orderId: 'mexc-1' }, extra: {} }],
+    ['bitstamp', { acc: '/api/v2/account_balances/', accRes: [{ currency: 'USD', total: '3500', available: '3500' }], ord: '/api/v2/buy/market/btcusd/', ordRes: { id: '889911' }, extra: {} }],
+  ]) {
+    const cx = await makeCtx(t, {
+      owner: true,
+      fetcher: async (url, opts = {}) => {
+        if (url.includes(urlChecks.ord) && opts.method === 'POST') return Response.json(urlChecks.ordRes);
+        if (url.includes(urlChecks.acc)) return Response.json(urlChecks.accRes);
+        return Response.json(Array.isArray(urlChecks.accRes) ? [] : { code: '00000', data: [] });
+      },
+    });
+    const conn = await handleIntegrations(cx, 'product-broker-connect', {
+      requestId: `req-${provider}-c`, provider, mode: 'live', liveConfirmed: true, apiKey: 'k-123456', apiSecret: 's-123456', ...urlChecks.extra,
+    });
+    assert.equal(conn.connection.adapter, provider);
+    const placed = await handleIntegrations(cx, 'product-broker-order', {
+      requestId: `req-${provider}-o`, connectionId: conn.connection.id, symbol: 'BTC-USD', side: 'buy', type: 'market', quantity: '0.01', confirmed: true,
+    });
+    assert.equal(placed.submitted, true);
+  }
+
+  // 5. Hyperliquid On-Chain Read-Only (Zero Private Key)
+  const hlAddr = '0x1111111111111111111111111111111111111111';
+  const hlCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.equal(url, 'https://api.hyperliquid.xyz/info');
+      const body = JSON.parse(opts.body);
+      if (body.type === 'clearinghouseState') {
+        return Response.json({ marginSummary: { accountValue: '18400' }, withdrawable: '6200', assetPositions: [{ position: { coin: 'BTC', szi: '0.12', positionValue: '11500', entryPx: '94000', unrealizedPnl: '220' } }] });
+      }
+      if (body.type === 'spotClearinghouseState') return Response.json({ balances: [{ coin: 'USDC', total: '2000' }] });
+      return Response.json([]);
+    },
+  });
+  const hl = await handleIntegrations(hlCtx, 'product-broker-connect', { requestId: 'req-hl-c', provider: 'hyperliquid', mode: 'live', walletAddress: hlAddr });
+  assert.equal(hl.connection.canTrade, false);
+  assert.equal(hl.connection.positions[0].symbol, 'BTC-PERP');
 });

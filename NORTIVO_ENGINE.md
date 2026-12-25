@@ -142,7 +142,8 @@ Never put secrets in code, logs, or commits. Keep `.env` gitignored.
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Terminal Pro accounts, encrypted broker vault, 24/7 crypto bots, OKX liquidation snapshots |
 | `PRODUCT_BROKER_TOKEN_KEY` | 32-byte Base64 AES-256-GCM key for encrypted broker credentials (`broker.mjs` & `broker-hub.mjs`) |
 | `ALPACA_OAUTH_CLIENT_ID`, `ALPACA_OAUTH_CLIENT_SECRET`, `ALPACA_OAUTH_REDIRECT_URI` | Optional Alpaca commercial OAuth flow (direct Alpaca API keys work without this!) |
-| `SNAPTRADE_CLIENT_ID`, `SNAPTRADE_CONSUMER_KEY` | Optional workspace-level SnapTrade API keys enabling Robinhood Stocks, Fidelity, Schwab, Webull, E*TRADE & 20+ brokers |
+| `SNAPTRADE_CLIENT_ID`, `SNAPTRADE_CONSUMER_KEY` | Optional workspace-level SnapTrade API keys enabling Robinhood Stocks, Fidelity, Schwab, Webull, E*TRADE, Wealthsimple & 20+ brokers |
+| `PLAID_CLIENT_ID`, `PLAID_SECRET` | Optional workspace-level Plaid Investments keys enabling live holdings sync across 12,000+ US/Canada/UK/EU banks & brokerages |
 | `PRODUCT_ADMIN_USER_IDS` | Comma-separated owner/admin user UUIDs authorized to connect live-money direct broker APIs |
 | `PRODUCT_ENABLED`, `RESEND_API_KEY`, `AUTH_FROM_EMAIL`, `OPENAI_API_KEY` | Terminal Pro runtime, transactional email, AI Adviser |
 
@@ -150,26 +151,17 @@ Never put secrets in code, logs, or commits. Keep `.env` gitignored.
 
 ## 5. Multi-Broker Connections & Trading Tools (Terminal Pro)
 
-Accessible inside Terminal Pro via **Options → Connections**, **Trade → Connect broker**, or **Manage Brokers** (13 official live/paper APIs + 17 local CSV/Excel formats):
+Accessible inside Terminal Pro via **Options → Connections**, **Trade → Connect broker**, or **Manage Brokers** — featuring a live searchable directory of **65+ named global brokers** backed by **31 official live/paper APIs & universal bridges** (unlocking 1,000+ MT4/MT5 brokers & 12,000+ US/CA/UK/EU institutions) plus **27 browser-local CSV/Excel formats** (`broker-hub.mjs` + `broker-adapters-global.mjs` + `broker-import.mjs`):
 
-| Broker / Tool | Asset Classes | Holdings Sync | Buy / Sell / Cancel | Connection Method |
+| Category | Supported Brokers / Bridges | Holdings Sync | Buy / Sell / Cancel | Protocol |
 |---|---|---|---|---|
-| **Trading 212** | EU, Norway (Oslo Børs `EQNRo_EQ`), UK, US Stocks & ETFs | Live & Practice Paper | Market, Limit, Stop, Stop-Limit | API Key + API Secret (HTTP Basic Auth, or legacy single key) |
-| **Robinhood (Crypto API)** | Crypto Spot | Live | Market, Limit, Stop-Loss, Stop-Limit | `rh-api-...` Key + Ed25519 Private Key (Base64 32-byte seed or PKCS8 PEM) |
-| **Alpaca (Direct API Key & OAuth)** | US Stocks, ETFs, Crypto | Paper & Live | Market, Limit, Stop, Stop-Limit | API Key ID + Secret (`paper-api.alpaca.markets` / `api.alpaca.markets`) or OAuth 2.0 |
-| **Tradier** | US Stocks, ETFs, Options | Sandbox Paper & Live | Market, Limit, Stop, Stop-Limit | Bearer Access Token (auto-discovers account ID) |
-| **Public.com** | US Stocks, ETFs, Crypto | Live | Market, Limit, Stop, Stop-Limit | Personal API Secret → short-lived JWT Bearer exchange |
-| **SnapTrade Universal Bridge** | Robinhood Stocks, Fidelity, Charles Schwab, Webull, E*TRADE, Questrade, Wealthsimple, Vanguard & 20+ brokers | Live | Market, Limit, Stop, Stop-Limit (where permitted by linked broker) | SnapTrade API v1 HMAC-SHA256 (`userId`, `userSecret` + workspace or user Client ID/Consumer Key) |
-| **Coinbase Advanced** | Crypto Spot | Live | Market, Limit, Stop-Limit | CDP API Key Name + EC (ES256) or Ed25519 PEM JWT |
-| **Binance Spot** | Crypto Spot | Testnet Paper & Live | Market, Limit, Stop-Limit | API Key + HMAC-SHA256 Secret (`testnet.binance.vision` / `api.binance.com`) |
-| **OKX Spot** | Crypto Spot | Simulated Demo Paper & Live | Market & Limit | API Key + Secret + Passphrase (`x-simulated-trading: 1` for paper) |
-| **Bybit Spot V5** | Crypto Spot | Testnet Paper & Live | Market & Limit | API Key + HMAC-SHA256 Secret (`api-testnet.bybit.com` / `api.bybit.com`) |
-| **Revolut X** | Crypto Spot | Live | Market & Limit | 64-char API Key + Ed25519 Private Key PEM (`revx.revolut.com/api/1.0`) |
-| **Kraken Pro** | Crypto Spot | Live | Market, Limit, Stop, Stop-Limit | API Key + Private Key HMAC-SHA512 (`api.kraken.com`) |
-| **Interactive Brokers (Flex)** | Global Stocks, ETFs, Bonds, Options, Futures | Live Auto-Sync | Read-only (no cloud execution without local TWS/IB Gateway) | Flex Web Service Token + Query ID |
-| **CSV / Excel Local Sync (17 Brokers)** | Robinhood, Trading 212, Revolut, Nordnet, Avanza, Fidelity, Charles Schwab, Webull, Vanguard, E*TRADE, IBKR, Saxo Bank, eToro, DEGIRO, Trade Republic, Scalable Capital, XTB | Local Browser Import (auto-detect) | Read-only | 100% client-side (`dist/terminal/broker-import.mjs`) |
+| **US & Global Equities** | **Charles Schwab**, **TradeStation**, **Alpaca** (Key & OAuth), **tastytrade**, **Tradier**, **Public.com**, **Trading 212** (Basic Auth + legacy), **Saxo Bank**, **Questrade**, **Zerodha Kite Connect** (India NSE/BSE), **Interactive Brokers (Flex)** | Paper/Sim & Live | Market, Limit, Stop, Stop-Limit (Questrade & IBKR Flex read-only) | Official REST / OAuth2 Refresh / Basic Auth / Flex XML v3 |
+| **Universal Bridges (13,000+ Brokers)** | **SnapTrade** (Robinhood Stocks, Fidelity, Schwab, Webull, E*TRADE, Wealthsimple, Moomoo, DEGIRO & 20+ brokers), **Plaid Investments** (12,000+ US/CA/UK/EU banks & brokerages: Fidelity, Vanguard, Merrill Edge, Chase, SoFi, M1, Ally, Betterment, Wells Fargo, UK ISAs) | Sandbox & Live | SnapTrade live trading; Plaid read-only holdings | Official HMAC-SHA256 v1 / Plaid Investments REST |
+| **FX, CFDs & Prop (1,000+ MT4/MT5)** | **MetaApi Cloud (MT4 & MT5)** (FTMO, IC Markets, Pepperstone, Exness, XM, Eightcap, FP Markets, AvaTrade, Admirals, FxPro, Tickmill, Vantage, FOREX.com US & 1,000+ brokers), **OANDA v20**, **IG Markets** | Paper/Demo & Live | Market, Limit, Stop | Official MetaApi Cloud REST, OANDA v20 Bearer, IG OAuth/CST |
+| **Crypto & On-Chain DeFi** | **Robinhood Crypto**, **Coinbase Advanced**, **Gemini**, **Binance.US**, **Binance Global**, **Kraken Pro**, **OKX**, **Bybit V5**, **Bitget V2**, **KuCoin**, **Gate.io V4**, **MEXC**, **Bitstamp (by Robinhood)**, **Revolut X**, **Hyperliquid** (`0x` public wallet) | Paper/Testnet & Live | Market, Limit, Stop, Stop-Limit (Hyperliquid read-only `0x`, zero private keys) | Ed25519, ES256 CDP JWT, HMAC-SHA256/384/512, Hyperliquid Info JSON |
+| **Local CSV / Excel Sync (27 Brokers)** | Robinhood, Trading 212, Revolut, Nordnet, DNB/Kron/Nordea, Avanza, Fidelity, Charles Schwab, Webull, Vanguard, E*TRADE, Merrill Edge, SoFi Invest, M1 Finance, Wealthsimple, Questrade, CommSec, IBKR, Saxo Bank, eToro, DEGIRO, Trade Republic, Scalable Capital, XTB, Coinbase, Kraken, Binance | 100% Browser-Local (auto-detect) | Read-only | Client-side parser (`dist/terminal/broker-import.mjs`) |
 
-*Security:* All server-side broker keys are encrypted at rest with **AES-256-GCM**, never sent back to the browser, and never logged. Live-money direct execution requires explicit confirmation (`liveConfirmed: true`) plus owner/admin status or signed live release (`broker-release.mjs`). Paper/Practice accounts and IBKR Flex sync work immediately for Pro workspaces.
+*Security:* All server-side broker keys are encrypted at rest with **AES-256-GCM**, never sent back to the browser, and never logged. Live-money direct execution requires explicit confirmation (`liveConfirmed: true`) plus owner/admin status or signed live release (`broker-release.mjs`). Paper/Practice/Sandbox accounts, Plaid, Questrade, IBKR Flex, and Hyperliquid public-address sync work immediately for Pro workspaces.
 
 ---
 

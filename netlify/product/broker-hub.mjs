@@ -1,20 +1,15 @@
 // Multi-Broker Direct Connection & Execution Hub for Nortivo Terminal Pro.
-// Supports real live/paper holdings sync + real Buy / Sell / Stop / Limit / Cancel execution across 13 official APIs:
-//   Stocks & ETFs:
-//     - Trading 212 Public API v0 (HTTP Basic Auth + legacy key, Practice Paper & Live, EU/Norway/UK/US)
-//     - Alpaca Direct API Key (US Stocks, ETFs & Crypto — Paper & Live)
-//     - Tradier Brokerage API v1 (US Stocks, ETFs & Options — Sandbox Paper & Live)
-//     - Public.com Trading API (US Stocks, ETFs & Crypto — Live JWT Exchange)
-//     - SnapTrade Universal Bridge (Robinhood Stocks, Fidelity, Charles Schwab, Webull, E*TRADE & 20+ brokers)
-//     - Interactive Brokers Flex Web Service v3 (Global / Oslo Børs Multi-Asset — Live Read-Only Holdings)
-//   Crypto Exchanges:
-//     - Robinhood Crypto Trading API v1 (Official Ed25519 Signed — Live Crypto Buy/Sell/Stop/Limit)
-//     - Coinbase Advanced Trade API v3 (Official CDP ES256/EdDSA JWT — Live Crypto Spot)
-//     - Binance Spot API v3 (HMAC-SHA256 — Testnet Paper & Live)
-//     - OKX Spot API v5 (HMAC-SHA256 — Simulated Demo Paper & Live)
-//     - Bybit Spot API v5 (HMAC-SHA256 — Testnet Paper & Live)
-//     - Revolut X Crypto Exchange API v1.0 (Ed25519 Signed — Live Crypto Spot)
-//     - Kraken Pro REST API v0 (HMAC-SHA512 Signed — Live Crypto Spot)
+// Supports real live/paper holdings sync + real Buy / Sell / Stop / Limit / Cancel execution across 31 official APIs & cloud bridges:
+//   Stocks, ETFs & Options:
+//     - Trading 212, Alpaca, Charles Schwab, TradeStation, tastytrade, Tradier, Public.com, Saxo Bank, Questrade, Zerodha Kite, IBKR Flex
+//   Universal Bridges (13,000+ Brokers & Banks):
+//     - SnapTrade (Robinhood Stocks, Fidelity, Schwab, Webull, E*TRADE, Wealthsimple & 20+ brokers)
+//     - Plaid Investments (12,000+ US/CA/UK/EU banks & brokerages)
+//     - MetaApi Cloud (1,000+ MetaTrader 4 & 5 FX/CFD/Prop brokers: FTMO, IC Markets, Pepperstone, XM, Exness, etc.)
+//   FX & CFDs:
+//     - OANDA v20 (Practice & Live), IG Markets (Demo & Live)
+//   Crypto & On-Chain:
+//     - Robinhood Crypto, Coinbase Advanced, Gemini, Binance.US, Binance Global, Kraken Pro, OKX, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitstamp, Revolut X, Hyperliquid
 //
 // All credentials are encrypted at rest with AES-256-GCM (never returned to the browser, never logged).
 import crypto from 'node:crypto';
@@ -23,8 +18,19 @@ import { change, owned, updateRecord, requestId, readJsonResponse } from './prov
 import { liveRelease } from './broker-release.mjs';
 import { isOwnerContext } from './owner.mjs';
 import { parseFlexAnswer, parseFlexStatement } from './ibkr-flex.mjs';
+import {
+  GLOBAL_BROKERS,
+  extractGlobalCredentials,
+  createGlobalAdapter,
+  signBitgetRequest,
+  signKucoinRequest,
+  signGateIoRequest,
+  signBitstampV2,
+} from './broker-adapters-global.mjs';
 
-export const DIRECT_BROKERS = Object.freeze([
+export { signBitgetRequest, signKucoinRequest, signGateIoRequest, signBitstampV2 };
+
+const CORE_BROKERS = Object.freeze([
   {
     id: 'trading212',
     name: 'Trading 212',
@@ -137,7 +143,7 @@ export const DIRECT_BROKERS = Object.freeze([
   },
   {
     id: 'snaptrade',
-    name: 'SnapTrade (Robinhood · Fidelity · Schwab · Webull)',
+    name: 'SnapTrade Universal (20+ Brokers)',
     badge: 'ST',
     category: 'universal',
     usSupported: true,
@@ -321,6 +327,7 @@ export const DIRECT_BROKERS = Object.freeze([
   },
 ]);
 
+export const DIRECT_BROKERS = Object.freeze([...CORE_BROKERS, ...GLOBAL_BROKERS]);
 export const DIRECT_BROKER_MAP = Object.freeze(Object.fromEntries(DIRECT_BROKERS.map(b => [b.id, b])));
 export const isDirectAdapter = adapter => typeof adapter === 'string' && Object.hasOwn(DIRECT_BROKER_MAP, adapter);
 
@@ -395,10 +402,12 @@ function canUseLiveBroker(ctx, liveReleaseEnabled) {
   return Boolean(ctx.user?.id && admins.includes(ctx.user.id));
 }
 
-function cleanSymbol(raw, { allowSlash = true } = {}) {
+function cleanSymbol(raw, { allowSlash = true, allowColon = false } = {}) {
   const s = String(raw || '').trim().toUpperCase();
-  const re = allowSlash ? /^[A-Z0-9][A-Z0-9./_-]{0,23}$/ : /^[A-Z0-9][A-Z0-9._-]{0,23}$/;
-  if (!re.test(s)) fail('INVALID_SYMBOL', 'Enter a valid ticker or trading pair (e.g. AAPL, NVDA, BTC-USD).', 400);
+  const re = allowColon
+    ? (allowSlash ? /^[A-Z0-9][A-Z0-9.:/_-]{0,31}$/ : /^[A-Z0-9][A-Z0-9.:_-]{0,31}$/)
+    : (allowSlash ? /^[A-Z0-9][A-Z0-9./_-]{0,31}$/ : /^[A-Z0-9][A-Z0-9._-]{0,31}$/);
+  if (!re.test(s)) fail('INVALID_SYMBOL', 'Enter a valid ticker or trading pair (e.g. AAPL, NVDA, EUR_USD, BTC-USD).', 400);
   return s;
 }
 
@@ -2486,6 +2495,8 @@ function adapterFor(adapter, creds, mode, fetcher, clock, env) {
   if (adapter === 'revolut_x') return createRevolutXAdapter(creds, fetcher, clock);
   if (adapter === 'kraken') return createKrakenAdapter(creds, fetcher, clock);
   if (adapter === 'ibkr_flex') return createIbkrFlexAdapter(creds, fetcher);
+  const globalClient = createGlobalAdapter(adapter, creds, mode, fetcher, clock, env);
+  if (globalClient) return globalClient;
   fail('UNKNOWN_BROKER', 'Unsupported broker adapter.', 400);
 }
 
@@ -2581,6 +2592,8 @@ function extractCredentials(adapter, body, env) {
     if (!/^[0-9]{1,12}$/.test(queryId)) fail('INVALID_CREDENTIALS', 'IBKR Flex Query ID must be numeric.', 400);
     return { flexToken, queryId };
   }
+  const globalCreds = extractGlobalCredentials(adapter, body, env);
+  if (globalCreds) return globalCreds;
   fail('UNKNOWN_BROKER', 'Unsupported broker adapter.', 400);
 }
 
@@ -2685,7 +2698,9 @@ export async function submitDirectBrokerOrder(ctx, body) {
   const conn = row.value;
   const symbol = conn.adapter === 'trading212' && String(body.symbol || '').includes('_')
     ? toTrading212Ticker(body.symbol)
-    : cleanSymbol(body.symbol || body.instrumentId?.split(':')[1] || '');
+    : cleanSymbol(body.symbol || body.instrumentId?.split(':')[1] || '', {
+      allowColon: conn.adapter === 'saxo' || conn.adapter === 'zerodha_kite',
+    });
   const meta = DIRECT_BROKER_MAP[conn.adapter];
   if (!meta) fail('UNKNOWN_BROKER', 'This connection is not a direct broker.', 400);
   if (!meta.canTrade) fail('BROKER_READ_ONLY', `${meta.name} is read-only holdings sync.`, 403);
