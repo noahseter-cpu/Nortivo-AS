@@ -30,28 +30,30 @@ export const DIRECT_BROKERS = Object.freeze([
     name: 'Trading 212',
     badge: 'T212',
     category: 'stocks',
+    usSupported: false,
     assetClasses: ['stocks', 'etfs'],
     modes: ['paper', 'live'],
     canTrade: true,
     orderTypes: ['market', 'limit', 'stop', 'stop_limit'],
-    region: 'Europe / Norway / UK',
+    region: 'US & EU Stocks · EU / NO / UK Accounts',
     manageUrl: 'https://app.trading212.com/',
     fields: [
       { name: 'apiKey', label: 'Trading 212 API Key', secret: false, placeholder: 'API Key from Settings → API' },
       { name: 'apiSecret', label: 'API Secret (Basic Auth · optional for legacy keys)', secret: true, optional: true, placeholder: 'API Secret from Settings → API' },
     ],
-    guide: 'Open Trading 212 → Settings → API → Generate API Key. Enter both API Key and API Secret (HTTP Basic Auth) or a legacy single API key. Enable Account, Positions & Orders permissions. Works on both Practice (Paper) and Invest / ISA Live.',
+    guide: 'Trades US, European & Oslo Børs stocks/ETFs (Trading 212 accounts are regulated for EU/Norway/UK residents; US residents can use Alpaca, Tradier, tastytrade, Public.com, Robinhood or SnapTrade). Enter API Key + API Secret (HTTP Basic Auth) or a legacy key.',
   },
   {
     id: 'robinhood_crypto',
     name: 'Robinhood (Crypto API)',
     badge: 'RH',
     category: 'crypto',
+    usSupported: true,
     assetClasses: ['crypto'],
     modes: ['live'],
     canTrade: true,
     orderTypes: ['market', 'limit', 'stop', 'stop_limit'],
-    region: 'US / Global',
+    region: 'US & EU / Global',
     manageUrl: 'https://robinhood.com/account/crypto',
     fields: [
       { name: 'apiKey', label: 'Robinhood Crypto API Key', secret: false, placeholder: 'rh-api-...' },
@@ -64,40 +66,63 @@ export const DIRECT_BROKERS = Object.freeze([
     name: 'Alpaca',
     badge: 'ALP',
     category: 'stocks',
+    usSupported: true,
     assetClasses: ['stocks', 'etfs', 'crypto'],
     modes: ['paper', 'live'],
     canTrade: true,
     orderTypes: ['market', 'limit', 'stop', 'stop_limit'],
-    region: 'US / Global',
+    region: 'US & Global',
     manageUrl: 'https://app.alpaca.markets/',
     fields: [
       { name: 'apiKey', label: 'API Key ID', secret: false, placeholder: 'PK... (Paper) or AK... (Live)' },
       { name: 'apiSecret', label: 'API Secret Key', secret: true, placeholder: 'Secret generated in Alpaca Dashboard' },
     ],
-    guide: 'Open Alpaca Dashboard → API Keys → Generate New Key. Choose Paper for free $100k simulated US stocks/ETFs/crypto or Live for funded accounts.',
+    guide: 'Open Alpaca Dashboard → API Keys → Generate New Key. Choose Paper for free $100k simulated US stocks/ETFs/crypto or Live for funded US & international accounts.',
+  },
+  {
+    id: 'tastytrade',
+    name: 'tastytrade',
+    badge: 'TT',
+    category: 'stocks',
+    usSupported: true,
+    assetClasses: ['stocks', 'etfs', 'options', 'crypto'],
+    modes: ['paper', 'live'],
+    canTrade: true,
+    orderTypes: ['market', 'limit', 'stop', 'stop_limit'],
+    region: 'US & Global',
+    manageUrl: 'https://my.tastytrade.com/',
+    fields: [
+      { name: 'clientId', label: 'OAuth Client ID', secret: false, placeholder: 'Client ID from Manage → Profile → API → OAuth' },
+      { name: 'clientSecret', label: 'OAuth Client Secret', secret: true, placeholder: 'Client Secret from OAuth Application' },
+      { name: 'refreshToken', label: 'OAuth Refresh Token', secret: true, placeholder: 'Personal grant refresh token (requires 2FA)' },
+      { name: 'accountNumber', label: 'Account Number (optional · auto-detected)', secret: false, optional: true, placeholder: 'Leave blank to use your primary account' },
+    ],
+    guide: 'Open tastytrade → Manage → My Profile → API → OAuth Applications (or Certification Sandbox for Paper). Create a client with read + trade scopes and paste Client ID, Client Secret, and Personal Grant Refresh Token.',
   },
   {
     id: 'tradier',
     name: 'Tradier',
     badge: 'TRD',
     category: 'stocks',
+    usSupported: true,
     assetClasses: ['stocks', 'etfs', 'options'],
     modes: ['paper', 'live'],
     canTrade: true,
     orderTypes: ['market', 'limit', 'stop', 'stop_limit'],
-    region: 'US / Global',
+    region: 'US & Global',
     manageUrl: 'https://dash.tradier.com/settings/api',
     fields: [
       { name: 'accessToken', label: 'Tradier API Access Token', secret: true, placeholder: 'Sandbox or Live Bearer access token' },
       { name: 'accountId', label: 'Account ID (optional · auto-detected)', secret: false, optional: true, placeholder: 'e.g. VA000001 (leave blank to auto-detect)' },
     ],
-    guide: 'Open Tradier Dashboard → Settings → API Access. Copy your Sandbox token for free paper equity trading or your Production token for live accounts.',
+    guide: 'Open Tradier Dashboard → Settings → API Access. Copy your Sandbox token for free paper equity trading or your Production token for live US accounts.',
   },
   {
     id: 'public_com',
     name: 'Public.com',
     badge: 'PUB',
     category: 'stocks',
+    usSupported: true,
     assetClasses: ['stocks', 'etfs', 'crypto'],
     modes: ['live'],
     canTrade: true,
@@ -115,6 +140,7 @@ export const DIRECT_BROKERS = Object.freeze([
     name: 'SnapTrade (Robinhood · Fidelity · Schwab · Webull)',
     badge: 'ST',
     category: 'universal',
+    usSupported: true,
     assetClasses: ['stocks', 'etfs', 'options', 'crypto'],
     modes: ['live'],
     canTrade: true,
@@ -135,6 +161,7 @@ export const DIRECT_BROKERS = Object.freeze([
     name: 'Coinbase Advanced',
     badge: 'CB',
     category: 'crypto',
+    usSupported: true,
     assetClasses: ['crypto'],
     modes: ['live'],
     canTrade: true,
@@ -148,32 +175,88 @@ export const DIRECT_BROKERS = Object.freeze([
     guide: 'Open Coinbase Developer Platform → API Keys → Create API Key with View + Trade permissions (never enable Transfer). Paste the Key Name and EC/Ed25519 PEM private key.',
   },
   {
-    id: 'binance',
-    name: 'Binance Spot',
-    badge: 'BN',
+    id: 'gemini',
+    name: 'Gemini Exchange',
+    badge: 'GEM',
     category: 'crypto',
+    usSupported: true,
     assetClasses: ['crypto'],
     modes: ['paper', 'live'],
     canTrade: true,
     orderTypes: ['market', 'limit', 'stop_limit'],
-    region: 'Global / Europe',
+    region: 'US (All 50 States) / EU / NO / UK',
+    manageUrl: 'https://exchange.gemini.com/settings/api',
+    fields: [
+      { name: 'apiKey', label: 'Gemini API Key', secret: false, placeholder: 'account-... (Sandbox or Production)' },
+      { name: 'apiSecret', label: 'Gemini API Secret', secret: true, placeholder: 'HMAC-SHA384 API Secret' },
+    ],
+    guide: 'Regulated across all 50 US states, EU, Norway & UK. Create a Trader + Auditor API key (disable Fund Management) at exchange.gemini.com or exchange.sandbox.gemini.com (free Paper Sandbox).',
+  },
+  {
+    id: 'binance_us',
+    name: 'Binance.US',
+    badge: 'BNUS',
+    category: 'crypto',
+    usSupported: true,
+    assetClasses: ['crypto'],
+    modes: ['live'],
+    canTrade: true,
+    orderTypes: ['market', 'limit', 'stop_limit'],
+    region: 'US',
+    manageUrl: 'https://www.binance.us/usercenter/settings/api-management',
+    fields: [
+      { name: 'apiKey', label: 'Binance.US API Key', secret: false, placeholder: 'API Key from Binance.US' },
+      { name: 'apiSecret', label: 'Binance.US Secret Key', secret: true, placeholder: 'HMAC-SHA256 Secret Key' },
+    ],
+    guide: 'Official Binance.US endpoint (api.binance.us) built specifically for US residents. Create an API key with Enable Reading + Spot Trading (keep Withdrawals disabled).',
+  },
+  {
+    id: 'binance',
+    name: 'Binance (Global)',
+    badge: 'BN',
+    category: 'crypto',
+    usSupported: false,
+    assetClasses: ['crypto'],
+    modes: ['paper', 'live'],
+    canTrade: true,
+    orderTypes: ['market', 'limit', 'stop_limit'],
+    region: 'Global / EU (Use Binance.US for US)',
     manageUrl: 'https://www.binance.com/en/my/settings/api-management',
     fields: [
-      { name: 'apiKey', label: 'Binance API Key', secret: false, placeholder: 'API Key (Spot Testnet or Live)' },
+      { name: 'apiKey', label: 'Binance API Key', secret: false, placeholder: 'API Key (Spot Testnet or Global Live)' },
       { name: 'apiSecret', label: 'Binance Secret Key', secret: true, placeholder: 'HMAC-SHA256 Secret Key' },
     ],
-    guide: 'Use testnet.binance.vision keys for free Paper trading or Binance API Management keys with Enable Reading + Spot Trading (keep Withdrawals disabled) for Live accounts.',
+    guide: 'Use testnet.binance.vision keys for free Paper trading or Binance.com Global keys with Reading + Spot Trading (US residents: select Binance.US instead).',
+  },
+  {
+    id: 'kraken',
+    name: 'Kraken Pro',
+    badge: 'KRK',
+    category: 'crypto',
+    usSupported: true,
+    assetClasses: ['crypto'],
+    modes: ['live'],
+    canTrade: true,
+    orderTypes: ['market', 'limit', 'stop', 'stop_limit'],
+    region: 'US / Europe / Global',
+    manageUrl: 'https://pro.kraken.com/',
+    fields: [
+      { name: 'apiKey', label: 'Kraken API Key', secret: false, placeholder: 'Public API Key from Kraken Pro' },
+      { name: 'apiSecret', label: 'Kraken Private Key (Base64)', secret: true, placeholder: 'Private key from Kraken Pro' },
+    ],
+    guide: 'Open Kraken Pro → Settings → API → Create API key with Query Funds, Query Open Orders, and Create & Modify Orders permissions (leave Withdraw disabled).',
   },
   {
     id: 'okx',
     name: 'OKX Spot',
     badge: 'OKX',
     category: 'crypto',
+    usSupported: true,
     assetClasses: ['crypto'],
     modes: ['paper', 'live'],
     canTrade: true,
     orderTypes: ['market', 'limit'],
-    region: 'Global / Europe',
+    region: 'US / Europe / Global',
     manageUrl: 'https://www.okx.com/account/my-api',
     fields: [
       { name: 'apiKey', label: 'OKX API Key', secret: false, placeholder: 'API Key from OKX' },
@@ -187,62 +270,48 @@ export const DIRECT_BROKERS = Object.freeze([
     name: 'Bybit Spot V5',
     badge: 'BYB',
     category: 'crypto',
+    usSupported: false,
     assetClasses: ['crypto'],
     modes: ['paper', 'live'],
     canTrade: true,
     orderTypes: ['market', 'limit'],
-    region: 'Global / Europe',
+    region: 'Global / EU (Non-US Accounts)',
     manageUrl: 'https://www.bybit.com/app/user/api-management',
     fields: [
       { name: 'apiKey', label: 'Bybit API Key', secret: false, placeholder: 'API Key (Testnet or Mainnet)' },
       { name: 'apiSecret', label: 'Bybit Secret Key', secret: true, placeholder: 'Secret Key' },
     ],
-    guide: 'Create a Bybit V5 Unified Trading API key with Read + Spot Trade permissions (disable Withdraw). Select Paper for testnet.bybit.com or Live for mainnet.',
+    guide: 'Create a Bybit V5 Unified Trading API key with Read + Spot Trade permissions (disable Withdraw). Select Paper for testnet.bybit.com or Live for mainnet (Bybit does not onboard US residents).',
   },
   {
     id: 'revolut_x',
     name: 'Revolut X (Crypto)',
     badge: 'RVX',
     category: 'crypto',
+    usSupported: false,
     assetClasses: ['crypto'],
     modes: ['live'],
     canTrade: true,
     orderTypes: ['market', 'limit'],
-    region: 'Europe / Norway / UK',
+    region: 'EU / Norway / UK Accounts',
     manageUrl: 'https://exchange.revolut.com/',
     fields: [
       { name: 'apiKey', label: 'Revolut X API Key (64 chars)', secret: false, placeholder: '64-character API key from Revolut X' },
       { name: 'privateKeyPem', label: 'Ed25519 Private Key (PEM)', secret: true, multiline: true, placeholder: '-----BEGIN PRIVATE KEY----- ...' },
     ],
-    guide: 'In Revolut X → Settings → API Keys, upload your Ed25519 public key, copy the 64-char API key, and paste your matching PKCS8 Ed25519 private key here. Note: Revolut Retail Stocks has no public trading API (use instant CSV sync for Revolut Stocks).',
-  },
-  {
-    id: 'kraken',
-    name: 'Kraken Pro',
-    badge: 'KRK',
-    category: 'crypto',
-    assetClasses: ['crypto'],
-    modes: ['live'],
-    canTrade: true,
-    orderTypes: ['market', 'limit', 'stop', 'stop_limit'],
-    region: 'Global / Europe / US',
-    manageUrl: 'https://pro.kraken.com/',
-    fields: [
-      { name: 'apiKey', label: 'Kraken API Key', secret: false, placeholder: 'Public API Key from Kraken Pro' },
-      { name: 'apiSecret', label: 'Kraken Private Key (Base64)', secret: true, placeholder: 'Private key from Kraken Pro' },
-    ],
-    guide: 'Open Kraken Pro → Settings → API → Create API key with Query Funds, Query Open Orders, and Create & Modify Orders permissions (leave Withdraw disabled).',
+    guide: 'Revolut X exchange accounts are offered by Revolut in UK/EEA/Norway. Upload your Ed25519 public key in Settings → API Keys and paste the 64-char API key + PKCS8 private key here.',
   },
   {
     id: 'ibkr_flex',
     name: 'Interactive Brokers (Flex)',
     badge: 'IBKR',
     category: 'stocks',
+    usSupported: true,
     assetClasses: ['stocks', 'etfs', 'bonds', 'options', 'futures'],
     modes: ['live'],
     canTrade: false,
     orderTypes: [],
-    region: 'Global / Oslo Børs / EU / US',
+    region: 'US / Oslo Børs / EU / Global',
     manageUrl: 'https://portal.interactivebrokers.com/',
     fields: [
       { name: 'flexToken', label: 'Flex Web Service Token', secret: true, placeholder: 'Token from Performance & Reports → Flex Queries' },
@@ -1375,8 +1444,10 @@ export function signBinanceQuery(queryString, apiSecret) {
   return crypto.createHmac('sha256', String(apiSecret)).update(String(queryString), 'utf8').digest('hex');
 }
 
-function createBinanceAdapter(creds, mode, fetcher, clock) {
-  const host = mode === 'live' ? 'https://api.binance.com' : 'https://testnet.binance.vision';
+function createBinanceAdapter(creds, mode, fetcher, clock, { us = false } = {}) {
+  const host = us ? 'https://api.binance.us' : (mode === 'live' ? 'https://api.binance.com' : 'https://testnet.binance.vision');
+  const labelBrand = us ? 'Binance.US' : 'Binance';
+  const defaultQuote = us ? 'USD' : 'USDT';
   async function call(path, { method = 'GET', params = {} } = {}) {
     const qp = new URLSearchParams({ ...params, recvWindow: '10000', timestamp: String(clock()) });
     const qs = qp.toString();
@@ -1390,19 +1461,19 @@ function createBinanceAdapter(creds, mode, fetcher, clock) {
         signal: AbortSignal.timeout(10000),
       });
     } catch {
-      fail('BROKER_UNAVAILABLE', 'Binance did not respond in time.', 503);
+      fail('BROKER_UNAVAILABLE', `${labelBrand} did not respond in time.`, 503);
     }
     const text = await res.text();
     let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch { /* ignore */ }
     if (res.status === 401 || res.status === 403 || data?.code === -2015 || data?.code === -1022) {
-      fail('BROKER_AUTHORIZATION_REQUIRED', `Binance rejected credentials: ${String(data?.msg || 'check API key, secret, and Testnet vs Live mode').slice(0, 120)}`, 403);
+      fail('BROKER_AUTHORIZATION_REQUIRED', `${labelBrand} rejected credentials: ${String(data?.msg || 'check API key, secret, and account mode').slice(0, 120)}`, 403);
     }
     if (!res.ok) {
       if (res.status === 400 || res.status === 422) {
-        fail('BROKER_ORDER_REJECTED', `Binance rejected the order: ${String(data?.msg || `HTTP ${res.status}`).slice(0, 140)}`, 422);
+        fail('BROKER_ORDER_REJECTED', `${labelBrand} rejected the order: ${String(data?.msg || `HTTP ${res.status}`).slice(0, 140)}`, 422);
       }
-      fail('BROKER_UNAVAILABLE', `Binance returned HTTP ${res.status}.`, 503);
+      fail('BROKER_UNAVAILABLE', `${labelBrand} returned HTTP ${res.status}.`, 503);
     }
     return data;
   }
@@ -1424,14 +1495,14 @@ function createBinanceAdapter(creds, mode, fetcher, clock) {
         if (asset === 'USDT' || asset === 'USDC' || asset === 'USD' || asset === 'FDUSD') cashUsd += total;
         positions.push({
           symbol: stables.has(asset) ? asset : `${asset}-USD`,
-          brokerSymbol: stables.has(asset) ? asset : `${asset}USDT`,
+          brokerSymbol: stables.has(asset) ? asset : `${asset}${defaultQuote}`,
           assetClass: 'crypto',
           quantity: String(total),
           available: String(free),
           marketValue: (asset === 'USDT' || asset === 'USDC' || asset === 'USD') ? String(total.toFixed(2)) : null,
           averageEntryPrice: null,
           currency: 'USD',
-          source: `Binance ${mode}`,
+          source: `${labelBrand} ${mode}`,
           origin: 'broker_synchronized',
         });
       }
@@ -1448,8 +1519,8 @@ function createBinanceAdapter(creds, mode, fetcher, clock) {
         updatedAt: o.updateTime ? new Date(Number(o.updateTime)).toISOString() : null,
       }));
       return {
-        accountId: `bn-${mode}-${creds.apiKey.slice(0, 6)}`,
-        accountLabel: `Binance ${mode === 'live' ? 'Live' : 'Testnet'} • ${creds.apiKey.slice(-6)}`,
+        accountId: `${us ? 'bnus' : 'bn'}-${mode}-${creds.apiKey.slice(0, 6)}`,
+        accountLabel: `${labelBrand} ${mode === 'live' ? 'Live' : 'Testnet'} • ${creds.apiKey.slice(-6)}`,
         balances: {
           currency: 'USD',
           cash: String(cashUsd.toFixed(2)),
@@ -1462,7 +1533,7 @@ function createBinanceAdapter(creds, mode, fetcher, clock) {
       };
     },
     async placeOrder(order) {
-      const symbol = normalizeSpotPair(order.symbol, 'USDT');
+      const symbol = normalizeSpotPair(order.symbol, defaultQuote);
       const params = {
         symbol,
         side: order.side.toUpperCase(),
@@ -1478,7 +1549,7 @@ function createBinanceAdapter(creds, mode, fetcher, clock) {
         params.price = order.limitPrice;
         params.stopPrice = order.stopPrice;
       } else if (order.type === 'stop') {
-        fail('UNSUPPORTED_ORDER', 'Binance Spot requires Stop-Limit (both stop price and limit price) for stop orders.', 400);
+        fail('UNSUPPORTED_ORDER', `${labelBrand} Spot requires Stop-Limit (both stop price and limit price) for stop orders.`, 400);
       }
       const placed = await call('/api/v3/order', { method: 'POST', params });
       return {
@@ -1493,9 +1564,297 @@ function createBinanceAdapter(creds, mode, fetcher, clock) {
     },
     async cancelOrder(brokerOrderId) {
       const [sym, oid] = String(brokerOrderId || '').split(':');
-      if (!sym || !/^\d{1,24}$/.test(oid || '')) fail('INVALID_ORDER_ID', 'Binance cancel requires SYMBOL:ORDER_ID.', 400);
+      if (!sym || !/^\d{1,24}$/.test(oid || '')) fail('INVALID_ORDER_ID', `${labelBrand} cancel requires SYMBOL:ORDER_ID.`, 400);
       await call('/api/v3/order', { method: 'DELETE', params: { symbol: sym, orderId: oid } });
       return { canceled: true, brokerOrderId };
+    },
+  };
+}
+
+// ---- Adapter 14: tastytrade Official OAuth2 REST API (US & Global Stocks/ETFs/Options — Sandbox & Live) ----
+function createTastytradeAdapter(creds, mode, fetcher) {
+  const host = mode === 'live' ? 'https://api.tastyworks.com' : 'https://api.cert.tastyworks.com';
+  let accessToken = null;
+  async function token() {
+    if (accessToken) return accessToken;
+    let res;
+    try {
+      res = await fetcher(`${host}/oauth/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'NortivoTerminal/1.0' },
+        body: JSON.stringify({
+          grant_type: 'refresh_token',
+          refresh_token: creds.refreshToken,
+          client_id: creds.clientId,
+          client_secret: creds.clientSecret,
+        }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      fail('BROKER_UNAVAILABLE', 'tastytrade OAuth service did not respond in time.', 503);
+    }
+    if (res.status === 401 || res.status === 403 || res.status === 400) {
+      fail('BROKER_AUTHORIZATION_REQUIRED', 'tastytrade rejected the OAuth client credentials or refresh token. Check Sandbox vs Live.', 403);
+    }
+    if (!res.ok) fail('BROKER_UNAVAILABLE', `tastytrade OAuth returned HTTP ${res.status}.`, 503);
+    const data = await readJsonResponse(res, 250_000);
+    if (!data?.access_token) fail('BROKER_AUTHORIZATION_REQUIRED', 'tastytrade did not issue an access token.', 403);
+    accessToken = data.access_token;
+    return accessToken;
+  }
+  async function call(path, { method = 'GET', bodyObj = null } = {}) {
+    const tok = await token();
+    let res;
+    try {
+      res = await fetcher(`${host}${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${tok}`,
+          Accept: 'application/json',
+          'User-Agent': 'NortivoTerminal/1.0',
+          ...(bodyObj ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(bodyObj ? { body: JSON.stringify(bodyObj) } : {}),
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      fail('BROKER_UNAVAILABLE', 'tastytrade API did not respond in time.', 503);
+    }
+    if (res.status === 401 || res.status === 403) fail('BROKER_AUTHORIZATION_REQUIRED', 'tastytrade rejected the session token.', 403);
+    if (res.status === 400 || res.status === 422) {
+      let detail = '';
+      try { const j = await res.json(); detail = j?.error?.message || j?.error?.errors?.[0]?.message || ''; } catch { /* ignore */ }
+      fail('BROKER_ORDER_REJECTED', detail ? `tastytrade rejected the order: ${String(detail).slice(0, 140)}` : 'tastytrade rejected this order.', 422);
+    }
+    if (!res.ok) fail('BROKER_UNAVAILABLE', `tastytrade returned HTTP ${res.status}.`, 503);
+    if (res.status === 204) return { accepted: true };
+    return readJsonResponse(res, 1_500_000);
+  }
+  async function resolveAccountNumber() {
+    if (creds.accountNumber) return creds.accountNumber;
+    const res = await call('/customers/me/accounts');
+    const items = Array.isArray(res?.data?.items) ? res.data.items : [];
+    const acct = items[0]?.account?.['account-number'] || items[0]?.['account-number'];
+    if (!acct) fail('BROKER_ACCOUNT_INELIGIBLE', 'No active tastytrade account was found.', 403);
+    return String(acct);
+  }
+  return {
+    async sync() {
+      const acctNum = await resolveAccountNumber();
+      const [balRes, posRes, ordRes] = await Promise.all([
+        call(`/accounts/${encodeURIComponent(acctNum)}/balances`),
+        call(`/accounts/${encodeURIComponent(acctNum)}/positions`),
+        call(`/accounts/${encodeURIComponent(acctNum)}/orders/live`).catch(() => ({ data: { items: [] } })),
+      ]);
+      const bal = balRes?.data || {};
+      const cash = Number(bal['cash-balance'] ?? bal['cash-available-to-withdraw'] ?? 0);
+      const equity = Number(bal['net-liquidating-value'] ?? cash);
+      const buyingPower = Number(bal['equity-buying-power'] ?? cash);
+      const positions = (Array.isArray(posRes?.data?.items) ? posRes.data.items : []).map(p => {
+        const qty = Number(p.quantity ?? 0) * (String(p['quantity-direction'] || '').toLowerCase() === 'short' ? -1 : 1);
+        const px = Number(p['close-price'] ?? p['average-open-price'] ?? 0);
+        return {
+          symbol: String(p.symbol || ''),
+          assetClass: String(p['instrument-type'] || 'Equity').toLowerCase(),
+          quantity: String(qty),
+          marketValue: String((Math.abs(qty) * px).toFixed(2)),
+          averageEntryPrice: p['average-open-price'] != null ? String(p['average-open-price']) : null,
+          currentPrice: p['close-price'] != null ? String(p['close-price']) : null,
+          currency: 'USD',
+          source: `tastytrade ${mode}`,
+          origin: 'broker_synchronized',
+        };
+      });
+      const orders = (Array.isArray(ordRes?.data?.items) ? ordRes.data.items : []).map(o => ({
+        id: String(o.id),
+        symbol: String(o['underlying-symbol'] || o.legs?.[0]?.symbol || ''),
+        side: /sell/i.test(String(o.legs?.[0]?.action || '')) ? 'sell' : 'buy',
+        quantity: String(o.legs?.[0]?.quantity ?? o.size ?? '0'),
+        filledQuantity: String(o.legs?.[0]?.['filled-quantity'] ?? '0'),
+        type: String(o['order-type'] || 'Market').toLowerCase(),
+        limitPrice: o.price != null ? String(o.price) : null,
+        stopPrice: o['stop-trigger'] != null ? String(o['stop-trigger']) : null,
+        status: String(o.status || 'Live').toLowerCase(),
+        updatedAt: o['updated-at'] || o['received-at'] || null,
+      }));
+      return {
+        accountId: acctNum,
+        accountLabel: `tastytrade ${mode === 'live' ? 'Live' : 'Sandbox'} • ${acctNum.slice(-6)}`,
+        balances: {
+          currency: 'USD',
+          cash: String(cash.toFixed(2)),
+          equity: String(equity.toFixed(2)),
+          buyingPower: String(buyingPower.toFixed(2)),
+          lastEquity: String(equity.toFixed(2)),
+        },
+        positions,
+        orders,
+      };
+    },
+    async placeOrder(order) {
+      const acctNum = await resolveAccountNumber();
+      const raw = cleanSymbol(order.symbol);
+      const isCrypto = raw.includes('/') || raw.includes('-');
+      const symbol = isCrypto ? raw.replace('-', '/') : raw;
+      const typeMap = { market: 'Market', limit: 'Limit', stop: 'Stop', stop_limit: 'Stop Limit' };
+      const bodyObj = {
+        'time-in-force': String(order.timeInForce || 'day').toLowerCase() === 'gtc' ? 'GTC' : 'Day',
+        'order-type': typeMap[order.type] || 'Market',
+        ...(order.limitPrice ? { price: order.limitPrice, 'price-effect': order.side === 'buy' ? 'Debit' : 'Credit' } : {}),
+        ...(order.stopPrice ? { 'stop-trigger': order.stopPrice } : {}),
+        legs: [{
+          'instrument-type': isCrypto ? 'Cryptocurrency' : 'Equity',
+          symbol,
+          quantity: Number(order.quantity),
+          action: order.side === 'buy' ? 'Buy to Open' : 'Sell to Close',
+        }],
+      };
+      const res = await call(`/accounts/${encodeURIComponent(acctNum)}/orders`, { method: 'POST', bodyObj });
+      const ord = res?.data?.order || res?.data || {};
+      return {
+        brokerOrderId: String(ord.id || order.clientOrderId),
+        status: String(ord.status || 'received').toLowerCase(),
+        symbol: raw,
+        side: order.side,
+        quantity: String(order.quantity),
+        filledQuantity: '0',
+        averageFillPrice: null,
+      };
+    },
+    async cancelOrder(brokerOrderId) {
+      const acctNum = await resolveAccountNumber();
+      if (!/^[A-Za-z0-9_-]{2,64}$/.test(String(brokerOrderId || ''))) fail('INVALID_ORDER_ID', 'Invalid tastytrade order ID.', 400);
+      await call(`/accounts/${encodeURIComponent(acctNum)}/orders/${encodeURIComponent(brokerOrderId)}`, { method: 'DELETE' });
+      return { canceled: true, brokerOrderId: String(brokerOrderId) };
+    },
+  };
+}
+
+// ---- Adapter 15: Gemini Exchange REST API v1 (HMAC-SHA384 — US All 50 States + EU/NO/UK, Sandbox & Live) ----
+export function signGeminiPayload(payloadObj, apiSecret) {
+  const b64 = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64');
+  const signature = crypto.createHmac('sha384', String(apiSecret)).update(b64, 'utf8').digest('hex');
+  return { payload: b64, signature };
+}
+
+function createGeminiAdapter(creds, mode, fetcher, clock) {
+  const host = mode === 'live' ? 'https://api.gemini.com' : 'https://api.sandbox.gemini.com';
+  async function call(endpoint, extra = {}) {
+    const body = { request: endpoint, nonce: String(clock()), ...extra };
+    const { payload, signature } = signGeminiPayload(body, creds.apiSecret);
+    let res;
+    try {
+      res = await fetcher(`${host}${endpoint}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain',
+          'Content-Length': '0',
+          'Cache-Control': 'no-cache',
+          'X-GEMINI-APIKEY': creds.apiKey,
+          'X-GEMINI-PAYLOAD': payload,
+          'X-GEMINI-SIGNATURE': signature,
+        },
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      fail('BROKER_UNAVAILABLE', 'Gemini Exchange did not respond in time.', 503);
+    }
+    const data = await readJsonResponse(res, 1_000_000);
+    if (res.status === 401 || res.status === 403 || /InvalidSignature|BadNonce|InvalidApiKey/i.test(String(data?.reason || ''))) {
+      fail('BROKER_AUTHORIZATION_REQUIRED', `Gemini rejected credentials: ${String(data?.message || data?.reason || 'check key, secret & Sandbox vs Live').slice(0, 120)}`, 403);
+    }
+    if (!res.ok) {
+      if (res.status === 400 || res.status === 422) {
+        fail('BROKER_ORDER_REJECTED', `Gemini rejected the order: ${String(data?.message || data?.reason || `HTTP ${res.status}`).slice(0, 140)}`, 422);
+      }
+      fail('BROKER_UNAVAILABLE', `Gemini returned HTTP ${res.status}.`, 503);
+    }
+    return data;
+  }
+  return {
+    async sync() {
+      const [balArr, ordArr] = await Promise.all([
+        call('/v1/balances'),
+        call('/v1/orders').catch(() => []),
+      ]);
+      const fiat = new Set(['USD', 'GUSD', 'USDC', 'EUR', 'GBP']);
+      let cashUsd = 0;
+      const positions = [];
+      for (const b of (Array.isArray(balArr) ? balArr : [])) {
+        const ccy = String(b.currency || '').toUpperCase();
+        const amt = Number(b.amount ?? 0);
+        if (!ccy || !(amt > 0)) continue;
+        if (ccy === 'USD' || ccy === 'GUSD' || ccy === 'USDC') cashUsd += amt;
+        positions.push({
+          symbol: fiat.has(ccy) ? ccy : `${ccy}-USD`,
+          assetClass: 'crypto',
+          quantity: String(amt),
+          available: String(b.available ?? amt),
+          marketValue: (ccy === 'USD' || ccy === 'GUSD' || ccy === 'USDC') ? String(amt.toFixed(2)) : null,
+          averageEntryPrice: null,
+          currency: 'USD',
+          source: `Gemini ${mode === 'live' ? 'Live' : 'Sandbox'}`,
+          origin: 'broker_synchronized',
+        });
+      }
+      const orders = (Array.isArray(ordArr) ? ordArr : []).map(o => ({
+        id: String(o.order_id || o.id),
+        clientOrderId: o.client_order_id || null,
+        symbol: String(o.symbol || '').toUpperCase(),
+        side: String(o.side || 'buy').toLowerCase(),
+        quantity: String(o.original_amount ?? '0'),
+        filledQuantity: String(o.executed_amount ?? '0'),
+        type: String(o.type || 'exchange limit').toLowerCase(),
+        limitPrice: o.price != null ? String(o.price) : null,
+        stopPrice: o.stop_price != null ? String(o.stop_price) : null,
+        status: o.is_live ? 'open' : 'closed',
+        updatedAt: o.timestampms ? new Date(Number(o.timestampms)).toISOString() : null,
+      }));
+      return {
+        accountId: `gem-${mode}-${creds.apiKey.slice(-6)}`,
+        accountLabel: `Gemini ${mode === 'live' ? 'Live' : 'Sandbox'} • ${creds.apiKey.slice(-6)}`,
+        balances: {
+          currency: 'USD',
+          cash: String(cashUsd.toFixed(2)),
+          equity: String(cashUsd.toFixed(2)),
+          buyingPower: String(cashUsd.toFixed(2)),
+          lastEquity: String(cashUsd.toFixed(2)),
+        },
+        positions,
+        orders,
+      };
+    },
+    async placeOrder(order) {
+      const sym = normalizeSpotPair(order.symbol, 'USD').toLowerCase();
+      const payload = {
+        client_order_id: order.clientOrderId.slice(0, 36),
+        symbol: sym,
+        amount: order.quantity,
+        side: order.side,
+        type: order.type === 'stop_limit' ? 'exchange stop limit' : 'exchange limit',
+        price: order.limitPrice || order.referencePrice || (order.side === 'buy' ? '9999999' : '0.01'),
+        ...(order.type === 'market' ? { options: ['immediate-or-cancel'] } : {}),
+        ...(order.type === 'stop_limit' ? { stop_price: order.stopPrice } : {}),
+      };
+      if (order.type === 'stop') fail('UNSUPPORTED_ORDER', 'Gemini supports Market (IOC), Limit, and Stop-Limit orders.', 400);
+      const placed = await call('/v1/order/new', payload);
+      return {
+        brokerOrderId: String(placed.order_id || placed.id || order.clientOrderId),
+        status: placed.is_live ? 'open' : 'filled',
+        symbol: sym.toUpperCase(),
+        side: order.side,
+        quantity: String(placed.original_amount ?? order.quantity),
+        filledQuantity: String(placed.executed_amount ?? '0'),
+        averageFillPrice: placed.avg_execution_price && Number(placed.avg_execution_price) > 0 ? String(placed.avg_execution_price) : null,
+      };
+    },
+    async cancelOrder(brokerOrderId) {
+      if (!/^\d{1,24}$/.test(String(brokerOrderId || ''))) fail('INVALID_ORDER_ID', 'Invalid Gemini order ID.', 400);
+      await call('/v1/order/cancel', { order_id: String(brokerOrderId) });
+      return { canceled: true, brokerOrderId: String(brokerOrderId) };
     },
   };
 }
@@ -2114,11 +2473,14 @@ function adapterFor(adapter, creds, mode, fetcher, clock, env) {
   if (adapter === 'alpaca_key') return createAlpacaKeyAdapter(creds, mode, fetcher);
   if (adapter === 'trading212') return createTrading212Adapter(creds, mode, fetcher);
   if (adapter === 'robinhood_crypto') return createRobinhoodCryptoAdapter(creds, fetcher, clock);
+  if (adapter === 'tastytrade') return createTastytradeAdapter(creds, mode, fetcher);
   if (adapter === 'tradier') return createTradierAdapter(creds, mode, fetcher);
   if (adapter === 'public_com') return createPublicComAdapter(creds, fetcher);
   if (adapter === 'snaptrade') return createSnapTradeAdapter(creds, env, fetcher, clock);
   if (adapter === 'coinbase') return createCoinbaseAdapter(creds, fetcher, clock);
-  if (adapter === 'binance') return createBinanceAdapter(creds, mode, fetcher, clock);
+  if (adapter === 'gemini') return createGeminiAdapter(creds, mode, fetcher, clock);
+  if (adapter === 'binance_us') return createBinanceAdapter(creds, 'live', fetcher, clock, { us: true });
+  if (adapter === 'binance') return createBinanceAdapter(creds, mode, fetcher, clock, { us: false });
   if (adapter === 'okx') return createOkxAdapter(creds, mode, fetcher, clock);
   if (adapter === 'bybit') return createBybitAdapter(creds, mode, fetcher, clock);
   if (adapter === 'revolut_x') return createRevolutXAdapter(creds, fetcher, clock);
@@ -2178,7 +2540,17 @@ function extractCredentials(adapter, body, env) {
     signCoinbaseCdpJwt({ apiKeyName, privateKeyPem, method: 'GET', path: '/api/v3/brokerage/accounts', nowSec: 1700000000 });
     return { apiKeyName, privateKeyPem };
   }
-  if (adapter === 'binance') {
+  if (adapter === 'tastytrade') {
+    const clientId = reqStr('clientId', 'tastytrade OAuth Client ID', 256);
+    const clientSecret = reqStr('clientSecret', 'tastytrade OAuth Client Secret', 256);
+    const refreshToken = reqStr('refreshToken', 'tastytrade OAuth Refresh Token', 2048);
+    const accountNumber = optStr('accountNumber', 64);
+    return accountNumber ? { clientId, clientSecret, refreshToken, accountNumber } : { clientId, clientSecret, refreshToken };
+  }
+  if (adapter === 'gemini') {
+    return { apiKey: reqStr('apiKey', 'Gemini API Key', 256), apiSecret: reqStr('apiSecret', 'Gemini API Secret', 256) };
+  }
+  if (adapter === 'binance_us' || adapter === 'binance') {
     return { apiKey: reqStr('apiKey', 'Binance API Key', 256), apiSecret: reqStr('apiSecret', 'Binance Secret Key', 256) };
   }
   if (adapter === 'okx') {
@@ -2356,6 +2728,7 @@ export async function submitDirectBrokerOrder(ctx, body) {
     type,
     limitPrice,
     stopPrice,
+    referencePrice: body.referencePrice || null,
     timeInForce: body.timeInForce || 'day',
     clientOrderId,
   });

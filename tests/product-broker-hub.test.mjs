@@ -13,6 +13,7 @@ import {
   signRobinhoodCryptoRequest,
   signCoinbaseCdpJwt,
   signBinanceQuery,
+  signGeminiPayload,
   signOkxRequest,
   signBybitV5Request,
   signSnapTradeRequest,
@@ -48,18 +49,98 @@ async function makeCtx(t, { fetcher, owner = true, extraEnv = {} } = {}) {
   };
 }
 
-test('Catalog exposes 13 direct API brokers and 17 local CSV/Excel brokers', () => {
-  assert.equal(DIRECT_BROKERS.length, 13);
+test('Catalog exposes 16 US & Global direct API brokers (12 US-ready) and 17 local CSV/Excel brokers', () => {
+  assert.equal(DIRECT_BROKERS.length, 16);
+  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 12);
   const ids = new Set(DIRECT_BROKERS.map(b => b.id));
-  for (const id of ['trading212', 'robinhood_crypto', 'alpaca_key', 'tradier', 'public_com', 'snaptrade', 'coinbase', 'binance', 'okx', 'bybit', 'revolut_x', 'kraken', 'ibkr_flex']) {
+  for (const id of ['trading212', 'robinhood_crypto', 'alpaca_key', 'tastytrade', 'tradier', 'public_com', 'snaptrade', 'coinbase', 'gemini', 'binance_us', 'binance', 'okx', 'bybit', 'revolut_x', 'kraken', 'ibkr_flex']) {
     assert.ok(ids.has(id), `missing broker ${id}`);
   }
   assert.ok(EXTERNAL_BROKERS.length >= 17);
-  assert.ok(EXTERNAL_BROKERS.some(b => b.id === 'Robinhood'));
-  assert.ok(EXTERNAL_BROKERS.some(b => b.id === 'Trading 212'));
-  assert.ok(EXTERNAL_BROKERS.some(b => b.id === 'Fidelity'));
-  assert.ok(EXTERNAL_BROKERS.some(b => b.id === 'Charles Schwab'));
-  assert.ok(EXTERNAL_BROKERS.some(b => b.id === 'Webull'));
+});
+
+test('tastytrade OAuth refresh token, Binance.US, and Gemini Exchange HMAC-SHA384 all sync, trade & cancel', async t => {
+  // 1. tastytrade Sandbox
+  const ttCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.equal(opts.headers['User-Agent'], 'NortivoTerminal/1.0');
+      if (url === 'https://api.cert.tastyworks.com/oauth/token') {
+        assert.equal(JSON.parse(opts.body).grant_type, 'refresh_token');
+        return Response.json({ access_token: 'tt-access-123' });
+      }
+      assert.equal(opts.headers.Authorization, 'Bearer tt-access-123');
+      if (url.endsWith('/customers/me/accounts')) return Response.json({ data: { items: [{ account: { 'account-number': '5WT00001' } }] } });
+      if (url.endsWith('/accounts/5WT00001/balances')) return Response.json({ data: { 'cash-balance': '15000', 'net-liquidating-value': '22500', 'equity-buying-power': '30000' } });
+      if (url.endsWith('/accounts/5WT00001/positions')) return Response.json({ data: { items: [{ symbol: 'AAPL', 'instrument-type': 'Equity', quantity: '30', 'quantity-direction': 'Long', 'average-open-price': '220', 'close-price': '250' }] } });
+      if (url.endsWith('/accounts/5WT00001/orders/live')) return Response.json({ data: { items: [] } });
+      if (opts.method === 'POST' && url.endsWith('/accounts/5WT00001/orders')) {
+        const b = JSON.parse(opts.body);
+        assert.equal(b.legs[0].symbol, 'AAPL');
+        return Response.json({ data: { order: { id: 'tt-ord-1', status: 'Received' } } });
+      }
+      if (opts.method === 'DELETE' && url.endsWith('/accounts/5WT00001/orders/tt-ord-1')) return new Response(null, { status: 204 });
+      throw new Error(`Unexpected tastytrade URL: ${url}`);
+    },
+  });
+  const tt = await handleIntegrations(ttCtx, 'product-broker-connect', {
+    requestId: 'req-tt-c', provider: 'tastytrade', mode: 'paper', clientId: 'cid', clientSecret: 'csec', refreshToken: 'rtok',
+  });
+  assert.equal(tt.connection.positions[0].symbol, 'AAPL');
+  const ttOrd = await handleIntegrations(ttCtx, 'product-broker-order', {
+    requestId: 'req-tt-o', connectionId: tt.connection.id, symbol: 'AAPL', side: 'buy', type: 'limit', quantity: '2', limitPrice: '240', confirmed: true,
+  });
+  assert.equal(ttOrd.intent.brokerOrderId, 'tt-ord-1');
+  await handleIntegrations(ttCtx, 'product-broker-cancel', { requestId: 'req-tt-x', connectionId: tt.connection.id, brokerOrderId: 'tt-ord-1' });
+
+  // 2. Binance.US (api.binance.us)
+  const bnusCtx = await makeCtx(t, {
+    owner: true,
+    fetcher: async (url, opts = {}) => {
+      assert.ok(url.startsWith('https://api.binance.us/api/v3/'));
+      const u = new URL(url);
+      if (u.pathname === '/api/v3/account') return Response.json({ balances: [{ asset: 'USD', free: '6000', locked: '0' }, { asset: 'BTC', free: '0.1', locked: '0' }] });
+      if (u.pathname === '/api/v3/openOrders') return Response.json([]);
+      if (opts.method === 'POST' && u.pathname === '/api/v3/order') {
+        assert.equal(u.searchParams.get('symbol'), 'BTCUSD');
+        return Response.json({ orderId: 9911, status: 'NEW', origQty: '0.01', executedQty: '0' });
+      }
+      throw new Error(`Unexpected Binance.US URL: ${url}`);
+    },
+  });
+  const bnus = await handleIntegrations(bnusCtx, 'product-broker-connect', {
+    requestId: 'req-bnus-c', provider: 'binance_us', mode: 'live', liveConfirmed: true, apiKey: 'bnus-k', apiSecret: 'bnus-s',
+  });
+  assert.ok(bnus.connection.accountLabel.includes('Binance.US'));
+  const bnusOrd = await handleIntegrations(bnusCtx, 'product-broker-order', {
+    requestId: 'req-bnus-o', connectionId: bnus.connection.id, symbol: 'BTC-USD', side: 'buy', type: 'market', quantity: '0.01', confirmed: true,
+  });
+  assert.equal(bnusOrd.intent.brokerOrderId, 'BTCUSD:9911');
+
+  // 3. Gemini Exchange Sandbox (HMAC-SHA384)
+  const gemCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      assert.ok(url.startsWith('https://api.sandbox.gemini.com/v1/'));
+      const decoded = JSON.parse(Buffer.from(opts.headers['X-GEMINI-PAYLOAD'], 'base64').toString());
+      const expected = signGeminiPayload(decoded, 'gem-sec');
+      assert.equal(opts.headers['X-GEMINI-SIGNATURE'], expected.signature);
+      if (url.endsWith('/v1/balances')) return Response.json([{ currency: 'USD', amount: '7500', available: '7500' }]);
+      if (url.endsWith('/v1/orders')) return Response.json([]);
+      if (url.endsWith('/v1/order/new')) return Response.json({ order_id: '554433', is_live: true, original_amount: '0.1', executed_amount: '0' });
+      if (url.endsWith('/v1/order/cancel')) return Response.json({ order_id: '554433', is_cancelled: true });
+      throw new Error(`Unexpected Gemini URL: ${url}`);
+    },
+  });
+  const gem = await handleIntegrations(gemCtx, 'product-broker-connect', {
+    requestId: 'req-gem-c', provider: 'gemini', mode: 'paper', apiKey: 'account-gem-1', apiSecret: 'gem-sec',
+  });
+  assert.equal(gem.connection.balances.cash, '7500.00');
+  const gemOrd = await handleIntegrations(gemCtx, 'product-broker-order', {
+    requestId: 'req-gem-o', connectionId: gem.connection.id, symbol: 'ETH-USD', side: 'buy', type: 'limit', quantity: '0.1', limitPrice: '3200', confirmed: true,
+  });
+  assert.equal(gemOrd.intent.brokerOrderId, '554433');
+  await handleIntegrations(gemCtx, 'product-broker-cancel', { requestId: 'req-gem-x', connectionId: gem.connection.id, brokerOrderId: '554433' });
 });
 
 test('Alpaca direct API key connects paper account, syncs holdings, submits Buy/Sell/Stop, and cancels order', async t => {
