@@ -1,0 +1,3099 @@
+/* ============================================================================
+   NORTIVO 2.0 — "OBSIDIAN PRECISION OS" (nortivo-os.css?v=1)
+   10-Agent Council Flagship Design System
+   Pure Matte Obsidian · 1px Architectural Hairline Grid · Strict Rise & Fall
+   ============================================================================ */
+
+/* ============================================================================
+   1. DESIGN TOKENS, 6-THEME PARITY & 5 ACCENT OVERRIDES
+   (Strict 6-digit #rrggbb hexes for chart.js hexRgba() compatibility)
+   ============================================================================ */
+:root,
+:root[data-terminal-theme="obsidian"],
+:root[data-terminal-theme="obsidian"] body.terminal-edition,
+body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-theme]),
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="obsidian"] {
+  color-scheme: dark;
+  --nos-ground:      #000000;
+  --nos-panel:       #07080a;
+  --nos-panel-2:     #0d0f11;
+  --nos-modal:       #0a0b0d;
+  --nos-surface:     #15171a;
+  --nos-hover:       #1c1f23;
+  --nos-input:       #040506;
+
+  --nos-ink:         #f2f3f3;
+  --nos-ink-head:    #bfc3c6;
+  --nos-ink-2:       #a3a8aa;
+  --nos-ink-3:       #80868a;
+  --nos-ink-muted:   #4d5256;
+
+  --nos-line:        #1c1f22;
+  --nos-line-2:      #2b2f33;
+  --nos-rule-subtle: rgba(242, 243, 243, 0.06);
+  --nos-rule-ctrl:   rgba(242, 243, 243, 0.11);
+  --nos-rule-strong: rgba(242, 243, 243, 0.22);
+  --nos-focus:       #f2f3f3;
+
+  --nos-up:          #1fd27a;
+  --nos-up-candle:   #16a354;
+  --nos-up-bg:       rgba(22, 163, 84, 0.18);
+  --nos-down:        #ff4b52;
+  --nos-down-candle: #d6303a;
+  --nos-down-bg:     rgba(214, 48, 58, 0.18);
+  --nos-warn:        #e8d45c;
+
+  --nos-accent:      #f2f3f3;
+  --nos-on-accent:   #000000;
+
+  --nos-specular:    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --nos-shadow-float: 0 0 0 1px rgba(242, 243, 243, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 28px 72px rgba(0, 0, 0, 0.84);
+  --nos-shadow-kbd:  0 0 0 1px rgba(242, 243, 243, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 1.5px 0 rgba(0, 0, 0, 0.80);
+  --nos-scrim:       rgba(0, 0, 0, 0.74);
+
+  --chart-bg:        #07080a;
+  --chart-grid:      rgba(242, 243, 243, 0.042);
+  --chart-grid-v:    rgba(242, 243, 243, 0.026);
+  --chart-axis:      rgba(242, 243, 243, 0.11);
+  --chart-muted:     #80868a;
+  --chart-up:        #16a354;
+  --chart-up-hi:     #1fd27a;
+  --chart-down:      #d6303a;
+  --chart-down-hi:   #ff4b52;
+  --chart-ema-fast:  #4fd1d9;
+  --chart-ema-slow:  #b48cff;
+  --chart-vwap:      #e8d45c;
+  --chart-bb:        #9aa8ff;
+  --chart-theta:     #5aa9ff;
+  --chart-entry:     #f2f3f3;
+
+  --nos-r-pane:      0px;
+  --nos-r-xs:        3px;
+  --nos-r-ctrl:      4px;
+  --nos-r-modal:     8px;
+  --nos-ease:        cubic-bezier(0.23, 1, 0.32, 1);
+  --nos-t-fast:      110ms;
+  --nos-t-base:      170ms;
+
+  /* Lossless bridge to legacy tokens read by chart.js, app.css & product.css */
+  --app-bg:             var(--nos-panel);
+  --app-surface:        var(--nos-panel);
+  --app-surface-2:      var(--nos-panel-2);
+  --app-raised:         var(--nos-surface);
+  --app-hover:          var(--nos-hover);
+  --app-selected:       var(--nos-surface);
+  --app-border:         var(--nos-line);
+  --app-line:           var(--nos-line);
+  --app-border-strong:  var(--nos-line-2);
+  --app-control-border: var(--nos-line-2);
+  --app-text:           var(--nos-ink);
+  --app-muted:          var(--nos-ink-2);
+  --app-subtle:         var(--nos-ink-3);
+  --app-ivory:          var(--nos-accent);
+  --app-on-ivory:       var(--nos-on-accent);
+  --app-positive:       var(--nos-up);
+  --app-negative:       var(--nos-down);
+  --app-warning:        var(--nos-warn);
+  --app-focus:          var(--nos-focus);
+  --focus-ring:         var(--nos-focus);
+  --app-panel-radius:   var(--nos-r-pane);
+  --app-control-radius: var(--nos-r-ctrl);
+  --radius-btn:         var(--nos-r-ctrl);
+  --app-font:           "Inter", "Helvetica Neue", Arial, sans-serif;
+  --app-numbers:        "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* Fjord Basalt (de-navied Scandinavian graphite-basalt) */
+:root[data-terminal-theme="fjord"],
+:root[data-terminal-theme="fjord"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="fjord"] {
+  --nos-ground:      #06090f;
+  --nos-panel:       #0b1019;
+  --nos-panel-2:     #111826;
+  --nos-modal:       #0d1420;
+  --nos-surface:     #182233;
+  --nos-hover:       #202d42;
+  --nos-input:       #06090f;
+  --nos-line:        #1d283b;
+  --nos-line-2:      #2c3a52;
+  --nos-ink:         #eef3fa;
+  --nos-ink-head:    #c5d2e3;
+  --nos-ink-2:       #96a6bc;
+  --nos-ink-3:       #72839b;
+  --nos-ink-muted:   #47566c;
+  --nos-up:          #1fd27a;
+  --nos-up-candle:   #16a354;
+  --nos-down:        #ff4b66;
+  --nos-down-candle: #d6304c;
+  --nos-accent:      #7db4ff;
+  --nos-on-accent:   #050a14;
+  --chart-bg:        #0b1019;
+  --chart-up:        #16a354;
+  --chart-up-hi:     #1fd27a;
+  --chart-down:      #d6304c;
+  --chart-down-hi:   #ff4b66;
+  --chart-theta:     #7db4ff;
+  --app-bg: var(--nos-panel); --app-surface: var(--nos-panel); --app-surface-2: var(--nos-panel-2);
+  --app-raised: var(--nos-surface); --app-hover: var(--nos-hover); --app-selected: var(--nos-surface);
+  --app-border: var(--nos-line); --app-line: var(--nos-line); --app-border-strong: var(--nos-line-2);
+  --app-text: var(--nos-ink); --app-muted: var(--nos-ink-2); --app-subtle: var(--nos-ink-3);
+  --app-ivory: var(--nos-accent); --app-on-ivory: var(--nos-on-accent);
+  --app-positive: var(--nos-up); --app-negative: var(--nos-down);
+}
+
+/* Midnight Indigo (deep quant indigo) */
+:root[data-terminal-theme="axiom"],
+:root[data-terminal-theme="axiom"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="axiom"] {
+  --nos-ground:      #04050a;
+  --nos-panel:       #070913;
+  --nos-panel-2:     #0d1122;
+  --nos-modal:       #090c18;
+  --nos-surface:     #151b33;
+  --nos-hover:       #1d2542;
+  --nos-input:       #04050a;
+  --nos-line:        #1a2138;
+  --nos-line-2:      #293456;
+  --nos-ink:         #eff2fa;
+  --nos-ink-head:    #c3cce0;
+  --nos-ink-2:       #95a0be;
+  --nos-ink-3:       #717d9d;
+  --nos-ink-muted:   #454e6b;
+  --nos-up:          #2dd4bf;
+  --nos-up-candle:   #14b8a6;
+  --nos-down:        #fb7185;
+  --nos-down-candle: #e11d48;
+  --nos-accent:      #5b9bff;
+  --nos-on-accent:   #040814;
+  --chart-bg:        #070913;
+  --chart-up:        #14b8a6;
+  --chart-up-hi:     #2dd4bf;
+  --chart-down:      #e11d48;
+  --chart-down-hi:   #fb7185;
+  --chart-theta:     #5b9bff;
+  --app-bg: var(--nos-panel); --app-surface: var(--nos-panel); --app-surface-2: var(--nos-panel-2);
+  --app-raised: var(--nos-surface); --app-hover: var(--nos-hover); --app-selected: var(--nos-surface);
+  --app-border: var(--nos-line); --app-line: var(--nos-line); --app-border-strong: var(--nos-line-2);
+  --app-text: var(--nos-ink); --app-muted: var(--nos-ink-2); --app-subtle: var(--nos-ink-3);
+  --app-ivory: var(--nos-accent); --app-on-ivory: var(--nos-on-accent);
+  --app-positive: var(--nos-up); --app-negative: var(--nos-down);
+}
+
+/* Emerald Carbon (matte pine-obsidian) */
+:root[data-terminal-theme="emerald"],
+:root[data-terminal-theme="emerald"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="emerald"] {
+  --nos-ground:      #030605;
+  --nos-panel:       #070c0a;
+  --nos-panel-2:     #0d1512;
+  --nos-modal:       #09100d;
+  --nos-surface:     #14201b;
+  --nos-hover:       #1c2b25;
+  --nos-input:       #030605;
+  --nos-line:        #182520;
+  --nos-line-2:      #263931;
+  --nos-ink:         #eef5f1;
+  --nos-ink-head:    #c2d4ca;
+  --nos-ink-2:       #92a79c;
+  --nos-ink-3:       #6f867a;
+  --nos-ink-muted:   #45584e;
+  --nos-up:          #34d399;
+  --nos-up-candle:   #16a354;
+  --nos-down:        #f87171;
+  --nos-down-candle: #dc3545;
+  --nos-accent:      #34d399;
+  --nos-on-accent:   #03120b;
+  --chart-bg:        #070c0a;
+  --chart-up:        #16a354;
+  --chart-up-hi:     #34d399;
+  --chart-down:      #dc3545;
+  --chart-down-hi:   #f87171;
+  --chart-theta:     #34d399;
+  --app-bg: var(--nos-panel); --app-surface: var(--nos-panel); --app-surface-2: var(--nos-panel-2);
+  --app-raised: var(--nos-surface); --app-hover: var(--nos-hover); --app-selected: var(--nos-surface);
+  --app-border: var(--nos-line); --app-line: var(--nos-line); --app-border-strong: var(--nos-line-2);
+  --app-text: var(--nos-ink); --app-muted: var(--nos-ink-2); --app-subtle: var(--nos-ink-3);
+  --app-ivory: var(--nos-accent); --app-on-ivory: var(--nos-on-accent);
+  --app-positive: var(--nos-up); --app-negative: var(--nos-down);
+}
+
+/* Stealth OLED (pure zero-chroma monochrome) */
+:root[data-terminal-theme="noir"],
+:root[data-terminal-theme="noir"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="noir"] {
+  --nos-ground:      #000000;
+  --nos-panel:       #000000;
+  --nos-panel-2:     #0a0a0a;
+  --nos-modal:       #070707;
+  --nos-surface:     #141414;
+  --nos-hover:       #1d1d1d;
+  --nos-input:       #000000;
+  --nos-line:        #1a1a1a;
+  --nos-line-2:      #2c2c2c;
+  --nos-ink:         #f5f5f5;
+  --nos-ink-head:    #cccccc;
+  --nos-ink-2:       #9e9e9e;
+  --nos-ink-3:       #787878;
+  --nos-ink-muted:   #4a4a4a;
+  --nos-up:          #34d399;
+  --nos-up-candle:   #d4d4d8;
+  --nos-down:        #f43f5e;
+  --nos-down-candle: #52525b;
+  --nos-accent:      #ffffff;
+  --nos-on-accent:   #000000;
+  --chart-bg:        #000000;
+  --chart-up:        #d4d4d8;
+  --chart-up-hi:     #ffffff;
+  --chart-down:      #52525b;
+  --chart-down-hi:   #a1a1aa;
+  --chart-theta:     #c8cdd2;
+  --app-bg: var(--nos-panel); --app-surface: var(--nos-panel); --app-surface-2: var(--nos-panel-2);
+  --app-raised: var(--nos-surface); --app-hover: var(--nos-hover); --app-selected: var(--nos-surface);
+  --app-border: var(--nos-line); --app-line: var(--nos-line); --app-border-strong: var(--nos-line-2);
+  --app-text: var(--nos-ink); --app-muted: var(--nos-ink-2); --app-subtle: var(--nos-ink-3);
+  --app-ivory: var(--nos-accent); --app-on-ivory: var(--nos-on-accent);
+  --app-positive: var(--nos-up); --app-negative: var(--nos-down);
+}
+
+/* Amber Desk (warm smoked espresso & bullion brass) */
+:root[data-terminal-theme="amber"],
+:root[data-terminal-theme="amber"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="amber"] {
+  --nos-ground:      #070604;
+  --nos-panel:       #0c0a07;
+  --nos-panel-2:     #14110c;
+  --nos-modal:       #100d09;
+  --nos-surface:     #1e1912;
+  --nos-hover:       #282118;
+  --nos-input:       #070604;
+  --nos-line:        #252018;
+  --nos-line-2:      #383024;
+  --nos-ink:         #f5f0e6;
+  --nos-ink-head:    #d4c8b4;
+  --nos-ink-2:       #a89d8b;
+  --nos-ink-3:       #837867;
+  --nos-ink-muted:   #554d40;
+  --nos-up:          #4ade80;
+  --nos-up-candle:   #22a559;
+  --nos-down:        #f87171;
+  --nos-down-candle: #d44642;
+  --nos-accent:      #e2b354;
+  --nos-on-accent:   #120d04;
+  --chart-bg:        #0c0a07;
+  --chart-up:        #22a559;
+  --chart-up-hi:     #4ade80;
+  --chart-down:      #d44642;
+  --chart-down-hi:   #f87171;
+  --chart-theta:     #e2b354;
+  --app-bg: var(--nos-panel); --app-surface: var(--nos-panel); --app-surface-2: var(--nos-panel-2);
+  --app-raised: var(--nos-surface); --app-hover: var(--nos-hover); --app-selected: var(--nos-surface);
+  --app-border: var(--nos-line); --app-line: var(--nos-line); --app-border-strong: var(--nos-line-2);
+  --app-text: var(--nos-ink); --app-muted: var(--nos-ink-2); --app-subtle: var(--nos-ink-3);
+  --app-ivory: var(--nos-accent); --app-on-ivory: var(--nos-on-accent);
+  --app-positive: var(--nos-up); --app-negative: var(--nos-down);
+}
+
+/* 5 Accent Overrides (platinum scoped so non-obsidian themes keep native accents like Fjord #7db4ff!) */
+:root[data-terminal-theme="obsidian"][data-terminal-accent="platinum"],
+:root[data-terminal-theme="obsidian"][data-terminal-accent="platinum"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="obsidian"][data-terminal-accent="platinum"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="noir"][data-terminal-accent="platinum"] {
+  --nos-accent: #f2f3f3; --nos-on-accent: #000000; --app-ivory: #f2f3f3; --app-on-ivory: #000000; --app-focus: #f2f3f3;
+}
+:root[data-terminal-accent="cobalt"],
+:root[data-terminal-accent="cobalt"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-accent="cobalt"] {
+  --nos-accent: #5aa9ff; --nos-on-accent: #040d1a; --app-ivory: #5aa9ff; --app-on-ivory: #040d1a; --app-focus: #5aa9ff;
+}
+:root[data-terminal-accent="emerald"],
+:root[data-terminal-accent="emerald"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-accent="emerald"] {
+  --nos-accent: #1fd27a; --nos-on-accent: #03140b; --app-ivory: #1fd27a; --app-on-ivory: #03140b; --app-focus: #1fd27a;
+}
+:root[data-terminal-accent="amber"],
+:root[data-terminal-accent="amber"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-accent="amber"] {
+  --nos-accent: #e2b354; --nos-on-accent: #120d04; --app-ivory: #e2b354; --app-on-ivory: #120d04; --app-focus: #e2b354;
+}
+:root[data-terminal-accent="crimson"],
+:root[data-terminal-accent="crimson"] body.terminal-edition,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-accent="crimson"] {
+  --nos-accent: #ff4b52; --nos-on-accent: #000000; --app-ivory: #ff4b52; --app-on-ivory: #000000; --app-focus: #ff4b52;
+}
+
+/* Flush surface mode drops modal corners to sharp 0px */
+body.terminal-edition:has(#app > .pt-terminal-shell[data-terminal-surface="flush"]) {
+  --nos-r-modal: 0px;
+  --nos-r-ctrl: 2px;
+}
+
+/* ============================================================================
+   2. LEGACY CARD/SHADOW/GRADIENT NEUTRALIZER & TYPOGRAPHIC FOUNDATION
+   ============================================================================ */
+body.terminal-edition:has(#app > .pt-terminal-shell:not(.pt-entry-shell)) {
+  background: var(--nos-ground);
+  color: var(--nos-ink);
+  font-family: var(--app-font);
+  font-feature-settings: "cv01" 1, "ss03" 1;
+  -webkit-font-smoothing: antialiased;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) {
+  background: var(--nos-ground);
+  color: var(--nos-ink);
+  font-family: var(--app-font);
+  min-height: 100svh;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-font="editorial"] {
+  --app-font: "Schibsted Grotesk", "Inter", system-ui, sans-serif;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-font="mono"] {
+  --app-font: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* Strict Inter Tabular Numerals on ALL DOM figures (eliminates IBM Plex Mono wide comma/decimal gaps!) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-font="mono"]) :is(.number, .kpi-value, .chart-price, .pt-chg-pill, .pt-tape-chip, .pt-h-hero-val, .pt-h-hero-val strong, .pt-h-launch-card, .pt-h-launch-card b, .pt-h-launch-card em, .pt-engine strong, .pt-engine small, .pt-bot-kpi, .pt-bot-kpi strong, .pt-bot-kpi small, .pt-crypto-stats strong, .pt-pos-strip b, .pt-dock-ticket-row strong, td.number, th.right) {
+  font-family: "Inter", system-ui, -apple-system, sans-serif !important;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Kill ALL legacy rounded-box SaaS panels (.panel + .p-panel), gloss gradients & drop shadows */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace {
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  background: var(--nos-ground);
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - 40px);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace :is(.panel, .p-panel) {
+  background: var(--nos-panel);
+  background-image: none;
+  border: 0;
+  border-radius: var(--nos-r-pane);
+  box-shadow: none;
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace :is(.panel-heading, .p-panel-head) {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--nos-panel-2);
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace :is(.panel-heading, .p-panel-head) h2 {
+  font-family: var(--app-font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nos-ink-head);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .panel-heading h2 .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nos-ink-3);
+  box-shadow: none;
+}
+
+/* Strict Rise & Fall Semantic Color Isolation */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .positive { color: var(--nos-up); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .negative { color: var(--nos-down); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .muted { color: var(--nos-ink-3); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .badge {
+  background: transparent;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  color: var(--nos-ink-2);
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 1px 6px;
+  line-height: 1.35;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .badge.positive {
+  border-color: var(--nos-line-2);
+  background: transparent;
+  color: var(--nos-ink-2);
+}
+
+/* Unified Restrained Control Language */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) :is(button, a.p-button) {
+  border-radius: var(--nos-r-ctrl);
+  transition: background-color var(--nos-t-fast) var(--nos-ease), border-color var(--nos-t-fast) var(--nos-ease), color var(--nos-t-fast) var(--nos-ease), transform var(--nos-t-fast) var(--nos-ease);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) :is(button, a, input, select, textarea, summary):focus-visible,
+body.terminal-edition dialog.p-dialog :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 1.5px solid var(--nos-focus);
+  outline-offset: 1px;
+}
+
+/* ============================================================================
+   3. 40px COMMAND BAR · 28px MODEBAR · 32px FLUSH 6/6 KPI TELEMETRY RIBBON
+   ============================================================================ */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  background: var(--nos-ground);
+  border-bottom: 1px solid var(--nos-line);
+  box-shadow: none;
+  gap: 10px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .brand {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--nos-ink);
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .brand img,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .brand svg {
+  width: 20px;
+  height: 20px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav {
+  gap: 2px;
+  height: 40px;
+  align-items: stretch;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav > button,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav .pt-nav-more > summary {
+  position: relative;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav > button:hover,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav .pt-nav-more > summary:hover {
+  color: var(--nos-ink);
+  background: transparent;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav > button.active,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav > button[aria-current="page"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav .pt-nav-more.has-active > summary {
+  color: var(--nos-ink);
+  background: transparent;
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav > button.active::after,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav > button[aria-current="page"]::after,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav .pt-nav-more.has-active > summary::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px 0;
+  height: 2px;
+  background: var(--nos-accent);
+  border-radius: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-nav-more-menu {
+  background: var(--nos-modal);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-modal);
+  box-shadow: var(--nos-shadow-float);
+  padding: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-header-right {
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .search-trigger {
+  height: 26px;
+  min-height: 26px;
+  min-width: 158px;
+  padding: 0 8px;
+  border-radius: var(--nos-r-ctrl);
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-panel);
+  color: var(--nos-ink-3);
+  font-size: 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .search-trigger:hover {
+  border-color: var(--nos-ink-3);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .search-trigger kbd {
+  font-family: var(--app-numbers);
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--nos-surface);
+  color: var(--nos-ink-2);
+  border: 0;
+  box-shadow: var(--nos-shadow-kbd);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-header-right > button:not(.search-trigger) {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--nos-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-header-right > button:not(.search-trigger):hover {
+  color: var(--nos-ink);
+  background: var(--nos-surface);
+  border-color: var(--nos-line);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-avatar-btn {
+  width: 26px;
+  min-width: 26px;
+  padding: 0 !important;
+  border-radius: var(--nos-r-ctrl) !important;
+  border: 1px solid var(--nos-line-2) !important;
+  background: var(--nos-surface) !important;
+  color: var(--nos-ink) !important;
+}
+
+/* 28px Modebar: Calm Status + Alpha-Masked Live Tape + Monochrome Controls (ZERO neon pills!) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 12px;
+  margin: 0;
+  background: var(--nos-ground);
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-context {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-feed-pill {
+  background: transparent;
+  border: 0;
+  padding: 0 8px 0 0;
+  height: 20px;
+  min-height: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--nos-ink-2);
+  border-right: 1px solid var(--nos-line);
+  border-radius: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-feed-pill[data-state="unavailable"] .pt-feed-dot,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-feed-pill[data-state="offline"] .pt-feed-dot,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-feed-dot,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-live-dot,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-live-dot[data-state="unavailable"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-live-dot[data-state="offline"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-live-dot[data-state="sample"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-live-dot[data-state="closed"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-live-dot[data-state="delayed"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-foot-dot {
+  background: var(--nos-warn);
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-feed-pill[data-state="current"] .pt-feed-dot,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-live-dot[data-state="current"] {
+  background: var(--nos-up);
+  box-shadow: none;
+}
+/* Strict Rise & Fall: monochrome AI Adviser icon + neutral Holdings header orb */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar > .pt-mode-actions > .pt-ai-pill .icon-svg {
+  color: currentColor;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-live-orb {
+  background: var(--nos-ink-3);
+  box-shadow: none;
+}
+/* Kill legacy emerald #chart-panel::before laser beam & green offline shimmer ::after */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) #chart-panel::before,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) #chart-panel:has(.p-chart-empty)::after {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) #chart-panel.is-loading::after {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(242, 243, 243, 0.45), transparent);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-live-tape {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 94%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 94%, transparent 100%);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-tape-chip {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--nos-line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--nos-ink-2);
+  gap: 5px;
+  white-space: nowrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-tape-chip:hover {
+  background: var(--nos-panel-2);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-tape-chip b {
+  color: var(--nos-ink);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-mode-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+/* Strict monochrome chrome on AI Adviser & Instant Trade — NO neon green pollution! */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar :is(.pt-ai-pill, .pt-instant-pill) {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: var(--nos-r-xs);
+  border: 1px solid var(--nos-line-2);
+  background: transparent;
+  color: var(--nos-ink-2);
+  font-size: 11px;
+  font-weight: 500;
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar :is(.pt-ai-pill, .pt-instant-pill):hover {
+  border-color: var(--nos-ink-3);
+  color: var(--nos-ink);
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-instant-pill.is-active {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border-color: var(--nos-accent);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .segmented {
+  background: var(--nos-panel-2);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  padding: 1px;
+  gap: 1px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .segmented button {
+  height: 18px;
+  min-height: 18px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 2px;
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .segmented button.active {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-refresh-btn {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-refresh-btn:hover {
+  color: var(--nos-ink);
+  border-color: var(--nos-ink-3);
+}
+
+/* 32px Flush 6/6 KPI Telemetry Ribbon (Desktop: ALL 6 KPIs in 1 ultra-clean hairline row!) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-view-context { display: none; }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-view-slot {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) {
+    height: 100svh;
+    max-height: 100svh;
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) > .layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: calc(100svh - 40px);
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    gap: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis[data-slots] {
+    display: grid;
+    grid-template-columns: 1.55fr repeat(5, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--nos-line);
+    border: 0;
+    border-bottom: 1px solid var(--nos-line);
+    border-radius: 0;
+    margin: 0;
+    padding: 0;
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    flex: 0 0 40px;
+    overflow: hidden;
+    box-shadow: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi:nth-child(n) {
+    background: var(--nos-panel);
+    background-image: none;
+    border: 0;
+    border-radius: 0;
+    min-height: 40px;
+    height: 40px;
+    padding: 3px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    text-align: left;
+    gap: 1px;
+    box-shadow: none;
+    overflow: hidden;
+    position: relative;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi .kpi-label {
+    font-size: 9px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    color: var(--nos-ink-3);
+    white-space: nowrap;
+    margin: 0;
+    flex: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi .kpi-value {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--nos-ink);
+    white-space: nowrap;
+    margin: 0;
+    letter-spacing: -0.015em;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi.pt-equity .kpi-value {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi .kpi-sub {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi .kpi-sub:has(.pt-kpi-connect) {
+    display: inline-flex;
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis .pt-kpi-connect {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--nos-ink-2);
+    border: 1px solid var(--nos-line-2);
+    border-radius: var(--nos-r-xs);
+    padding: 2px 7px;
+    min-height: 22px;
+    height: 22px;
+    background: var(--nos-panel-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis .pt-kpi-connect:hover {
+    color: var(--nos-ink);
+    border-color: var(--nos-ink-3);
+    background: var(--nos-surface);
+  }
+}
+
+/* ============================================================================
+   4. FLUSH ARCHITECTURAL COCKPIT GRID (.main-grid) & SUPERCHART (470px -> 650px!)
+   ============================================================================ */
+@media (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .main-grid,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]):not([data-chart-h="tall"]):not([data-chart-h="cinema"]) > .main-grid:has(> .chart-panel),
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--pt-rail-w, 320px);
+    gap: 1px;
+    background: var(--nos-line);
+    border-bottom: 1px solid var(--nos-line);
+    margin: 0;
+    padding: 0;
+    height: calc(100svh - 360px);
+    min-height: 360px;
+    max-height: calc(100svh - 160px);
+    flex: 1 1 auto;
+    position: relative;
+  }
+  /* Focus / Dock-Collapsed Mode (`Z` key): hides KPI strip + bottom blotter -> ~682px pure candles! */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-dock-collapsed="1"] > .kpis {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-dock-collapsed="1"] > .main-grid,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-dock-collapsed="1"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel) {
+    height: calc(100svh - 122px);
+    max-height: calc(100svh - 122px);
+    flex: 1 1 auto;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-dock-collapsed="1"] > .bottom-grid {
+    display: none;
+  }
+  /* Align .pt-splitter-v cleanly to the 320px Watchlist seam & hide floating pill at rest (P0-10) */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid > .pt-splitter-v {
+    right: calc(var(--pt-rail-w, 320px) - 5px);
+    width: 10px;
+    top: 0;
+    bottom: 0;
+    margin: 0;
+    background: transparent;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid > .pt-splitter-v i {
+    opacity: 0;
+    transition: opacity var(--nos-t-fast) var(--nos-ease);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .main-grid > .pt-splitter-v:hover i,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-arrange="1"] > .main-grid > .pt-splitter-v i {
+    opacity: 0.65;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .main-grid > .chart-panel,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .main-grid > .left-column {
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--nos-panel);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  /* 1px visual seam + invisible 9px drag target for splitters */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-splitter-v {
+    width: 7px;
+    margin: 0 -3px;
+    background: transparent;
+    z-index: 6;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-splitter-v:hover::after {
+    background: var(--nos-ink-3);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-splitter-h {
+    height: 1px;
+    margin: 0;
+    background: var(--nos-line);
+    position: relative;
+    cursor: row-resize;
+    flex: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-splitter-h::before {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-splitter-h:hover {
+    background: var(--nos-ink-3);
+  }
+}
+
+/* Superchart Internal Chrome: 36px Header + 24px Meta + Dominant Canvas + 26px Footer */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel {
+  background: var(--chart-bg);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-header {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--nos-panel);
+  border-bottom: 1px solid var(--nos-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-title {
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-title h2 {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-title .muted {
+  font-size: 12px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-price {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--nos-ink);
+}
+/* Unboxed signed session change — NO pill background! */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-change {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+/* Borderless TradingView / Kraken Pro timeframe rail */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .timeframes {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .timeframes button {
+  position: relative;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .timeframes button:hover {
+  color: var(--nos-ink);
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .timeframes button.active,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .timeframes button.selected {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  font-weight: 600;
+  border: 0;
+}
+
+/* 24px Whisper Indicator + Inline Telemetry Strip (ZERO pill capsules!) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-meta {
+  min-height: 24px;
+  height: 24px;
+  padding: 0 12px;
+  background: var(--nos-panel);
+  border-bottom: 1px solid var(--nos-line);
+  gap: 10px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button.pt-indicator {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: none;
+  position: relative;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button.pt-indicator::before {
+  position: static;
+  inset: auto;
+  transform: none;
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  flex: none;
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button.pt-indicator:hover {
+  color: var(--nos-ink);
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button.pt-indicator.selected,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button.pt-indicator.is-on,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button.pt-indicator[data-indicator="theta"].selected {
+  background: transparent;
+  color: var(--nos-ink);
+  border: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button i {
+  width: 8px;
+  height: 2px;
+  border-radius: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .pt-chart-telemetry.is-inline .pt-tel-item {
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .pt-chart-telemetry.is-inline .pt-tel-item b {
+  color: var(--nos-ink-2);
+  font-weight: 500;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .pt-chart-ccy {
+  font-size: 10px;
+  color: var(--nos-ink-3);
+  border-left: 1px solid var(--nos-line);
+  padding-left: 8px;
+}
+
+/* Dominant Canvas Surface + In-Place Top-Left Hover OHLCV Scrub + Subtle Hover-Reveal Zoom Controls */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-surface {
+  flex: 1 1 auto;
+  min-height: 220px;
+  background: var(--chart-bg);
+  position: relative;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-tooltip {
+  top: 2px;
+  left: 6px;
+  bottom: auto;
+  right: auto;
+  max-width: calc(100% - 76px);
+  padding: 2px 8px;
+  border-radius: var(--nos-r-xs);
+  background: color-mix(in srgb, var(--chart-bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--nos-line-2);
+  color: var(--nos-ink);
+  font-family: var(--app-numbers);
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-controls {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  right: auto;
+  top: auto;
+  transform: translateX(-50%);
+  height: 24px;
+  padding: 1px;
+  border-radius: var(--nos-r-ctrl);
+  background: color-mix(in srgb, var(--nos-panel-2) 86%, transparent);
+  border: 1px solid var(--nos-line-2);
+  opacity: 0;
+  transition: opacity var(--nos-t-fast) var(--nos-ease);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-surface:hover .chart-controls,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-controls:focus-within {
+  opacity: 1;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-controls button {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: 2px;
+  font-size: 11px;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-controls button:hover {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+}
+
+/* 26px Hairline Chart Footer */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-footer {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 10px;
+  background: var(--nos-panel-2);
+  border-top: 1px solid var(--nos-line);
+  gap: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-footer button {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-footer button:hover:not(:disabled) {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-footer .chart-tick-rate {
+  gap: 2px;
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-footer .chart-tick-rate button.selected {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  font-weight: 600;
+}
+
+/* Calm Atmospheric Off-Hours / Offline Stage (Nortivo Horizon Glow + 1-Click 24/7 Crypto Escape) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px 28px;
+  gap: 10px;
+  background-color: var(--chart-bg);
+  background-image:
+    linear-gradient(to right, rgba(242, 243, 243, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 243, 243, 0.022) 1px, transparent 1px);
+  background-size: 88px 56px;
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/assets/invest/nortivo-horizon.webp") center 58% / cover no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.16;
+  pointer-events: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty > * {
+  position: relative;
+  z-index: 1;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty h2 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--nos-ink);
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty p {
+  font-size: 12.5px;
+  color: var(--nos-ink-2);
+  max-width: 44ch;
+  margin: 0;
+  line-height: 1.5;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty .p-chart-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty .p-chart-empty-actions button {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: var(--nos-r-ctrl);
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty .p-chart-empty-actions button:hover {
+  color: var(--nos-ink);
+  border-color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty .p-chart-empty-actions button.primary {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border-color: var(--nos-accent);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .p-chart-empty .pt-empty-foot {
+  font-size: 11px;
+  color: var(--nos-ink-3);
+}
+
+/* ============================================================================
+   5. FLUSH 320px WATCHLIST INSPECTOR (UNBOXED SIGNED %, 2px INK RAIL)
+   ============================================================================ */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-tabs,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .segmented {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+  height: 28px;
+  min-height: 28px;
+  background: var(--nos-panel);
+  border: 0;
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist :is(.pt-watch-tabs, .segmented) button {
+  position: relative;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist :is(.pt-watch-tabs, .segmented) button:hover {
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist :is(.pt-watch-tabs, .segmented) button:is(.is-active, .selected, [aria-selected="true"], [aria-pressed="true"]) {
+  color: var(--nos-ink);
+  font-weight: 600;
+  background: transparent;
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist :is(.pt-watch-tabs, .segmented) button:is(.is-active, .selected, [aria-selected="true"], [aria-pressed="true"])::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--nos-accent);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th .pt-sort-btn {
+  background: var(--nos-panel);
+  color: var(--nos-ink-3);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table th {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--nos-rule-subtle);
+  font-size: 12px;
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table :is(th, td):last-child {
+  padding-right: 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr {
+  height: 36px;
+  background: transparent;
+  transition: background-color var(--nos-t-fast) var(--nos-ease);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr:hover {
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr.selected {
+  background: var(--nos-surface);
+  box-shadow: inset 2px 0 0 var(--nos-accent);
+}
+/* KILL grey capsule pills around % change in watchlist -> crisp signed figures! */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-chg-pill {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: right;
+  display: inline;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-chg-pill.flat {
+  color: var(--nos-ink-muted);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-footer {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 10px;
+  background: var(--nos-panel-2);
+  border-top: 1px solid var(--nos-line);
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+}
+
+/* ============================================================================
+   6. 28px FLUSH DOCK TAB STRIP · 184px FLUSH BOTTOM BLOTTER · 24px STATUSBAR
+   ============================================================================ */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-bar {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  margin: 0;
+  background: var(--nos-panel-2);
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tabs {
+  gap: 2px;
+  height: 28px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tabs button {
+  position: relative;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tabs button:hover {
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tabs button.is-active {
+  color: var(--nos-ink);
+  background: var(--nos-panel);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tabs button.is-active::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--nos-accent);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-actions button {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-2);
+  font-size: 10.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-actions button:hover {
+  color: var(--nos-ink);
+  border-color: var(--nos-ink-3);
+}
+
+/* Flush 196px Bottom Blotter (Overrides workspace-edition.css:5771/7984 min-height:248px !important!) */
+@media (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid {
+    flex: 0 0 196px;
+    min-height: 196px;
+    height: 196px;
+    max-height: 196px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 1px;
+    background: var(--nos-line);
+    border-bottom: 1px solid var(--nos-line);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-dock-collapsed="1"] > .bottom-grid {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .panel,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .pt-holdings-widget,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .pt-engine {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 196px !important;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--nos-panel);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame[data-overview-dock="desk"] > .bottom-grid > :is(.pt-holdings-widget, .pt-engine) {
+    display: flex;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .panel:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* De-Boxed Holdings & Launchpad Blotter */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-hero {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--nos-line);
+  background: var(--nos-panel);
+  margin: 0;
+  flex: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-hero-val {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-direction: row;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-sublabel {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-hero-val strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-ready-pill {
+  border: 1px solid var(--nos-line-2);
+  background: transparent;
+  color: var(--nos-ink-2);
+  border-radius: var(--nos-r-xs);
+  font-size: 10px;
+  padding: 2px 7px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-link-btn {
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink);
+  border-radius: var(--nos-r-xs);
+  font-size: 10.5px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launchpad {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--nos-line);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--nos-line);
+  height: 100%;
+  padding: 0;
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-card {
+  background: var(--nos-panel);
+  border: 0;
+  border-radius: 0;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: none;
+  min-width: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-card:hover {
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-top {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  width: 100%;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-spark {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 3px;
+  border-top: 1px solid var(--nos-rule-subtle);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-buy-hint {
+  font-size: 9.5px;
+  color: var(--nos-ink-3);
+  white-space: nowrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-qb {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 6px;
+  border-radius: var(--nos-r-xs);
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink-2);
+  font-size: 10px;
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-qb:hover:not(:disabled) {
+  border-color: var(--nos-up);
+  color: var(--nos-up);
+  background: var(--nos-up-bg);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-h-qb:disabled {
+  opacity: 0.34;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-watch-footer {
+  min-height: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  padding: 0 12px;
+  background: var(--nos-panel-2);
+  border-top: 0;
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+  margin-top: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-holdings-widget .pt-holdings-links button {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-2);
+  font-size: 10.5px;
+}
+
+/* De-Boxed Auto Crypto Bot / Trading Engine Blotter (Flush Hairline Cells, 1 Focal CTA) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .pt-engine-bot-grid,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .pt-engine-stats,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .pt-sample-engine-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--nos-line);
+  border-bottom: 1px solid var(--nos-line);
+  padding: 0;
+  margin: 0;
+  flex: 1 1 0;
+  min-height: 0;
+  align-content: stretch;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid > .engine-step,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .pt-engine-bot-grid > .engine-step,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .pt-engine-stats > *,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .pt-sample-engine-grid > * {
+  background: var(--nos-panel);
+  border: 0;
+  border-radius: 0;
+  padding: 6px 10px;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-radar,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-scan {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-description {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-controls,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .engine-controls {
+  display: flex;
+  align-items: center;
+  padding: 4px 12px;
+  height: 34px;
+  min-height: 34px;
+  margin-top: 0;
+  background: var(--nos-panel-2);
+  border-top: 0;
+  gap: 8px;
+  flex: 0 0 34px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .engine-controls .pt-bot-activate-btn,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .engine-controls button.primary {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 12px;
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border: 1px solid var(--nos-accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .engine-controls button:not(.primary):not(.pt-bot-activate-btn) {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--nos-line-2);
+  background: transparent;
+  color: var(--nos-ink-2);
+  font-size: 11.5px;
+}
+
+/* 24px Quiet Bottom Statusbar */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-quiet-footer {
+  height: 24px;
+  min-height: 24px;
+  max-height: 24px;
+  padding: 0 12px;
+  margin: 0;
+  flex: 0 0 24px;
+  background: var(--nos-ground);
+  border-top: 0;
+  font-size: 11px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-foot-keys,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quiet-footer .pt-foot-tick {
+  height: 18px;
+  min-height: 18px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  color: var(--nos-ink-2);
+  font-size: 10px;
+  padding: 0 6px;
+}
+
+/* ============================================================================
+   7. UNIFIED EXECUTION SUBPAGES (CRYPTO DESK · BOT STUDIO · TRADE DESK)
+   Kill bloated interiors.css .pt-screen-head banners -> 100% 900px Zero-Scroll!
+   ============================================================================ */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head {
+  min-height: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  padding: 0 12px;
+  margin: 0;
+  background: var(--nos-panel-2);
+  border-bottom: 1px solid var(--nos-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head h1 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nos-ink);
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head p {
+  font-size: 11.5px;
+  color: var(--nos-ink-3);
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head .pt-screen-actions,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head .p-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head :is(button, a.p-button) {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 9px;
+  margin: 0;
+  font-size: 11px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: var(--nos-panel);
+  color: var(--nos-ink-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head :is(button, a.p-button):hover {
+  color: var(--nos-ink);
+  border-color: var(--nos-ink-3);
+}
+
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head .p-disabled-help {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi::after,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi::before {
+  display: none;
+}
+
+/* A. CRYPTO DESK: Kraken Pro × Hyperliquid Flush 3-Column Cockpit (224px | 1fr | 320px) */
+@media (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-layout {
+    flex: 1 1 auto;
+    height: calc(100svh - 125px);
+    max-height: calc(100svh - 125px);
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr) 320px;
+    gap: 1px;
+    background: var(--nos-line);
+    border-bottom: 1px solid var(--nos-line);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-center {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    background: var(--nos-line);
+    gap: 1px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-center > .chart-panel {
+    flex: 1 1 auto;
+    min-height: 360px;
+    height: auto;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-center > .pt-crypto-blotter {
+    flex: 0 0 176px;
+    height: 176px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--nos-panel);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-center > .pt-crypto-blotter .p-panel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-list .watch-table .pt-w-spark-col {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-list .watch-table tbody tr {
+    height: 32px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-list .watch-table th:nth-child(3),
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-list .watch-table td:nth-child(3) {
+    width: 64px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-list .watch-table th:nth-child(4),
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-list .watch-table td:nth-child(4) {
+    width: 52px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-crypto-trade {
+    height: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    background: var(--nos-panel);
+    padding: 0;
+    gap: 1px;
+  }
+}
+
+/* Split Bid/Ask Execution Header on Crypto Ticket */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade > .panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade > .panel > .p-panel-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 11px 10px;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split {
+  order: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--nos-line);
+  border-bottom: 1px solid var(--nos-line);
+  margin: 0 -11px 2px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade #crypto-trade-form { order: 2; }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ticket-momentum { order: 3; }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-crypto-stats {
+  order: 4;
+  margin-top: auto;
+  margin-inline: -11px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--nos-line);
+  border: 0;
+  border-top: 1px solid var(--nos-line);
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  padding: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-crypto-stats > div {
+  background: var(--nos-panel-2);
+  border: 0;
+  border-radius: 0;
+  padding: 7px 9px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-pos-strip {
+  order: 5;
+  margin-inline: -11px;
+  margin-bottom: -10px;
+  background: var(--nos-panel);
+  border: 0;
+  border-radius: 0;
+  padding: 7px 10px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split button {
+  border: 0;
+  border-radius: 0;
+  padding: 7px 10px;
+  background: var(--nos-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 46px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split .pt-ba-sell { text-align: left; align-items: flex-start; }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split .pt-ba-buy { text-align: right; align-items: flex-end; }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split small {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split strong {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split .pt-ba-sell strong { color: var(--nos-down); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split .pt-ba-buy strong { color: var(--nos-up); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split .pt-ba-sell.selected {
+  background: var(--nos-down-bg);
+  box-shadow: inset 0 -2px 0 var(--nos-down);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split .pt-ba-buy.selected {
+  background: var(--nos-up-bg);
+  box-shadow: inset 0 -2px 0 var(--nos-up);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-ba-split button.selected small { color: var(--nos-ink); }
+
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-crypto-stats,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-pos-strip {
+  background: var(--nos-panel-2);
+  border: 1px solid var(--nos-line);
+  border-radius: 0;
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade #crypto-trade-form input[name="notionalUsd"] {
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+  color: var(--nos-ink);
+  font-family: var(--app-numbers);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade #crypto-trade-form input[name="notionalUsd"]:focus {
+  border-color: var(--nos-accent);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-prefill-chip {
+  background: var(--nos-panel-2);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  color: var(--nos-ink-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-prefill-chip.is-active {
+  background: var(--nos-surface);
+  border-color: var(--nos-ink-2);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-crypto-submit.is-buy:not(:disabled) {
+  background: var(--nos-up);
+  color: #000000;
+  border-radius: var(--nos-r-ctrl);
+  font-weight: 700;
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-crypto-submit.is-sell:not(:disabled) {
+  background: var(--nos-down);
+  color: #000000;
+  border-radius: var(--nos-r-ctrl);
+  font-weight: 700;
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-crypto-submit:disabled {
+  background: var(--nos-surface);
+  color: var(--nos-ink-3);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+}
+
+/* B. BOT STUDIO: Institutional Quant Strategy Workbench (Flush Hairline Matrix, ONE Focal CTA!) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-studio {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--nos-panel);
+  min-height: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 {
+  background: var(--nos-panel);
+  background-image: none;
+  border: 0;
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  padding: 10px 14px;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 .pt-bot-kpis-v2 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--nos-line);
+  border: 1px solid var(--nos-line);
+  border-radius: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 .pt-bot-kpi {
+  background: var(--nos-panel-2);
+  border: 0;
+  border-radius: 0;
+  padding: 6px 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-v2 .pt-bot-kpi strong {
+  font-family: var(--app-font);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tabs,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tabs-v2 {
+  background: var(--nos-panel-2);
+  border: 0;
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  padding: 0 14px;
+  gap: 16px;
+  margin: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-status-pill,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-pair-tag {
+  border-radius: var(--nos-r-xs);
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink-2);
+  font-size: 10.5px;
+  padding: 2px 7px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tab-btn {
+  position: relative;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tab-btn.is-active {
+  color: var(--nos-ink);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-tab-btn.is-active::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--nos-accent);
+}
+@media (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-pane {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-setup-layout,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-setup-grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 1px;
+    background: var(--nos-line);
+    border-bottom: 1px solid var(--nos-line);
+    margin: 0;
+    min-height: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-strategies-col {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+}
+/* Flush 3x2 Hairline Strategy Matrix (ZERO rounded SaaS pricing cards, ZERO dead void!) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-presets-v2 {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 1px;
+  background: var(--nos-line);
+  padding: 0;
+  margin: 0;
+  border-bottom: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2 {
+  background: var(--nos-panel);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2 .pt-bot-card-hit {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2:hover {
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2.is-selected {
+  background: var(--nos-surface);
+  box-shadow: inset 2px 0 0 var(--nos-accent);
+  border: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2 .pt-bot-preset-badge,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2 .pt-bot-preset-badge.is-top,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2 .pt-bot-tag {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--nos-ink-3);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2.is-selected .pt-bot-preset-badge,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2.is-selected .pt-bot-tag {
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2 .pt-bot-radio {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-spark {
+  width: 100%;
+  height: 22px;
+  display: block;
+  margin: 4px 0;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2.is-selected .pt-bot-spark {
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-card-v2.is-live .pt-bot-spark {
+  color: var(--nos-up);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack {
+  background: var(--nos-panel);
+  padding: 10px 12px;
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack select {
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack .pt-bot-pills {
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+  padding: 2px;
+  gap: 2px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack .pt-bot-pills button {
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--nos-ink-3);
+  background: transparent;
+}
+/* Demote selected config chips to machined obsidian so Activate Crypto Bot is the SOLE white CTA! */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-config-stack .pt-bot-pills button.is-active {
+  background: var(--nos-surface);
+  border-color: var(--nos-line-2);
+  color: var(--nos-ink);
+  font-weight: 600;
+  box-shadow: var(--nos-specular);
+}
+/* ONE Monochrome Institutional Focal CTA for Activate Crypto Bot */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-cfg-launch .pt-bot-activate-btn {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border: 1px solid var(--nos-accent);
+  border-radius: var(--nos-r-ctrl);
+  min-height: 36px;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-broker-details,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-broker-disclosure {
+  border: 0;
+  border-top: 1px solid var(--nos-line);
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  background: var(--nos-panel-2);
+  margin: 0;
+}
+
+/* C. TRADE DESK: Flush 2-Column Execution Cockpit (1fr | 320px, Zero Redundant Boxes) */
+@media (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout {
+    flex: 1 1 auto;
+    height: calc(100svh - 125px);
+    max-height: calc(100svh - 125px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 1px;
+    background: var(--nos-line);
+    border-bottom: 1px solid var(--nos-line);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > .p-stack {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--nos-line);
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > .p-stack > :is(.panel, .p-panel),
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > aside.p-stack > :is(.panel, .p-panel) {
+    border: 0;
+    border-radius: 0;
+    margin: 0;
+    background: var(--nos-panel);
+    box-shadow: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > .p-stack .chart-panel {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 340px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > div.p-stack > :is(.panel, .p-panel):not(.chart-panel) {
+    flex: 0 0 180px;
+    height: 180px;
+    overflow: auto;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > aside.p-stack {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    gap: 1px;
+    background: var(--nos-line);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > aside.p-stack > :is(.panel, .p-panel) {
+    flex: 0 0 auto;
+    height: auto;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > aside.p-stack .p-panel-body {
+    padding: 9px 12px;
+    gap: 7px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-reading-layout > aside.p-stack > :last-child {
+    flex: 1 1 auto;
+  }
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-ticket-acts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-ticket-acts button {
+  min-height: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-ticket-acts button.primary {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border: 1px solid var(--nos-accent);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-trade-broker-cta {
+  background: var(--nos-panel-2);
+  border: 1px solid var(--nos-line);
+  border-radius: 0;
+  padding: 10px 12px;
+}
+
+/* ============================================================================
+   8. UNIFIED FLOATING OBSIDIAN MODALS (⌘K · BROKER HUB · SHEET · OPTIONS · ALERTS)
+   ============================================================================ */
+body.terminal-edition dialog.p-dialog[open] {
+  background-color: var(--nos-modal);
+  background-image: none;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-modal);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), var(--nos-shadow-float);
+  color: var(--nos-ink);
+  overflow: hidden;
+}
+body.terminal-edition dialog.p-dialog[open]::before {
+  display: none;
+}
+body.terminal-edition dialog.p-dialog[open]::backdrop {
+  background: var(--nos-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+body.terminal-edition dialog.p-dialog[open] > .p-panel-head {
+  padding: 13px 18px;
+  background: var(--nos-modal);
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition dialog.p-dialog[open] > .p-panel-head::before {
+  display: none;
+}
+body.terminal-edition dialog.p-dialog[open] > .p-panel-head h2 {
+  font-family: var(--app-font);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .p-dialog-close {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--nos-ink-3);
+  border-radius: var(--nos-r-ctrl);
+  min-height: 26px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+body.terminal-edition dialog.p-dialog[open] .p-dialog-close:hover {
+  color: var(--nos-ink);
+  background: var(--nos-surface);
+  border-color: var(--nos-line-2);
+}
+
+/* Raycast-Grade Borderless Command Palette (16_command_palette): Hide bulky header bar! */
+body.terminal-edition dialog.p-dialog[open]:has(.pt-palette) {
+  width: min(580px, calc(100vw - 24px));
+}
+body.terminal-edition dialog.p-dialog[open]:has(.pt-palette) > .p-panel-head {
+  display: none;
+}
+body.terminal-edition dialog.p-dialog[open]:has(.pt-palette) > .p-panel-body {
+  padding: 0;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-palette {
+  gap: 0;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-search-wrap {
+  height: 50px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--nos-line);
+  border-radius: 0;
+  background: var(--nos-modal);
+  box-shadow: none;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-search-wrap:focus-within {
+  box-shadow: none;
+  border-bottom-color: var(--nos-line-2);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-esc {
+  font-family: var(--app-numbers);
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 0;
+  background: var(--nos-surface);
+  color: var(--nos-ink-2);
+  box-shadow: var(--nos-shadow-kbd);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-cats {
+  padding: 0 14px;
+  gap: 14px;
+  border-bottom: 1px solid var(--nos-line);
+  background: var(--nos-panel);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-cat {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  font-size: 11.5px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-cat.is-active {
+  background: transparent;
+  color: var(--nos-ink);
+  font-weight: 600;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-cat.is-active::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--nos-accent);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-list {
+  padding: 6px;
+  max-height: 360px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-row {
+  position: relative;
+  border-radius: var(--nos-r-ctrl);
+  min-height: 40px;
+  padding: 5px 10px 5px 12px;
+  border: 0;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-row:hover,
+body.terminal-edition dialog.p-dialog[open] .pt-pal-row.is-active {
+  background: var(--nos-surface);
+  box-shadow: none;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-row.is-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--nos-accent);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-pal-foot {
+  padding: 8px 14px;
+  background: var(--nos-panel);
+  border-top: 1px solid var(--nos-line);
+}
+body.terminal-edition dialog.p-dialog[open] :is(.pt-pal-foot kbd, .pt-keys-list kbd) {
+  border: 0;
+  background: var(--nos-surface);
+  box-shadow: var(--nos-shadow-kbd);
+}
+
+/* Broker Hub (06) & Plaid 5-Part Connect Sheet (09) */
+body.terminal-edition dialog.p-dialog[open] .pt-broker-search-input {
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-pop-grid {
+  gap: 1px;
+  background: var(--nos-line);
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+  overflow: hidden;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-pop-tile {
+  background: var(--nos-panel);
+  border: 0;
+  border-radius: 0;
+  padding: 10px 12px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-pop-tile:hover {
+  background: var(--nos-surface);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-pop-cap {
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--nos-ink-3);
+  border: 0;
+  padding: 0;
+  margin-top: 2px;
+  white-space: nowrap;
+  display: block;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-list {
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+  background: var(--nos-panel);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-row {
+  border-bottom: 1px solid var(--nos-rule-subtle);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-row:hover {
+  background: var(--nos-surface);
+}
+/* Strict Rise & Fall: Broker capability tags are monochrome ink, NOT neon green! */
+body.terminal-edition dialog.p-dialog[open] .pt-bh-badge,
+body.terminal-edition dialog.p-dialog[open] .pt-bh-tag {
+  background: transparent;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  color: var(--nos-ink-2);
+  font-weight: 500;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-hero,
+body.terminal-edition dialog.p-dialog[open] .pt-bs-guide {
+  background: var(--nos-panel);
+  background-image: none;
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-methods {
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+  padding: 2px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-method {
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-method.is-active {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  border: 0;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-scroll-fade {
+  height: 30px;
+  background: linear-gradient(to bottom, transparent, var(--nos-modal));
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-footer {
+  background: var(--nos-panel);
+  border-top: 1px solid var(--nos-line);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-us-toggle {
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-us-toggle.is-active {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border-color: var(--nos-accent);
+}
+
+/* Broker Connect Sheet Permission Matrix + Auto-Fit Segmented Mode Toggle (fixes Robinhood 50% empty void!) */
+body.terminal-edition dialog.p-dialog[open] .pt-broker-sheet {
+  gap: 9px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-hero {
+  padding: 10px 12px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-guide {
+  padding: 8px 12px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-perms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--nos-line);
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+  overflow: hidden;
+  margin: 0;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-perms > div {
+  background: var(--nos-panel);
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-perms small {
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-perms strong {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-mode-seg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-mode-seg button {
+  height: 28px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-mode-seg button.is-active {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  font-weight: 600;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-stack {
+  gap: 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-eye {
+  border: 0;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 11.5px;
+  padding: 0 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-eye:hover {
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-submit {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-submit button.primary {
+  width: 100%;
+  min-height: 36px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-lock {
+  justify-content: center;
+}
+body.terminal-edition dialog.p-dialog[open] :is(.pt-bs-lock, .pt-bh-footer) .icon-svg {
+  color: var(--nos-ink-3);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-broker-sheet :is(input:not([type="checkbox"]), select) {
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-broker-sheet button.primary,
+body.terminal-edition dialog.p-dialog[open] .pt-opt-done {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border: 1px solid var(--nos-accent);
+  border-radius: var(--nos-r-ctrl);
+  font-weight: 600;
+}
+/* Options -> Connections: demote Connect/Manage Brokers so Done is the SOLE solid white CTA! */
+body.terminal-edition dialog.p-dialog[open] .pt-opt-hub-actions button.primary {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+  font-weight: 600;
+  box-shadow: var(--nos-specular);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-opt-hub-actions button.primary:hover {
+  background: var(--nos-hover);
+  border-color: var(--nos-ink-3);
+}
+
+/* Truly Borderless Options -> Connections (12) + Crisp 1px Theme Cards & Obsidian Accent Chips (11) */
+body.terminal-edition dialog.p-dialog[open] .pt-options-tabs {
+  background: var(--nos-modal);
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-options-foot {
+  background: var(--nos-panel);
+  border-top: 1px solid var(--nos-line);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-theme-card {
+  background: var(--nos-panel);
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-theme-card.is-active {
+  border-color: rgba(242, 243, 243, 0.56);
+  box-shadow: var(--nos-specular);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-accent-pill {
+  background: var(--nos-panel);
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+  color: var(--nos-ink-2);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-accent-pill:hover {
+  background: var(--nos-panel-2);
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-accent-pill.is-active {
+  background: var(--nos-surface);
+  border-color: rgba(242, 243, 243, 0.56);
+  color: var(--nos-ink);
+  box-shadow: var(--nos-specular);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-conn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 1px solid var(--nos-line);
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-conn-row {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--nos-rule-subtle);
+  border-radius: 0;
+  padding: 9px 2px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-conn-row:last-child { border-bottom: 0; }
+body.terminal-edition dialog.p-dialog[open] .pt-conn-row button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--nos-ink-2);
+  font-size: 11.5px;
+  padding: 0 8px;
+  min-height: 26px;
+  height: 26px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-conn-row button:hover {
+  background: var(--nos-surface);
+  border-color: var(--nos-line-2);
+  color: var(--nos-ink);
+}
+/* Calm neutral telemetry dots in Connections — ZERO blue-slate or red alarm noise! */
+body.terminal-edition dialog.p-dialog[open] .pt-conn-dot { background: var(--nos-ink-3); }
+body.terminal-edition dialog.p-dialog[open] .pt-conn-status[data-state="unavailable"] { color: var(--nos-ink-2); }
+body.terminal-edition dialog.p-dialog[open] .pt-conn-status[data-state="unavailable"] .pt-conn-dot { background: var(--nos-warn); }
+body.terminal-edition dialog.p-dialog[open] .pt-opt-hub-card {
+  background: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  padding: 12px 2px 2px;
+}
+
+/* Price Alerts (17) & Keyboard Shortcuts (18) */
+body.terminal-edition dialog.p-dialog[open] .pt-alerts-modal select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 28px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--nos-ink-3) 50%),
+    linear-gradient(135deg, var(--nos-ink-3) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-alerts-modal .pt-al-actions {
+  flex-direction: row-reverse;
+  padding-top: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-alerts-modal .pt-al-list li {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--nos-rule-subtle);
+  border-radius: 0;
+  padding: 8px 2px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-alerts-modal .pt-al-list button {
+  border: 0;
+  background: transparent;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-alerts-modal .pt-al-list button:hover {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-keys-list > div {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--nos-rule-subtle);
+  border-radius: 0;
+  padding: 8px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-keys-list dd {
+  margin: 0;
+  text-align: left;
+  color: var(--nos-ink-2);
+  font-size: 12.5px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-keys-list dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-keys-list .pt-key-sep {
+  color: var(--nos-ink-3);
+  font-size: 11px;
+}
+
+/* Instant Trade Dock & Frosted Obsidian Toast */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-instant-dock {
+  background: var(--nos-modal);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-modal);
+  box-shadow: var(--nos-shadow-float);
+}
+body.terminal-edition #product-toast.p-toast:not(:empty) {
+  background: var(--nos-modal);
+  border: 1px solid var(--nos-line-2);
+  border-left: 2px solid var(--nos-accent);
+  border-radius: var(--nos-r-ctrl);
+  color: var(--nos-ink);
+  box-shadow: var(--nos-shadow-float);
+}
+body.terminal-edition #product-toast.p-toast[data-tone="success"] { border-left-color: var(--nos-up); }
+body.terminal-edition #product-toast.p-toast[data-tone="error"] { border-left-color: var(--nos-down); }
+body.terminal-edition #product-toast.p-toast[data-tone="alert"],
+body.terminal-edition #product-toast.p-toast[data-tone="warn"] { border-left-color: var(--nos-warn); }
+
+/* ============================================================================
+   9. MOBILE 390×844 ERGONOMIC COCKPIT (6/6 KPIs IN 64px 3×2 · CANDLES ABOVE FOLD)
+   ============================================================================ */
+@media (max-width: 760px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar > .brand {
+    width: auto;
+    min-width: auto;
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    flex: none;
+    overflow: visible;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar > .pt-system {
+    padding-left: 6px;
+    border-left: 1px solid var(--nos-line);
+    flex: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar > .pt-system summary {
+    font-size: 12px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-header-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: auto;
+    flex: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-header-right :is(.search-trigger, .pt-widgets-button, .pt-appearance-button, .profile) {
+    width: 32px;
+    min-width: 32px;
+    max-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    flex: 0 0 32px;
+    justify-content: center;
+    padding: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-header-right :is(.search-trigger, .pt-widgets-button, .pt-appearance-button) :is(span, kbd) {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    margin: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-live-tape,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-feed-pill[data-state="sample"] {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar .pt-feed-pill {
+    border-right: 0;
+    padding-right: 0;
+    font-size: 10.5px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .mobile-tabs {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+    margin: 0;
+    background: var(--nos-panel);
+    border-bottom: 1px solid var(--nos-line);
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 90%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 90%, transparent 100%);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .mobile-tabs button {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 0;
+  }
+  /* 68px Flush 3×2 Hairline Micro-Matrix: ALL 6/6 KPIs visible with ZERO clipped labels! */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis[data-slots] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--nos-line);
+    border: 0;
+    border-bottom: 1px solid var(--nos-line);
+    border-radius: 0;
+    margin: 0;
+    padding: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi:nth-child(n) {
+    background: var(--nos-panel);
+    border: 0;
+    border-radius: 0;
+    min-height: 34px;
+    padding: 4px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi .kpi-label {
+    font-size: 7.8px;
+    letter-spacing: 0.01em;
+    line-height: 1.12;
+    text-transform: uppercase;
+    color: var(--nos-ink-3);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi .kpi-value,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi.pt-equity .kpi-value {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi .kpi-sub {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis > .kpi .kpi-sub:has(.pt-kpi-connect) {
+    display: block;
+    margin: 1px 0 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .kpis .pt-kpi-connect {
+    font-size: 9.5px;
+    padding: 0;
+    min-height: 14px;
+    height: auto;
+    border: 0;
+    background: transparent;
+    color: var(--nos-ink-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  /* Restore mobile chart timeframe strip (1m 5m 15m 1h D) + kill 48px dead dark gap below canvas! */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-header {
+    height: auto;
+    min-height: 36px;
+    flex-wrap: wrap;
+    padding: 5px 10px;
+    row-gap: 4px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .timeframes {
+    width: 100%;
+    display: flex;
+    gap: 2px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .timeframes button {
+    flex: 1 1 0;
+    height: 26px;
+    min-height: 26px;
+    min-width: 0;
+    font-size: 11.5px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-surface {
+    flex: 0 0 290px;
+    min-height: 290px;
+    height: 290px;
+    margin-bottom: 0 !important;
+    overflow: hidden;
+  }
+  /* Keep mobile canvas 100% clear of floating zoom overlay on 390px screens (pinch/drag/double-tap still work!) */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-controls {
+    opacity: 0;
+    pointer-events: none;
+    top: 4px;
+    right: 64px;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    height: 20px;
+  }
+  /* Native Bottom-Sheet Broker Hub on 390px Mobile (pure obsidian + drag handle + scrollable 40px tabs!) */
+  body.terminal-edition dialog.p-dialog[open]:has(.pt-bh-shell),
+  body.terminal-edition dialog.p-dialog[open]:has(.pt-broker-sheet) {
+    margin: auto 0 0;
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 92dvh;
+    background-color: var(--nos-modal) !important;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-right: 0;
+    padding-top: 10px;
+  }
+  body.terminal-edition dialog.p-dialog[open]:has(.pt-bh-shell)::before,
+  body.terminal-edition dialog.p-dialog[open]:has(.pt-broker-sheet)::before {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--nos-line-2);
+    margin: 0 auto 4px;
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bh-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bh-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    gap: 14px;
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bh-tab {
+    min-height: 38px;
+    height: 38px;
+    white-space: nowrap;
+    flex: none;
+    font-size: 12.5px;
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bh-footer-acts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bh-footer-acts button {
+    min-height: 36px;
+    height: 36px;
+    border: 1px solid var(--nos-line-2);
+    border-radius: var(--nos-r-ctrl);
+    background: var(--nos-panel-2);
+    color: var(--nos-ink);
+    font-size: 12px;
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bs-perms {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+   10. REDUCED MOTION COMPLIANCE
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) *,
+  body.terminal-edition dialog.p-dialog * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

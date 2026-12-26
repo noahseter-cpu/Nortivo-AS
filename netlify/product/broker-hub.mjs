@@ -70,9 +70,9 @@ const CORE_BROKERS = Object.freeze([
     manageUrl: 'https://app.trading212.com/',
     fields: [
       { name: 'apiKey', label: 'Trading 212 API Key', secret: false, placeholder: 'API Key from Settings → API' },
-      { name: 'apiSecret', label: 'API Secret (Basic Auth · optional for legacy keys)', secret: true, optional: true, placeholder: 'API Secret from Settings → API' },
+      { name: 'apiSecret', label: 'Trading 212 API Secret (optional for legacy keys)', secret: true, optional: true, placeholder: 'API Secret from Settings → API' },
     ],
-    guide: 'Trades US, European & Oslo Børs stocks/ETFs (Trading 212 accounts are regulated for EU/Norway/UK residents; US residents can use Alpaca, Tradier, tastytrade, Public.com, Robinhood or SnapTrade). Enter API Key + API Secret (HTTP Basic Auth) or a legacy key.',
+    guide: 'Connect your Trading 212 Practice or Live account with your API key and secret from Settings → API.',
   },
   {
     id: 'robinhood_crypto',

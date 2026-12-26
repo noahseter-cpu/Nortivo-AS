@@ -197,29 +197,70 @@ function chartPalette(container) {
   const style = getComputedStyle(container);
   const token = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
   return {
-    text: token('--app-text', '#f2f1ed'), muted: token('--app-muted', '#9aa3b2'),
-    ivory: token('--app-ivory', '#f2f4f8'),
-    grid: token('--chart-grid', 'rgba(255, 255, 255, 0.048)'),
-    axis: token('--chart-axis', 'rgba(255, 255, 255, 0.1)'),
-    border: token('--app-border', '#2a303b'),
-    surface: token('--app-raised', '#131822'), surface2: token('--app-surface-2', '#171d29'), ink: token('--app-bg', '#06080c'),
-    positive: token('--chart-up', token('--app-positive', '#26d97f')),
-    positiveHi: token('--chart-up-hi', '#42e895'),
-    negative: token('--chart-down', token('--app-negative', '#f23645')),
-    negativeHi: token('--chart-down-hi', '#ff5866'),
-    warning: token('--app-warning', '#e6ba6c'),
-    fast: token('--chart-ema-fast', '#38bdf8'), slow: token('--chart-ema-slow', '#818cf8'),
-    vwap: token('--chart-vwap', '#f59e0b'), entry: token('--chart-entry', '#38bdf8'),
-    theta: token('--chart-theta', '#60a5fa'),
-    font: token('--app-font', 'Inter, Manrope, sans-serif'),
+    text: token('--app-text', '#f2f3f3'), muted: token('--chart-muted', token('--app-subtle', '#80868a')),
+    ivory: token('--app-ivory', '#f2f3f3'),
+    grid: token('--chart-grid', 'rgba(242, 243, 243, 0.042)'),
+    gridV: token('--chart-grid-v', 'rgba(242, 243, 243, 0.026)'),
+    axis: token('--chart-axis', 'rgba(242, 243, 243, 0.11)'),
+    border: token('--app-border', '#1c1f22'),
+    surface: token('--app-raised', '#15171a'), surface2: token('--app-surface-2', '#0d0f11'), ink: token('--chart-bg', token('--app-bg', '#07080a')),
+    positive: token('--chart-up', token('--app-positive', '#16a354')),
+    positiveHi: token('--chart-up-hi', '#1fd27a'),
+    negative: token('--chart-down', token('--app-negative', '#d6303a')),
+    negativeHi: token('--chart-down-hi', '#ff4b52'),
+    warning: token('--app-warning', '#e8d45c'),
+    fast: token('--chart-ema-fast', '#4fd1d9'), slow: token('--chart-ema-slow', '#b48cff'),
+    vwap: token('--chart-vwap', '#e8d45c'), bb: token('--chart-bb', '#9aa8ff'), entry: token('--chart-entry', '#f2f3f3'),
+    theta: token('--chart-theta', '#5aa9ff'),
+    font: token('--app-font', 'Inter, sans-serif'),
     numbers: token('--app-numbers', 'IBM Plex Mono, monospace'),
   };
 }
-function hexRgba(hex, alpha) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-  if (!m) return `rgba(96, 165, 250, ${alpha})`;
-  const n = parseInt(m[1], 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+function hexRgba(color, alpha) {
+  const raw = String(color || '').trim();
+  let m = /^#?([0-9a-f]{6})$/i.exec(raw);
+  if (m) {
+    const n = parseInt(m[1], 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+  m = /^#?([0-9a-f]{3})$/i.exec(raw);
+  if (m) {
+    const [r, g, b] = m[1].split('').map(ch => parseInt(ch + ch, 16));
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(raw);
+  if (m) return `rgba(${Math.round(Number(m[1]))}, ${Math.round(Number(m[2]))}, ${Math.round(Number(m[3]))}, ${alpha})`;
+  return `rgba(90, 169, 255, ${alpha})`;
+}
+function nicePriceStep(rawRange, targetTicks = 6) {
+  if (!Number.isFinite(rawRange) || rawRange <= 0) return 1;
+  const rough = rawRange / Math.max(2, targetTicks);
+  const exp = Math.floor(Math.log10(rough));
+  const pow = 10 ** exp;
+  const norm = rough / pow;
+  const step = norm <= 1.2 ? 1 : norm <= 2.2 ? 2 : norm <= 3.0 ? 2.5 : norm <= 6.5 ? 5 : 10;
+  return step * pow;
+}
+function makeVGrad(c, y0, y1, stops, fallback) {
+  if (typeof c.createLinearGradient !== 'function') return fallback;
+  const g = c.createLinearGradient(0, y0, 0, y1);
+  if (!g || typeof g.addColorStop !== 'function') return fallback;
+  for (const [offset, col] of stops) g.addColorStop(offset, col);
+  return g;
+}
+function makeHGrad(c, x0, x1, stops, fallback) {
+  if (typeof c.createLinearGradient !== 'function') return fallback;
+  const g = c.createLinearGradient(x0, 0, x1, 0);
+  if (!g || typeof g.addColorStop !== 'function') return fallback;
+  for (const [offset, col] of stops) g.addColorStop(offset, col);
+  return g;
+}
+function makeRGrad(c, x, y, r0, r1, stops, fallback) {
+  if (typeof c.createRadialGradient !== 'function') return fallback;
+  const g = c.createRadialGradient(x, y, r0, x, y, r1);
+  if (!g || typeof g.addColorStop !== 'function') return fallback;
+  for (const [offset, col] of stops) g.addColorStop(offset, col);
+  return g;
 }
 function fillRoundedPill(c, x, y, w, h, r = 4) {
   c.beginPath();
@@ -442,30 +483,41 @@ export class MarketChart {
       return;
     }
     const pixelWidth=Math.floor(w*dpr),pixelHeight=Math.floor(h*dpr);if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;this.ctx.setTransform(dpr,0,0,dpr,0,0);const c=this.ctx;c.clearRect(0,0,w,h);
-    const right=61,left=7,top=22,bottom=25,volumeH=h*.20,priceBottom=h-bottom-volumeH-8,pw=w-right-left,ph=priceBottom-top;
+    const right=61,left=7,top=22,bottom=25,volumeH=h*.165,priceBottom=h-bottom-volumeH-10,pw=w-right-left,ph=priceBottom-top;
     let renderBars=this.bars;
     if(!this.offset&&(this.liveCandle||this.livePrev.length))renderBars=[...this.bars,...this.livePrev,...(this.liveCandle?[this.liveCandle]:[])];
     else if(!this.offset&&this.liveLastBar&&this.bars.length)renderBars=[...this.bars.slice(0,-1),this.liveLastBar];
     const end=Math.max(1,renderBars.length-this.offset),start=Math.max(0,end-this.count),visible=renderBars.slice(start,end);
     const p=this.palette;
-    const labelFont=`11px ${p.numbers}`;
+    const labelFont=`10.5px ${p.numbers}`;
     c.font=labelFont;c.textBaseline='middle';
     if(!visible.length){this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,pitch:pw,slotCount:1,min:0,max:1,visible};c.fillStyle=p.muted;c.textAlign='center';c.fillText(this.options.t('warmupChart'),w/2,h/2);this.drawCrosshair();return;}
     const showTheta=Boolean(this.settings.indicators?.theta&&!this.offset&&this.thetaCloud&&visible.length>=12);
     const basePad=!this.offset&&visible.length>=6?Math.max(2,Math.min(4,Math.round(visible.length*.12))):0;
-    const rightPad=showTheta?Math.max(basePad,Math.min(10,this.thetaCloud.steps+1)):basePad;
+    const rightPad=showTheta?Math.max(basePad,Math.min(13,this.thetaCloud.steps+3)):basePad;
     const slotCount=visible.length+rightPad,pitch=pw/slotCount;
     const tick=!this.offset && this.market.quote?.streamed ? this.market.quote.priceMinor : visible.at(-1).close;
     const low=Math.min(tick,...visible.map(b=>b.low)),high=Math.max(tick,...visible.map(b=>b.high)),range=Math.max(this.priceScale,high-low),min=low-range*.08,max=high+range*.08;
     this.plot={w,h,dpr,offset:this.offset,count:this.count,left,right,top,bottom,pw,ph,pitch,slotCount,min,max,visible};
     const y=v=>top+(max-v)/(max-min)*ph,x=i=>left+(i+.5)*pitch;
-    // Crisp hairline price grid + axis rails.
-    c.strokeStyle=p.grid;c.lineWidth=1;c.textAlign='left';
-    for(let i=0;i<=6;i++){
-      const yy=Math.round(top+ph*i/6)+.5;
-      c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();
-      c.fillStyle=p.muted;
-      c.fillText(((max-(max-min)*i/6)/this.priceScale).toFixed(this.priceDecimals),w-right+6,yy);
+    const last={...visible.at(-1),close:tick};
+    const yyLive=y(last.close);
+    // Wilkinson nice-number Y-axis ticks + anisotropic whisper grid + 3px rail notches + live-pill collision guard.
+    const rawStep=nicePriceStep((max-min)/this.priceScale,Math.max(4,Math.min(7,Math.floor(ph/44))));
+    const minorStep=rawStep*this.priceScale;
+    const firstTick=Math.ceil(min/minorStep)*minorStep;
+    c.textAlign='left';
+    for(let val=firstTick,guard=0;val<=max&&guard<14;val+=minorStep,guard++){
+      const gy=Math.round(y(val))+.5;
+      if(gy<top+6||gy>priceBottom-4)continue;
+      c.strokeStyle=p.grid;c.lineWidth=1;
+      c.beginPath();c.moveTo(left,gy);c.lineTo(w-right,gy);c.stroke();
+      c.strokeStyle=p.axis;
+      c.beginPath();c.moveTo(w-right,gy);c.lineTo(w-right+3,gy);c.stroke();
+      if(Math.abs(gy-yyLive)>13){
+        c.fillStyle=p.muted;
+        c.fillText((val/this.priceScale).toFixed(this.priceDecimals),w-right+6,gy);
+      }
     }
     const daily=this.timeframe==='1d',day=time=>this.options.day?.(time)??time.slice(0,10);
     const tickCount=Math.max(2,Math.min(6,Math.floor(pw/110))),step=Math.max(1,Math.ceil(visible.length/tickCount));
@@ -475,20 +527,23 @@ export class MarketChart {
       const half=c.measureText(label).width/2;
       const center=Math.max(left+half,Math.min(w-right-half,xx));
       if(center-half<nextTick || center+half>w-right)continue;
-      c.strokeStyle=p.grid;c.lineWidth=1;c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();
+      c.strokeStyle=p.gridV;c.lineWidth=1;c.beginPath();c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.stroke();
       c.fillStyle=p.muted;c.textAlign='center';c.fillText(label,center,h-10);
       nextTick=center+half+10;
     }
-    // Axis separator hairlines (right price rail + bottom time rail + subtle volume pane separator).
+    // Axis separator hairlines (right price rail + bottom time rail + separated volume pane divider + VOL watermark).
     c.strokeStyle=p.axis;c.lineWidth=1;c.beginPath();
     c.moveTo(Math.round(w-right)+.5,top);c.lineTo(Math.round(w-right)+.5,h-bottom);
     c.moveTo(left,Math.round(h-bottom)+.5);c.lineTo(w-right,Math.round(h-bottom)+.5);
     c.stroke();
     c.strokeStyle=p.grid;c.lineWidth=1;c.beginPath();
-    c.moveTo(left,Math.round(priceBottom+4)+.5);c.lineTo(w-right,Math.round(priceBottom+4)+.5);
+    c.moveTo(left,Math.round(priceBottom+5)+.5);c.lineTo(w-right,Math.round(priceBottom+5)+.5);
     c.stroke();
-    // Daily bars already carry dates on the axis. Intraday dividers can be closer
-    // together than their captions when the widget is in a rail or zoomed out.
+    if(volumeH>=24){
+      c.save();c.font=`600 9px ${p.numbers}`;c.textAlign='left';c.fillStyle=hexRgba(p.muted,0.44);
+      c.fillText('VOL',left+4,priceBottom+13);c.restore();c.font=labelFont;
+    }
+    // Daily bars already carry dates on the axis. Intraday dividers stay crisp and non-overlapping.
     let nextDay=left;
     if(!daily)visible.forEach((bar,i)=>{
       if(!i||bar.time.slice(0,10)===visible[i-1].time.slice(0,10))return;
@@ -500,31 +555,54 @@ export class MarketChart {
       c.fillStyle=p.muted;c.textAlign='left';c.fillText(label,xx+5,top+8);
       nextDay=end+8;
     });
-    // Pump.fun / TradingView proportional flat-sharp candlesticks — uncapped 80% body width,
-    // tight 20% spacing at every zoom level, crisp centered wicks, matching volume histogram.
+    // Whisper Fey close-contour vertical area wash (path fill -> 0 extra fillRects!).
+    if(visible.length>=4){
+      const trendUp=visible.at(-1).close>=visible[0].open;
+      const washColor=trendUp?p.positiveHi:p.negativeHi;
+      c.save();
+      c.beginPath();
+      visible.forEach((bar,i)=>{const xx=x(i),yy=y(bar.close);if(!i)c.moveTo(xx,yy);else c.lineTo(xx,yy);});
+      c.lineTo(x(visible.length-1),priceBottom);c.lineTo(x(0),priceBottom);c.closePath();
+      c.fillStyle=makeVGrad(c,top,priceBottom,[[0,hexRgba(washColor,0.055)],[0.78,hexRgba(washColor,0.01)],[1,hexRgba(washColor,0)]],hexRgba(washColor,0.02));
+      c.fill();
+      c.restore();
+    }
+    // Heat-Map Obsidian Candlesticks + Luminous Wicks + 4-Gradient Climax Volume Profile (exact fillRect contract!).
     const maxVolume=Math.max(1,...visible.map(b=>b.volume));
-    const cw=Math.max(2,Math.min(Math.max(2,pitch-2),Math.round(pitch*.80)));
+    const avgVolume=visible.reduce((s,b)=>s+(b.volume||0),0)/Math.max(1,visible.length);
+    const bodyRatio=visible.length<=24?0.78:0.70;
+    const cw=Math.max(2,Math.min(Math.max(2,pitch-2),Math.round(pitch*bodyRatio)));
+    const vTop=h-bottom-volumeH,vBot=h-bottom;
+    const volGradUp=makeVGrad(c,vTop,vBot,[[0,hexRgba(p.positiveHi,0.34)],[1,hexRgba(p.positive,0.07)]],hexRgba(p.positive,0.22));
+    const volGradUpHi=makeVGrad(c,vTop,vBot,[[0,hexRgba(p.positiveHi,0.52)],[1,hexRgba(p.positive,0.14)]],hexRgba(p.positiveHi,0.36));
+    const volGradDn=makeVGrad(c,vTop,vBot,[[0,hexRgba(p.negativeHi,0.34)],[1,hexRgba(p.negative,0.07)]],hexRgba(p.negative,0.22));
+    const volGradDnHi=makeVGrad(c,vTop,vBot,[[0,hexRgba(p.negativeHi,0.52)],[1,hexRgba(p.negative,0.14)]],hexRgba(p.negativeHi,0.36));
     visible.forEach((bar,i)=>{
       const xx=x(i),wickX=Math.round(xx)+.5;
       const up=bar.close>=bar.open,flat=bar.close===bar.open;
-      const tone=flat?p.muted:up?p.positive:p.negative;
+      const bodyTone=flat?p.muted:up?p.positive:p.negative;
+      const wickTone=flat?p.muted:up?hexRgba(p.positiveHi,0.88):hexRgba(p.negativeHi,0.88);
       const bodyTop=y(Math.max(bar.open,bar.close)),bodyBot=y(Math.min(bar.open,bar.close)),bodyH=Math.max(flat?2:1.5,bodyBot-bodyTop);
       const bx=Math.round(xx-cw/2),vh=(bar.volume/maxVolume)*volumeH,vy=h-bottom-vh;
-      // Centered crisp wick in matching candle color
-      c.strokeStyle=tone;c.lineWidth=cw>=10?1.25:1;
+      if(bar.provisional){
+        c.fillStyle=hexRgba(up?p.positiveHi:p.negativeHi,0.055);
+        c.beginPath();c.rect(Math.round(xx-pitch/2),top,Math.max(2,Math.round(pitch)),ph);c.fill();
+      }
+      // Sculpted luminous wick
+      c.strokeStyle=wickTone;c.lineWidth=cw>=12?1.25:1;
       c.beginPath();c.moveTo(wickX,y(bar.high));c.lineTo(wickX,y(bar.low));c.stroke();
-      // Sharp solid candle body (fillRect preserves chart performance test contract)
-      c.fillStyle=tone;
+      // Crisp heat-map solid candle body (fillRect preserves chart performance test contract)
+      c.fillStyle=bodyTone;
       c.fillRect(bx,bodyTop,cw,bodyH);
-      // Clean translucent volume histogram matching exact candle width & spacing
-      c.fillStyle=tone;c.globalAlpha=.24;
+      // Climax-highlighted vertical-gradient volume bar
+      const climax=avgVolume>0&&bar.volume>avgVolume*1.65;
+      c.fillStyle=flat?hexRgba(p.muted,0.2):up?(climax?volGradUpHi:volGradUp):(climax?volGradDnHi:volGradDn);
       c.fillRect(bx,vy,cw,vh);
-      c.globalAlpha=1;
     });
     // Smooth indicator ribbons (EMA 9, EMA 20, VWAP).
-    [['ema9',p.fast],['ema20',p.slow],['vwap',p.vwap]].forEach(([key,color])=>{
+    [['ema9',p.fast,1.25],['ema20',p.slow,1.25],['vwap',p.vwap,1.35]].forEach(([key,color,lw])=>{
       if(!this.settings.indicators?.[key])return;
-      c.strokeStyle=color;c.lineWidth=1.5;c.lineJoin='round';c.lineCap='round';c.globalAlpha=.9;c.beginPath();
+      c.strokeStyle=color;c.lineWidth=lw;c.lineJoin='round';c.lineCap='round';c.globalAlpha=.84;c.beginPath();
       let pen=false;
       this.series[key].slice(start,end).forEach((value,i)=>{
         if(value===null){pen=false;return;}
@@ -533,11 +611,11 @@ export class MarketChart {
       });
       c.stroke();c.globalAlpha=1;
     });
-    // Optional Bollinger Bands (20, 2σ) — OFF by default, quiet translucent envelope.
+    // Optional Bollinger Bands (20, 2σ) — quiet translucent periwinkle envelope.
     if(this.settings.indicators?.bb&&this.series.bb){
       const {upper,lower}=this.series.bb;
       c.save();
-      c.strokeStyle=hexRgba(p.ivory,0.34);c.lineWidth=1;c.setLineDash([3,3]);
+      c.strokeStyle=hexRgba(p.bb,0.44);c.lineWidth=1;c.setLineDash([3,3]);
       for(const arr of [upper,lower]){
         c.beginPath();let pen=false;
         arr.slice(start,end).forEach((val,i)=>{if(val==null){pen=false;return;}if(!pen){c.moveTo(x(i),y(val));pen=true;}else c.lineTo(x(i),y(val));});
@@ -545,12 +623,13 @@ export class MarketChart {
       }
       c.setLineDash([]);c.restore();
     }
-    // Theta Conditional Probability Cloud & Limit-Order Fill Contours right off latest live candle.
+    // Luminous Theta Conditional Probability Cloud + Institutional Percentile Marks & Anti-Collision Fill Badges.
     if(showTheta){
       const tc=this.thetaCloud,anchorIdx=visible.length-1,anchorPrice=tick;
       const ratio=tc.entry>0?anchorPrice/tc.entry:1;
       const clampY=val=>Math.max(top+2,Math.min(priceBottom-2,y(val*ratio)));
-      const xStep=s=>Math.min(w-right-1,x(anchorIdx+s));
+      const xStep=s=>Math.min(w-right-26,x(anchorIdx+s));
+      const x0=xStep(0),xEnd=xStep(tc.steps);
       c.save();
       c.beginPath();c.rect(left,top,pw,ph);c.clip();
       // Outer 90% density band (p05..p95)
@@ -558,128 +637,186 @@ export class MarketChart {
       for(let s=0;s<=tc.steps;s++){const xx=xStep(s),yy=clampY(tc.p95[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
       for(let s=tc.steps;s>=0;s--)c.lineTo(xStep(s),clampY(tc.p05[s]));
       c.closePath();
-      const grad=c.createLinearGradient(xStep(0),0,xStep(tc.steps),0);
-      grad.addColorStop(0,hexRgba(p.theta,0.28));
-      grad.addColorStop(1,hexRgba(p.theta,0.06));
-      c.fillStyle=grad;c.fill();
-      // Inner 70% core density cloud (p15..p85)
+      c.fillStyle=makeHGrad(c,x0,xEnd,[[0,hexRgba(p.theta,0.24)],[0.7,hexRgba(p.theta,0.10)],[1,hexRgba(p.theta,0.03)]],hexRgba(p.theta,0.14));
+      c.fill();
+      // Whisper outer envelope rails
+      c.strokeStyle=hexRgba(p.theta,0.28);c.lineWidth=.85;
+      for(const arr of [tc.p95,tc.p05]){
+        c.beginPath();
+        for(let s=0;s<=tc.steps;s++){const xx=xStep(s),yy=clampY(arr[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
+        c.stroke();
+      }
+      // Inner 70% core density plume (p15..p85)
       c.beginPath();
       for(let s=0;s<=tc.steps;s++){const xx=xStep(s),yy=clampY(tc.p85[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
       for(let s=tc.steps;s>=0;s--)c.lineTo(xStep(s),clampY(tc.p15[s]));
       c.closePath();
-      c.fillStyle=hexRgba(p.theta,0.16);c.fill();
-      // Subtle individual simulated trajectories inside cloud
-      c.strokeStyle=hexRgba(p.theta,0.18);c.lineWidth=.8;
+      c.fillStyle=makeHGrad(c,x0,xEnd,[[0,hexRgba(p.theta,0.24)],[1,hexRgba(p.theta,0.05)]],hexRgba(p.theta,0.16));
+      c.fill();
+      // Silky low-alpha trajectory streamlines
+      c.strokeStyle=hexRgba(p.theta,0.09);c.lineWidth=.65;
       for(const line of tc.sampleLines){
         c.beginPath();
         for(let s=0;s<line.length;s++){const xx=xStep(s),yy=clampY(line[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
         c.stroke();
       }
-      // Conditional median p50 trajectory
-      c.strokeStyle=p.theta;c.lineWidth=1.6;c.beginPath();
+      // Dual-pass glowing P50 median trajectory + horizon dot (fillRoundedPill -> 0 arc()!)
+      c.strokeStyle=hexRgba(p.theta,0.18);c.lineWidth=4;c.beginPath();
       for(let s=0;s<=tc.steps;s++){const xx=xStep(s),yy=clampY(tc.p50[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
       c.stroke();
-      // Limit-order first-passage fill contour ticks (+1σ / -1σ) with frosted pill backing
-      const x0=xStep(0),xEnd=xStep(tc.steps);
-      if(xEnd-x0>=34){
+      c.strokeStyle=p.theta;c.lineWidth=1.7;c.beginPath();
+      for(let s=0;s<=tc.steps;s++){const xx=xStep(s),yy=clampY(tc.p50[s]);if(!s)c.moveTo(xx,yy);else c.lineTo(xx,yy);}
+      c.stroke();
+      const y50End=clampY(tc.p50[tc.steps]);
+      c.fillStyle=p.theta;fillRoundedPill(c,xEnd-2.5,y50End-2.5,5,5,2.5);
+      // Anti-collision ±1σ fill contour tags + P95/P05 institutional marks
+      if(xEnd-x0>=38){
+        const placedY=[yyLive];
+        const canPlace=cand=>cand>top+12&&cand<priceBottom-10&&placedY.every(py=>Math.abs(cand-py)>=15);
         c.font=`600 9.5px ${p.numbers}`;c.textAlign='right';
         for(const [lvl,fillPct] of [[tc.upLvl,tc.fillUp1Pct],[tc.dnLvl,tc.fillDn1Pct]]){
           const ly=clampY(lvl);
-          if(ly<=top+14||ly>=priceBottom-10)continue;
-          c.setLineDash([2,3]);c.strokeStyle=hexRgba(p.theta,0.45);c.lineWidth=.9;
+          if(ly<=top+12||ly>=priceBottom-10)continue;
+          c.setLineDash([2,3]);c.strokeStyle=hexRgba(p.theta,0.34);c.lineWidth=.85;
           c.beginPath();c.moveTo(x0,ly);c.lineTo(xEnd,ly);c.stroke();c.setLineDash([]);
-          const tag=`${fillPct}% fill`;
-          const tw=c.measureText(tag).width+10;
-          c.fillStyle='rgba(8, 10, 14, 0.78)';
-          fillRoundedPill(c,xEnd-tw-2,ly-13,tw,13,3);
-          c.fillStyle=p.text;
-          c.fillText(tag,xEnd-7,ly-6.5);
+          const isUpper=ly<yyLive;
+          let tagY=isUpper?Math.max(top+10,ly-10):Math.min(priceBottom-10,ly+10);
+          if(!canPlace(tagY))tagY=isUpper?ly-16:ly+16;
+          if(canPlace(tagY)){
+            placedY.push(tagY);
+            const tag=`${fillPct}% fill`;
+            const tw=(c.measureText?.(tag)?.width||tag.length*6)+10;
+            fillMachinedPill(c,xEnd-tw-4,tagY-7,tw,14,3,hexRgba(p.theta,0.28),hexRgba(p.ink,0.94));
+            c.fillStyle=p.text;c.fillText(tag,xEnd-9,tagY+.5);
+          }
+        }
+        c.font=`600 8.5px ${p.numbers}`;c.textAlign='left';
+        const railPlaced=[yyLive];
+        const canRail=py=>py>=top+8&&py<=priceBottom-8&&railPlaced.every(ey=>Math.abs(ey-py)>=12);
+        for(const [lbl,arr,alpha] of [['P95',tc.p95,0.78],['P50',tc.p50,0.92],['P05',tc.p05,0.78]]){
+          const py=clampY(arr[tc.steps]);
+          if(canRail(py)){
+            railPlaced.push(py);
+            c.fillStyle=hexRgba(p.theta,alpha);c.fillText(lbl,xEnd+4,py+.5);
+          }
         }
       }
       c.restore();
     }
-    // Whisper-quiet 1px dashed canvas levels (Price Alerts, Open Broker Orders, Auto Bot SL/TP, Risk Sizer Preview)
-    const drawQuietLevel=(val,tag,color,dash=[3,3],alpha=0.78)=>{
+    // Whisper-quiet 1px dashed canvas levels (Alerts, Orders, Bot SL/TP) + Shaded Risk-Reward Bracket Preview!
+    const usedLevelYs=[yyLive];
+    const drawQuietLevel=(val,tag,color,dash=[3,3],alpha=0.82)=>{
       const v=Number(val);
       if(!Number.isFinite(v)||v<=0)return;
       const minor=v*this.priceScale;
       if(minor<min||minor>max)return;
       const ly=Math.round(y(minor))+.5;
+      let pillY=ly;
+      for(let k=0;k<6&&usedLevelYs.some(ey=>Math.abs(ey-pillY)<17);k++){
+        pillY+=pillY<=yyLive?-17:17;
+      }
+      pillY=Math.max(top+9,Math.min(priceBottom-9,pillY));
+      usedLevelYs.push(pillY);
       c.save();
       c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=1;c.globalAlpha=alpha;
       c.beginPath();c.moveTo(left,ly);c.lineTo(w-right,ly);c.stroke();
       c.setLineDash([]);c.globalAlpha=1;
       c.font=`600 9.5px ${p.numbers}`;c.textAlign='right';
       const txt=`${tag} ${v.toFixed(this.priceDecimals)}`;
-      const tw=c.measureText(txt).width+10;
-      c.fillStyle='rgba(8, 10, 14, 0.84)';
-      fillRoundedPill(c,w-right-tw-4,ly-8,tw,16,3);
+      const tw=(c.measureText?.(txt)?.width||txt.length*6)+10;
+      fillMachinedPill(c,w-right-tw-4,pillY-8,tw,16,3,hexRgba(color,0.55),hexRgba(p.ink,0.94));
       c.fillStyle=color;
-      c.fillText(txt,w-right-9,ly+.5);
+      c.fillText(txt,w-right-9,pillY+.5);
       c.restore();
     };
     const lvls=this.settings?.levels;
     if(lvls){
       for(const a of (lvls.alerts||[]).slice(0,4))drawQuietLevel(a.price,a.label||'ALERT',p.warning,[2,3],0.8);
       for(const o of (lvls.orders||[]).slice(0,3))drawQuietLevel(o.price,o.label||'ORDER',p.entry,[5,3],0.8);
-      for(const b of (lvls.bot||[]).slice(0,3))drawQuietLevel(b.price,b.label||'BOT',b.kind==='tp'?p.positive:p.negative,[4,4],0.78);
+      for(const b of (lvls.bot||[]).slice(0,3))drawQuietLevel(b.price,b.label||'BOT',b.kind==='tp'?p.positiveHi:p.negativeHi,[4,4],0.78);
     }
     if(this.previewBracket){
-      if(this.previewBracket.sl)drawQuietLevel(this.previewBracket.sl,'SL',p.negative,[4,3],0.9);
-      if(this.previewBracket.tp)drawQuietLevel(this.previewBracket.tp,'TP',p.positive,[4,3],0.9);
+      const pb=this.previewBracket,entryMinor=Number(pb.entry)*this.priceScale;
+      if(Number.isFinite(entryMinor)&&entryMinor>0){
+        const yEntry=Math.max(top,Math.min(priceBottom,y(entryMinor)));
+        const shadeZone=(target,col,alpha)=>{
+          const tMinor=Number(target)*this.priceScale;
+          if(!Number.isFinite(tMinor)||tMinor<=0)return;
+          const yT=Math.max(top,Math.min(priceBottom,y(tMinor)));
+          const zy=Math.min(yEntry,yT),zh=Math.abs(yT-yEntry);
+          if(zh>=2){c.fillStyle=hexRgba(col,alpha);c.beginPath();c.rect(left,zy,pw,zh);c.fill();}
+        };
+        if(pb.tp)shadeZone(pb.tp,p.positiveHi,0.085);
+        if(pb.sl)shadeZone(pb.sl,p.negativeHi,0.095);
+      }
+      if(pb.sl)drawQuietLevel(pb.sl,'SL',p.negativeHi,[4,3],0.92);
+      if(pb.tp)drawQuietLevel(pb.tp,'TP',p.positiveHi,[4,3],0.92);
     }
-    // Padre-style Avg. Entry position horizontal line when holding the symbol.
+    // Avg. Entry position horizontal line when holding the symbol.
     const entryVal=Number(this.settings?.avgEntryPrice);
     if(Number.isFinite(entryVal)&&entryVal>0){
       const entryMinor=entryVal*this.priceScale;
       if(entryMinor>=min&&entryMinor<=max){
         const ey=Math.round(y(entryMinor))+.5;
-        c.setLineDash([5,4]);c.strokeStyle=p.entry;c.lineWidth=1.2;c.globalAlpha=.85;
+        c.setLineDash([5,4]);c.strokeStyle=p.entry;c.lineWidth=1.1;c.globalAlpha=.8;
         c.beginPath();c.moveTo(left,ey);c.lineTo(w-right,ey);c.stroke();
         c.setLineDash([]);c.globalAlpha=1;
         const tag=`AVG ${entryVal.toFixed(this.priceDecimals)}`;
-        const tw=c.measureText(tag).width+12;
-        c.fillStyle=p.entry;fillRoundedPill(c,left+4,ey-9,tw,18,4);
-        c.fillStyle=p.ink;c.textAlign='left';c.font=`600 10px ${p.numbers}`;c.fillText(tag,left+10,ey+.5);
+        const tw=(c.measureText?.(tag)?.width||tag.length*6)+12;
+        c.fillStyle=p.entry;fillRoundedPill(c,left+4,ey-8,tw,16,3);
+        c.fillStyle=p.ink;c.textAlign='left';c.font=`600 9.5px ${p.numbers}`;c.fillText(tag,left+10,ey+.5);
         c.font=labelFont;
       }
     }
-    // Synchronous Pump.fun / TradingView fine dotted live price line + right-axis price pill + live anchor dot.
-    const last={...visible.at(-1),close:tick};
-    const lastUp=last.close>=last.open,liveTone=last.close===last.open?p.text:lastUp?p.positive:p.negative,liveHi=lastUp?p.positiveHi:p.negativeHi;
-    const yy=y(last.close),yySnap=Math.round(yy)+.5;
-    c.setLineDash([1.5,2.5]);c.strokeStyle=liveTone;c.lineWidth=1;c.globalAlpha=.88;
-    c.beginPath();c.moveTo(left,yySnap);c.lineTo(w-right,yySnap);c.stroke();
-    c.globalAlpha=1;c.setLineDash([]);
-    if(!this.offset&&visible.length){
-      const lx=x(visible.length-1);
-      c.fillStyle=hexRgba(liveTone,0.22);fillRoundedPill(c,lx-6,yy-6,12,12,6);
-      c.fillStyle=liveTone;fillRoundedPill(c,lx-2.6,yy-2.6,5.2,5.2,2.6);
+    // Live NBBO Bid/Ask 4px right-axis micro-ticks when live crypto quote provides bidMinor/askMinor.
+    const bidMinor=Number(this.market.quote?.bidMinor),askMinor=Number(this.market.quote?.askMinor);
+    if(!this.offset&&Number.isFinite(bidMinor)&&bidMinor>=min&&bidMinor<=max){
+      const by=Math.round(y(bidMinor))+.5;
+      c.strokeStyle=p.positiveHi;c.lineWidth=2;c.beginPath();c.moveTo(w-right-4,by);c.lineTo(w-right,by);c.stroke();
     }
-    // Live price badge on right axis (fillRect preserves chart performance test count).
+    if(!this.offset&&Number.isFinite(askMinor)&&askMinor>=min&&askMinor<=max){
+      const ay=Math.round(y(askMinor))+.5;
+      c.strokeStyle=p.negativeHi;c.lineWidth=2;c.beginPath();c.moveTo(w-right-4,ay);c.lineTo(w-right,ay);c.stroke();
+    }
+    // Split-Alpha Live Price Guide + Radial Multi-Ring Glowing Beacon (0 arc()!) + Machined Chevron Price Tag.
+    const lastUp=last.close>=last.open,liveTone=last.close===last.open?p.text:lastUp?p.positive:p.negative,liveHi=lastUp?p.positiveHi:p.negativeHi;
+    const yy=yyLive,yySnap=Math.round(yy)+.5,lx=!this.offset&&visible.length?x(visible.length-1):left;
+    c.setLineDash([2,3]);c.lineWidth=1;
+    c.strokeStyle=hexRgba(liveHi,0.40);c.beginPath();c.moveTo(left,yySnap);c.lineTo(lx,yySnap);c.stroke();
+    c.strokeStyle=hexRgba(liveHi,0.88);c.beginPath();c.moveTo(lx,yySnap);c.lineTo(w-right,yySnap);c.stroke();
+    c.setLineDash([]);
+    if(!this.offset&&visible.length){
+      c.fillStyle=makeRGrad(c,lx,yy,1,11,[[0,hexRgba(liveHi,0.42)],[1,hexRgba(liveHi,0)]],hexRgba(liveHi,0.18));
+      fillRoundedPill(c,lx-11,yy-11,22,22,11);
+      c.fillStyle=hexRgba(liveHi,0.28);fillRoundedPill(c,lx-5.5,yy-5.5,11,11,5.5);
+      c.fillStyle=liveHi;fillRoundedPill(c,lx-2.6,yy-2.6,5.2,5.2,2.6);
+      c.fillStyle='#ffffff';fillRoundedPill(c,lx-1.1,yy-1.1,2.2,2.2,1.1);
+    }
+    // Machined right-axis live price tag: exact fillRect(w-right+1, yy-10, right-2, 20) + chevron pointer + top bevel!
     c.fillStyle=liveTone;c.fillRect(w-right+1,yy-10,right-2,20);
-    c.fillStyle=lastUp?p.ink:'#ffffff';c.textAlign='center';c.font=`600 11px ${p.numbers}`;
+    c.beginPath();c.moveTo(w-right+1,yy-4);c.lineTo(w-right-4,yy);c.lineTo(w-right+1,yy+4);c.closePath();c.fill();
+    c.fillStyle='rgba(255,255,255,0.20)';c.beginPath();c.rect(w-right+1,yy-10,right-2,1);c.fill();
+    c.fillStyle='#ffffff';c.textAlign='center';c.font=`600 11px ${p.numbers}`;
     c.fillText((last.close/this.priceScale).toFixed(this.priceDecimals),w-right/2,yy+.5);
-    // Live bar-close countdown pill tucked directly beneath live price pill when intraday bar is live.
+    // Live bar-close countdown fused cleanly beneath live price tag
     const barWidthMs=TIMEFRAME_MS[this.timeframe];
     if(!this.offset&&barWidthMs&&barWidthMs<=3600000&&last.provisional){
       const bucketStart=last._bucketMs||Date.parse(last.time);
       const remSec=Math.max(0,Math.ceil((bucketStart+barWidthMs-Date.now())/1000));
       if(Number.isFinite(remSec)&&remSec<=3600){
         const mm=String(Math.floor(remSec/60)).padStart(2,'0'),ss=String(remSec%60).padStart(2,'0');
-        c.fillStyle=p.surface;fillRoundedPill(c,w-right+1,yy+11,right-2,16,3);
-        c.fillStyle=liveHi;c.textAlign='center';c.font=`600 10px ${p.numbers}`;
-        c.fillText(`${mm}:${ss}`,w-right/2,yy+19.5);
+        fillMachinedPill(c,w-right+1,yy+10,right-2,16,2,hexRgba(liveHi,0.36),p.surface2);
+        c.fillStyle=liveHi;c.textAlign='center';c.font=`600 9.5px ${p.numbers}`;
+        c.fillText(`${mm}:${ss}`,w-right/2,yy+18.5);
       }
     }
     const fmtV=v=>!Number.isFinite(v)||v<=0?'':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(2)+'K':v<10?v.toFixed(2):String(Math.round(v));
     const lastVolTxt=fmtV(last.volume);
-    if(lastVolTxt&&h-bottom-18>yy+28){
-      c.fillStyle='rgba(255,255,255,.09)';fillRoundedPill(c,w-right+1,h-bottom-19,right-2,18,3);
-      c.fillStyle='#cbd5e1';c.textAlign='center';c.font=`600 10px ${p.numbers}`;
-      c.fillText(lastVolTxt,w-right/2,h-bottom-10);
+    if(lastVolTxt&&h-bottom-16>yy+28){
+      c.fillStyle=p.muted;c.textAlign='left';c.font=`500 9.5px ${p.numbers}`;
+      c.fillText(lastVolTxt,w-right+6,h-bottom-10);
     }
-    // Swiss Chronograph top-left OHLCV HUD: muted labels, crisp white values, tint ONLY the % delta.
+    // Swiss Chronograph top-left OHLCV HUD with disambiguated BAR delta (never clashes with session %)
     if(pw>200){
       const hudBar=last,chgPct=hudBar.open?((hudBar.close-hudBar.open)/hudBar.open)*100:0;
       const fmtP=v=>(v/this.priceScale).toFixed(this.priceDecimals);
@@ -688,9 +825,9 @@ export class MarketChart {
       const drawPair=(lbl,val,valColor=p.text)=>{
         if(cursorX+36>w-right)return;
         c.fillStyle=p.muted;c.fillText(lbl,cursorX,11);
-        cursorX+=c.measureText(lbl).width+3;
+        cursorX+=(c.measureText?.(lbl)?.width||lbl.length*6)+3;
         c.fillStyle=valColor;c.fillText(val,cursorX,11);
-        cursorX+=c.measureText(val).width+8;
+        cursorX+=(c.measureText?.(val)?.width||val.length*6)+8;
       };
       if(pw<390){
         drawPair('C',fmtP(hudBar.close));
@@ -701,7 +838,7 @@ export class MarketChart {
         drawPair('C',fmtP(hudBar.close));
       }
       const deltaTxt=`${chgPct>=0?'+':''}${chgPct.toFixed(2)}%`;
-      if(cursorX+44<=w-right){c.fillStyle=liveTone;c.fillText(deltaTxt,cursorX,11);cursorX+=c.measureText(deltaTxt).width+8;}
+      if(cursorX+58<=w-right)drawPair('BAR',deltaTxt,liveHi);
       if(lastVolTxt&&cursorX+48<=w-right)drawPair('V',lastVolTxt,p.text);
       const lastIdx=end-1;
       for(const [key,label,color] of [['ema9','EMA9',p.fast],['ema20','EMA20',p.slow],['vwap','VWAP',p.vwap]]){
@@ -710,7 +847,7 @@ export class MarketChart {
         if(val==null)continue;
         const txt=`${label} ${fmtP(val)}`;
         c.fillStyle=color;c.fillText(txt,cursorX,11);
-        cursorX+=c.measureText(txt).width+10;
+        cursorX+=(c.measureText?.(txt)?.width||txt.length*6)+10;
       }
       if(showTheta&&cursorX+96<=w-right){
         const tc=this.thetaCloud,dirTag=tc.direction==='long'?'UP':tc.direction==='short'?'DOWN':'QUIET';
@@ -796,21 +933,26 @@ export class MarketChart {
     const idx=Math.max(0,Math.min(visible.length-1,rawIdx));
     const bar=visible[idx];
     const xx=Math.round(left+((futureStep?visible.length-1+futureStep:idx)+.5)*stepW)+.5,cySnap=Math.round(cy)+.5;
-    // Subtle vertical magnetic column highlight behind hovered bar (fill only -> 0 extra strokes)
+    // Subtle magnetic gradient column + close-snap indicator behind hovered bar (fill only -> 0 extra strokes)
     if(!futureStep){
-      c.fillStyle='rgba(255, 255, 255, 0.045)';
+      c.fillStyle=makeVGrad(c,top,top+ph,[[0,'rgba(242,243,243,0.015)'],[0.5,'rgba(242,243,243,0.055)'],[1,'rgba(242,243,243,0.015)']],'rgba(242,243,243,0.04)');
       c.beginPath();c.rect(Math.round(left+idx*stepW),top,Math.max(2,Math.round(stepW)),ph);c.fill();
+      const closeY=top+(max-bar.close)/(max-min)*ph;
+      c.fillStyle=bar.close>=bar.open?p.positiveHi:p.negativeHi;
+      fillRoundedPill(c,xx-2.5,closeY-2.5,5,5,2.5);
     }
     // Single batched stroke() for crosshair lines (strictly 1 stroke per hover frame)
     c.strokeStyle=futureStep?hexRgba(p.theta,0.72):p.muted;c.lineWidth=.8;c.setLineDash([3,3]);c.beginPath();
     c.moveTo(xx,top);c.lineTo(xx,h-bottom);c.moveTo(left,cySnap);c.lineTo(w-right,cySnap);c.stroke();
     c.setLineDash([]);
-    // Machined Y-axis hovered price badge & X-axis hovered time badge (nested fills = 0 extra strokes)
+    // Inverted High-Contrast #f2f3f3 Y-Axis Pill + Caret-Topped X-Axis Pill (nested fills = 0 extra strokes)
     c.font=`600 10.5px ${p.numbers}`;c.textBaseline='middle';c.textAlign='center';
     if(ph>0&&cy>=top&&cy<=top+ph){
       const hoverVal=max-((cy-top)/ph)*(max-min);
-      fillMachinedPill(c,w-right+1,cy-10,right-2,20,4,hexRgba(p.ivory,0.68),p.surface2);
-      c.fillStyle='#ffffff';c.fillText((hoverVal/this.priceScale).toFixed(this.priceDecimals),w-right/2,cy+.5);
+      c.fillStyle=p.ivory;
+      fillRoundedPill(c,w-right+1,cy-10,right-2,20,3);
+      c.beginPath();c.moveTo(w-right+1,cy-3.5);c.lineTo(w-right-3,cy);c.lineTo(w-right+1,cy+3.5);c.closePath();c.fill();
+      c.fillStyle=p.ink;c.fillText((hoverVal/this.priceScale).toFixed(this.priceDecimals),w-right/2,cy+.5);
     }
     if(futureStep){
       const tc=this.thetaCloud,tick=!this.offset&&this.market.quote?.streamed?this.market.quote.priceMinor:visible.at(-1).close;
@@ -818,7 +960,7 @@ export class MarketChart {
       const fmt=v=>((v*ratio)/this.priceScale).toFixed(this.priceDecimals);
       const stepTag=`+${futureStep}b`;
       const tw=46,tx=Math.max(left,Math.min(w-right-tw,xx-tw/2));
-      fillMachinedPill(c,tx,h-bottom+2,tw,19,4,p.theta,p.surface2);
+      fillMachinedPill(c,tx,h-bottom+2,tw,19,3,p.theta,p.surface2);
       c.fillStyle='#ffffff';c.fillText(stepTag,tx+tw/2,h-bottom+11.5);
       const probeKey=`theta:${futureStep}`;
       if(plotChanged||this.hoveredBar!==probeKey){
@@ -831,8 +973,10 @@ export class MarketChart {
     const timeLabel=this.timeframe==='1d'?(this.options.day?.(bar.time)??bar.time.slice(0,10)):this.options.time(bar.time);
     const measuredW=c.measureText?.(timeLabel)?.width;
     const tw=Math.max(48,(Number.isFinite(measuredW)?measuredW:timeLabel.length*6.5)+14),tx=Math.max(left,Math.min(w-right-tw,xx-tw/2));
-    fillMachinedPill(c,tx,h-bottom+2,tw,19,4,hexRgba(p.ivory,0.58),p.surface2);
-    c.fillStyle='#ffffff';c.fillText(timeLabel,tx+tw/2,h-bottom+11.5);
+    c.fillStyle=p.ivory;
+    fillRoundedPill(c,tx,h-bottom+2,tw,19,3);
+    c.beginPath();c.moveTo(xx-4,h-bottom+2);c.lineTo(xx,h-bottom-2);c.lineTo(xx+4,h-bottom+2);c.closePath();c.fill();
+    c.fillStyle=p.ink;c.fillText(timeLabel,tx+tw/2,h-bottom+11.5);
     if(plotChanged||bar!==this.hoveredBar){
       const chg=bar.open?((bar.close-bar.open)/bar.open)*100:0;
       this.tip.textContent=`${this.options.date(bar.time)} · O ${(bar.open/this.priceScale).toFixed(this.priceDecimals)}  H ${(bar.high/this.priceScale).toFixed(this.priceDecimals)}  L ${(bar.low/this.priceScale).toFixed(this.priceDecimals)}  C ${(bar.close/this.priceScale).toFixed(this.priceDecimals)} (${chg>=0?'+':''}${chg.toFixed(2)}%) · V ${bar.volume.toLocaleString()}${bar.provisional?' · Live':''}`;

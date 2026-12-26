@@ -479,12 +479,16 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.ok(html.includes('workspace-edition.css?v=39'), `${rel} must reference workspace-edition.css?v=39`);
+    assert.ok(html.includes('nortivo-os.css?v=1'), `${rel} must load nortivo-os.css?v=1 final cascade`);
     assert.ok(html.includes('product-client.js?v=39'), `${rel} must reference product-client.js?v=39`);
     assert.ok(html.includes('broker-logos.mjs?v=4'), `${rel} must reference broker-logos.mjs?v=4`);
     assert.ok(html.includes('chart.js?v=13'), `${rel} must reference chart.js?v=13`);
     assert.ok(html.includes('entry.js?v=39'), `${rel} must reference entry.js?v=39`);
     assert.ok(html.includes('ibm-plex-mono-regular.ttf'), `${rel} must preload local IBM Plex Mono for tabular canvas numerals`);
   }
+  const osCss = fs.readFileSync(new URL('../dist/terminal/nortivo-os.css', import.meta.url), 'utf8');
+  assert.equal(/https?:\/\//i.test(osCss), false, 'nortivo-os.css must contain zero external URLs');
+  assert.equal(/andra/i.test(osCss), false, 'nortivo-os.css must contain zero third-party brand strings');
 });
 
 test('v39 Price Alerts Engine, Theta Stop-Hunt Risk Guard, Bollinger Bands & Command Palette ranking', () => {
