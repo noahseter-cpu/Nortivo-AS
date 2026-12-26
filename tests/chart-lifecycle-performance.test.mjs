@@ -277,3 +277,33 @@ test('deep zoom scales candle bodies proportionally (~80% of pitch) with zero ar
   assert.equal(chart.liveCandle.volume,3.75);
   chart.destroy();
 });
+
+test('setPreviewBracket repaints SL/TP lines immediately on base canvas and Shift+Drag ruler clears cleanly on dismiss',t=>{
+  const f=fixture(t);
+  const drawnTexts=[];
+  const baseCtx=f.canvas.getContext();
+  const origFillText=baseCtx.fillText;
+  baseCtx.fillText=(txt,...rest)=>{drawnTexts.push(String(txt));return origFillText.call(baseCtx,txt,...rest);};
+  const chart=f.create();
+  drawnTexts.length=0;
+  chart.setPreviewBracket({entry:104.8,sl:104.4,tp:105.1});
+  assert.ok(drawnTexts.some(s=>s.startsWith('SL 104.40')),'SL preview level must paint immediately without pan/resize');
+  assert.ok(drawnTexts.some(s=>s.startsWith('TP 105.10')),'TP preview level must paint immediately without pan/resize');
+  drawnTexts.length=0;
+  chart.setPreviewBracket(null);
+  assert.ok(!drawnTexts.some(s=>s.startsWith('SL ')||s.startsWith('TP ')),'Clearing preview bracket must remove SL/TP immediately');
+
+  // Shift+Drag Measure Ruler paints onto overlayCtx and clears cleanly even when hoveredBar is null.
+  chart.hoveredBar=null;
+  chart.measure={id:1,x0:120,y0:100,x1:260,y1:160,locked:true};
+  chart.drawCrosshair(false);
+  assert.equal(chart._overlayDirty,true);
+  const overlayClearBefore=f.stats.overlayDraws;
+  chart.measure=null;
+  chart.crosshair=null;
+  chart.drawCrosshair(false);
+  assert.equal(chart._overlayDirty,false);
+  assert.equal(f.stats.overlayDraws,overlayClearBefore+1);
+  assert.equal(f.canvas.listenerCount(),6);
+  chart.destroy();
+});

@@ -26,9 +26,9 @@
   & .pt-mode-actions [role=group] button.selected { background:var(--desk-glass); box-shadow:var(--desk-rim); }
   & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill) .icon-svg { color:var(--app-ivory); }
   @media(prefers-reduced-motion:no-preference) and (hover:hover) {
-    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill) {transition:transform .2s cubic-bezier(.17,.9,.24,1.17),background-color .17s,border-color .17s;}
-    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill):hover {transform:translateY(-1px) scale(1.02);}
-    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill):active {transform:scale(.97);}
+    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill) {transition:transform .12s cubic-bezier(.22,1,.36,1),background-color .14s ease,border-color .14s ease;}
+    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill):hover {transform:none;}
+    & .pt-mode-actions > :is(button.pt-edit-widgets, button.pt-ai-pill):active {transform:scale(.98);}
   }
   & [data-desk-widget] { min-width: 0; }
   & .panel-heading h2 { min-width: 0; display: flex; align-items: center; gap: 6px; }

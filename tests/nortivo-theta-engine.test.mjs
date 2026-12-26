@@ -23,7 +23,9 @@ import {
 } from '../netlify/product/nortivo-theta.mjs';
 import { computeIndicatorOrthogonalityFromBars } from '../netlify/product/nortivo-quant.mjs';
 import { conditionalPathAnalysis, updateConditionalForecastWithTick, adviserTerms } from '../netlify/product/stock-scenarios.mjs';
-import { thetaCloudSeries } from '../dist/terminal/chart.js';
+import { thetaCloudSeries, bollingerSeries } from '../dist/terminal/chart.js';
+import { createPriceAlert, evaluatePriceAlerts, thetaAlertPresets, computeThetaRiskGuard } from '../dist/terminal/price-alerts.mjs';
+import { filterAndRankPalette } from '../dist/terminal/command-palette.mjs';
 import { composeAdvisor } from '../netlify/product/stock-adviser.mjs';
 import {
   botConfig,
@@ -461,10 +463,14 @@ test('AI Adviser composeAdvisor attaches deterministic serializable theta audit 
 test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and synchronized asset versions', () => {
   const client = fs.readFileSync(new URL('../dist/assets/product-client.js', import.meta.url), 'utf8');
   const tools = fs.readFileSync(new URL('../dist/terminal/engine-tools.mjs', import.meta.url), 'utf8');
+  const alertsMod = fs.readFileSync(new URL('../dist/terminal/price-alerts.mjs', import.meta.url), 'utf8');
+  const palMod = fs.readFileSync(new URL('../dist/terminal/command-palette.mjs', import.meta.url), 'utf8');
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(client), false, 'product-client.js must contain ZERO inline style= attributes');
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(tools), false, 'engine-tools.mjs must contain ZERO inline style= attributes');
-  assert.ok(client.includes("'/terminal/chart.js?v=12'"), 'product-client.js should import chart.js?v=12');
-  assert.ok(client.includes("'/terminal/engine-tools.mjs?v=14'"), 'product-client.js should import engine-tools.mjs?v=14');
+  assert.equal(/\bstyle\s*=\s*["'`]/i.test(alertsMod), false, 'price-alerts.mjs must contain ZERO inline style= attributes');
+  assert.equal(/\bstyle\s*=\s*["'`]/i.test(palMod), false, 'command-palette.mjs must contain ZERO inline style= attributes');
+  assert.ok(client.includes("'/terminal/chart.js?v=13'"), 'product-client.js should import chart.js?v=13');
+  assert.ok(client.includes("'/terminal/engine-tools.mjs?v=15'"), 'product-client.js should import engine-tools.mjs?v=15');
   assert.ok(client.includes("['theta','θ Cloud']"), 'product-client.js should wire θ Cloud chart toggle');
   assert.ok(tools.includes('thetaAuditPanel'), 'engine-tools.mjs should render Theta First-Passage audit panel');
   assert.ok(client.includes('refreshCryptoBotSurfaces(true)'), 'Bot Studio actions must force-refresh even when trigger button retains focus');
@@ -472,10 +478,43 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(brokerLogos), false, 'broker-logos.mjs must contain ZERO inline style= attributes');
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
-    assert.ok(html.includes('workspace-edition.css?v=38'), `${rel} must reference workspace-edition.css?v=38`);
-    assert.ok(html.includes('product-client.js?v=38'), `${rel} must reference product-client.js?v=38`);
-    assert.ok(html.includes('broker-logos.mjs?v=3'), `${rel} must reference broker-logos.mjs?v=3`);
-    assert.ok(html.includes('chart.js?v=12'), `${rel} must reference chart.js?v=12`);
-    assert.ok(html.includes('entry.js?v=38'), `${rel} must reference entry.js?v=38`);
+    assert.ok(html.includes('workspace-edition.css?v=39'), `${rel} must reference workspace-edition.css?v=39`);
+    assert.ok(html.includes('product-client.js?v=39'), `${rel} must reference product-client.js?v=39`);
+    assert.ok(html.includes('broker-logos.mjs?v=4'), `${rel} must reference broker-logos.mjs?v=4`);
+    assert.ok(html.includes('chart.js?v=13'), `${rel} must reference chart.js?v=13`);
+    assert.ok(html.includes('entry.js?v=39'), `${rel} must reference entry.js?v=39`);
+    assert.ok(html.includes('ibm-plex-mono-regular.ttf'), `${rel} must preload local IBM Plex Mono for tabular canvas numerals`);
   }
+});
+
+test('v39 Price Alerts Engine, Theta Stop-Hunt Risk Guard, Bollinger Bands & Command Palette ranking', () => {
+  const a1 = createPriceAlert({ symbol: 'NVDA', condition: 'above', targetPrice: 155 });
+  const a2 = createPriceAlert({ symbol: 'NVDA', condition: 'below', targetPrice: 140 });
+  assert.ok(a1 && a2 && a1.active);
+  const eval1 = evaluatePriceAlerts([a1, a2], 'NVDA', 150);
+  assert.equal(eval1.triggered.length, 0);
+  const eval2 = evaluatePriceAlerts(eval1.alerts, 'NVDA', 156.2);
+  assert.equal(eval2.triggered.length, 1);
+  assert.equal(eval2.triggered[0].id, a1.id);
+  assert.equal(eval2.alerts.find(x => x.id === a1.id).active, false);
+
+  const bars = makeRegimeSeries(120);
+  const cloud = thetaCloudSeries(bars);
+  const presets = thetaAlertPresets(cloud, bars.at(-1).close / 100, 100);
+  assert.ok(presets.length >= 2);
+  const tightGuard = computeThetaRiskGuard({ entry: 100, stopLoss: 99.8, takeProfit: 103, accountEquity: 100000, riskPct: 1, side: 'buy', thetaCloud: cloud });
+  assert.equal(tightGuard.valid, true);
+  assert.equal(tightGuard.stopInNoiseTrap, true);
+  assert.ok(tightGuard.optimalSl < 99.8 && tightGuard.optimalTp > 100);
+
+  const bb = bollingerSeries(bars, 20, 2);
+  assert.equal(bb.upper.length, bars.length);
+  assert.ok(bb.upper.at(-1) > bb.mid.at(-1) && bb.mid.at(-1) > bb.lower.at(-1));
+
+  const ranked = filterAndRankPalette([
+    { id: '1', group: 'broker', symbol: 'T212', title: 'Trading 212', subtitle: 'Stocks', keywords: 'robinhood alt' },
+    { id: '2', group: 'broker', symbol: 'RH', title: 'Robinhood', subtitle: 'US Stocks', keywords: 'robinhood stocks' },
+    { id: '3', group: 'market', symbol: 'NVDA', title: 'NVDA', subtitle: 'NVIDIA', keywords: 'stock' },
+  ], 'robinhood');
+  assert.equal(ranked[0].title, 'Robinhood');
 });
