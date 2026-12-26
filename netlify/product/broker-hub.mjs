@@ -34,8 +34,26 @@ import {
   signEtradeOAuth1,
   signWebullOpenApi,
 } from './broker-adapters-stocks.mjs';
+import {
+  UNIVERSAL_BROKERS,
+  extractUniversalCredentials,
+  createUniversalAdapter,
+  signNortivoBridgeRequest,
+  signKalshiRsaPss,
+  signBitvavoRequest,
+  signFiriRequest,
+  signCryptoComRequest,
+  signBitfinexRequest,
+  signUpbitJwt,
+  assertSafeHttpsBase,
+} from './broker-adapters-universal.mjs';
 
-export { signBitgetRequest, signKucoinRequest, signGateIoRequest, signBitstampV2, signEtradeOAuth1, signWebullOpenApi };
+export {
+  signBitgetRequest, signKucoinRequest, signGateIoRequest, signBitstampV2,
+  signEtradeOAuth1, signWebullOpenApi,
+  signNortivoBridgeRequest, signKalshiRsaPss, signBitvavoRequest, signFiriRequest,
+  signCryptoComRequest, signBitfinexRequest, signUpbitJwt, assertSafeHttpsBase,
+};
 
 const CORE_BROKERS = Object.freeze([
   {
@@ -334,7 +352,7 @@ const CORE_BROKERS = Object.freeze([
   },
 ]);
 
-export const DIRECT_BROKERS = Object.freeze([...CORE_BROKERS, ...STOCK_BROKERS_EXT, ...GLOBAL_BROKERS]);
+export const DIRECT_BROKERS = Object.freeze([...CORE_BROKERS, ...STOCK_BROKERS_EXT, ...UNIVERSAL_BROKERS, ...GLOBAL_BROKERS]);
 export const DIRECT_BROKER_MAP = Object.freeze(Object.fromEntries(DIRECT_BROKERS.map(b => [b.id, b])));
 export const isDirectAdapter = adapter => typeof adapter === 'string' && Object.hasOwn(DIRECT_BROKER_MAP, adapter);
 
@@ -412,8 +430,8 @@ function canUseLiveBroker(ctx, liveReleaseEnabled) {
 function cleanSymbol(raw, { allowSlash = true, allowColon = false } = {}) {
   const s = String(raw || '').trim().toUpperCase();
   const re = allowColon
-    ? (allowSlash ? /^[A-Z0-9][A-Z0-9.:/_-]{0,31}$/ : /^[A-Z0-9][A-Z0-9.:_-]{0,31}$/)
-    : (allowSlash ? /^[A-Z0-9][A-Z0-9./_-]{0,31}$/ : /^[A-Z0-9][A-Z0-9._-]{0,31}$/);
+    ? (allowSlash ? /^[A-Z0-9][A-Z0-9.:/_-]{0,39}$/ : /^[A-Z0-9][A-Z0-9.:_-]{0,39}$/)
+    : (allowSlash ? /^[A-Z0-9][A-Z0-9./_-]{0,39}$/ : /^[A-Z0-9][A-Z0-9._-]{0,39}$/);
   if (!re.test(s)) fail('INVALID_SYMBOL', 'Enter a valid ticker or trading pair (e.g. AAPL, NVDA, EUR_USD, BTC-USD).', 400);
   return s;
 }
@@ -2504,6 +2522,8 @@ function adapterFor(adapter, creds, mode, fetcher, clock, env) {
   if (adapter === 'ibkr_flex') return createIbkrFlexAdapter(creds, fetcher);
   const stockExtClient = createStockExtAdapter(adapter, creds, mode, fetcher, clock);
   if (stockExtClient) return stockExtClient;
+  const universalClient = createUniversalAdapter(adapter, creds, mode, fetcher, clock);
+  if (universalClient) return universalClient;
   const globalClient = createGlobalAdapter(adapter, creds, mode, fetcher, clock, env);
   if (globalClient) return globalClient;
   fail('UNKNOWN_BROKER', 'Unsupported broker adapter.', 400);
@@ -2603,6 +2623,8 @@ function extractCredentials(adapter, body, env) {
   }
   const stockExtCreds = extractStockExtCredentials(adapter, body);
   if (stockExtCreds) return stockExtCreds;
+  const universalCreds = extractUniversalCredentials(adapter, body);
+  if (universalCreds) return universalCreds;
   const globalCreds = extractGlobalCredentials(adapter, body, env);
   if (globalCreds) return globalCreds;
   fail('UNKNOWN_BROKER', 'Unsupported broker adapter.', 400);
@@ -2710,7 +2732,7 @@ export async function submitDirectBrokerOrder(ctx, body) {
   const symbol = conn.adapter === 'trading212' && String(body.symbol || '').includes('_')
     ? toTrading212Ticker(body.symbol)
     : cleanSymbol(body.symbol || body.instrumentId?.split(':')[1] || '', {
-      allowColon: ['saxo', 'zerodha_kite', 'upstox', 'dhan', 'angelone', 'fyers'].includes(conn.adapter),
+      allowColon: ['saxo', 'zerodha_kite', 'upstox', 'dhan', 'angelone', 'fyers', 'nortivo_bridge', 'ibkr_web', 'topstepx', 'dxtrade'].includes(conn.adapter),
     });
   const meta = DIRECT_BROKER_MAP[conn.adapter];
   if (!meta) fail('UNKNOWN_BROKER', 'This connection is not a direct broker.', 400);

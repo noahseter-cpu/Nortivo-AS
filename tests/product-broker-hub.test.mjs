@@ -23,6 +23,14 @@ import {
   signBitstampV2,
   signEtradeOAuth1,
   signWebullOpenApi,
+  signNortivoBridgeRequest,
+  signKalshiRsaPss,
+  signBitvavoRequest,
+  signFiriRequest,
+  signCryptoComRequest,
+  signBitfinexRequest,
+  signUpbitJwt,
+  assertSafeHttpsBase,
   trading212AuthHeader,
   toTrading212Ticker,
 } from '../netlify/product/broker-hub.mjs';
@@ -55,20 +63,22 @@ async function makeCtx(t, { fetcher, owner = true, extraEnv = {} } = {}) {
   };
 }
 
-test('Catalog exposes 42 US & Global direct API brokers/bridges (25 US-ready) and 35 local CSV/Excel brokers', () => {
-  assert.equal(DIRECT_BROKERS.length, 42);
-  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 25);
+test('Catalog exposes 62 US & Global direct API brokers/bridges (34 US-ready) and 36 local CSV/Excel brokers (incl. Universal Auto-Detect)', () => {
+  assert.equal(DIRECT_BROKERS.length, 62);
+  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 34);
   const ids = new Set(DIRECT_BROKERS.map(b => b.id));
   for (const id of [
     'trading212', 'robinhood_crypto', 'alpaca_key', 'tastytrade', 'tradier', 'public_com', 'snaptrade',
     'coinbase', 'gemini', 'binance_us', 'binance', 'okx', 'bybit', 'revolut_x', 'kraken', 'ibkr_flex',
     'etoro', 'webull', 'etrade', 'capital_com', 'lime_trading', 'longbridge', 'powens', 'upstox', 'dhan', 'angelone', 'fyers',
+    'ibkr_web', 'nortivo_bridge', 'yodlee', 'flanks', 'saltedge', 'vezgo', 'wealthica', 'kis', 'tradovate', 'topstepx', 'dxtrade',
+    'kalshi', 'deribit', 'crypto_com', 'bitfinex', 'bitvavo', 'firi', 'upbit', 'dydx', 'polymarket',
     'charles_schwab', 'tradestation', 'saxo', 'oanda', 'ig', 'metaapi', 'plaid', 'questrade', 'zerodha_kite',
     'bitget', 'kucoin', 'gateio', 'mexc', 'bitstamp', 'hyperliquid',
   ]) {
     assert.ok(ids.has(id), `missing broker ${id}`);
   }
-  assert.equal(EXTERNAL_BROKERS.length, 35);
+  assert.equal(EXTERNAL_BROKERS.length, 36);
 });
 
 test('tastytrade OAuth refresh token, Binance.US, and Gemini Exchange HMAC-SHA384 all sync, trade & cancel', async t => {
@@ -1191,4 +1201,121 @@ test('Extended Stock Brokers: eToro, Webull, E*TRADE OAuth 1.0a, Capital.com, Li
 
   const flCsv = `Bezeichnung;ISIN;Stück;Kurs;Einstandskurs;Währung\nSAP SE;DE0007164600;12;238,50;195,00;EUR`;
   assert.equal(parseBrokerRows([{ name: 'fl.csv', day: '2026-12-25', rows: parseCsvText(flCsv) }], 'Flatex / Finanzen.net').book.pos[0].i, 'DE0007164600');
+});
+
+test('Universal 20 New Adapters: IBKR Web Live, Nortivo Bridge (HMAC + SSRF), 5 Wealth Aggregators, Futures/Prop, Kalshi RSA-PSS, Nordic/Global Crypto & Smart CSV', async t => {
+  // 1. SSRF Guard
+  for (const bad of ['http://bridge.example.com', 'https://localhost:8787', 'https://127.0.0.1/api', 'https://169.254.169.254/latest', 'https://10.0.0.5', 'https://192.168.1.1', 'https://u:p@bridge.example.com']) {
+    assert.throws(() => assertSafeHttpsBase(bad), { code: 'INVALID_CREDENTIALS' });
+  }
+  assert.equal(assertSafeHttpsBase('https://bridge.example.com/v1/'), 'https://bridge.example.com/v1');
+
+  // 2. Nortivo Universal Broker Bridge (Our Own HMAC-SHA256 Protocol)
+  const bridgeSecret = 'super-secret-nortivo-bridge-key-2026';
+  const brgCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      const u = new URL(url);
+      const expected = signNortivoBridgeRequest({ timestamp: opts.headers['X-Nortivo-Timestamp'], method: opts.method || 'GET', path: u.pathname, body: opts.body || '', sharedSecret: bridgeSecret });
+      assert.equal(opts.headers['X-Nortivo-Signature'], expected);
+      if (u.pathname === '/sync') return Response.json({ accountId: 'tws-01', accountLabel: 'My IBKR TWS', balances: { currency: 'USD', cash: '30000', equity: '45000', buyingPower: '60000' }, positions: [{ symbol: 'NVDA', quantity: '100', marketValue: '15000' }], orders: [] });
+      if (opts.method === 'POST' && u.pathname === '/order') return Response.json({ brokerOrderId: 'brg-ord-9', status: 'accepted' });
+      if (opts.method === 'DELETE' && u.pathname === '/order/brg-ord-9') return Response.json({ canceled: true });
+      throw new Error(`Unexpected Bridge URL: ${url}`);
+    },
+  });
+  const brg = await handleIntegrations(brgCtx, 'product-broker-connect', { requestId: 'req-brg-c', provider: 'nortivo_bridge', mode: 'paper', bridgeUrl: 'https://bridge.nortivo.example', sharedSecret: bridgeSecret, brokerLabel: 'My Nordnet Bridge' });
+  assert.equal(brg.connection.positions[0].symbol, 'NVDA');
+  const brgOrd = await handleIntegrations(brgCtx, 'product-broker-order', { requestId: 'req-brg-o', connectionId: brg.connection.id, symbol: 'NVDA', side: 'buy', type: 'limit', quantity: '5', limitPrice: '140', confirmed: true });
+  assert.equal(brgOrd.intent.brokerOrderId, 'brg-ord-9');
+  await handleIntegrations(brgCtx, 'product-broker-cancel', { requestId: 'req-brg-x', connectionId: brg.connection.id, brokerOrderId: 'brg-ord-9' });
+
+  // 3. Interactive Brokers Live Web API (with interactive reply confirmation)
+  const ibCtx = await makeCtx(t, {
+    owner: false,
+    fetcher: async (url, opts = {}) => {
+      if (url.endsWith('/portfolio/accounts')) return Response.json([{ accountId: 'DU123456' }]);
+      if (url.endsWith('/portfolio/DU123456/summary')) return Response.json({ netliquidation: { amount: 55000, currency: 'USD' }, totalcashvalue: { amount: 25000, currency: 'USD' }, buyingpower: { amount: 100000 } });
+      if (url.endsWith('/portfolio/DU123456/positions/0')) return Response.json([{ contractDesc: 'AAPL', conid: 265598, assetClass: 'STK', position: 100, mktValue: 23000, avgCost: 200, mktPrice: 230 }]);
+      if (url.endsWith('/iserver/account/orders')) return Response.json({ orders: [] });
+      if (url.endsWith('/iserver/secdef/search')) return Response.json([{ conid: 265598, symbol: 'AAPL' }]);
+      if (opts.method === 'POST' && url.endsWith('/iserver/account/DU123456/orders')) return Response.json([{ id: 'reply-1', message: ['Confirm price'] }]);
+      if (opts.method === 'POST' && url.endsWith('/iserver/reply/reply-1')) return Response.json([{ order_id: 'ib-ord-77', order_status: 'Submitted' }]);
+      if (opts.method === 'DELETE' && url.endsWith('/iserver/account/DU123456/order/ib-ord-77')) return Response.json({ msg: 'canceled' });
+      throw new Error(`Unexpected IBKR Web URL: ${url}`);
+    },
+  });
+  const ib = await handleIntegrations(ibCtx, 'product-broker-connect', { requestId: 'req-ibw-c', provider: 'ibkr_web', mode: 'paper', accessToken: 'ib-tok' });
+  assert.equal(ib.connection.canTrade, true);
+  assert.equal(ib.connection.positions[0].symbol, 'AAPL');
+  const ibOrd = await handleIntegrations(ibCtx, 'product-broker-order', { requestId: 'req-ibw-o', connectionId: ib.connection.id, symbol: 'AAPL', side: 'buy', type: 'market', quantity: '2', confirmed: true });
+  assert.equal(ibOrd.intent.brokerOrderId, 'ib-ord-77');
+  await handleIntegrations(ibCtx, 'product-broker-cancel', { requestId: 'req-ibw-x', connectionId: ib.connection.id, brokerOrderId: 'ib-ord-77' });
+
+  // 4. 5 Global Wealth Aggregators: Yodlee, Flanks, Salt Edge, Vezgo, Wealthica
+  for (const [provider, payload, handler] of [
+    ['yodlee', { mode: 'paper', accessToken: 'ydl-tok' }, u => u.includes('/accounts') ? Response.json({ account: [{ id: 1, providerName: 'Fidelity', balance: { amount: 50000, currency: 'USD' }, cash: { amount: 5000 } }] }) : Response.json({ holding: [{ symbol: 'VTI', quantity: 100, value: { amount: 28000, currency: 'USD' } }] })],
+    ['flanks', { accessToken: 'flk-tok' }, () => Response.json({ portfolios: [{ id: 'p1', bank_name: 'UBS Switzerland', currency: 'CHF', total_value: 120000, investments: [{ ticker: 'NESN', isin: 'CH0038863350', quantity: 200, market_value: 18000 }] }] })],
+    ['saltedge', { appId: 'se-app', secret: 'se-sec', connectionId: 'conn-1' }, () => Response.json({ data: [{ name: 'DNB Aksjesparekonto', currency_code: 'NOK', balance: 150000, extra: { assets: [{ ticker: 'EQNR', isin: 'NO0010096985', quantity: 200, value: 56000 }] } }] })],
+    ['vezgo', { accessToken: 'vzg-tok' }, () => Response.json([{ id: 'a1', provider: { display_name: 'Wealthsimple' }, fiat_ticker: 'CAD', fiat_value: 22000, balances: [{ ticker: 'SHOP', amount: 50, fiat_value: 6000 }] }])],
+    ['wealthica', { accessToken: 'wlt-tok' }, u => u.includes('/institutions') ? Response.json([{ _id: 'td1', name: 'TD Direct Investing', value: 80000, cash: 10000 }]) : Response.json([{ security: { symbol: 'RY.TO', currency: 'CAD' }, quantity: 100, market_value: 17000 }])],
+  ]) {
+    const cx = await makeCtx(t, { owner: false, fetcher: async u => handler(u) });
+    const c = await handleIntegrations(cx, 'product-broker-connect', { requestId: `req-${provider}-c`, provider, mode: payload.mode || 'live', ...payload });
+    assert.equal(c.connection.canTrade, false);
+    assert.ok(c.connection.positions.length >= 1, `${provider} should return positions`);
+  }
+
+  // 5. Kalshi RSA-PSS SHA-256 + KIS + Tradovate + TopstepX + DXtrade + Deribit + Crypto.com + Bitfinex + Bitvavo + Firi Norway + Upbit
+  const { publicKey: rsaPub, privateKey: rsaPriv } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const rsaPem = rsaPriv.export({ type: 'pkcs1', format: 'pem' }).toString();
+  const kalSig = signKalshiRsaPss({ timestampMs: '1700000000000', method: 'GET', path: '/trade-api/v2/portfolio/balance', privateKeyPem: rsaPem });
+  assert.equal(crypto.verify('sha256', Buffer.from('1700000000000GET/trade-api/v2/portfolio/balance'), { key: rsaPub, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST }, Buffer.from(kalSig, 'base64')), true);
+
+  assert.equal(signBitvavoRequest({ timestamp: '1', method: 'GET', path: '/v2/balance', apiSecret: 's' }).length, 64);
+  assert.equal(signFiriRequest({ timestamp: '1', validity: '2000', apiSecret: 's' }).length, 64);
+  assert.equal(signCryptoComRequest({ method: 'private/user-balance', id: 1, apiKey: 'k', params: {}, nonce: 1, apiSecret: 's' }).length, 64);
+  assert.equal(signBitfinexRequest({ apiPath: 'v2/auth/r/wallets', nonce: '1', body: '{}', apiSecret: 's' }).length, 96);
+  assert.equal(signUpbitJwt({ accessKey: 'k', secretKey: 's' }).split('.').length, 3);
+
+  for (const [provider, payload, sym, ordType, extraOrd, handler] of [
+    ['kalshi', { mode: 'paper', apiKeyId: 'kal-uuid', privateKeyPem: rsaPem }, 'FED-27JAN-CUT', 'limit', { limitPrice: '0.62' }, (u, o) => o.method === 'POST' ? Response.json({ order: { order_id: 'kal-1', status: 'resting' } }) : u.includes('/balance') ? Response.json({ balance: 50000, portfolio_value: 10000 }) : Response.json({ market_positions: [{ ticker: 'FED-27JAN-CUT', position: 10, market_exposure: 600 }], orders: [] })],
+    ['kis', { mode: 'paper', appKey: 'k', appSecret: 's', accountNo: '50123456' }, 'NVDA', 'market', {}, (u, o) => u.includes('/oauth2/tokenP') ? Response.json({ access_token: 'kis-tok' }) : o.method === 'POST' ? Response.json({ rt_cd: '0', output: { ODNO: 'kis-1' } }) : Response.json({ rt_cd: '0', output1: [{ ovrs_pdno: 'NVDA', ovrs_cblc_qty: '10', ovrs_stck_evlu_amt: '1400' }], output2: { frcr_pchs_amt1: '1300', tot_evlu_pfls_amt: '100' } })],
+    ['tradovate', { mode: 'paper', accessToken: 'tdv-tok' }, 'MNQM6', 'market', {}, (u, o) => o.method === 'POST' ? Response.json({ orderId: 4411 }) : u.includes('/account/list') ? Response.json([{ id: 99, name: 'DEMO99' }]) : u.includes('/position/list') ? Response.json([{ contractId: 'MNQM6', netPos: 2, netPrice: 21500 }]) : u.includes('/cashBalance') ? Response.json([{ accountId: 99, amount: 50000 }]) : Response.json([])],
+    ['topstepx', { jwtToken: 'tsx-jwt' }, 'CON.F.US.MNQ.M26', 'market', {}, (u) => u.includes('Account/search') ? Response.json({ success: true, accounts: [{ id: 10, name: '50K-Combine', balance: 51200 }] }) : u.includes('Order/place') ? Response.json({ success: true, orderId: 8822 }) : Response.json({ success: true, positions: [], orders: [] })],
+    ['dxtrade', { mode: 'paper', apiBaseUrl: 'https://trade.prop.example/dxsca-web', sessionToken: 'dx-tok' }, 'EURUSD', 'market', {}, (u, o) => o.method === 'POST' ? Response.json({ orderId: 'dx-1' }) : u.endsWith('/metrics') ? Response.json({ metrics: [{ account: 'default:101', currency: 'USD', balance: 100000, equity: 100500 }] }) : Response.json({ positions: [], orders: [] })],
+    ['deribit', { mode: 'paper', clientId: 'db-id', clientSecret: 'db-sec' }, 'BTC-PERPETUAL', 'market', {}, (u) => u.includes('public/auth') ? Response.json({ result: { access_token: 'db-tok' } }) : u.includes('private/buy') ? Response.json({ result: { order: { order_id: 'dbt-1', order_state: 'filled' } } }) : u.includes('get_account_summary') ? Response.json({ result: { available_funds: 1.5, equity: 1.8 } }) : Response.json({ result: [] })],
+    ['crypto_com', { apiKey: 'cdc-k', apiSecret: 'cdc-s' }, 'BTC-USD', 'market', {}, (u) => u.includes('create-order') ? Response.json({ code: 0, result: { order_id: 'cdc-1' } }) : Response.json({ code: 0, result: { data: [{ total_available_balance: '3000', total_cash_balance: '3000', position_balances: [{ instrument_name: 'BTC', quantity: '0.1', market_value: '9000' }] }] } })],
+    ['bitfinex', { apiKey: 'bfx-k', apiSecret: 'bfx-s' }, 'BTC-USD', 'market', {}, (u) => u.includes('order/submit') ? Response.json([0, 'on-req', null, null, [[9911]]]) : u.includes('r/wallets') ? Response.json([['exchange', 'USD', 4000, 0, 4000]]) : Response.json([])],
+    ['bitvavo', { apiKey: 'bvv-k', apiSecret: 'bvv-s' }, 'BTC-EUR', 'market', {}, (u, o) => o.method === 'POST' ? Response.json({ orderId: 'bvv-1', status: 'filled' }) : u.includes('/balance') ? Response.json([{ symbol: 'EUR', available: '2000', inOrder: '0' }]) : Response.json([])],
+    ['firi', { apiKey: 'firi-k', clientId: 'firi-c', apiSecret: 'firi-s' }, 'BTC-NOK', 'market', {}, (u, o) => o.method === 'POST' ? Response.json({ id: 'firi-1' }) : u.includes('/balances') ? Response.json([{ currency: 'NOK', balance: '25000', available: '25000' }]) : Response.json([])],
+    ['upbit', { accessKey: 'upb-k', secretKey: 'upb-s' }, 'KRW-BTC', 'market', {}, (u, o) => o.method === 'POST' ? Response.json({ uuid: 'upb-1', state: 'wait' }) : u.includes('/accounts') ? Response.json([{ currency: 'KRW', balance: '5000000', locked: '0' }]) : Response.json([])],
+  ]) {
+    const cx = await makeCtx(t, { owner: true, fetcher: async (u, o = {}) => handler(u, o) });
+    const c = await handleIntegrations(cx, 'product-broker-connect', { requestId: `req-${provider}-c`, provider, mode: payload.mode || 'live', liveConfirmed: true, ...payload });
+    assert.equal(c.connection.adapter, provider);
+    const ord = await handleIntegrations(cx, 'product-broker-order', { requestId: `req-${provider}-o`, connectionId: c.connection.id, symbol: sym, side: 'buy', type: ordType, quantity: '1', confirmed: true, ...extraOrd });
+    assert.equal(ord.submitted, true);
+  }
+
+  // 6. On-Chain Read-Only: dYdX v4 & Polymarket (Zero Private Key)
+  const dydxCtx = await makeCtx(t, { owner: false, fetcher: async () => Response.json({ subaccount: { equity: '12400', freeCollateral: '6200', openPerpetualPositions: { 'ETH-USD': { market: 'ETH-USD', size: '2', entryPrice: '3100', unrealizedPnl: '140' } } } }) });
+  const dy = await handleIntegrations(dydxCtx, 'product-broker-connect', { requestId: 'req-dydx-c', provider: 'dydx', mode: 'live', walletAddress: 'dydx1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq9r2z4g' });
+  assert.equal(dy.connection.positions[0].symbol, 'ETH-USD-PERP');
+
+  const polyCtx = await makeCtx(t, { owner: false, fetcher: async () => Response.json([{ slug: 'fed-rate-cut', title: 'Fed Rate Cut', size: 250, currentValue: 185, avgPrice: 0.62, curPrice: 0.74, cashPnl: 30 }]) });
+  const poly = await handleIntegrations(polyCtx, 'product-broker-connect', { requestId: 'req-poly-c', provider: 'polymarket', mode: 'live', walletAddress: '0x2222222222222222222222222222222222222222' });
+  assert.equal(poly.connection.positions[0].symbol, 'fed-rate-cut');
+
+  // 7. Universal Smart 10-Language CSV Auto-Mapper (works on arbitrary regional bank statements)
+  const paretoCsv = `Ticker;ISIN;Antall;Snittkurs;Siste kurs;Valuta\nEQNR;NO0010096985;75;262,00;284,50;NOK\nDNB;NO0010161896;100;210,00;232,00;NOK`;
+  const paretoRes = parseBrokerRows([{ name: 'pareto.csv', day: '2026-12-26', rows: parseCsvText(paretoCsv) }], 'Any Broker (Auto-Detect)');
+  assert.equal(paretoRes.book.pos.length, 2);
+  assert.equal(paretoRes.book.pos[0].s, 'EQNR');
+  assert.equal(paretoRes.book.base, 'NOK');
+
+  const spanishTradeCsv = `Fecha,Tipo,Valor,Cantidad,Precio,Moneda\n2026-11-10,Compra,ITX,20,52.10,EUR\n2026-12-01,Venta,ITX,5,55.00,EUR`;
+  const esRes = parseBrokerRows([{ name: 'myinvestor.csv', day: '2026-12-26', rows: parseCsvText(spanishTradeCsv) }], 'Any Broker (Auto-Detect)');
+  assert.equal(esRes.book.pos[0].s, 'ITX');
+  assert.equal(esRes.book.pos[0].q, 15);
 });

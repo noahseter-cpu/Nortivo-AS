@@ -1,10 +1,11 @@
 /* Nortivo Terminal Pro — Client-side Multi-Broker Statement & CSV/XLSX Importer.
    Reads broker exports 100% locally in the browser (files never leave the device).
-   Supports 35 global stock brokerages & crypto exchanges across US, Europe, Nordics, UK, Canada & APAC. */
+   Supports 35 named global stock & crypto brokerages PLUS Universal Smart Auto-Mapper for ANY broker CSV/XLSX. */
 
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
 
 export const EXTERNAL_BROKERS = [
+  { id: 'Any Broker (Auto-Detect)', name: 'Any Broker — Smart Universal CSV / Excel', region: 'Worldwide (Auto-Maps Any Statement)', hintEn: 'Upload ANY holdings or trade CSV/Excel export from any bank or stock broker worldwide (English, Norwegian, Swedish, Danish, German, French, Spanish, Italian, Dutch)', hintNb: 'Last opp HVILKEN SOM HELST beholdnings- eller transaksjonsfil (CSV/Excel) fra hvilken som helst bank eller megler i verden — kolonnene gjenkjennes automatisk' },
   { id: 'Revolut', name: 'Revolut Invest (Stocks & ETFs)', region: 'Global / EU / Norway / UK / US', hintEn: 'Invest → More → Documents → Account statement (Excel/CSV, all dates)', hintNb: 'Invest → Mer → Dokumenter → Kontoutskrift (Excel/CSV, alle datoer)' },
   { id: 'Trading 212', name: 'Trading 212', region: 'Europe / Norway / UK', hintEn: 'Menu → History → Export CSV (all dates)', hintNb: 'Meny → Historikk → Eksporter CSV (alle datoer)' },
   { id: 'Robinhood', name: 'Robinhood (Stocks & Options)', region: 'US', hintEn: 'Account → Reports & Statements → Generate Activity CSV (all dates)', hintNb: 'Account → Reports & Statements → Generer aktivitets-CSV (alle datoer)' },
@@ -870,6 +871,80 @@ const READERS = {
     }
     return pos.length ? { base: 'EUR', asof: null, cash: [], pos } : null;
   },
+  'Any Broker (Auto-Detect)'(rows) {
+    // Multilingual Smart Column Auto-Mapper for ANY stock/ETF/fund/crypto CSV or Excel export worldwide.
+    const SYM_RE = /^(symbol|ticker|isin|code|epic|instrument|security|stock|asset|verdipapir|värdepapper|værdipapir|fond|wertpapier|aktie|bezeichnung|libellé|valeur|valor|azione|aandeel|ativo|name|description|holding|product)$/i;
+    const QTY_RE = /^(qty|quantity|shares|units|shares held|units held|open quantity|position|antall|antal|andeler|stück|stücke|bestand|quantité|qté|cantidad|quantità|aantal|volume|amount held|balance)$/i;
+    const SIDE_RE = /^(side|action|type|tipo|art|transaction|trans code|transaction type|transaksjonstype|transaktionstyp|typ|operation|operaci[oó]n|opera[cç][aã]o|direction|buy\/sell|buy \/ sell)$/i;
+    const PX_RE = /^(price|last price|current price|market price|mark price|close price|share price|unit price|price \/ share|price per share|kurs|siste kurs|cours|precio|prezzo|koers|avg price|average price|avg\. price|average cost|cost price|snittkurs|einstandskurs|pru)$/i;
+    const COST_RE = /^(avg price|average price|avg\. price|average cost|cost price|price paid|unit cost|open price|snittkurs|kostpris|einstandskurs|kaufkurs|pru|cost basis|book cost|cost)$/i;
+    const VAL_RE = /^(market value|current value|value|total value|valuation|markedsverdi|verdi|wert|valeur|valor|mkt val)$/i;
+    const CCY_RE = /^(currency|ccy|valuta|währung|devise|moneda|valuta|iso currency)$/i;
+    const DATE_RE = /^(date|trade date|activity date|booking date|settlement date|time|timestamp|datetime|datum|handelsdag|bokføringsdag|fecha|data)$/i;
+
+    for (let i = 0; i < Math.min(rows.length, 40); i++) {
+      const hdr = rows[i].map(x => String(x || '').trim());
+      const symCols = hdr.map((h, j) => (SYM_RE.test(h) ? j : -1)).filter(j => j >= 0);
+      const qtyIdx = hdr.findIndex(h => QTY_RE.test(h));
+      if (!symCols.length || qtyIdx < 0) continue;
+
+      // Prefer explicit Ticker/Symbol/ISIN column over generic Name/Description
+      const symIdx = symCols.find(j => /^(symbol|ticker|code|epic|isin)$/i.test(hdr[j])) ?? symCols[0];
+      const isinIdx = hdr.findIndex(h => /^isin$/i.test(h));
+      const nameIdx = symCols.find(j => j !== symIdx && /^(name|description|security|verdipapir|wertpapier|investment|stock|company|libellé)$/i.test(hdr[j])) ?? symIdx;
+      const sideIdx = hdr.findIndex(h => SIDE_RE.test(h));
+      const pxIdx = hdr.findIndex(h => PX_RE.test(h));
+      const costIdx = hdr.findIndex(h => COST_RE.test(h));
+      const valIdx = hdr.findIndex(h => VAL_RE.test(h));
+      const ccyIdx = hdr.findIndex(h => CCY_RE.test(h));
+      const dateIdx = hdr.findIndex(h => DATE_RE.test(h));
+
+      const body = rows.slice(i + 1);
+      const sampleNums = body.slice(0, 20).map(r => [r[qtyIdx], pxIdx >= 0 ? r[pxIdx] : '', valIdx >= 0 ? r[valIdx] : ''].join(' ')).join(' ');
+      const mark = /,\d{1,2}(?!\d)/.test(sampleNums) && !/\.\d{1,2}(?!\d)/.test(sampleNums) ? ',' : '.';
+
+      // If side/action column contains Buy/Sell movements, replay chronologically
+      if (sideIdx >= 0 && body.some(r => /BUY|SELL|KJØP|SALG|KÖP|SÄLJ|KAUF|VERKAUF|ACHAT|VENTE|COMPRA|VENTA/i.test(String(r[sideIdx] || '')))) {
+        const list = body.map(r => {
+          const side = String(r[sideIdx] || '').toUpperCase();
+          const buy = /BUY|KJØP|KØB|KÖP|KAUF|ACHAT|COMPRA|ACQUISTO|PURCHASE|REINVEST/.test(side);
+          const sell = /SELL|SALG|SÄLJ|VERKAUF|VENTE|VENTA|VENDITA|SALE/.test(side);
+          const rawSym = String(r[symIdx] || '').trim();
+          const isin = isinIdx >= 0 ? String(r[isinIdx] || '').trim().toUpperCase() : (ISIN.test(rawSym.toUpperCase()) ? rawSym.toUpperCase() : '');
+          const q = Math.abs(parseNumber(r[qtyIdx], mark) || 0);
+          if ((!rawSym && !isin) || !q || (!buy && !sell)) return null;
+          const u = ccyIdx >= 0 && /^[A-Z]{3}$/i.test(String(r[ccyIdx] || '').trim()) ? String(r[ccyIdx]).trim().toUpperCase() : 'USD';
+          const p = pxIdx >= 0 ? parseNumber(r[pxIdx], mark) : null;
+          const on = dateIdx >= 0 ? (parseStamp(r[dateIdx]) || '2026-01-01T00:00') : '2026-01-01T00:00';
+          return { on, i: ISIN.test(isin) ? isin : '', s: rawSym.split(/\s+/)[0].toUpperCase() || isin, n: String(r[nameIdx] || rawSym), u, q: sell ? -q : q, p, how: 'trade' };
+        }).filter(Boolean);
+        if (list.length) return replayMovements(list, mostCommon(list.map(x => x.u)) || 'USD');
+      }
+
+      // Otherwise treat as a holdings snapshot table
+      const pos = [];
+      const cash = [];
+      for (const r of body) {
+        const rawSym = String(r[symIdx] || '').trim();
+        const isin = isinIdx >= 0 ? String(r[isinIdx] || '').trim().toUpperCase() : (ISIN.test(rawSym.toUpperCase()) ? rawSym.toUpperCase() : '');
+        if ((!rawSym && !isin) || /^(total|account total|sum|subtotal)/i.test(rawSym)) continue;
+        const u = ccyIdx >= 0 && /^[A-Z]{3}$/i.test(String(r[ccyIdx] || '').trim()) ? String(r[ccyIdx]).trim().toUpperCase() : 'USD';
+        const mv = valIdx >= 0 ? parseNumber(r[valIdx], mark) : null;
+        if (/^(cash|kontanter|liquid|money market|spaxx)/i.test(rawSym)) {
+          if (mv > 0) cash.push([u, round2(mv)]);
+          continue;
+        }
+        const q = parseNumber(r[qtyIdx], mark);
+        if (!q || !(q > 0)) continue;
+        const p = (pxIdx >= 0 ? parseNumber(r[pxIdx], mark) : null) ?? (mv != null && q ? Math.abs(mv / q) : null);
+        let c = costIdx >= 0 ? parseNumber(r[costIdx], mark) : p;
+        if (costIdx >= 0 && /basis|book|total/i.test(hdr[costIdx]) && c != null && q) c = Math.abs(c / q);
+        pos.push({ i: ISIN.test(isin) ? isin : '', s: rawSym.replace(/\*+$/, '').split(/\s+/)[0].toUpperCase() || isin, n: String(r[nameIdx] || rawSym), a: '', u, q, p, on: null, c: c ?? p, d: null });
+      }
+      if (pos.length || cash.length) return { base: mostCommon(pos.map(x => x.u)) || 'USD', asof: null, cash, pos };
+    }
+    return null;
+  },
 };
 
 export function parseBrokerRows(files, brokerName) {
@@ -891,15 +966,22 @@ export function parseBrokerRows(files, brokerName) {
   if (!reader) return { error: 'unknown' };
   let book = reader(brokerName === 'DEGIRO' ? files.at(-1).rows : rows, meta);
   if (!book) {
-    const other = Object.keys(READERS).find(b => b !== brokerName && READERS[b](rows, meta));
+    const specificKeys = Object.keys(READERS).filter(b => b !== brokerName && b !== 'Any Broker (Auto-Detect)');
+    const other = specificKeys.find(b => READERS[b](rows, meta));
     if (other) {
-      // Auto-adopt detected broker cleanly so users never hit friction when uploading a valid file
       book = READERS[other](other === 'DEGIRO' ? files.at(-1).rows : rows, meta);
       if (book && (book.pos.length || book.cash.length)) {
         book.asof = files.at(-1).day || book.asof;
         return { broker: other, book, autoDetected: true };
       }
       return { error: 'other', other };
+    }
+    if (brokerName !== 'Any Broker (Auto-Detect)') {
+      const universal = READERS['Any Broker (Auto-Detect)'](rows, meta);
+      if (universal && (universal.pos.length || universal.cash.length)) {
+        universal.asof = files.at(-1).day || universal.asof;
+        return { broker: brokerName, book: universal, autoDetected: true };
+      }
     }
     return { error: 'unknown' };
   }
