@@ -63,9 +63,9 @@ async function makeCtx(t, { fetcher, owner = true, extraEnv = {} } = {}) {
   };
 }
 
-test('Catalog exposes 62 US & Global direct API brokers/bridges (34 US-ready) and 36 local CSV/Excel brokers (incl. Universal Auto-Detect)', () => {
+test('Catalog exposes 62 US & Global direct API brokers/bridges (35 US-ready) and 36 local CSV/Excel brokers (incl. Universal Auto-Detect)', () => {
   assert.equal(DIRECT_BROKERS.length, 62);
-  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 34);
+  assert.equal(DIRECT_BROKERS.filter(b => b.usSupported !== false).length, 35);
   const ids = new Set(DIRECT_BROKERS.map(b => b.id));
   for (const id of [
     'trading212', 'robinhood_crypto', 'alpaca_key', 'tastytrade', 'tradier', 'public_com', 'snaptrade',
