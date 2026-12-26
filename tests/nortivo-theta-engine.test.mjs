@@ -30,6 +30,7 @@ import {
   computePortfolioQuantDiagnostics,
   runPortfolioStressTests,
   buildScreenerRows,
+  buildMarketPulseLanes,
 } from '../dist/terminal/pro-analytics.mjs';
 import { createPriceAlert, evaluatePriceAlerts, thetaAlertPresets, computeThetaRiskGuard } from '../dist/terminal/price-alerts.mjs';
 import { filterAndRankPalette } from '../dist/terminal/command-palette.mjs';
@@ -478,8 +479,8 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(palMod), false, 'command-palette.mjs must contain ZERO inline style= attributes');
   const proMod = fs.readFileSync(new URL('../dist/terminal/pro-analytics.mjs', import.meta.url), 'utf8');
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(proMod), false, 'pro-analytics.mjs must contain ZERO inline style= attributes');
-  assert.ok(client.includes("'/terminal/chart.js?v=14'"), 'product-client.js should import chart.js?v=14');
-  assert.ok(client.includes("'/terminal/pro-analytics.mjs?v=1'"), 'product-client.js should import pro-analytics.mjs?v=1');
+  assert.ok(client.includes("'/terminal/chart.js?v=15'"), 'product-client.js should import chart.js?v=15');
+  assert.ok(client.includes("'/terminal/pro-analytics.mjs?v=2'"), 'product-client.js should import pro-analytics.mjs?v=2');
   assert.ok(client.includes("'/terminal/engine-tools.mjs?v=15'"), 'product-client.js should import engine-tools.mjs?v=15');
   assert.ok(client.includes("['theta','θ Cloud']"), 'product-client.js should wire θ Cloud chart toggle');
   assert.ok(tools.includes('thetaAuditPanel'), 'engine-tools.mjs should render Theta First-Passage audit panel');
@@ -489,12 +490,12 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.ok(html.includes('workspace-edition.css?v=39'), `${rel} must reference workspace-edition.css?v=39`);
-    assert.ok(html.includes('nortivo-os.css?v=4'), `${rel} must load nortivo-os.css?v=4 final cascade`);
-    assert.ok(html.includes('product-client.js?v=42'), `${rel} must reference product-client.js?v=42`);
+    assert.ok(html.includes('nortivo-os.css?v=5'), `${rel} must load nortivo-os.css?v=5 final cascade`);
+    assert.ok(html.includes('product-client.js?v=43'), `${rel} must reference product-client.js?v=43`);
     assert.ok(html.includes('broker-logos.mjs?v=4'), `${rel} must reference broker-logos.mjs?v=4`);
-    assert.ok(html.includes('chart.js?v=14'), `${rel} must reference chart.js?v=14`);
-    assert.ok(html.includes('pro-analytics.mjs?v=1'), `${rel} must preload pro-analytics.mjs?v=1`);
-    assert.ok(html.includes('entry.js?v=42'), `${rel} must reference entry.js?v=42`);
+    assert.ok(html.includes('chart.js?v=15'), `${rel} must reference chart.js?v=15`);
+    assert.ok(html.includes('pro-analytics.mjs?v=2'), `${rel} must preload pro-analytics.mjs?v=2`);
+    assert.ok(html.includes('entry.js?v=43'), `${rel} must reference entry.js?v=43`);
     assert.ok(html.includes('ibm-plex-mono-regular.ttf'), `${rel} must preload local IBM Plex Mono for tabular canvas numerals`);
   }
   const osCss = fs.readFileSync(new URL('../dist/terminal/nortivo-os.css', import.meta.url), 'utf8');
@@ -643,9 +644,36 @@ test('v41 guest demo fast-path overlaps rate checks, skips guest broker lookups,
   assert.ok(client.includes('overviewQuickStartStrip'), 'product-client.js must render 60s Pro Quick-Start strip');
   assert.ok(client.includes('activeTelemetryBars'), 'product-client.js must compute live zero-dash quant KPIs');
   assert.ok(client.includes('US Closed · 24/7 Crypto Live'), 'product-client.js must replace alarming off-hours unavailable pill when 24/7 crypto is live');
-  assert.ok(client.includes("experience:'standard'"), 'product-client.js must default new users to calm Standard mode');
+  assert.ok(client.includes("experience:'advanced'"), 'Terminal Pro 3.0 must default users to Advanced Mode ON');
   assert.ok(client.includes("case'set-experience':"), 'product-client.js must support 1-click Standard/Advanced mode switching');
+  assert.ok(client.includes('function marketPulsePanel'), 'Terminal Pro 3.0 must ship 3-column Market Pulse board');
+  assert.ok(client.includes('function overviewTradeRailPane'), 'Terminal Pro 3.0 must integrate Trade ticket inside Overview right rail');
+  assert.ok(client.includes('function overviewFlowRailPane'), 'Terminal Pro 3.0 must integrate Live Orderflow tape inside Overview right rail');
+  assert.ok(client.includes('function chartLeftDrawRail'), 'Terminal Pro 3.0 must ship collapsible left chart drawing rail');
+  assert.ok(client.includes('function chartIndicatorsPopover'), 'Terminal Pro 3.0 must group indicators into clean obsidian popover');
   const osCss = fs.readFileSync(new URL('../dist/terminal/nortivo-os.css', import.meta.url), 'utf8');
   assert.ok(osCss.includes('data-terminal-experience="standard"'), 'nortivo-os.css must style clean 4-column Standard mode');
   assert.ok(osCss.includes('grid-column: auto !important'), 'nortivo-os.css must prevent 1280px Crypto desk grid collapse');
+  assert.ok(osCss.includes('.pt-pulse-board'), 'nortivo-os.css must style Terminal Pro 3.0 Market Pulse board');
+  assert.ok(osCss.includes('.pt-draw-rail'), 'nortivo-os.css must style Terminal Pro 3.0 Left Drawing Rail');
+  assert.ok(osCss.includes('.pt-mobile-exec-bar'), 'nortivo-os.css must style Mobile 390px sticky execution bar');
+});
+
+test('Terminal Pro 3.0 Market Pulse engine partitions US equities & 24/7 crypto deterministically into 3 lanes', () => {
+  const barsUp = makeRegimeSeries(60, { seed: 'pulse-up' });
+  const barsDn = makeRegimeSeries(60, { seed: 'pulse-dn' });
+  const sampleItems = [
+    { id: 'NVDA', symbol: 'NVDA', name: 'NVIDIA', kind: 'stock', price: 192.4, changePct: 4.2, bars: barsUp, priceScale: 1, priorityWeight: 1.6 },
+    { id: 'AAPL', symbol: 'AAPL', name: 'Apple', kind: 'stock', price: 229.1, changePct: 1.9, bars: barsUp, priceScale: 1, priorityWeight: 1.4 },
+    { id: 'MSFT', symbol: 'MSFT', name: 'Microsoft', kind: 'stock', price: 441.5, changePct: -2.4, bars: barsDn, priceScale: 1, priorityWeight: 1.3 },
+    { id: 'BTC-USD', symbol: 'BTC', pair: 'BTC-USD', name: 'Bitcoin', kind: 'crypto', price: 94200, changePct: 3.6, spreadBps: 1.4, bars: barsUp, priceScale: 1, priorityWeight: 2.0 },
+    { id: 'SOL-USD', symbol: 'SOL', pair: 'SOL-USD', name: 'Solana', kind: 'crypto', price: 218.5, changePct: -3.1, spreadBps: 2.8, bars: barsDn, priceScale: 1, priorityWeight: 1.1 },
+    { id: 'ETH-USD', symbol: 'ETH', pair: 'ETH-USD', name: 'Ethereum', kind: 'crypto', price: 3480, changePct: 0.4, spreadBps: 1.8, bars: barsUp, priceScale: 1, priorityWeight: 1.5 },
+  ];
+  const lanes = buildMarketPulseLanes(sampleItems);
+  assert.equal(lanes.total, 6);
+  assert.ok(lanes.breakouts.length >= 4 && lanes.flow.length >= 4 && lanes.dips.length >= 4);
+  assert.equal(lanes.breakouts[0].symbol, 'NVDA');
+  assert.ok(lanes.dips.some(r => r.symbol === 'SOL' || r.symbol === 'MSFT'));
+  assert.ok(lanes.breakouts.every(r => Number.isFinite(r.buyPct) && r.buyPct >= 0 && r.buyPct <= 100));
 });

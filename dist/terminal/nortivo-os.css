@@ -1,6 +1,6 @@
 /* ============================================================================
-   NORTIVO 2.0 — "OBSIDIAN PRECISION OS" (nortivo-os.css?v=1)
-   10-Agent Council Flagship Design System
+   NORTIVO TERMINAL PRO 3.0 — "OBSIDIAN PRECISION OS" (nortivo-os.css?v=5)
+   20-Agent Deep Research + Live Multi-Platform Inspection Design System
    Pure Matte Obsidian · 1px Architectural Hairline Grid · Strict Rise & Fall
    ============================================================================ */
 
@@ -69,12 +69,22 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-termin
   --chart-entry:     #f2f3f3;
 
   --nos-r-pane:      0px;
+  --nos-r-panel:     0px;
   --nos-r-xs:        3px;
   --nos-r-ctrl:      4px;
   --nos-r-modal:     8px;
   --nos-ease:        cubic-bezier(0.23, 1, 0.32, 1);
-  --nos-t-fast:      110ms;
-  --nos-t-base:      170ms;
+  --nos-t-fast:      95ms;
+  --nos-t-base:      160ms;
+
+  /* Complete token parity aliases across all 6 themes & 5 accents */
+  --nos-bg:          var(--nos-panel);
+  --nos-muted:       var(--nos-ink-3);
+  --nos-line-3:      var(--nos-line-2);
+  --nos-mono:        var(--app-numbers);
+  --nos-up-hi:       var(--nos-up);
+  --nos-down-hi:     var(--nos-down);
+  --nos-theta:       var(--chart-theta);
 
   /* Lossless bridge to legacy tokens read by chart.js, app.css & product.css */
   --app-bg:             var(--nos-panel);
@@ -3232,8 +3242,8 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-draw-bt
   background: var(--nos-panel-2);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-draw-btn.is-active {
-  background: #f2f3f3 !important;
-  color: #050608 !important;
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
   font-weight: 600;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-draw-clear {
@@ -3293,9 +3303,9 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-scr-pil
   border-color: var(--nos-line-2);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-scr-pill.is-active {
-  background: #f2f3f3 !important;
-  border-color: #f2f3f3 !important;
-  color: #050608 !important;
+  background: var(--nos-accent);
+  border-color: var(--nos-accent);
+  color: var(--nos-on-accent);
   font-weight: 600;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-scr-layout {
@@ -3576,9 +3586,9 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rs-pill
   cursor: pointer;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rs-pill.is-active {
-  background: #f2f3f3 !important;
-  border-color: #f2f3f3 !important;
-  color: #050608 !important;
+  background: var(--nos-accent);
+  border-color: var(--nos-accent);
+  color: var(--nos-on-accent);
   font-weight: 600;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rs-pill.pt-rs-theta {
@@ -4122,4 +4132,1907 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-adv
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-empty-crypto-row {
     grid-template-columns: 1fr;
   }
+}
+
+/* ============================================================================
+   TERMINAL PRO 3.0 — FULL FRONTEND VISUAL, LAYOUT & SPEED ARCHITECTURE
+   (20-Agent Research + Live Hyperliquid / TradingView / Axiom / OKX / GMGN)
+   ============================================================================ */
+
+/* 1. Monochrome Link Group Chip & Borderless Chart Chrome Polish */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-link-chip {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-family: var(--app-numbers);
+  font-size: 9.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-link-chip.is-linked {
+  background: var(--nos-surface);
+  border-color: var(--nos-line-2);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-link-chip:hover {
+  border-color: var(--nos-ink-3);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .timeframes .pt-split-toggle {
+  border: 0;
+  height: 26px;
+  min-height: 26px;
+  border-radius: var(--nos-r-xs);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .timeframes .pt-split-toggle.selected {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pro-draw-bar {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  gap: 2px;
+}
+
+/* 2. Grouped Indicators (N) Popover — Zero 1280px Indicator Clipping! */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-meta {
+  overflow: visible;
+  position: relative;
+  z-index: 12;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-trigger {
+  list-style: none;
+  height: 20px;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: var(--nos-r-xs);
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink-2);
+  font-size: 10.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-trigger::-webkit-details-marker {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-trigger:hover,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-menu[open] .pt-ind-trigger {
+  border-color: var(--nos-ink-3);
+  color: var(--nos-ink);
+  background: var(--nos-surface);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-trigger em {
+  font-style: normal;
+  font-size: 9.5px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-trigger .icon-svg {
+  width: 11px;
+  height: 11px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 236px;
+  background: var(--nos-modal);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-modal);
+  box-shadow: var(--nos-shadow-float);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 40;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-preset {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink-2);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-preset:hover {
+  border-color: var(--nos-ink-3);
+  color: var(--nos-ink);
+  background: var(--nos-surface);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-gtitle {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--nos-ink-3);
+  padding: 0 4px 2px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-item {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-2);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-item:hover {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-item em {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-item.is-on {
+  color: var(--nos-ink);
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ind-item.is-on em {
+  color: var(--nos-up);
+}
+
+/* 3. Collapsible 38px Left Superchart Drawing Rail (TradingView Pattern) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .pt-chart-stage.has-draw-rail {
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 1px;
+  background: var(--nos-line);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .pt-chart-stage.has-draw-rail.is-split {
+  grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-draw-rail {
+  width: 38px;
+  background: var(--nos-panel-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-draw-rail[data-draw-rail="collapsed"] {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-btn {
+  width: 28px;
+  height: 26px;
+  min-width: 28px;
+  min-height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-family: var(--app-numbers);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-btn:hover {
+  color: var(--nos-ink);
+  background: var(--nos-surface);
+  border-color: var(--nos-line-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-btn.is-active {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border-color: var(--nos-accent);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-btn.is-cursor.is-active {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  border-color: var(--nos-line-2);
+  box-shadow: var(--nos-specular);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-btn.is-danger {
+  color: var(--nos-down);
+  font-size: 9.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-btn.is-muted {
+  opacity: 0.45;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-sep {
+  width: 18px;
+  height: 1px;
+  background: var(--nos-line);
+  margin: 2px 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-collapse {
+  margin-top: auto;
+  font-size: 14px;
+}
+@media (max-width: 1099px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-draw-rail {
+    display: none !important;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .pt-chart-stage.has-draw-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 4. Overview 3-Tab Right Rail (Watchlist | Trade | Flow — Hyperliquid × OKX × Axiom) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rail-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: 28px;
+  min-height: 28px;
+  flex: 0 0 28px;
+  background: var(--nos-panel-2);
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rail-tab {
+  position: relative;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rail-tab:hover {
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rail-tab.is-active {
+  color: var(--nos-ink);
+  font-weight: 600;
+  background: var(--nos-panel);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rail-tab.is-active::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--nos-accent);
+}
+/* Hover-revealed quick-trade bolt inside Watchlist rows (GMGN / Axiom pattern) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table td:last-child {
+  position: relative;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-qtrade {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 22px;
+  min-height: 22px;
+  width: 24px;
+  padding: 0;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  font-size: 10.5px;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity var(--nos-t-fast) var(--nos-ease);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .watch-table tbody tr:hover .pt-w-qtrade,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-qtrade:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-w-qtrade:hover {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  border-color: var(--nos-accent);
+}
+
+/* Integrated Overview Execution Ticket (.pt-rt-ticket — Zero Cutoff Sticky Submit!) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-ticket {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--nos-panel);
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-ctx {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--nos-panel);
+  border-bottom: 1px solid var(--nos-line);
+  flex: 0 0 auto;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-mode i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nos-warn);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-mode.is-live i {
+  background: var(--nos-up);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-ba {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--nos-line);
+  border-bottom: 1px solid var(--nos-line);
+  flex: 0 0 auto;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side {
+  border: 0;
+  border-radius: 0;
+  padding: 6px 10px;
+  min-height: 40px;
+  background: var(--nos-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side.is-sell { align-items: flex-start; text-align: left; }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side.is-buy { align-items: flex-end; text-align: right; }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side small {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side.is-sell strong { color: var(--nos-down); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side.is-buy strong { color: var(--nos-up); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side.is-sell.is-active {
+  background: var(--nos-down-bg);
+  box-shadow: inset 0 -2px 0 var(--nos-down);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side.is-buy.is-active {
+  background: var(--nos-up-bg);
+  box-shadow: inset 0 -2px 0 var(--nos-up);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-types {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-types > button {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--nos-r-xs);
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-types > button.is-active {
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-px-fills {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 3px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-px-fills button {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: 2px;
+  background: var(--nos-panel-2);
+  color: var(--nos-ink-3);
+  font-family: var(--app-numbers);
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-px-fills button:hover {
+  color: var(--nos-ink);
+  border-color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-field span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-field em {
+  font-style: normal;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-field input {
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+  background: var(--nos-input);
+  color: var(--nos-ink);
+  font-family: var(--app-numbers);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-chip {
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink-2);
+  font-family: var(--app-numbers);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-chip.is-active,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-chip:hover {
+  background: var(--nos-surface);
+  border-color: var(--nos-ink-3);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-alloc {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-alloc-btn {
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: 1px solid var(--nos-line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-family: var(--app-numbers);
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-alloc-btn:hover {
+  border-color: var(--nos-line-2);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-receipt {
+  padding: 6px 8px;
+  background: var(--nos-panel-2);
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-receipt > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-receipt span { color: var(--nos-ink-3); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-receipt strong { color: var(--nos-ink); font-weight: 600; }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-foot {
+  flex: 0 0 auto;
+  padding: 8px 10px 6px;
+  background: var(--nos-panel);
+  border-top: 1px solid var(--nos-line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-submit {
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
+  border: 0;
+  border-radius: var(--nos-r-ctrl);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-submit.is-buy:not(:disabled) {
+  background: var(--nos-up);
+  color: #000000;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-submit.is-sell:not(:disabled) {
+  background: var(--nos-down);
+  color: #000000;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-submit:disabled {
+  background: var(--nos-surface);
+  color: var(--nos-ink-3);
+  border: 1px solid var(--nos-line-2);
+  cursor: not-allowed;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-acct {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  font-size: 10px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-acct > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-acct small {
+  font-size: 9px;
+  color: var(--nos-ink-3);
+  text-transform: uppercase;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-acct b {
+  color: var(--nos-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Integrated Live Orderflow & Hover-Freeze Tape (.pt-flow-rail) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-rail {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--nos-panel);
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-ratio {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--nos-line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-ratio-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-moms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-moms > div {
+  background: var(--nos-panel-2);
+  border: 1px solid var(--nos-line);
+  border-radius: 2px;
+  padding: 3px 5px;
+  display: flex;
+  flex-direction: column;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-moms small {
+  font-size: 9px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-moms b {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-tape-head {
+  height: 24px;
+  padding: 0 10px;
+  background: var(--nos-panel-2);
+  border-bottom: 1px solid var(--nos-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--nos-ink-3);
+  flex: 0 0 auto;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-hover-freeze-badge {
+  font-family: var(--app-numbers);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  opacity: 0;
+  transition: opacity var(--nos-t-fast) var(--nos-ease);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-rail:hover .pt-hover-freeze-badge,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-col:hover .pt-hover-freeze-badge {
+  opacity: 1;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-tape-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-tape tbody tr {
+  height: 24px;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-tape td {
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-flow-venues {
+  height: 24px;
+  padding: 0 10px;
+  background: var(--nos-panel-2);
+  border-top: 1px solid var(--nos-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--nos-ink-3);
+  flex: 0 0 auto;
+}
+
+/* 5. 3-Column Market Pulse 3.0 Board (Axiom × BullX NEO × GMGN × Webull) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame[data-overview-dock="pulse"] > .bottom-grid {
+  display: none !important;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame[data-dock-collapsed="1"] > .pt-dock-pulse {
+  display: none !important;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame > .pt-dock-pulse {
+  order: 4;
+  flex: 0 0 218px;
+  height: 218px;
+  max-height: 218px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-top: 1px solid var(--nos-line);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-board {
+  display: flex;
+  flex-direction: column;
+  background: var(--nos-panel);
+  min-height: 0;
+  min-width: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-board.is-standalone {
+  flex: 1 1 auto;
+  min-height: calc(100svh - 134px);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-toolbar {
+  min-height: 34px;
+  padding: 0 12px;
+  background: var(--nos-panel-2);
+  border-bottom: 1px solid var(--nos-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-tb-left,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-tb-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-toolbar h2 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nos-ink);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-scope {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-scope-btn {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-scope-btn.is-active {
+  background: var(--nos-accent);
+  color: var(--nos-on-accent);
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-hint {
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-mobile-tabs {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--nos-line);
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-col {
+  container-type: inline-size;
+  background: var(--nos-panel);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-col-head {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  background: var(--nos-panel-2);
+  border-bottom: 1px solid var(--nos-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-col-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--nos-ink-head);
+  min-width: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-col-title strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-col-title em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-dot.is-up { background: var(--nos-up); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-dot.is-neutral { background: var(--nos-ink); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-dot.is-down { background: var(--nos-down); }
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-col-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-card {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--nos-rule-subtle);
+  background: var(--nos-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  contain: layout style paint;
+  min-width: 0;
+  transition: background-color var(--nos-t-fast) var(--nos-ease);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-card:hover {
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-id {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start !important;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nos-ink);
+  text-align: left;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-id .pt-symbol-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-name strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--nos-ink);
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-venue {
+  font-style: normal;
+  font-family: var(--app-numbers);
+  font-size: 9px;
+  padding: 0 4px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: 2px;
+  color: var(--nos-ink-3);
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-name small {
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-quote {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-quote strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nos-ink);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-quote span {
+  font-size: 11px;
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-spark {
+  width: 44px;
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-flow .pt-pressure-svg {
+  width: 38px;
+  height: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-flow span {
+  font-size: 10px;
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-pills > span {
+  font-size: 9.5px;
+  color: var(--nos-ink-3);
+  white-space: nowrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-tag {
+  padding: 0 5px;
+  border-radius: 2px;
+  border: 1px solid var(--nos-line-2);
+  color: var(--nos-ink-2) !important;
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-tag.is-positive {
+  border-color: rgba(31, 210, 122, 0.3);
+  color: var(--nos-up) !important;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-tag.is-negative {
+  border-color: rgba(255, 75, 82, 0.3);
+  color: var(--nos-down) !important;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-pos {
+  font-size: 10px;
+  color: var(--nos-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-qb {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-xs);
+  background: var(--nos-panel-2);
+  color: var(--nos-ink-2);
+  font-family: var(--app-numbers);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-qb.is-crypto:hover:not(:disabled) {
+  border-color: var(--nos-up);
+  color: var(--nos-up);
+  background: var(--nos-up-bg);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-qb.is-stock:hover,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-qb:hover:not(:disabled) {
+  border-color: var(--nos-ink-2);
+  color: var(--nos-ink);
+  background: var(--nos-surface);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-empty {
+  padding: 16px 12px;
+  font-size: 11.5px;
+  color: var(--nos-ink-3);
+}
+@container (max-width: 430px) {
+  .pt-pulse-spark { display: none; }
+  .pt-pulse-name small { display: none; }
+  .pt-pulse-pills > span:nth-child(n+4) { display: none; }
+}
+
+/* Crypto Positions Blotter Quick Partial Exits */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-blotter-exits {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* 6. Mobile 390px Sticky Quick-Trade Bar + 1-Column Pulse Tabs (Zero Overflow!) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-mobile-exec-bar {
+  display: none;
+}
+@media (max-width: 1023px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-hint {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--nos-line);
+    border-bottom: 1px solid var(--nos-line);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-mtab {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 0;
+    background: var(--nos-panel-2);
+    color: var(--nos-ink-3);
+    font-size: 10.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-mtab.is-active {
+    background: var(--nos-panel);
+    color: var(--nos-ink);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--nos-accent);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-grid {
+    grid-template-columns: 1fr;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-board[data-pulse-mobile-col="breakouts"] .pt-pulse-col:not([data-pulse-col="breakouts"]),
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-board[data-pulse-mobile-col="flow"] .pt-pulse-col:not([data-pulse-col="flow"]),
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-pulse-board[data-pulse-mobile-col="dips"] .pt-pulse-col:not([data-pulse-col="dips"]) {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-mobile-exec-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    height: calc(52px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--nos-modal);
+    border-top: 1px solid var(--nos-line-2);
+    display: grid;
+    grid-template-columns: 1fr 1fr auto auto;
+    gap: 6px;
+    align-items: center;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-meb-buy,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-meb-sell,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-meb-aux {
+    height: 38px;
+    min-height: 38px;
+    border-radius: var(--nos-r-ctrl);
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-meb-buy {
+    border: 0;
+    background: var(--nos-up-candle);
+    color: #ffffff;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-meb-sell {
+    border: 0;
+    background: var(--nos-down-candle);
+    color: #ffffff;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-meb-aux {
+    padding: 0 10px;
+    border: 1px solid var(--nos-line-2);
+    background: var(--nos-panel-2);
+    color: var(--nos-ink);
+    font-weight: 600;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-meb-aux .icon-svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* 7. 1280x720 Laptop Precision Height Budget & Mobile/Dock Anti-Cutoff Polish */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-page > .pt-screen-head p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tabs {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-tabs::-webkit-scrollbar {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-right {
+  flex-shrink: 0;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame .main-grid > .left-column > .pt-watchlist {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (max-width: 1360px) and (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) {
+    --pt-rail-w: 292px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav > button,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav .pt-nav-more > summary {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .search-trigger {
+    min-width: 112px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-widgets-button > span {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .pt-chart-stage.has-draw-rail {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-draw-rail {
+    width: 34px;
+    padding: 4px 3px;
+  }
+}
+@media (max-height: 790px) and (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid {
+    flex: 0 0 162px;
+    min-height: 162px;
+    height: 162px;
+    max-height: 162px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid > .panel,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid > .pt-holdings-widget,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid > .pt-engine {
+    max-height: 162px !important;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .main-grid {
+    height: calc(100svh - 318px);
+    min-height: 350px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace .pt-overview-frame > .pt-dock-pulse {
+    flex: 0 0 172px;
+    height: 172px;
+    max-height: 172px;
+  }
+  /* Compact Right Trade Ticket at 720p so Submit CTA + Account strip NEVER clip! */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-ctx { padding: 3px 8px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side { min-height: 34px; padding: 4px 8px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-side strong { font-size: 12.5px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-body { padding: 5px 8px; gap: 4px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-field input { height: 26px; font-size: 11.5px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-chip { height: 21px; min-height: 21px; font-size: 10px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-alloc-btn { height: 18px; min-height: 18px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-receipt { padding: 4px 7px; gap: 2px; font-size: 10px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-foot { padding: 5px 8px 4px; gap: 4px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-submit { height: 30px; min-height: 30px; font-size: 11.5px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-rt-acct { display: none; }
+}
+@media (max-width: 760px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-list {
+    grid-template-columns: 1fr !important;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-engine .pt-sample-engine-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+/* Tablet (768px-1099px) zero-overflow header + full-width stacked cockpit */
+@media (max-width: 1099px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame > .main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame > .main-grid > .left-column,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame > .main-grid > .left-column > .pt-watchlist {
+    width: 100%;
+    max-width: none;
+  }
+}
+@media (max-width: 1024px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .search-trigger {
+    min-width: 34px;
+    padding: 0 7px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .search-trigger > span,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .search-trigger > kbd,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-widgets-button > span,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar .pt-appearance-button > span {
+    display: none;
+  }
+}
+/* Crypto Desk Blotter & Pos Strip fit inside 1280px 3-column layout */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-blotter .watch-table th,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-blotter .watch-table td {
+  padding: 7px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-trade .pt-pos-strip b {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   8. TERMINAL PRO 3.0 — AIRY SPATIAL BREATHING ROOM & CALM ARCHITECTURAL FRAMING
+   Eliminates wall-to-wall 1px claustrophobia in default "cards" surface mode.
+   (Users can still pick ultra-dense "Flush hairline grid" in Options -> Interface.)
+   ============================================================================ */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) {
+  --nos-ground: #040507;
+  --nos-panel: #0a0c10;
+  --nos-panel-2: #101319;
+  --nos-surface: #171b22;
+  --nos-hover: #1e232c;
+  --nos-line: rgba(242, 243, 243, 0.085);
+  --nos-line-2: rgba(242, 243, 243, 0.14);
+  --nos-r-pane: 10px;
+  --nos-r-panel: 10px;
+  --nos-r-ctrl: 6px;
+}
+
+/* Spacious Top Chrome (Appbar 48px · Modebar 36px) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 18px;
+  gap: 14px;
+  background: var(--nos-ground);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav {
+  height: 48px;
+  gap: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav > button,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav .pt-nav-more > summary {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-header-right {
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar .search-trigger,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar .pt-header-right > button:not(.search-trigger),
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-exp-switch {
+  height: 30px;
+  min-height: 30px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-exp-btn {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 18px;
+  gap: 14px;
+  background: var(--nos-ground);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .pt-tape-chip {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 11px;
+  gap: 6px;
+  font-size: 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .pt-mode-actions {
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar :is(.pt-ai-pill, .pt-instant-pill) {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 11px;
+  font-size: 11.5px;
+}
+
+/* Unlock airy natural breathing space on workspace canvas (never crush panels to fit!) */
+@media (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) {
+    height: auto;
+    max-height: none;
+    min-height: 100svh;
+    overflow: visible;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) > .layout {
+    height: auto;
+    min-height: calc(100svh - 48px);
+    overflow: visible;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace {
+    height: auto;
+    min-height: calc(100svh - 48px);
+    overflow: visible;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-view-slot {
+    overflow: visible;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame {
+    padding: 12px 16px 14px;
+    gap: 12px;
+    background: var(--nos-ground);
+  }
+  /* Distinct Breathing KPI Cards (10px radius, 10px gap, comfortable padding!) */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis[data-slots] {
+    gap: 10px;
+    background: transparent;
+    border: 0;
+    height: auto;
+    min-height: 56px;
+    max-height: none;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi:nth-child(n) {
+    background: var(--nos-panel);
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    height: auto;
+    min-height: 56px;
+    padding: 10px 14px;
+    gap: 4px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi .kpi-label {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi .kpi-value {
+    font-size: 15px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi.pt-equity .kpi-value {
+    font-size: 16.5px;
+  }
+
+  /* Main Cockpit Grid: Airy 12px Gutter Between Chart Card & Right Rail Card */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .main-grid,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]):not([data-chart-h="tall"]):not([data-chart-h="cinema"]) > .main-grid:has(> .chart-panel),
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .main-grid {
+    grid-template-columns: minmax(0, 1fr) var(--pt-rail-w, 344px);
+    gap: 12px;
+    background: transparent;
+    border: 0;
+    height: clamp(470px, calc(100svh - 320px), 680px);
+    min-height: 470px;
+    max-height: none;
+    flex: 0 0 auto;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame[data-dock-collapsed="1"] > .main-grid,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame[data-dock-collapsed="1"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel) {
+    height: calc(100svh - 150px);
+    min-height: 520px;
+    max-height: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame .main-grid > .chart-panel,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame .main-grid > .left-column {
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame .main-grid > .left-column > .pt-watchlist {
+    border: 0;
+    border-radius: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-splitter-h {
+    display: none;
+  }
+
+  /* Lower Dock Bar & Blotter Cards: Spacious 12px Gaps & Generous Padding */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dock-bar {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dock-tabs {
+    height: 40px;
+    gap: 4px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dock-tabs button {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 224px;
+    max-height: none;
+    gap: 12px;
+    background: transparent;
+    border: 0;
+    overflow: visible;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .panel,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .pt-holdings-widget,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .pt-engine {
+    height: auto !important;
+    min-height: 216px !important;
+    max-height: none !important;
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame > .pt-dock-pulse {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 280px;
+    max-height: 380px;
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame > .pt-dock-screener {
+    max-height: none;
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    padding: 14px 16px;
+  }
+
+  /* Subviews (Pulse, Crypto, Trade, Bots, Markets): Spacious 12px Padding & Framed Cards */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-page {
+    overflow: visible;
+    padding: 0 0 18px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-page > .pt-screen-head {
+    height: 42px;
+    min-height: 42px;
+    flex: 0 0 42px;
+    padding: 0 18px;
+    margin-bottom: 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout {
+    padding: 0 16px;
+    gap: 12px;
+    background: transparent;
+    border: 0;
+    grid-template-columns: 244px minmax(0, 1fr) 338px !important;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout > .pt-crypto-list,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-center > .chart-panel,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-center > .pt-crypto-blotter,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout > .pt-crypto-trade > .panel {
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-center {
+    background: transparent;
+    gap: 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout > .pt-crypto-trade {
+    background: transparent;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-reading-layout {
+    padding: 0 16px;
+    gap: 12px;
+    background: transparent;
+    border: 0;
+    grid-template-columns: minmax(0, 1fr) 348px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-reading-layout > .p-stack,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-reading-layout > aside.p-stack {
+    background: transparent;
+    gap: 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-reading-layout :is(.panel, .p-panel) {
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-board.is-standalone {
+    margin: 0 16px;
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    overflow: hidden;
+  }
+}
+
+/* Generous Interior Rhythm Across Panels, Chart Chrome, Watchlist, Execution Ticket & Pulse */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace :is(.panel-heading, .p-panel-head) {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-header {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  gap: 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-meta {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 16px;
+  gap: 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-footer {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .pt-chart-stage.has-draw-rail {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-draw-rail {
+  width: 44px;
+  padding: 10px 6px;
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dr-btn {
+  width: 32px;
+  height: 30px;
+  min-width: 32px;
+  min-height: 30px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rail-tabs {
+  height: 34px;
+  min-height: 34px;
+  flex: 0 0 34px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rail-tab {
+  height: 34px;
+  min-height: 34px;
+  font-size: 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table th {
+  padding: 8px 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table td {
+  padding: 8px 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table tbody tr {
+  height: 44px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .pt-watch-footer {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+}
+
+/* Spacious Integrated Execution Ticket (.pt-rt-ticket) */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-ctx {
+  padding: 8px 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-side {
+  min-height: 48px;
+  padding: 8px 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-body {
+  padding: 12px 14px;
+  gap: 10px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-field input {
+  height: 34px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chips {
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chip {
+  height: 28px;
+  min-height: 28px;
+  font-size: 11px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc {
+  gap: 5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc-btn {
+  height: 24px;
+  min-height: 24px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-receipt {
+  padding: 9px 11px;
+  gap: 5px;
+  font-size: 11px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-foot {
+  padding: 10px 14px 10px;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-submit {
+  height: 38px;
+  min-height: 38px;
+  font-size: 12.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-acct {
+  display: grid !important;
+}
+
+/* Spacious Live Flow Rail */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-ratio {
+  padding: 12px 14px;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-moms {
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-moms > div {
+  padding: 6px 8px;
+  border-radius: var(--nos-r-ctrl);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-tape-head {
+  height: 30px;
+  padding: 0 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-tape tbody tr {
+  height: 29px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-tape td {
+  padding: 4px 12px !important;
+  font-size: 11.5px !important;
+}
+
+/* Spacious Holdings, Engine & 3-Column Market Pulse Cards */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-holdings-widget .pt-h-hero {
+  padding: 12px 16px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-list {
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--nos-panel);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-card {
+  padding: 10px 12px;
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+  background: var(--nos-panel-2);
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-engine .pt-sample-engine-grid {
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--nos-panel);
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid > .engine-step,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-engine .pt-sample-engine-grid > * {
+  padding: 10px 12px;
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+  background: var(--nos-panel-2);
+  gap: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-controls {
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  padding: 0 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-toolbar {
+  min-height: 44px;
+  padding: 8px 16px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-grid {
+  gap: 10px;
+  padding: 10px;
+  background: var(--nos-ground);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-col {
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-pane);
+  overflow: hidden;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-col-head {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-col-list {
+  padding: 10px;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-card {
+  padding: 12px 14px;
+  gap: 8px;
+  border: 1px solid var(--nos-line);
+  border-radius: var(--nos-r-ctrl);
+  background: var(--nos-panel-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-card:hover {
+  background: var(--nos-surface);
+  border-color: var(--nos-line-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-qb {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 10.5px;
+}
+
+/* Spacious Mobile & Tablet Padding (Zero Claustrophobia on Phones & Tablets!) */
+@media (max-width: 1099px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame {
+    padding: 10px 12px 16px;
+    gap: 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis {
+    gap: 8px;
+    background: transparent;
+    border: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi {
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    padding: 10px 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame > .main-grid,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame > .bottom-grid {
+    gap: 12px;
+    background: transparent;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame :is(.chart-panel, .pt-watchlist, .pt-holdings-widget, .pt-engine) {
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    overflow: hidden;
+  }
+}
+@media (max-width: 1360px) and (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) {
+    --pt-rail-w: 312px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav {
+    gap: 1px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav > button,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav .pt-nav-more > summary {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar .search-trigger {
+    min-width: 108px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout {
+    grid-template-columns: 224px minmax(0, 1fr) 308px !important;
+  }
+}
+@media (max-height: 790px) and (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-ctx { padding: 6px 12px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-side { min-height: 40px; padding: 6px 12px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-body { padding: 8px 12px; gap: 6px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-field input { height: 30px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chip { height: 24px; min-height: 24px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc-btn { height: 20px; min-height: 20px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-receipt { padding: 6px 10px; gap: 3px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-foot { padding: 8px 12px; gap: 6px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-submit { height: 34px; min-height: 34px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-acct { display: none !important; }
+}
+@media (max-width: 1099px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .pt-chart-stage.has-draw-rail {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar {
+    height: auto !important;
+    min-height: 36px;
+    padding: 6px 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis[data-slots] {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important;
+    overflow: visible;
+  }
+}
+@media (max-width: 760px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis[data-slots] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-blotter .watch-table {
+  width: 100%;
+  min-width: 0 !important;
+  table-layout: auto;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-blotter .watch-table th,
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-blotter .watch-table td {
+  padding: 6px 6px;
 }

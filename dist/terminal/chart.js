@@ -387,7 +387,7 @@ function formatSpanDuration(ms) {
 export class MarketChart {
   constructor(container, options) {
     this.container = container; this.options = options; this.canvas = container.querySelector('canvas'); this.tip = container.querySelector('.chart-tooltip'); this.ctx = this.canvas.getContext('2d'); this.offset = 0; this.count = this.defaultCount(); this.userZoomed = false; this.crosshair = null; this.marker = null; this.drag = null; this.measure = null; this.previewBracket = null; this._lastDown = null; this.palette = chartPalette(container);
-    this.drawTool = 'none'; this.drawings = []; this.activeDraft = null;
+    this.drawTool = 'none'; this.drawings = []; this.activeDraft = null; this.magnet = false; this.drawingsVisible = true;
     this.listeners = []; this.frame = null; this.pendingPointer = null; this.destroyed = false;
     this.liveCandle = null; this.liveLastBar = null; this.livePrev = [];
     this.originalTouchAction = this.canvas.style.touchAction;
@@ -408,11 +408,14 @@ export class MarketChart {
         const sx=e.clientX-r.left,sy=e.clientY-r.top;
         const pl=this.plot;
         if(sx>=pl.left&&sx<=pl.w-pl.right&&sy>=pl.top&&sy<=pl.top+pl.ph){
-          const priceMinor=pl.max-((sy-pl.top)/Math.max(1,pl.ph))*(pl.max-pl.min);
+          const rawMinor=pl.max-((sy-pl.top)/Math.max(1,pl.ph))*(pl.max-pl.min);
           const idx=Math.max(0,Math.min(pl.visible.length-1,Math.floor((sx-pl.left)/pl.pitch)));
+          const snapMinor=this._snapPriceMinor(rawMinor,pl.visible[idx]);
+          const snapY=pl.top+((pl.max-snapMinor)/Math.max(1,pl.max-pl.min))*pl.ph;
           const barTime=pl.visible[idx]?.time;
           if(this.drawTool==='hline'){
-            this.drawings.push({type:'hline',price:priceMinor/this.priceScale});
+            this.drawings.push({type:'hline',price:snapMinor/this.priceScale});
+            this.drawingsVisible=true;
             this._saveDrawings();
             this.drawTool='none';
             if(this.canvas.dataset)delete this.canvas.dataset.drawTool;
@@ -420,7 +423,7 @@ export class MarketChart {
             this.draw();
             return;
           }
-          this.activeDraft={id:e.pointerId,type:this.drawTool,x0:sx,y0:sy,x1:sx,y1:sy,t0:barTime,p0:priceMinor/this.priceScale,t1:barTime,p1:priceMinor/this.priceScale};
+          this.activeDraft={id:e.pointerId,type:this.drawTool,x0:sx,y0:snapY,x1:sx,y1:snapY,t0:barTime,p0:snapMinor/this.priceScale,t1:barTime,p1:snapMinor/this.priceScale};
           this.canvas.setPointerCapture(e.pointerId);
           this.requestDraw();
           return;
@@ -446,9 +449,12 @@ export class MarketChart {
         const sx=Math.max(pl.left,Math.min(pl.w-pl.right,e.clientX-r.left));
         const sy=Math.max(pl.top,Math.min(pl.top+pl.ph,e.clientY-r.top));
         const idx=Math.max(0,Math.min(pl.visible.length-1,Math.floor((sx-pl.left)/pl.pitch)));
-        this.activeDraft.x1=sx;this.activeDraft.y1=sy;
+        const rawMinor=pl.max-((sy-pl.top)/Math.max(1,pl.ph))*(pl.max-pl.min);
+        const snapMinor=this._snapPriceMinor(rawMinor,pl.visible[idx]);
+        const snapY=pl.top+((pl.max-snapMinor)/Math.max(1,pl.max-pl.min))*pl.ph;
+        this.activeDraft.x1=sx;this.activeDraft.y1=snapY;
         this.activeDraft.t1=pl.visible[idx]?.time;
-        this.activeDraft.p1=(pl.max-((sy-pl.top)/Math.max(1,pl.ph))*(pl.max-pl.min))/this.priceScale;
+        this.activeDraft.p1=snapMinor/this.priceScale;
         this.pendingPointer={x:e.clientX,y:e.clientY};
         this.requestDraw();
         return;
@@ -539,6 +545,33 @@ export class MarketChart {
     this.drawings=[];this.activeDraft=null;this._saveDrawings();
     this.options.onDrawChange?.(0,this.drawTool);
     if(!this.destroyed)this.draw();
+  }
+  _snapPriceMinor(rawMinor,bar){
+    if(!this.magnet||!bar)return rawMinor;
+    const cands=[bar.high,bar.low,bar.open,bar.close].filter(v=>Number.isFinite(v));
+    if(!cands.length)return rawMinor;
+    let best=cands[0],bestD=Math.abs(rawMinor-best);
+    for(const v of cands){const d=Math.abs(rawMinor-v);if(d<bestD){best=v;bestD=d;}}
+    return best;
+  }
+  setMagnet(enabled){this.magnet=Boolean(enabled);}
+  setDrawingsVisible(visible){this.drawingsVisible=Boolean(visible);if(!this.destroyed)this.draw();}
+  getHoverPrice(){
+    const pl=this.plot;
+    if(!pl||!this.crosshair||!(pl.ph>0))return null;
+    if(this.crosshair.y<pl.top||this.crosshair.y>pl.top+pl.ph)return null;
+    const minor=pl.max-((this.crosshair.y-pl.top)/pl.ph)*(pl.max-pl.min);
+    return Number.isFinite(minor)?minor/this.priceScale:null;
+  }
+  addHorizontalLevel(price){
+    const v=Number(price);
+    if(!Number.isFinite(v)||v<=0)return false;
+    this.drawings.push({type:'hline',price:v});
+    this.drawingsVisible=true;
+    this._saveDrawings();
+    this.options.onDrawChange?.(this.drawings.length,this.drawTool);
+    if(!this.destroyed)this.draw();
+    return true;
   }
   exportPng(metaLabel=''){
     if(!this.canvas||typeof document==='undefined')return null;
@@ -1006,7 +1039,7 @@ export class MarketChart {
       if(kl.sessionLow)drawQuietLevel(kl.sessionLow/this.priceScale,'LO',p.negativeHi,[1,3],0.58,kAlign);
     }
     // User-authored persistent interactive drawings (H-Line, Trendline, Fibonacci Retracement).
-    if(this.drawings?.length){
+    if(this.drawingsVisible&&this.drawings?.length){
       const xForTime=ts=>{
         const target=Date.parse(ts);
         if(!Number.isFinite(target)||!visible.length)return null;
@@ -1087,15 +1120,21 @@ export class MarketChart {
         c.font=labelFont;
       }
     }
-    // Live NBBO Bid/Ask 4px right-axis micro-ticks when live crypto quote provides bidMinor/askMinor.
+    // Live NBBO Bid/Ask spread corridor & right-axis micro-ticks (uses beginPath+rect -> 0 extra fillRect!).
     const bidMinor=Number(this.market.quote?.bidMinor),askMinor=Number(this.market.quote?.askMinor);
+    if(!this.offset&&Number.isFinite(bidMinor)&&Number.isFinite(askMinor)&&askMinor>=bidMinor&&bidMinor>=min&&askMinor<=max){
+      const by=Math.round(y(bidMinor))+.5,ay=Math.round(y(askMinor))+.5;
+      const corridorH=Math.max(2,Math.abs(by-ay));
+      c.fillStyle=hexRgba(p.ivory,0.08);
+      c.beginPath();c.rect(w-right-24,Math.min(ay,by),24,corridorH);c.fill();
+    }
     if(!this.offset&&Number.isFinite(bidMinor)&&bidMinor>=min&&bidMinor<=max){
       const by=Math.round(y(bidMinor))+.5;
-      c.strokeStyle=p.positiveHi;c.lineWidth=2;c.beginPath();c.moveTo(w-right-4,by);c.lineTo(w-right,by);c.stroke();
+      c.strokeStyle=p.positiveHi;c.lineWidth=2;c.beginPath();c.moveTo(w-right-6,by);c.lineTo(w-right,by);c.stroke();
     }
     if(!this.offset&&Number.isFinite(askMinor)&&askMinor>=min&&askMinor<=max){
       const ay=Math.round(y(askMinor))+.5;
-      c.strokeStyle=p.negativeHi;c.lineWidth=2;c.beginPath();c.moveTo(w-right-4,ay);c.lineTo(w-right,ay);c.stroke();
+      c.strokeStyle=p.negativeHi;c.lineWidth=2;c.beginPath();c.moveTo(w-right-6,ay);c.lineTo(w-right,ay);c.stroke();
     }
     // Split-Alpha Live Price Guide + Radial Multi-Ring Glowing Beacon (0 arc()!) + Machined Chevron Price Tag.
     const lastUp=last.close>=last.open,liveTone=last.close===last.open?p.text:lastUp?p.positive:p.negative,liveHi=lastUp?p.positiveHi:p.negativeHi;

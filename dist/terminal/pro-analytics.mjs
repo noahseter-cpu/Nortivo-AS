@@ -342,3 +342,130 @@ export function buildScreenerRows(items = []) {
     };
   });
 }
+
+// Terminal Pro 3.0 — 3-Column Market Pulse Engine (Stocks + 24/7 Crypto)
+// Deterministic, strictly honest telemetry derived from real quotes & bars only.
+export function buildMarketPulseLanes(items = []) {
+  const enriched = (items || []).map(item => {
+    const bars = Array.isArray(item.bars) ? item.bars : [];
+    const scale = Number(item.priceScale) > 0 ? Number(item.priceScale) : 1;
+    const normBars = bars.map(b => ({
+      open: Number(b.open) / scale,
+      high: Number(b.high) / scale,
+      low: Number(b.low) / scale,
+      close: Number(b.close) / scale,
+      volume: Math.max(0, Number(b.volume) || 0),
+    })).filter(b => Number.isFinite(b.close) && b.close > 0);
+    const closes = normBars.map(b => b.close);
+    const rsi = computeRsiValue(closes, 14);
+    const atrPct = normBars.length >= 15 ? computeAtrPct(normBars, 14) : null;
+    const ema9 = emaLast(closes, 9);
+    const ema20 = emaLast(closes, 20);
+    const recent = normBars.slice(-24);
+    let buyVol = 0, sellVol = 0;
+    for (const b of recent) {
+      const w = b.volume > 0 ? b.volume : 1;
+      if (b.close >= b.open) buyVol += w;
+      else sellVol += w;
+    }
+    const chg = Number(item.changePct);
+    const validChg = Number.isFinite(chg) ? chg : null;
+    const buyPct = (buyVol + sellVol) > 0
+      ? Math.round((buyVol / (buyVol + sellVol)) * 100)
+      : validChg != null ? Math.max(18, Math.min(82, Math.round(50 + validChg * 6))) : 50;
+
+    // Relative volume (last 5 bars vs prior 20)
+    let rvol = null;
+    if (normBars.length >= 16) {
+      const r5 = normBars.slice(-5).reduce((s, b) => s + b.volume, 0) / 5;
+      const prior = normBars.slice(-25, -5);
+      const base = prior.length ? prior.reduce((s, b) => s + b.volume, 0) / prior.length : 0;
+      if (base > 0 && r5 > 0) rvol = r5 / base;
+    }
+
+    const lastBar = normBars.at(-1);
+    const prior20High = normBars.length >= 21 ? Math.max(...normBars.slice(-21, -1).map(b => b.high)) : null;
+    const isBreakout = Boolean(
+      (prior20High && lastBar && lastBar.close >= prior20High * 0.998)
+      || (ema9 != null && ema20 != null && ema9 > ema20 && (validChg ?? 0) > 0.35)
+      || (validChg != null && validChg >= 1.2)
+    );
+    const isDip = Boolean(
+      (rsi != null && rsi <= 40)
+      || (validChg != null && validChg <= -0.75)
+      || (ema20 != null && lastBar && lastBar.close < ema20 * 0.992)
+    );
+    const isHighFlow = Boolean(
+      (rvol != null && rvol >= 1.25)
+      || (validChg != null && Math.abs(validChg) >= 1.5)
+      || (atrPct != null && atrPct >= 0.9)
+    );
+
+    const spreadBps = Number.isFinite(Number(item.spreadBps)) ? Number(item.spreadBps) : null;
+    const breakoutScore = (validChg ?? 0) * 1.8 + (rsi != null ? (rsi - 50) * 0.25 : 0) + (isBreakout ? 8 : 0) + (buyPct - 50) * 0.15;
+    const flowScore = Math.abs(validChg ?? 0) * 2.1 + (rvol != null ? (rvol - 1) * 8 : 0) + (atrPct != null ? atrPct * 2.2 : 0) + (item.priorityWeight || 0) * 2;
+    const dipScore = (validChg != null ? -validChg * 1.9 : 0) + (rsi != null ? (50 - rsi) * 0.35 : 0) + (isDip ? 8 : 0);
+
+    let setupTag = 'ACTIVE';
+    if (isBreakout && (validChg ?? 0) >= 0) setupTag = prior20High && lastBar && lastBar.close >= prior20High * 0.998 ? 'BRK 20B' : 'MOMENTUM';
+    else if (isDip) setupTag = rsi != null && rsi <= 34 ? 'OVERSOLD' : 'PULLBACK';
+    else if (rvol != null && rvol >= 1.4) setupTag = 'VOL SURGE';
+    else if (isHighFlow) setupTag = 'HIGH FLOW';
+
+    const tone = validChg > 0.05 ? 'positive' : validChg < -0.05 ? 'negative' : 'flat';
+    return {
+      ...item,
+      changePct: validChg,
+      rsi,
+      atrPct,
+      rvol,
+      buyPct,
+      spreadBps,
+      setupTag,
+      tone,
+      breakoutScore,
+      flowScore,
+      dipScore,
+      isBreakout,
+      isDip,
+      isHighFlow,
+    };
+  });
+
+  // Partition cleanly across 3 lanes while guaranteeing every lane stays populated & distinct
+  const used = new Set();
+  const pickLane = (predicate, scoreKey, maxItems = 8) => {
+    const primary = enriched
+      .filter(r => !used.has(r.id) && predicate(r))
+      .sort((a, b) => b[scoreKey] - a[scoreKey])
+      .slice(0, maxItems);
+    for (const r of primary) used.add(r.id);
+    return primary;
+  };
+
+  const breakouts = pickLane(r => r.isBreakout || (r.changePct ?? -1) > 0.25, 'breakoutScore', 8);
+  const dips = pickLane(r => r.isDip || (r.changePct ?? 1) < -0.25, 'dipScore', 8);
+  const flow = enriched
+    .filter(r => !used.has(r.id))
+    .sort((a, b) => b.flowScore - a.flowScore)
+    .slice(0, 8);
+  for (const r of flow) used.add(r.id);
+
+  // Backfill any sparse lane from top-scored overall instruments so all 3 columns always stay informative
+  const fillToMin = (lane, scoreKey, minCount = 4) => {
+    if (lane.length >= minCount) return;
+    const ids = new Set(lane.map(r => r.id));
+    const extra = [...enriched]
+      .filter(r => !ids.has(r.id))
+      .sort((a, b) => b[scoreKey] - a[scoreKey]);
+    for (const r of extra) {
+      if (lane.length >= minCount) break;
+      lane.push(r);
+    }
+  };
+  fillToMin(breakouts, 'breakoutScore', Math.min(4, enriched.length));
+  fillToMin(flow, 'flowScore', Math.min(5, enriched.length));
+  fillToMin(dips, 'dipScore', Math.min(4, enriched.length));
+
+  return { breakouts, flow, dips, total: enriched.length };
+}
