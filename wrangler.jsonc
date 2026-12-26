@@ -5,6 +5,9 @@
   "compatibility_date": "2026-12-26",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
+  "placement": {
+    "region": "aws:eu-central-1"
+  },
   "workers_dev": true,
   "preview_urls": true,
   "observability": {
@@ -52,6 +55,9 @@
     "TERMINAL_ORIGIN": "https://invest.nortivo.no",
     "KORVNT_ORIGIN": "https://korvnt.no",
     "DEPLOY_PRIME_URL": "https://nortivo-platform.nortivo.workers.dev",
+    "SUPABASE_URL": "https://oenmbzzbirqebjiuqxwx.supabase.co",
+    "KORVNT_SITE_READY": "true",
+    "KORVNT_ALIAS_READY": "true",
     "PRODUCT_ENABLED": "true",
     "PRODUCT_DATA_ENGINE": "nortivo",
     "NORTIVO_ENGINE_UPSTREAM": "hybrid",

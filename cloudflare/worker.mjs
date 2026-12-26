@@ -221,6 +221,7 @@ export function createWorkerRuntime(envObj) {
     'korvnt-terminal': korvntTerminalFn,
     'market-edition-data': async (request, context) => {
       const event = await requestToNetlifyEvent(request);
+      event.clientIp = context?.ip || verifiedClientIp(request);
       const res = await marketEditionFn(event);
       return netlifyResultToResponse(res, request.method.toUpperCase());
     },
