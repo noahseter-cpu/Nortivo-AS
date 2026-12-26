@@ -490,7 +490,7 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.ok(html.includes('workspace-edition.css?v=39'), `${rel} must reference workspace-edition.css?v=39`);
-    assert.ok(html.includes('nortivo-os.css?v=6'), `${rel} must load nortivo-os.css?v=6 final cascade`);
+    assert.ok(html.includes('nortivo-os.css?v=7'), `${rel} must load nortivo-os.css?v=7 final cascade`);
     assert.ok(html.includes('product-client.js?v=44'), `${rel} must reference product-client.js?v=44`);
     assert.ok(html.includes('broker-logos.mjs?v=4'), `${rel} must reference broker-logos.mjs?v=4`);
     assert.ok(html.includes('chart.js?v=15'), `${rel} must reference chart.js?v=15`);
