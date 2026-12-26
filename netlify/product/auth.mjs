@@ -8,7 +8,13 @@ import { providerEvidenceScope, updateRecord, SYSTEM_OWNER, listAllRecords, DEFA
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RESET_LINK_TTL = 30 * 60_000;
 const RESET_RESEND_INTERVAL = 2 * 60_000;
-export const emailReady=env=>Boolean(env.RESEND_API_KEY&&(env.AUTH_FROM_EMAIL||env.SUPPORT_FROM_EMAIL));
+function parseFromAddress(raw) {
+  const s = String(raw || '').trim();
+  const match = /^([^<>]+?)\s*<([^<>@\s]+@[^<>@\s]+)>$/.exec(s);
+  if (match) return { email: match[2].trim(), name: match[1].trim().replace(/^["']|["']$/g, '') };
+  return s;
+}
+export const emailReady=env=>Boolean((env.RESEND_API_KEY||typeof env.CF_EMAIL_BINDING?.send==='function')&&(env.AUTH_FROM_EMAIL||env.SUPPORT_FROM_EMAIL));
 export async function ensureAccount(ctx) {let r=await ctx.store.get('accounts',ctx.user.id);if(!r){const value={emailVerified:false,createdAt:ctx.user.created_at,selectedPlan:null,locale:'en',returnPath:'/en/portfolio/',billing:{status:'none',paidUntil:null},watchlist:[...DEFAULT_WATCHLIST]};await ctx.store.transact([{ns:'accounts',key:ctx.user.id,ownerId:ctx.user.id,expectedVersion:null,value}]);r=await ctx.store.get('accounts',ctx.user.id);}if(r?.ownerId!==ctx.user.id)fail('RECORD_OWNER','Account ownership could not be verified.',403);if(r.value.disabled || ctx.user.disabled || (ctx.user.expires_at != null && (!Number.isSafeInteger(Number(ctx.user.expires_at)) || Number(ctx.user.expires_at) <= ctx.now)))fail('AUTH_REQUIRED','This account is unavailable.',401);return r;}
 export function emailReadiness(env, state, now) {
   const configured = emailReady(env);
@@ -37,7 +43,19 @@ export async function deliver(ctx,to,raw,purpose,locale) {
  if(ctx.testEmail&&ctx.env.PRODUCT_TEST_MODE==='true')return ctx.testEmail({to,subject,text,url,purpose});
  if(!emailReady(ctx.env))fail('EMAIL_NOT_CONFIGURED','Account email delivery is not configured.',503);
  const dataScope=providerEvidenceScope(ctx.env,'email');
- let r;try {r=await ctx.fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:`Bearer ${ctx.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`auth/${sha256(raw)}`},body:JSON.stringify({from:ctx.env.AUTH_FROM_EMAIL||ctx.env.SUPPORT_FROM_EMAIL,to:[to],subject,text,html:`<p>${esc(subject)}</p><p><a href="${esc(url)}">${esc(subject)}</a></p><p>${esc(text.split('\n\n').at(-1))}</p>`})});const data=await r.json();if(!r.ok||typeof data?.id!=='string'||!data.id.trim())throw new Error();}
+ const html=`<p>${esc(subject)}</p><p><a href="${esc(url)}">${esc(subject)}</a></p><p>${esc(text.split('\n\n').at(-1))}</p>`;
+ if(!ctx.env.RESEND_API_KEY && typeof ctx.env.CF_EMAIL_BINDING?.send==='function'){
+   try {
+     const res=await ctx.env.CF_EMAIL_BINDING.send({from:parseFromAddress(ctx.env.AUTH_FROM_EMAIL||ctx.env.SUPPORT_FROM_EMAIL),to,subject,text,html});
+     if(!res||typeof res.messageId!=='string'||!res.messageId.trim())throw new Error();
+   } catch {
+     await recordMailHealth(ctx,dataScope,false);
+     fail('EMAIL_DELIVERY_FAILED','The email could not be delivered. Try sending a new link.',503);
+   }
+   await recordMailHealth(ctx,dataScope,true);
+   return;
+ }
+ let r;try {r=await ctx.fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:`Bearer ${ctx.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`auth/${sha256(raw)}`},body:JSON.stringify({from:ctx.env.AUTH_FROM_EMAIL||ctx.env.SUPPORT_FROM_EMAIL,to:[to],subject,text,html})});const data=await r.json();if(!r.ok||typeof data?.id!=='string'||!data.id.trim())throw new Error();}
  catch {
    // A recipient validation error is not evidence of a provider-wide outage.
    if (!r || r.ok || [401,403,408,429].includes(r.status) || r.status >= 500) await recordMailHealth(ctx,dataScope,false);

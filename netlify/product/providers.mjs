@@ -99,7 +99,8 @@ export async function getIntegrationReadiness(ctx, { brokerStatus } = {}) {
     }
   }
   const aiScope = providerEvidenceScope(env, 'openai');
-  const aiConfigured = Boolean(aiScope && Object.hasOwn(AI_MODELS, env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna'));
+  const useCfAi = !env.OPENAI_API_KEY && typeof env.CF_AI_BINDING?.run === 'function';
+  const aiConfigured = Boolean(aiScope && (useCfAi || Object.hasOwn(AI_MODELS, env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna')));
   const aiState = aiConfigured && states.ai?.dataScope === aiScope ? states.ai : null;
   const aiCurrent = aiState?.reachable === true && evidenceAge(now, aiState.lastSuccessAt) < 86400000;
   const researchState = marketScope && states.market?.historyScope === marketScope ? states.market : null;
@@ -114,7 +115,7 @@ export async function getIntegrationReadiness(ctx, { brokerStatus } = {}) {
     && researchState.provider === researchProvider
     && (ownerMarket || researchState.historyContract === HISTORY_CONTRACT);
   result.strategy = { implemented: true, supported: researchRights.nonDisplay && researchVerified, configured: marketConfigured, permissionsReady: researchRights.nonDisplay, reachable: researchState?.reachable ?? null, freshness: researchVerified ? 'current' : 'unavailable', planIncluded: features.includes('strategy.write'), definitions: ['daily_sma_crossover', 'next_daily_open_backtest', 'bounded_20_50_sma_scan'], historyBars: researchState?.historyBars || 0, reason: !researchRights.nonDisplay ? 'Licensed non-display history permission is pending.' : !researchVerified ? 'The provider has not supplied sufficient verified daily history.' : ownerMarket ? 'Private IEX daily history is available for owner research; single-venue volume limitations apply.' : researchProvider === NORTIVO_ENGINE_PROVIDER ? `${NORTIVO_ENGINE_NAME} daily SMA research tools have verified adjusted history.` : 'Supported daily SMA research tools have verified licensed history.' };
-  result.ai = { provider: 'OpenAI', model: env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna', configured: aiConfigured, permissionsReady: aiConfigured, reachable: aiCurrent ? true : aiState?.reachable === false ? false : null, freshness: aiCurrent ? 'current' : 'unavailable', planIncluded: features.includes('ai.basic'), connected: aiCurrent, authorized: aiConfigured, reason: !aiConfigured ? 'AI explanations await server configuration.' : !aiCurrent ? 'The configured model needs a recent authenticated explanation.' : 'The provider completed an authenticated explanation.' };
+  result.ai = { provider: useCfAi ? 'Cloudflare Workers AI' : 'OpenAI', model: useCfAi ? (env.CLOUDFLARE_AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast') : (env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna'), configured: aiConfigured, permissionsReady: aiConfigured, reachable: aiCurrent ? true : aiState?.reachable === false ? false : null, freshness: aiCurrent ? 'current' : 'unavailable', planIncluded: features.includes('ai.basic'), connected: aiCurrent, authorized: aiConfigured, reason: !aiConfigured ? 'AI explanations await server configuration.' : !aiCurrent ? 'The configured model needs a recent authenticated explanation.' : 'The provider completed an authenticated explanation.' };
   const connected = connections.connections.some(x => x.authorized), configured = brokerConfigured(env), approved = brokerPaperApproved(env);
   const brokerHealth = states.broker, brokerReachable = brokerHealth?.appClientId === env.ALPACA_OAUTH_CLIENT_ID && brokerHealth?.reachable === true && evidenceAge(now, brokerHealth.lastSuccessAt) < 86400000;
   const liveEnabled = release.enabled === true && (release.expiresAt === undefined || release.expiresAt > now);

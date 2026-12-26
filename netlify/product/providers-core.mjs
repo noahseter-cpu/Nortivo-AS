@@ -108,8 +108,12 @@ export function rightsFor(env, capability, provider) {
 export function providerEvidenceScope(env, provider, feature) {
   if (provider === 'openai' && env.OPENAI_API_KEY)
     return sha256(JSON.stringify(['openai', env.OPENAI_API_KEY, env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna']));
+  if (provider === 'openai' && typeof env.CF_AI_BINDING?.run === 'function')
+    return sha256(JSON.stringify(['cloudflare-ai', env.CLOUDFLARE_AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast']));
   if (provider === 'email' && env.RESEND_API_KEY && (env.AUTH_FROM_EMAIL || env.SUPPORT_FROM_EMAIL))
     return sha256(JSON.stringify(['resend', env.RESEND_API_KEY, env.AUTH_FROM_EMAIL || env.SUPPORT_FROM_EMAIL]));
+  if (provider === 'email' && typeof env.CF_EMAIL_BINDING?.send === 'function' && (env.AUTH_FROM_EMAIL || env.SUPPORT_FROM_EMAIL))
+    return sha256(JSON.stringify(['cloudflare-email', env.AUTH_FROM_EMAIL || env.SUPPORT_FROM_EMAIL]));
   if (provider === 'alpaca' && env.APCA_API_KEY_ID && env.APCA_API_SECRET_KEY)
     return sha256(JSON.stringify(['owner-iex', env.APCA_API_KEY_ID, env.APCA_API_SECRET_KEY]));
   if (provider === NORTIVO_ENGINE_PROVIDER) {

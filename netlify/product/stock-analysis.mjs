@@ -327,7 +327,7 @@ export async function analyzeStock(ctx, body, providers = ctx.providers, {forAI=
   if (!sameFeed()) return unavailable(base,feedChanged);
   base.source = data.source;
   base.coverage = data.coverage || data.quote?.coverage || rights().coverage || 'Consolidated coverage unverified.';
-  base.canExplain = !owner && !demo && rights().ai && Boolean(ctx.env.OPENAI_API_KEY && Object.hasOwn(AI_MODELS,ctx.env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna'));
+  base.canExplain = !owner && !demo && rights().ai && Boolean((ctx.env.OPENAI_API_KEY && Object.hasOwn(AI_MODELS,ctx.env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna')) || typeof ctx.env.CF_AI_BINDING?.run === 'function');
   const assess = intraday ? intradayAssessment : stockAssessment;
   let sample, peer;
   const a=assess(base,data,now,value=>{sample=value;});

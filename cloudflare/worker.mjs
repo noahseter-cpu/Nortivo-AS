@@ -45,6 +45,12 @@ function toProcessEnvObject(env) {
     for (const [k, v] of Object.entries(env)) {
       if (typeof v === 'string') out[k] = v;
     }
+    if (typeof env.AI?.run === 'function') {
+      Object.defineProperty(out, 'CF_AI_BINDING', { value: env.AI, enumerable: false, configurable: true });
+    }
+    if (typeof env.EMAIL?.send === 'function') {
+      Object.defineProperty(out, 'CF_EMAIL_BINDING', { value: env.EMAIL, enumerable: false, configurable: true });
+    }
   }
   return out;
 }
@@ -266,6 +272,8 @@ function runtimeKeyFor(envObj) {
     envObj.SUPABASE_URL || '',
     envObj.TERMINAL_ORIGIN || '',
     envObj.URL || '',
+    typeof envObj.CF_AI_BINDING?.run === 'function' ? '1' : '0',
+    typeof envObj.CF_EMAIL_BINDING?.send === 'function' ? '1' : '0',
   ].join('|');
 }
 
@@ -288,6 +296,7 @@ async function fetchStaticAsset(env, targetRequest, pathnameOverride) {
 
 export async function handleWorkerFetch(request, env, ctx) {
   const envObj = toProcessEnvObject(env);
+  globalThis.__NORTIVO_CF_EMAIL__ = typeof env?.EMAIL?.send === 'function' ? env.EMAIL : null;
   const envAdapter = createEnvAdapter(envObj);
   const url = new URL(request.url);
 
@@ -355,6 +364,7 @@ export async function handleWorkerFetch(request, env, ctx) {
 
 export async function handleWorkerScheduled(controller, env, ctx) {
   const envObj = toProcessEnvObject(env);
+  globalThis.__NORTIVO_CF_EMAIL__ = typeof env?.EMAIL?.send === 'function' ? env.EMAIL : null;
   const runtime = getRuntime(envObj);
   const cron = controller?.cron || '';
 

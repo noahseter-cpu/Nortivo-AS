@@ -25,6 +25,8 @@ test('wrangler.jsonc configures Workers Static Assets, nodejs_compat, observabil
   assert.equal(cfg.assets?.binding, 'ASSETS');
   assert.ok(Array.isArray(cfg.assets?.run_worker_first));
   assert.ok(cfg.assets.run_worker_first.includes('!/assets/*'));
+  assert.equal(cfg.ai?.binding, 'AI');
+  assert.deepEqual(cfg.send_email, [{ name: 'EMAIL' }]);
   assert.deepEqual(cfg.triggers?.crons, ['*/5 * * * *', '*/10 * * * *']);
 });
 
@@ -124,4 +126,18 @@ test('handleWorkerScheduled dispatches 5m and 10m cron schedules gracefully with
   assert.equal(Array.isArray(res10), true);
   assert.equal(res10.length, 1);
   assert.equal(res10[0].status, 'fulfilled');
+});
+
+test('Cloudflare native AI and Email bindings enable emailReady and providerEvidenceScope without external keys', async () => {
+  const { emailReady } = await import('../netlify/product/auth.mjs');
+  const { providerEvidenceScope } = await import('../netlify/product/providers-core.mjs');
+  const fakeEnv = {
+    SUPPORT_FROM_EMAIL: 'Nortivo Support <support@nortivo.no>',
+    CF_EMAIL_BINDING: { send: async () => ({ messageId: 'cf-123' }) },
+    CF_AI_BINDING: { run: async () => ({ response: '{}' }) },
+  };
+  assert.equal(emailReady(fakeEnv), true);
+  assert.ok(providerEvidenceScope(fakeEnv, 'email'));
+  assert.ok(providerEvidenceScope(fakeEnv, 'openai'));
+  assert.equal(emailReady({ SUPPORT_FROM_EMAIL: 'Nortivo Support <support@nortivo.no>' }), false);
 });

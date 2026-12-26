@@ -447,8 +447,10 @@ export async function explainAi(ctx, body, providers) {
       fail('IDEMPOTENCY_CONFLICT', 'That request ID belongs to a different explanation.', 409);
     return replayExplanation(ctx,body,id,existing.value,tier);
   }
-  const model = ctx.env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna';
-  if (!ctx.env.OPENAI_API_KEY || !Object.hasOwn(AI_MODELS, model)) fail('AI_NOT_CONFIGURED', 'AI explanations await the owner’s server configuration.', 503);
+  const useCloudflareAi = !ctx.env.OPENAI_API_KEY && typeof ctx.env.CF_AI_BINDING?.run === 'function';
+  const cfModel = ctx.env.CLOUDFLARE_AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+  const model = useCloudflareAi ? cfModel : (ctx.env.PRODUCT_OPENAI_MODEL || 'gpt-6-luna');
+  if (!useCloudflareAi && (!ctx.env.OPENAI_API_KEY || !Object.hasOwn(AI_MODELS, model))) fail('AI_NOT_CONFIGURED', 'AI explanations await the owner’s server configuration.', 503);
   let issueForecast;
   const before=feedScopes(ctx.env);
   const evidence = await buildAiEvidence(ctx,body,providers,issue=>{issueForecast=issue;});
@@ -506,15 +508,40 @@ export async function explainAi(ctx, body, providers) {
     throw error;
   }
   // Bind the check to the actual model and key dispatched, even across a rotation.
-  const dataScope=providerEvidenceScope({OPENAI_API_KEY:ctx.env.OPENAI_API_KEY,PRODUCT_OPENAI_MODEL:model},'openai');
+  const dataScope = useCloudflareAi
+    ? providerEvidenceScope({ CF_AI_BINDING: ctx.env.CF_AI_BINDING, CLOUDFLARE_AI_MODEL: cfModel }, 'openai')
+    : providerEvidenceScope({ OPENAI_API_KEY: ctx.env.OPENAI_API_KEY, PRODUCT_OPENAI_MODEL: model }, 'openai');
   let response, data, result;
   try {
-    response = await (ctx.fetcher || fetch)('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${ctx.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, instructions, input, reasoning: { effort: 'none' }, max_output_tokens: limit.output, store: false, text: { format } }), signal: AbortSignal.timeout(reviewMs), redirect: 'error' });
-    if (!response.ok) fail('AI_PROVIDER_UNAVAILABLE', 'The AI provider did not complete this explanation.', 503);
-    data = await readJsonResponse(response, 150000);
-    if (data.status !== 'completed') fail('AI_INCOMPLETE', 'The AI provider did not complete this explanation.', 503);
-    const raw = data.output?.filter(x => x.type === 'message').flatMap(x => x.content || []).filter(x => x.type === 'output_text').map(x => x.text).join('');
-    let answer; try { answer = JSON.parse(raw); } catch { fail('AI_INVALID_RESPONSE', 'The AI response could not be verified.', 502); }
+    let answer;
+    if (useCloudflareAi) {
+      const cfResp = await ctx.env.CF_AI_BINDING.run(cfModel, {
+        messages: [
+          { role: 'system', content: instructions },
+          { role: 'user', content: input },
+        ],
+        max_tokens: limit.output,
+        response_format: format?.type === 'json_schema'
+          ? { type: 'json_schema', json_schema: format.schema }
+          : { type: 'json_object' },
+      });
+      data = { usage: { input_tokens: cfResp?.usage?.prompt_tokens ?? null, output_tokens: cfResp?.usage?.completion_tokens ?? null } };
+      const rawOut = cfResp?.response ?? cfResp?.choices?.[0]?.message?.content;
+      if (rawOut && typeof rawOut === 'object') answer = rawOut;
+      else if (typeof rawOut === 'string') {
+        const trimmed = rawOut.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+        try { answer = JSON.parse(trimmed); } catch { fail('AI_INVALID_RESPONSE', 'The AI response could not be verified.', 502); }
+      } else {
+        fail('AI_INVALID_RESPONSE', 'The AI response could not be verified.', 502);
+      }
+    } else {
+      response = await (ctx.fetcher || fetch)('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${ctx.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, instructions, input, reasoning: { effort: 'none' }, max_output_tokens: limit.output, store: false, text: { format } }), signal: AbortSignal.timeout(reviewMs), redirect: 'error' });
+      if (!response.ok) fail('AI_PROVIDER_UNAVAILABLE', 'The AI provider did not complete this explanation.', 503);
+      data = await readJsonResponse(response, 150000);
+      if (data.status !== 'completed') fail('AI_INCOMPLETE', 'The AI provider did not complete this explanation.', 503);
+      const raw = data.output?.filter(x => x.type === 'message').flatMap(x => x.content || []).filter(x => x.type === 'output_text').map(x => x.text).join('');
+      try { answer = JSON.parse(raw); } catch { fail('AI_INVALID_RESPONSE', 'The AI response could not be verified.', 502); }
+    }
     if (assessment) answer=adviser?renderAdvisor(answer,assessment):renderReview(answer,assessment);
     const text = clean(answer?.text, advanced ? 12000 : 5000);
     if (!text) fail('AI_INVALID_RESPONSE', 'The AI response did not contain a readable explanation.', 502);
