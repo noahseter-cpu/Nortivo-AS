@@ -23,7 +23,14 @@ import {
 } from '../netlify/product/nortivo-theta.mjs';
 import { computeIndicatorOrthogonalityFromBars } from '../netlify/product/nortivo-quant.mjs';
 import { conditionalPathAnalysis, updateConditionalForecastWithTick, adviserTerms } from '../netlify/product/stock-scenarios.mjs';
-import { thetaCloudSeries, bollingerSeries } from '../dist/terminal/chart.js';
+import { thetaCloudSeries, bollingerSeries, rsiSeries, macdSeries, volumeProfileSeries, keyLevelsFromBars } from '../dist/terminal/chart.js';
+import {
+  computeMultiTimeframeConfluence,
+  computePositionRiskPlan,
+  computePortfolioQuantDiagnostics,
+  runPortfolioStressTests,
+  buildScreenerRows,
+} from '../dist/terminal/pro-analytics.mjs';
 import { createPriceAlert, evaluatePriceAlerts, thetaAlertPresets, computeThetaRiskGuard } from '../dist/terminal/price-alerts.mjs';
 import { filterAndRankPalette } from '../dist/terminal/command-palette.mjs';
 import { composeAdvisor } from '../netlify/product/stock-adviser.mjs';
@@ -469,7 +476,10 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(tools), false, 'engine-tools.mjs must contain ZERO inline style= attributes');
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(alertsMod), false, 'price-alerts.mjs must contain ZERO inline style= attributes');
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(palMod), false, 'command-palette.mjs must contain ZERO inline style= attributes');
-  assert.ok(client.includes("'/terminal/chart.js?v=13'"), 'product-client.js should import chart.js?v=13');
+  const proMod = fs.readFileSync(new URL('../dist/terminal/pro-analytics.mjs', import.meta.url), 'utf8');
+  assert.equal(/\bstyle\s*=\s*["'`]/i.test(proMod), false, 'pro-analytics.mjs must contain ZERO inline style= attributes');
+  assert.ok(client.includes("'/terminal/chart.js?v=14'"), 'product-client.js should import chart.js?v=14');
+  assert.ok(client.includes("'/terminal/pro-analytics.mjs?v=1'"), 'product-client.js should import pro-analytics.mjs?v=1');
   assert.ok(client.includes("'/terminal/engine-tools.mjs?v=15'"), 'product-client.js should import engine-tools.mjs?v=15');
   assert.ok(client.includes("['theta','θ Cloud']"), 'product-client.js should wire θ Cloud chart toggle');
   assert.ok(tools.includes('thetaAuditPanel'), 'engine-tools.mjs should render Theta First-Passage audit panel');
@@ -479,11 +489,12 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.ok(html.includes('workspace-edition.css?v=39'), `${rel} must reference workspace-edition.css?v=39`);
-    assert.ok(html.includes('nortivo-os.css?v=1'), `${rel} must load nortivo-os.css?v=1 final cascade`);
-    assert.ok(html.includes('product-client.js?v=39'), `${rel} must reference product-client.js?v=39`);
+    assert.ok(html.includes('nortivo-os.css?v=2'), `${rel} must load nortivo-os.css?v=2 final cascade`);
+    assert.ok(html.includes('product-client.js?v=40'), `${rel} must reference product-client.js?v=40`);
     assert.ok(html.includes('broker-logos.mjs?v=4'), `${rel} must reference broker-logos.mjs?v=4`);
-    assert.ok(html.includes('chart.js?v=13'), `${rel} must reference chart.js?v=13`);
-    assert.ok(html.includes('entry.js?v=39'), `${rel} must reference entry.js?v=39`);
+    assert.ok(html.includes('chart.js?v=14'), `${rel} must reference chart.js?v=14`);
+    assert.ok(html.includes('pro-analytics.mjs?v=1'), `${rel} must preload pro-analytics.mjs?v=1`);
+    assert.ok(html.includes('entry.js?v=40'), `${rel} must reference entry.js?v=40`);
     assert.ok(html.includes('ibm-plex-mono-regular.ttf'), `${rel} must preload local IBM Plex Mono for tabular canvas numerals`);
   }
   const osCss = fs.readFileSync(new URL('../dist/terminal/nortivo-os.css', import.meta.url), 'utf8');
@@ -521,4 +532,62 @@ test('v39 Price Alerts Engine, Theta Stop-Hunt Risk Guard, Bollinger Bands & Com
     { id: '3', group: 'market', symbol: 'NVDA', title: 'NVDA', subtitle: 'NVIDIA', keywords: 'stock' },
   ], 'robinhood');
   assert.equal(ranked[0].title, 'Robinhood');
+});
+
+test('v40 Institutional Superchart (VPVR/POC, RSI, MACD, Key Levels) & Quant Suite (Confluence, Risk Sizer, VaR, Stress Tests, Screener)', () => {
+  const bars = makeRegimeSeries(120, { seed: 'v40-pro-suite' });
+  const rsi = rsiSeries(bars, 14);
+  assert.equal(rsi.length, bars.length);
+  assert.equal(rsi[10], null);
+  assert.ok(rsi.at(-1) >= 0 && rsi.at(-1) <= 100);
+
+  const macd = macdSeries(bars, 12, 26, 9);
+  assert.equal(macd.macd.length, bars.length);
+  assert.ok(Number.isFinite(macd.hist.at(-1)));
+
+  const vp = volumeProfileSeries(bars, 24);
+  assert.ok(vp && vp.buckets.length === 24);
+  assert.ok(vp.vah >= vp.poc && vp.poc >= vp.val);
+
+  const kl = keyLevelsFromBars(bars);
+  assert.ok(kl && kl.sessionHigh >= kl.sessionLow && Number.isFinite(kl.pivot));
+
+  const cloud = thetaCloudSeries(bars);
+  const conf = computeMultiTimeframeConfluence(bars, { priceScale: 1, thetaCloud: cloud });
+  assert.ok(conf && conf.score >= 4 && conf.score <= 96);
+  assert.equal(conf.horizons.length, 4);
+  assert.ok(conf.resistance >= conf.support);
+
+  const plan = computePositionRiskPlan({ equity: 100000, riskPct: 1, entry: 150, stopLoss: 147, takeProfit: 159, side: 'buy' });
+  assert.equal(plan.valid, true);
+  assert.ok(Math.abs(plan.dollarRisk - 1000) < 1);
+  assert.ok(Math.abs(plan.rr - 3) < 0.01);
+  assert.ok(Math.abs(plan.breakevenWinPct - 25) < 0.1);
+
+  const badPlan = computePositionRiskPlan({ equity: 100000, riskPct: 1, entry: 150, stopLoss: 155, takeProfit: 160, side: 'buy' });
+  assert.equal(badPlan.valid, false);
+
+  const holdings = [
+    { symbol: 'NVDA', value: 40000, assetClass: 'stock' },
+    { symbol: 'BTC-USD', value: 30000, assetClass: 'crypto' },
+  ];
+  const diag = computePortfolioQuantDiagnostics(holdings, 30000, [{ pnlUsd: 1200 }, { pnlUsd: -400 }, { pnlUsd: 900 }]);
+  assert.equal(diag.totalEquity, 100000);
+  assert.equal(diag.investedPct, 70);
+  assert.equal(diag.maxPosSym, 'NVDA');
+  assert.ok(diag.var95Usd > 0 && diag.var95Pct > 0);
+  assert.ok(diag.profitFactor === 5.25);
+
+  const stress = runPortfolioStressTests(holdings, 30000);
+  assert.equal(stress.length, 4);
+  assert.ok(stress.find(s => s.id === 'tech-shock').impactUsd < 0);
+  assert.ok(stress.find(s => s.id === 'risk-on').impactUsd > 0);
+
+  const scr = buildScreenerRows([
+    { symbol: 'NVDA', name: 'NVIDIA', kind: 'stock', price: 188, changePct: 3.1, bars, priceScale: 1 },
+    { symbol: 'BTC', name: 'Bitcoin', kind: 'crypto', price: 94000, changePct: -2.8, bars: [], priceScale: 1 },
+  ]);
+  assert.equal(scr.length, 2);
+  assert.ok(scr[0].rsi != null && scr[0].atrPct != null);
+  assert.equal(scr[1].regime, 'Selloff');
 });

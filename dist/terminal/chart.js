@@ -193,6 +193,106 @@ export function bollingerSeries(bars, period = 20, mult = 2) {
   }
   return { upper, mid, lower };
 }
+export function rsiSeries(bars, period = 14) {
+  const out = new Array(bars.length).fill(null);
+  if (!Array.isArray(bars) || bars.length <= period) return out;
+  let gains = 0, losses = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = bars[i].close - bars[i - 1].close;
+    if (d >= 0) gains += d; else losses -= d;
+  }
+  let avgGain = gains / period, avgLoss = losses / period;
+  out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+  for (let i = period + 1; i < bars.length; i++) {
+    const d = bars[i].close - bars[i - 1].close;
+    avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + (d < 0 ? -d : 0)) / period;
+    out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+  }
+  return out;
+}
+export function macdSeries(bars, fast = 12, slow = 26, signal = 9) {
+  const len = bars.length;
+  const macd = new Array(len).fill(null), sig = new Array(len).fill(null), hist = new Array(len).fill(null);
+  if (len < slow) return { macd, signal: sig, hist };
+  const eFast = emaSeries(bars, fast), eSlow = emaSeries(bars, slow);
+  const kSig = 2 / (signal + 1);
+  let sPrev = null, count = 0, seedSum = 0;
+  for (let i = 0; i < len; i++) {
+    if (eFast[i] == null || eSlow[i] == null) continue;
+    const m = eFast[i] - eSlow[i];
+    macd[i] = m;
+    count++;
+    if (count < signal) { seedSum += m; continue; }
+    if (count === signal) { sPrev = (seedSum + m) / signal; }
+    else { sPrev = m * kSig + sPrev * (1 - kSig); }
+    sig[i] = sPrev;
+    hist[i] = m - sPrev;
+  }
+  return { macd, signal: sig, hist };
+}
+export function volumeProfileSeries(bars, bucketCount = 24) {
+  if (!Array.isArray(bars) || !bars.length) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (const b of bars) { if (b.low < lo) lo = b.low; if (b.high > hi) hi = b.high; }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return null;
+  const n = Math.max(8, Math.min(48, bucketCount));
+  const step = (hi - lo) / n;
+  const buckets = Array.from({ length: n }, (_, idx) => ({
+    low: lo + idx * step,
+    high: lo + (idx + 1) * step,
+    price: lo + (idx + 0.5) * step,
+    buyVol: 0,
+    sellVol: 0,
+    totalVol: 0,
+  }));
+  let totalAll = 0;
+  for (const b of bars) {
+    const vol = Math.max(0, Number(b.volume) || 0);
+    if (!vol) continue;
+    const tp = (b.high + b.low + b.close) / 3;
+    const idx = Math.max(0, Math.min(n - 1, Math.floor((tp - lo) / step)));
+    if (b.close >= b.open) buckets[idx].buyVol += vol; else buckets[idx].sellVol += vol;
+    buckets[idx].totalVol += vol;
+    totalAll += vol;
+  }
+  let pocIdx = 0, maxVol = 0;
+  for (let i = 0; i < n; i++) {
+    if (buckets[i].totalVol > maxVol) { maxVol = buckets[i].totalVol; pocIdx = i; }
+  }
+  // 70% Value Area expansion around POC
+  let vaVol = buckets[pocIdx].totalVol, loIdx = pocIdx, hiIdx = pocIdx;
+  const targetVol = totalAll * 0.70;
+  while (vaVol < targetVol && (loIdx > 0 || hiIdx < n - 1)) {
+    const leftV = loIdx > 0 ? buckets[loIdx - 1].totalVol : -1;
+    const rightV = hiIdx < n - 1 ? buckets[hiIdx + 1].totalVol : -1;
+    if (rightV >= leftV && hiIdx < n - 1) { hiIdx++; vaVol += buckets[hiIdx].totalVol; }
+    else if (loIdx > 0) { loIdx--; vaVol += buckets[loIdx].totalVol; }
+    else break;
+  }
+  return { buckets, poc: buckets[pocIdx].price, vah: buckets[hiIdx].high, val: buckets[loIdx].low, maxVol: Math.max(1, maxVol) };
+}
+export function keyLevelsFromBars(bars) {
+  if (!Array.isArray(bars) || bars.length < 4) return null;
+  const days = new Map();
+  for (const b of bars) {
+    const d = exchangeDay(b.time) || String(b.time).slice(0, 10);
+    const cur = days.get(d);
+    if (!cur) days.set(d, { high: b.high, low: b.low, close: b.close });
+    else { if (b.high > cur.high) cur.high = b.high; if (b.low < cur.low) cur.low = b.low; cur.close = b.close; }
+  }
+  const keys = [...days.keys()];
+  const curDay = days.get(keys[keys.length - 1]);
+  const prevDay = keys.length >= 2 ? days.get(keys[keys.length - 2]) : null;
+  const pivot = prevDay ? (prevDay.high + prevDay.low + prevDay.close) / 3 : (curDay.high + curDay.low + curDay.close) / 3;
+  return {
+    sessionHigh: curDay.high,
+    sessionLow: curDay.low,
+    prevHigh: prevDay?.high ?? null,
+    prevLow: prevDay?.low ?? null,
+    pivot,
+  };
+}
 function chartPalette(container) {
   const style = getComputedStyle(container);
   const token = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
@@ -287,6 +387,7 @@ function formatSpanDuration(ms) {
 export class MarketChart {
   constructor(container, options) {
     this.container = container; this.options = options; this.canvas = container.querySelector('canvas'); this.tip = container.querySelector('.chart-tooltip'); this.ctx = this.canvas.getContext('2d'); this.offset = 0; this.count = this.defaultCount(); this.userZoomed = false; this.crosshair = null; this.marker = null; this.drag = null; this.measure = null; this.previewBracket = null; this._lastDown = null; this.palette = chartPalette(container);
+    this.drawTool = 'none'; this.drawings = []; this.activeDraft = null;
     this.listeners = []; this.frame = null; this.pendingPointer = null; this.destroyed = false;
     this.liveCandle = null; this.liveLastBar = null; this.livePrev = [];
     this.originalTouchAction = this.canvas.style.touchAction;
@@ -302,6 +403,29 @@ export class MarketChart {
         this._lastDown=null;this.measure=null;this.offset=0;this.count=this.defaultCount();this.userZoomed=false;this.draw();return;
       }
       this._lastDown=e.pointerType!=='touch'?{t:now,x:e.clientX,y:e.clientY}:null;
+      if(this.drawTool&&this.drawTool!=='none'&&this.plot?.visible?.length){
+        const r=this.canvas.getBoundingClientRect();
+        const sx=e.clientX-r.left,sy=e.clientY-r.top;
+        const pl=this.plot;
+        if(sx>=pl.left&&sx<=pl.w-pl.right&&sy>=pl.top&&sy<=pl.top+pl.ph){
+          const priceMinor=pl.max-((sy-pl.top)/Math.max(1,pl.ph))*(pl.max-pl.min);
+          const idx=Math.max(0,Math.min(pl.visible.length-1,Math.floor((sx-pl.left)/pl.pitch)));
+          const barTime=pl.visible[idx]?.time;
+          if(this.drawTool==='hline'){
+            this.drawings.push({type:'hline',price:priceMinor/this.priceScale});
+            this._saveDrawings();
+            this.drawTool='none';
+            if(this.canvas.dataset)delete this.canvas.dataset.drawTool;
+            this.options.onDrawChange?.(this.drawings.length,'none');
+            this.draw();
+            return;
+          }
+          this.activeDraft={id:e.pointerId,type:this.drawTool,x0:sx,y0:sy,x1:sx,y1:sy,t0:barTime,p0:priceMinor/this.priceScale,t1:barTime,p1:priceMinor/this.priceScale};
+          this.canvas.setPointerCapture(e.pointerId);
+          this.requestDraw();
+          return;
+        }
+      }
       if(e.shiftKey&&this.plot?.visible?.length){
         const r=this.canvas.getBoundingClientRect();
         const sx=e.clientX-r.left,sy=e.clientY-r.top;
@@ -317,6 +441,18 @@ export class MarketChart {
       this.canvas.setPointerCapture(e.pointerId);
     });
     this.listen(this.canvas,'pointermove',e=>{
+      if(this.activeDraft&&e.pointerId===this.activeDraft.id&&this.plot?.visible?.length){
+        const r=this.canvas.getBoundingClientRect(),pl=this.plot;
+        const sx=Math.max(pl.left,Math.min(pl.w-pl.right,e.clientX-r.left));
+        const sy=Math.max(pl.top,Math.min(pl.top+pl.ph,e.clientY-r.top));
+        const idx=Math.max(0,Math.min(pl.visible.length-1,Math.floor((sx-pl.left)/pl.pitch)));
+        this.activeDraft.x1=sx;this.activeDraft.y1=sy;
+        this.activeDraft.t1=pl.visible[idx]?.time;
+        this.activeDraft.p1=(pl.max-((sy-pl.top)/Math.max(1,pl.ph))*(pl.max-pl.min))/this.priceScale;
+        this.pendingPointer={x:e.clientX,y:e.clientY};
+        this.requestDraw();
+        return;
+      }
       if(this.measure){
         if(e.pointerId!==this.measure.id)return;
         const r=this.canvas.getBoundingClientRect();
@@ -337,6 +473,18 @@ export class MarketChart {
       this.requestDraw();
     });
     this.listen(this.canvas,'pointerup',e=>{
+      if(this.activeDraft&&e.pointerId===this.activeDraft.id){
+        const d=this.activeDraft;this.activeDraft=null;
+        if(Math.hypot(d.x1-d.x0,d.y1-d.y0)>=6){
+          this.drawings.push({type:d.type,t0:d.t0,p0:d.p0,t1:d.t1,p1:d.p1});
+          this._saveDrawings();
+        }
+        this.drawTool='none';
+        if(this.canvas.dataset)delete this.canvas.dataset.drawTool;
+        this.options.onDrawChange?.(this.drawings.length,'none');
+        this.draw();
+        return;
+      }
       if(this.measure&&e.pointerId===this.measure.id){
         if(this.canvas.dataset)delete this.canvas.dataset.measuring;
         if(Math.hypot(this.measure.x1-this.measure.x0,this.measure.y1-this.measure.y0)<5)this.measure=null;
@@ -363,6 +511,53 @@ export class MarketChart {
     this.previewBracket=bracket&&Number.isFinite(Number(bracket.entry))?bracket:null;
     if(!this.destroyed)this.draw();
   }
+  _drawStorageKey(sym=this.symbol){return sym?`nortivo.chart.drawings.${sym}`:'';}
+  _loadDrawings(sym){
+    try{
+      const key=this._drawStorageKey(sym);
+      const raw=key&&typeof localStorage!=='undefined'?localStorage.getItem(key):null;
+      const parsed=raw?JSON.parse(raw):[];
+      this.drawings=Array.isArray(parsed)?parsed.slice(-24):[];
+    }catch{this.drawings=[];}
+  }
+  _saveDrawings(){
+    try{
+      const key=this._drawStorageKey();
+      if(key&&typeof localStorage!=='undefined')localStorage.setItem(key,JSON.stringify(this.drawings.slice(-24)));
+    }catch{}
+  }
+  setDrawTool(tool){
+    this.drawTool=['hline','trend','fib'].includes(tool)?tool:'none';
+    this.activeDraft=null;
+    if(this.canvas?.dataset){
+      if(this.drawTool==='none')delete this.canvas.dataset.drawTool;
+      else this.canvas.dataset.drawTool=this.drawTool;
+    }
+    this.options.onDrawChange?.(this.drawings.length,this.drawTool);
+  }
+  clearDrawings(){
+    this.drawings=[];this.activeDraft=null;this._saveDrawings();
+    this.options.onDrawChange?.(0,this.drawTool);
+    if(!this.destroyed)this.draw();
+  }
+  exportPng(metaLabel=''){
+    if(!this.canvas||typeof document==='undefined')return null;
+    const out=document.createElement('canvas');
+    out.width=this.canvas.width;out.height=this.canvas.height;
+    const oc=out.getContext('2d');
+    if(!oc)return null;
+    oc.fillStyle=this.palette.ink||'#08090b';
+    oc.fillRect(0,0,out.width,out.height);
+    oc.drawImage(this.canvas,0,0);
+    const dpr=this.plot?.dpr||1;
+    oc.save();oc.scale(dpr,dpr);
+    oc.font=`600 10px ${this.palette.numbers}`;
+    oc.fillStyle='rgba(242,243,243,0.42)';
+    oc.textAlign='left';
+    oc.fillText(`NORTIVO TERMINAL PRO · ${this.symbol||''} ${this.timeframe||''}${metaLabel?' · '+metaLabel:''}`,12,Math.max(18,(out.height/dpr)-8));
+    oc.restore();
+    return out.toDataURL('image/png');
+  }
   listen(target,type,listener,options){target.addEventListener(type,listener,options);this.listeners.push(()=>target.removeEventListener(type,listener,options));}
   requestDraw(){
     if(this.destroyed||this.frame!==null)return;
@@ -388,7 +583,7 @@ export class MarketChart {
   }
   update(market, settings, marker = null) {
     const keys={'1m':'bars','5m':'bars5m','15m':'bars15m','1h':'bars1h','4h':'bars4h','1d':'bars1d'};
-    if(this.symbol!==market.symbol || this.timeframe!==settings.timeframe){this.offset=0;this.count=this.defaultCount();this.userZoomed=false;this.symbol=market.symbol;this.timeframe=settings.timeframe;this.liveCandle=null;this.liveLastBar=null;this.livePrev=[];}
+    if(this.symbol!==market.symbol || this.timeframe!==settings.timeframe){const symChanged=this.symbol!==market.symbol;this.offset=0;this.count=this.defaultCount();this.userZoomed=false;this.symbol=market.symbol;this.timeframe=settings.timeframe;this.liveCandle=null;this.liveLastBar=null;this.livePrev=[];if(symChanged)this._loadDrawings(market.symbol);}
     this.market=market;this.priceScale=market.priceScale||100;this.priceDecimals=market.priceDecimals??2;this.settings=settings;this.marker=marker;this.palette=chartPalette(this.container);
     this.bars=market[keys[settings.timeframe]] || aggregateBars(market.bars || [], {'1m':1,'5m':5,'15m':15,'1h':60,'4h':240,'1d':390}[settings.timeframe]||1);
     // Fresh history always wins: drop any provisional candle the provider has now completed.
@@ -399,7 +594,15 @@ export class MarketChart {
       if(this.liveCandle&&this.liveCandle._bucketMs<=lastMs)this.liveCandle=null;
     }
     const rawVwap=vwapSeries(market.bars||[]),vwapByTime=new Map((market.bars||[]).map((bar,index)=>[bar.time,rawVwap[index]]));
-    this.series={ema9:emaSeries(this.bars,9),ema20:emaSeries(this.bars,20),vwap:this.bars.map(bar=>vwapByTime.get(bar.time)??null),bb:settings.indicators?.bb?bollingerSeries(this.bars,20,2):null};
+    this.series={
+      ema9:emaSeries(this.bars,9),
+      ema20:emaSeries(this.bars,20),
+      vwap:this.bars.map(bar=>vwapByTime.get(bar.time)??null),
+      bb:settings.indicators?.bb?bollingerSeries(this.bars,20,2):null,
+      rsi:settings.indicators?.rsi?rsiSeries(this.bars,14):null,
+      macd:settings.indicators?.macd?macdSeries(this.bars,12,26,9):null,
+    };
+    this.keyLevels=settings.indicators?.levels?keyLevelsFromBars(this.bars):null;
     const thetaKey=`${this.symbol}|${this.timeframe}|${this.bars.length}|${this.bars.at(-1)?.time||''}|${this.bars.at(-1)?.close||''}`;
     if(settings.indicators?.theta&&this.bars.length>=28){
       if(this.thetaKey!==thetaKey){this.thetaCloud=thetaCloudSeries(this.bars);this.thetaKey=thetaKey;}
@@ -483,7 +686,12 @@ export class MarketChart {
       return;
     }
     const pixelWidth=Math.floor(w*dpr),pixelHeight=Math.floor(h*dpr);if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;this.ctx.setTransform(dpr,0,0,dpr,0,0);const c=this.ctx;c.clearRect(0,0,w,h);
-    const right=61,left=7,top=22,bottom=25,volumeH=h*.165,priceBottom=h-bottom-volumeH-10,pw=w-right-left,ph=priceBottom-top;
+    const showRsi=Boolean(this.settings.indicators?.rsi&&this.series?.rsi&&h>=260);
+    const showMacd=Boolean(this.settings.indicators?.macd&&this.series?.macd&&h>=260);
+    const rsiH=showRsi?52:0,macdH=showMacd?52:0;
+    const right=61,left=7,top=22,bottom=25,volumeH=(showRsi||showMacd)?Math.max(30,h*.115):h*.165;
+    const volBottom=h-bottom-rsiH-macdH;
+    const priceBottom=volBottom-volumeH-10,pw=w-right-left,ph=Math.max(60,priceBottom-top);
     let renderBars=this.bars;
     if(!this.offset&&(this.liveCandle||this.livePrev.length))renderBars=[...this.bars,...this.livePrev,...(this.liveCandle?[this.liveCandle]:[])];
     else if(!this.offset&&this.liveLastBar&&this.bars.length)renderBars=[...this.bars.slice(0,-1),this.liveLastBar];
@@ -572,7 +780,7 @@ export class MarketChart {
     const avgVolume=visible.reduce((s,b)=>s+(b.volume||0),0)/Math.max(1,visible.length);
     const bodyRatio=visible.length<=24?0.78:0.70;
     const cw=Math.max(2,Math.min(Math.max(2,pitch-2),Math.round(pitch*bodyRatio)));
-    const vTop=h-bottom-volumeH,vBot=h-bottom;
+    const vTop=volBottom-volumeH,vBot=volBottom;
     const volGradUp=makeVGrad(c,vTop,vBot,[[0,hexRgba(p.positiveHi,0.34)],[1,hexRgba(p.positive,0.07)]],hexRgba(p.positive,0.22));
     const volGradUpHi=makeVGrad(c,vTop,vBot,[[0,hexRgba(p.positiveHi,0.52)],[1,hexRgba(p.positive,0.14)]],hexRgba(p.positiveHi,0.36));
     const volGradDn=makeVGrad(c,vTop,vBot,[[0,hexRgba(p.negativeHi,0.34)],[1,hexRgba(p.negative,0.07)]],hexRgba(p.negative,0.22));
@@ -583,7 +791,7 @@ export class MarketChart {
       const bodyTone=flat?p.muted:up?p.positive:p.negative;
       const wickTone=flat?p.muted:up?hexRgba(p.positiveHi,0.88):hexRgba(p.negativeHi,0.88);
       const bodyTop=y(Math.max(bar.open,bar.close)),bodyBot=y(Math.min(bar.open,bar.close)),bodyH=Math.max(flat?2:1.5,bodyBot-bodyTop);
-      const bx=Math.round(xx-cw/2),vh=(bar.volume/maxVolume)*volumeH,vy=h-bottom-vh;
+      const bx=Math.round(xx-cw/2),vh=(bar.volume/maxVolume)*volumeH,vy=volBottom-vh;
       if(bar.provisional){
         c.fillStyle=hexRgba(up?p.positiveHi:p.negativeHi,0.055);
         c.beginPath();c.rect(Math.round(xx-pitch/2),top,Math.max(2,Math.round(pitch)),ph);c.fill();
@@ -622,6 +830,52 @@ export class MarketChart {
         c.stroke();
       }
       c.setLineDash([]);c.restore();
+    }
+    // Optional Visible-Range Volume Profile (VPVR) + 70% Value Area + POC line (path fill -> 0 extra fillRect!).
+    this._pocLeftY=null;
+    if(this.settings.indicators?.vpvr&&visible.length>=10){
+      const vp=volumeProfileSeries(visible,24);
+      if(vp){
+        const maxBarW=Math.min(76,pw*0.16);
+        const anchorRight=w-right-2;
+        c.save();
+        c.beginPath();c.rect(left,top,pw,ph);c.clip();
+        // Subtle 70% Value Area tint
+        const yVah=Math.max(top,y(vp.vah)),yVal=Math.min(priceBottom,y(vp.val));
+        if(yVal>yVah+2){
+          c.fillStyle='rgba(232, 212, 92, 0.035)';
+          c.beginPath();c.rect(left,yVah,pw,yVal-yVah);c.fill();
+        }
+        for(const bkt of vp.buckets){
+          const y1=y(bkt.high),y2=y(bkt.low);
+          const bh=Math.max(1.5,y2-y1-1);
+          const totW=(bkt.totalVol/vp.maxVol)*maxBarW;
+          const buyW=bkt.totalVol>0?totW*(bkt.buyVol/bkt.totalVol):0;
+          const sellW=Math.max(0,totW-buyW);
+          if(sellW>0.5){
+            c.fillStyle=hexRgba(p.negativeHi,0.22);
+            c.beginPath();c.rect(anchorRight-totW,y1,sellW,bh);c.fill();
+          }
+          if(buyW>0.5){
+            c.fillStyle=hexRgba(p.positiveHi,0.26);
+            c.beginPath();c.rect(anchorRight-buyW,y1,buyW,bh);c.fill();
+          }
+        }
+        // Dashed gold Point of Control (POC) line + label
+        const pocY=Math.round(y(vp.poc))+.5;
+        if(pocY>=top+6&&pocY<=priceBottom-6){
+          c.setLineDash([4,3]);c.strokeStyle=p.vwap;c.lineWidth=1.1;c.globalAlpha=0.82;
+          c.beginPath();c.moveTo(left,pocY);c.lineTo(w-right,pocY);c.stroke();
+          c.setLineDash([]);c.globalAlpha=1;
+          const pocTxt=`POC ${(vp.poc/this.priceScale).toFixed(this.priceDecimals)}`;
+          c.font=`600 9px ${p.numbers}`;c.textAlign='left';
+          const tw=(c.measureText?.(pocTxt)?.width||pocTxt.length*5.8)+10;
+          fillMachinedPill(c,left+4,pocY-7.5,tw,15,3,hexRgba(p.vwap,0.55),hexRgba(p.ink,0.94));
+          c.fillStyle=p.vwap;c.fillText(pocTxt,left+9,pocY+.5);
+          this._pocLeftY=pocY;
+        }
+        c.restore();
+      }
     }
     // Luminous Theta Conditional Probability Cloud + Institutional Percentile Marks & Anti-Collision Fill Badges.
     if(showTheta){
@@ -703,30 +957,39 @@ export class MarketChart {
       }
       c.restore();
     }
-    // Whisper-quiet 1px dashed canvas levels (Alerts, Orders, Bot SL/TP) + Shaded Risk-Reward Bracket Preview!
-    const usedLevelYs=[yyLive];
-    const drawQuietLevel=(val,tag,color,dash=[3,3],alpha=0.82)=>{
+    // Whisper-quiet 1px dashed canvas levels (Alerts, Orders, Bot SL/TP, Key Levels) + Shaded Risk-Reward Bracket Preview!
+    const usedLevelYs=[yyLive],usedLeftYs=this._pocLeftY!=null?[this._pocLeftY]:[];
+    const drawQuietLevel=(val,tag,color,dash=[3,3],alpha=0.82,align='right')=>{
       const v=Number(val);
       if(!Number.isFinite(v)||v<=0)return;
       const minor=v*this.priceScale;
       if(minor<min||minor>max)return;
       const ly=Math.round(y(minor))+.5;
+      const bucket=align==='left'?usedLeftYs:usedLevelYs;
       let pillY=ly;
-      for(let k=0;k<6&&usedLevelYs.some(ey=>Math.abs(ey-pillY)<17);k++){
+      for(let k=0;k<6&&bucket.some(ey=>Math.abs(ey-pillY)<17);k++){
         pillY+=pillY<=yyLive?-17:17;
       }
       pillY=Math.max(top+9,Math.min(priceBottom-9,pillY));
-      usedLevelYs.push(pillY);
+      bucket.push(pillY);
       c.save();
       c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=1;c.globalAlpha=alpha;
       c.beginPath();c.moveTo(left,ly);c.lineTo(w-right,ly);c.stroke();
       c.setLineDash([]);c.globalAlpha=1;
-      c.font=`600 9.5px ${p.numbers}`;c.textAlign='right';
+      c.font=`600 9.5px ${p.numbers}`;
       const txt=`${tag} ${v.toFixed(this.priceDecimals)}`;
       const tw=(c.measureText?.(txt)?.width||txt.length*6)+10;
-      fillMachinedPill(c,w-right-tw-4,pillY-8,tw,16,3,hexRgba(color,0.55),hexRgba(p.ink,0.94));
-      c.fillStyle=color;
-      c.fillText(txt,w-right-9,pillY+.5);
+      if(align==='left'){
+        c.textAlign='left';
+        fillMachinedPill(c,left+4,pillY-8,tw,16,3,hexRgba(color,0.55),hexRgba(p.ink,0.94));
+        c.fillStyle=color;
+        c.fillText(txt,left+9,pillY+.5);
+      }else{
+        c.textAlign='right';
+        fillMachinedPill(c,w-right-tw-4,pillY-8,tw,16,3,hexRgba(color,0.55),hexRgba(p.ink,0.94));
+        c.fillStyle=color;
+        c.fillText(txt,w-right-9,pillY+.5);
+      }
       c.restore();
     };
     const lvls=this.settings?.levels;
@@ -734,6 +997,62 @@ export class MarketChart {
       for(const a of (lvls.alerts||[]).slice(0,4))drawQuietLevel(a.price,a.label||'ALERT',p.warning,[2,3],0.8);
       for(const o of (lvls.orders||[]).slice(0,3))drawQuietLevel(o.price,o.label||'ORDER',p.entry,[5,3],0.8);
       for(const b of (lvls.bot||[]).slice(0,3))drawQuietLevel(b.price,b.label||'BOT',b.kind==='tp'?p.positiveHi:p.negativeHi,[4,4],0.78);
+    }
+    if(this.settings.indicators?.levels&&this.keyLevels){
+      const kl=this.keyLevels,kAlign=showTheta?'left':'right';
+      if(kl.prevHigh)drawQuietLevel(kl.prevHigh/this.priceScale,'PDH',p.fast,[2,4],0.68,kAlign);
+      if(kl.prevLow)drawQuietLevel(kl.prevLow/this.priceScale,'PDL',p.slow,[2,4],0.68,kAlign);
+      if(kl.sessionHigh)drawQuietLevel(kl.sessionHigh/this.priceScale,'HI',p.positiveHi,[1,3],0.58,kAlign);
+      if(kl.sessionLow)drawQuietLevel(kl.sessionLow/this.priceScale,'LO',p.negativeHi,[1,3],0.58,kAlign);
+    }
+    // User-authored persistent interactive drawings (H-Line, Trendline, Fibonacci Retracement).
+    if(this.drawings?.length){
+      const xForTime=ts=>{
+        const target=Date.parse(ts);
+        if(!Number.isFinite(target)||!visible.length)return null;
+        const tFirst=Date.parse(visible[0].time),tLast=Date.parse(visible.at(-1).time);
+        if(tLast===tFirst)return x(0);
+        const exact=visible.findIndex(b=>b.time===ts);
+        if(exact>=0)return x(exact);
+        const frac=(target-tFirst)/(tLast-tFirst);
+        return x(frac*(visible.length-1));
+      };
+      c.save();c.beginPath();c.rect(left,top,pw,ph);c.clip();
+      for(const dr of this.drawings){
+        if(dr.type==='hline'){
+          drawQuietLevel(dr.price,'LVL',p.ivory,[5,3],0.85);
+        }else if(dr.type==='trend'){
+          const x0=xForTime(dr.t0),x1=xForTime(dr.t1);
+          if(x0==null||x1==null)continue;
+          const y0=y(dr.p0*this.priceScale),y1=y(dr.p1*this.priceScale);
+          c.strokeStyle=p.ivory;c.lineWidth=1.35;
+          c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
+          c.fillStyle=p.ivory;
+          fillRoundedPill(c,x0-2.5,y0-2.5,5,5,2.5);
+          fillRoundedPill(c,x1-2.5,y1-2.5,5,5,2.5);
+        }else if(dr.type==='fib'){
+          const x0=xForTime(dr.t0),x1=xForTime(dr.t1);
+          if(x0==null||x1==null)continue;
+          const xa=Math.min(x0,x1),xb=Math.max(x0,x1,xa+48);
+          const pA=dr.p0,pB=dr.p1,span=pB-pA;
+          const fibs=[[0,'0%'],[0.236,'23.6%'],[0.382,'38.2%'],[0.5,'50%'],[0.618,'61.8%'],[0.786,'78.6%'],[1,'100%']];
+          c.font=`500 9px ${p.numbers}`;c.textAlign='left';
+          for(let k=0;k<fibs.length;k++){
+            const [r,lbl]=fibs[k],lvlP=pA+span*r,ly=Math.round(y(lvlP*this.priceScale))+.5;
+            if(k<fibs.length-1){
+              const nextY=y((pA+span*fibs[k+1][0])*this.priceScale);
+              c.fillStyle=k%2===0?'rgba(90,169,255,0.045)':'rgba(242,243,243,0.025)';
+              c.beginPath();c.rect(xa,Math.min(ly,nextY),xb-xa,Math.abs(nextY-ly));c.fill();
+            }
+            c.strokeStyle=r===0.618||r===0.5?hexRgba(p.theta,0.72):hexRgba(p.ivory,0.42);
+            c.lineWidth=r===0.618?1.15:0.85;
+            c.beginPath();c.moveTo(xa,ly);c.lineTo(xb,ly);c.stroke();
+            c.fillStyle=r===0.618?p.theta:p.muted;
+            c.fillText(`${lbl} ${lvlP.toFixed(this.priceDecimals)}`,xa+4,ly-5);
+          }
+        }
+      }
+      c.restore();
     }
     if(this.previewBracket){
       const pb=this.previewBracket,entryMinor=Number(pb.entry)*this.priceScale;
@@ -812,9 +1131,9 @@ export class MarketChart {
     }
     const fmtV=v=>!Number.isFinite(v)||v<=0?'':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(2)+'K':v<10?v.toFixed(2):String(Math.round(v));
     const lastVolTxt=fmtV(last.volume);
-    if(lastVolTxt&&h-bottom-16>yy+28){
+    if(lastVolTxt&&volBottom-16>yy+28){
       c.fillStyle=p.muted;c.textAlign='left';c.font=`500 9.5px ${p.numbers}`;
-      c.fillText(lastVolTxt,w-right+6,h-bottom-10);
+      c.fillText(lastVolTxt,w-right+6,volBottom-10);
     }
     // Swiss Chronograph top-left OHLCV HUD with disambiguated BAR delta (never clashes with session %)
     if(pw>200){
@@ -864,6 +1183,52 @@ export class MarketChart {
       c.fillStyle=p.surface;fillRoundedPill(c,lx,top+5,tw,24,6);c.strokeStyle=p.warning;c.strokeRect(lx,top+5,tw,24);
       c.fillStyle=p.text;c.textAlign='center';c.fillText(label.slice(0,42),lx+tw/2,top+17,Math.max(1,tw-12));
     }
+    if(showRsi&&this.series?.rsi){
+      const rTop=volBottom+3,rBot=volBottom+rsiH-2,rH=Math.max(20,rBot-rTop);
+      const yR=v=>rTop+((100-Math.max(0,Math.min(100,v)))/100)*rH;
+      c.save();
+      c.strokeStyle=p.grid;c.lineWidth=1;c.beginPath();c.moveTo(left,Math.round(rTop)+.5);c.lineTo(w-right,Math.round(rTop)+.5);c.stroke();
+      // 30..70 quiet zone band
+      c.fillStyle='rgba(180,140,255,0.045)';c.beginPath();c.rect(left,yR(70),pw,yR(30)-yR(70));c.fill();
+      c.setLineDash([2,3]);c.strokeStyle=hexRgba(p.slow,0.32);c.lineWidth=0.8;
+      c.beginPath();c.moveTo(left,yR(70));c.lineTo(w-right,yR(70));c.moveTo(left,yR(30));c.lineTo(w-right,yR(30));c.stroke();
+      c.setLineDash([]);
+      c.strokeStyle=p.slow;c.lineWidth=1.3;c.beginPath();
+      let pen=false,lastRsi=null;
+      this.series.rsi.slice(start,end).forEach((v,i)=>{if(v==null){pen=false;return;}lastRsi=v;if(!pen){c.moveTo(x(i),yR(v));pen=true;}else c.lineTo(x(i),yR(v));});
+      c.stroke();
+      c.font=`600 9px ${p.numbers}`;c.textAlign='left';c.fillStyle=p.slow;
+      c.fillText(`RSI(14) ${lastRsi!=null?lastRsi.toFixed(1):'—'}`,left+4,rTop+9);
+      c.fillStyle=p.muted;c.fillText('70',w-right+6,yR(70));c.fillText('30',w-right+6,yR(30));
+      c.restore();
+    }
+    if(showMacd&&this.series?.macd){
+      const mTop=volBottom+rsiH+3,mBot=volBottom+rsiH+macdH-2,mH=Math.max(20,mBot-mTop);
+      const mSlice=this.series.macd.macd.slice(start,end);
+      const sSlice=this.series.macd.signal.slice(start,end);
+      const hSlice=this.series.macd.hist.slice(start,end);
+      const vals=[...mSlice,...sSlice,...hSlice].filter(v=>v!=null);
+      const maxAbs=Math.max(1e-6,...vals.map(Math.abs));
+      const yM=v=>mTop+((maxAbs-v)/(2*maxAbs))*mH,yZero=yM(0);
+      c.save();
+      c.strokeStyle=p.grid;c.lineWidth=1;c.beginPath();c.moveTo(left,Math.round(mTop)+.5);c.lineTo(w-right,Math.round(mTop)+.5);c.stroke();
+      c.strokeStyle=p.axis;c.beginPath();c.moveTo(left,Math.round(yZero)+.5);c.lineTo(w-right,Math.round(yZero)+.5);c.stroke();
+      hSlice.forEach((v,i)=>{
+        if(v==null)return;
+        const bx=Math.round(x(i)-cw/2),yv=yM(v);
+        c.fillStyle=v>=0?hexRgba(p.positiveHi,0.42):hexRgba(p.negativeHi,0.42);
+        c.beginPath();c.rect(bx,Math.min(yZero,yv),Math.max(1.5,cw),Math.max(1,Math.abs(yv-yZero)));c.fill();
+      });
+      for(const [arr,col] of [[mSlice,p.fast],[sSlice,p.vwap]]){
+        c.strokeStyle=col;c.lineWidth=1.15;c.beginPath();let pen=false;
+        arr.forEach((v,i)=>{if(v==null){pen=false;return;}if(!pen){c.moveTo(x(i),yM(v));pen=true;}else c.lineTo(x(i),yM(v));});
+        c.stroke();
+      }
+      const lastHist=[...hSlice].reverse().find(v=>v!=null);
+      c.font=`600 9px ${p.numbers}`;c.textAlign='left';c.fillStyle=p.fast;
+      c.fillText(`MACD ${lastHist!=null?((lastHist/this.priceScale)>=0?'+':'')+(lastHist/this.priceScale).toFixed(this.priceDecimals):'—'}`,left+4,mTop+9);
+      c.restore();
+    }
     this.drawCrosshair(true);
     this.canvas.setAttribute('aria-label',`${this.market.symbol} ${this.options.t('chart')} ${this.timeframe}, ${visible.length} ${this.options.t('bars')}, ${this.options.t('lastPrice')} ${(last.close/this.priceScale).toFixed(this.priceDecimals)} ${this.market.currency||'USD'}. ${this.options.t('chartKeyboard')}`);
   }
@@ -871,7 +1236,8 @@ export class MarketChart {
     const {w,h,dpr,left,right,top,bottom,pw,ph,pitch,min,max,visible}=this.plot;
     const withinPlot=this.crosshair&&this.crosshair.x>left&&this.crosshair.x<w-right&&this.crosshair.y<h-bottom;
     const hasMeasure=Boolean(this.measure&&visible.length);
-    if(!visible.length||this.drag||(!withinPlot&&!hasMeasure)){
+    const hasDraft=Boolean(this.activeDraft&&visible.length);
+    if(!visible.length||this.drag||(!withinPlot&&!hasMeasure&&!hasDraft)){
       if(this.hoveredBar||this._overlayDirty){
         if(this.overlayCtx){
           this.overlayCtx.resetTransform();
@@ -899,6 +1265,19 @@ export class MarketChart {
     c.setTransform(dpr,0,0,dpr,0,0);
     c.clearRect(0,0,w,h);
     const stepW=pitch||(pw/visible.length);
+    if(hasDraft){
+      this._overlayDirty=true;
+      const d=this.activeDraft;
+      c.strokeStyle=d.type==='fib'?p.theta:p.ivory;c.lineWidth=1.35;c.setLineDash([4,3]);
+      c.beginPath();
+      if(d.type==='trend'){c.moveTo(d.x0,d.y0);c.lineTo(d.x1,d.y1);}
+      else{
+        const xa=Math.min(d.x0,d.x1),xb=Math.max(d.x0,d.x1);
+        for(const r of [0,0.382,0.5,0.618,1]){const ly=d.y0+(d.y1-d.y0)*r;c.moveTo(xa,ly);c.lineTo(xb,ly);}
+      }
+      c.stroke();c.setLineDash([]);
+      return;
+    }
     // Shift+Drag Measure Ruler on overlayCtx (zero base-canvas redraw, single batched stroke).
     if(hasMeasure){
       this._overlayDirty=true;
