@@ -489,12 +489,12 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.ok(html.includes('workspace-edition.css?v=39'), `${rel} must reference workspace-edition.css?v=39`);
-    assert.ok(html.includes('nortivo-os.css?v=3'), `${rel} must load nortivo-os.css?v=3 final cascade`);
-    assert.ok(html.includes('product-client.js?v=41'), `${rel} must reference product-client.js?v=41`);
+    assert.ok(html.includes('nortivo-os.css?v=4'), `${rel} must load nortivo-os.css?v=4 final cascade`);
+    assert.ok(html.includes('product-client.js?v=42'), `${rel} must reference product-client.js?v=42`);
     assert.ok(html.includes('broker-logos.mjs?v=4'), `${rel} must reference broker-logos.mjs?v=4`);
     assert.ok(html.includes('chart.js?v=14'), `${rel} must reference chart.js?v=14`);
     assert.ok(html.includes('pro-analytics.mjs?v=1'), `${rel} must preload pro-analytics.mjs?v=1`);
-    assert.ok(html.includes('entry.js?v=41'), `${rel} must reference entry.js?v=41`);
+    assert.ok(html.includes('entry.js?v=42'), `${rel} must reference entry.js?v=42`);
     assert.ok(html.includes('ibm-plex-mono-regular.ttf'), `${rel} must preload local IBM Plex Mono for tabular canvas numerals`);
   }
   const osCss = fs.readFileSync(new URL('../dist/terminal/nortivo-os.css', import.meta.url), 'utf8');
@@ -643,4 +643,9 @@ test('v41 guest demo fast-path overlaps rate checks, skips guest broker lookups,
   assert.ok(client.includes('overviewQuickStartStrip'), 'product-client.js must render 60s Pro Quick-Start strip');
   assert.ok(client.includes('activeTelemetryBars'), 'product-client.js must compute live zero-dash quant KPIs');
   assert.ok(client.includes('US Closed · 24/7 Crypto Live'), 'product-client.js must replace alarming off-hours unavailable pill when 24/7 crypto is live');
+  assert.ok(client.includes("experience:'standard'"), 'product-client.js must default new users to calm Standard mode');
+  assert.ok(client.includes("case'set-experience':"), 'product-client.js must support 1-click Standard/Advanced mode switching');
+  const osCss = fs.readFileSync(new URL('../dist/terminal/nortivo-os.css', import.meta.url), 'utf8');
+  assert.ok(osCss.includes('data-terminal-experience="standard"'), 'nortivo-os.css must style clean 4-column Standard mode');
+  assert.ok(osCss.includes('grid-column: auto !important'), 'nortivo-os.css must prevent 1280px Crypto desk grid collapse');
 });
