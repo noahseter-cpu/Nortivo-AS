@@ -463,7 +463,7 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   const tools = fs.readFileSync(new URL('../dist/terminal/engine-tools.mjs', import.meta.url), 'utf8');
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(client), false, 'product-client.js must contain ZERO inline style= attributes');
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(tools), false, 'engine-tools.mjs must contain ZERO inline style= attributes');
-  assert.ok(client.includes("'/terminal/chart.js?v=11'"), 'product-client.js should import chart.js?v=11');
+  assert.ok(client.includes("'/terminal/chart.js?v=12'"), 'product-client.js should import chart.js?v=12');
   assert.ok(client.includes("'/terminal/engine-tools.mjs?v=14'"), 'product-client.js should import engine-tools.mjs?v=14');
   assert.ok(client.includes("['theta','θ Cloud']"), 'product-client.js should wire θ Cloud chart toggle');
   assert.ok(tools.includes('thetaAuditPanel'), 'engine-tools.mjs should render Theta First-Passage audit panel');
@@ -472,10 +472,10 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   assert.equal(/\bstyle\s*=\s*["'`]/i.test(brokerLogos), false, 'broker-logos.mjs must contain ZERO inline style= attributes');
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
-    assert.ok(html.includes('workspace-edition.css?v=36'), `${rel} must reference workspace-edition.css?v=36`);
-    assert.ok(html.includes('product-client.js?v=36'), `${rel} must reference product-client.js?v=36`);
-    assert.ok(html.includes('broker-logos.mjs?v=1'), `${rel} must reference broker-logos.mjs?v=1`);
-    assert.ok(html.includes('chart.js?v=11'), `${rel} must reference chart.js?v=11`);
-    assert.ok(html.includes('entry.js?v=36'), `${rel} must reference entry.js?v=36`);
+    assert.ok(html.includes('workspace-edition.css?v=38'), `${rel} must reference workspace-edition.css?v=38`);
+    assert.ok(html.includes('product-client.js?v=38'), `${rel} must reference product-client.js?v=38`);
+    assert.ok(html.includes('broker-logos.mjs?v=3'), `${rel} must reference broker-logos.mjs?v=3`);
+    assert.ok(html.includes('chart.js?v=12'), `${rel} must reference chart.js?v=12`);
+    assert.ok(html.includes('entry.js?v=38'), `${rel} must reference entry.js?v=38`);
   }
 });

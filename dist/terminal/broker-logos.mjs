@@ -1,51 +1,49 @@
 // Local-only, zero-network, CSP-safe visual brand marks for brokers, banks, and bridges.
-// Uses verified local company logos from /market-edition/companies/ where available,
-// paired with crisp hand-crafted geometric SVG brand marks for private brokers & exchanges.
+// Uses verified square/compact local company logos from /market-edition/companies/ where crisp,
+// paired with hand-crafted geometric 32x32 SVG brand marks for private brokers, exchanges,
+// and wide-wordmark issuers so every single tile renders sharp at 28px, 36px, and 46px.
 // Strictly zero inline style= attributes.
 
 const LOCAL_COMPANY_LOGOS = Object.freeze({
-  // Stock & Multi-Asset Brokers with verified square/compact local SVG/PNG company logos
-  charles_schwab: ['/market-edition/companies/schw/logo.svg', 'Charles Schwab'],
-  thinkorswim: ['/market-edition/companies/schw/logo.svg', 'Charles Schwab'],
-  ibkr_web: ['/market-edition/companies/ibkr/logo.png', 'Interactive Brokers'],
-  ibkr_flex: ['/market-edition/companies/ibkr/logo.png', 'Interactive Brokers'],
-  ibkr: ['/market-edition/companies/ibkr/logo.png', 'Interactive Brokers'],
-  nordnet: ['/market-edition/companies/save-st/logo.png', 'Nordnet'],
+  // Verified compact/square local company marks (all verified on disk)
   avanza: ['/market-edition/companies/aza-st/logo.png', 'Avanza'],
   dnb_nordea: ['/market-edition/companies/dnb-ol/logo.png', 'DNB'],
-  degiro: ['/market-edition/companies/ftk-de/logo.png', 'DEGIRO'],
-  flatex: ['/market-edition/companies/ftk-de/logo.png', 'Flatex'],
-  ig: ['/market-edition/companies/igg-l/logo.png', 'IG Markets'],
-  investengine: ['/market-edition/companies/igg-l/logo.png', 'IG Share Dealing'],
   swissquote: ['/market-edition/companies/sqn-sw/logo.png', 'Swissquote'],
   swiss_private: ['/market-edition/companies/ubsg-sw/logo.png', 'UBS'],
   xtb: ['/market-edition/companies/xtb-wa/logo.png', 'XTB'],
-  etrade: ['/market-edition/companies/ms/logo.png', 'E*TRADE'],
-  merrill: ['/market-edition/companies/bac/logo.svg', 'Merrill Edge'],
-  chase: ['/market-edition/companies/jpm/logo.svg', 'J.P. Morgan'],
   wellsfargo: ['/market-edition/companies/wfc/logo.svg', 'Wells Fargo'],
-  ally: ['/market-edition/companies/ally/logo.svg', 'Ally Invest'],
   german_banks: ['/market-edition/companies/ing-wa/logo.png', 'ING'],
   nordic_banks: ['/market-edition/companies/seb-a-st/logo.png', 'SEB'],
   spain_brokers: ['/market-edition/companies/san-mc/logo.png', 'Santander'],
   france_brokers: ['/market-edition/companies/bnp-pa/logo.png', 'BNP Paribas'],
-  cashapp: ['/market-edition/companies/xyz/logo.svg', 'Cash App'],
-  cmc_plus500: ['/market-edition/companies/plus-l/logo.png', 'Plus500'],
   nortivo_bridge: ['/assets/brand/nortivo-approved.png', 'Nortivo Bridge'],
   any_broker_world: ['/assets/brand/nortivo-approved.png', 'Nortivo Universal'],
 });
 
-// Hand-crafted, crisp 32x32 SVG brand marks (bg fill + vector mark). Zero style=, zero network.
+// Hand-crafted, razor-sharp 32x32 SVG brand marks (bg fill + vector mark). Zero style=, zero network.
 const VECTOR_MARKS = Object.freeze({
+  // Flagship US & Global Stock Brokers
   robinhood_stocks: ['#00C805', '<path fill="#09110A" d="M21.9 7.8c-4.7.5-9.2 3.8-11.6 8.9l-.9 2-1.9 5.5 2.4.8 1.5-4.3c2.4.5 5.1-.4 7.2-2.6 2.2-2.3 3.4-5.7 3.8-9.3l-.5-1zm-8.6 9.5c1.7-2.8 4.2-5 6.8-6.1-.6 2.5-1.7 4.7-3.3 6.2-1.2 1.1-2.5 1.7-3.9 1.7l.4-1.8z"/>'],
   robinhood_crypto: ['#00C805', '<path fill="#09110A" d="M21.9 7.8c-4.7.5-9.2 3.8-11.6 8.9l-.9 2-1.9 5.5 2.4.8 1.5-4.3c2.4.5 5.1-.4 7.2-2.6 2.2-2.3 3.4-5.7 3.8-9.3l-.5-1zm-8.6 9.5c1.7-2.8 4.2-5 6.8-6.1-.6 2.5-1.7 4.7-3.3 6.2-1.2 1.1-2.5 1.7-3.9 1.7l.4-1.8z"/>'],
-  robinhood: ['#00C805', '<path fill="#09110A" d="M21.9 7.8c-4.7.5-9.2 3.8-11.6 8.9l-.9 2-1.9 5.5 2.4.8 1.5-4.3c2.4.5 5.1-.4 7.2-2.6 2.2-2.3 3.4-5.7 3.8-9.3l-.5-1zm-8.6 9.5c1.7-2.8 4.2-5 6.8-6.1-.6 2.5-1.7 4.7-3.3 6.2-1.2 1.1-2.5 1.7-3.9 1.7l.4-1.8z"/>'],
-  coinbase: ['#0052FF', '<path fill="#fff" d="M16 7.5a8.5 8.5 0 1 0 7.7 12.1h-4a4.9 4.9 0 1 1 0-7.2h4A8.5 8.5 0 0 0 16 7.5z"/>'],
+  charles_schwab: ['#00A0DF', '<text x="16" y="14.2" text-anchor="middle" fill="#fff" font-size="5.3" font-weight="600" font-family="Inter,sans-serif">charles</text><text x="16" y="21.4" text-anchor="middle" fill="#fff" font-size="5.7" font-weight="800" letter-spacing="0.15" font-family="Inter,sans-serif">SCHWAB</text>'],
+  ibkr_web: ['#161A24', '<path fill="#D81222" d="M10.4 24.5L17.4 6.5v18h-7z"/><circle cx="20.4" cy="18.8" r="2.7" fill="#D81222"/><path fill="#F4F6FA" d="M17.4 6.5l1.6 4.4-4.2 13.6h-1.8L17.4 6.5z" opacity=".22"/>'],
+  ibkr_flex: ['#161A24', '<path fill="#D81222" d="M10.4 24.5L17.4 6.5v18h-7z"/><circle cx="20.4" cy="18.8" r="2.7" fill="#D81222"/><path fill="#F4F6FA" d="M17.4 6.5l1.6 4.4-4.2 13.6h-1.8L17.4 6.5z" opacity=".22"/>'],
+  nordnet: ['#0B172A', '<path fill="#F8FAFC" d="M9.6 22.8V11.8h3.1v1.7c.8-1.2 2.1-2 3.9-2 2.9 0 4.8 1.9 4.8 5.2v6.1h-3.2v-5.5c0-1.9-.9-3-2.5-3s-2.9 1.1-2.9 3.1v5.4H9.6z"/><circle cx="23.4" cy="21.3" r="1.9" fill="#38BDF8"/>'],
+  ig: ['#141821', '<rect x="8.2" y="10" width="3.2" height="12" rx=".7" fill="#E11D2E"/><path fill="#F8FAFC" d="M19.5 15.2h4.7v4.7c-1.1 1.4-2.9 2.3-5.1 2.3-3.7 0-6.2-2.6-6.2-6.2s2.6-6.2 6.4-6.2c2.1 0 3.7.7 4.8 1.9l-2 2.1c-.7-.7-1.6-1.1-2.8-1.1-2 0-3.3 1.4-3.3 3.3s1.3 3.4 3.3 3.4c.9 0 1.7-.2 2.2-.6v-1.2h-2v-2.4z"/>'],
+  thinkorswim: ['#00A0DF', '<path fill="#fff" d="M8.5 11.5h15v2.7h-6v9.8h-3v-9.8h-6v-2.7z"/><circle cx="22" cy="21" r="2.2" fill="#BAE6FD"/>'],
   trading212: ['#00A7E1', '<path fill="#fff" d="M6.2 12.2c0-1.9 1.4-3.1 3.4-3.1 1.9 0 3.2 1.1 3.2 2.8 0 1.2-.6 2.1-1.9 3.1l-1.9 1.4h4v2.1H6.1v-1.8l3.1-2.4c.9-.7 1.3-1.2 1.3-1.9 0-.7-.5-1.1-1.2-1.1-.8 0-1.3.5-1.3 1.4H6.2zm8.8 6.3v-7.2l-1.6 1v-2l2-1.2h1.9v9.4H15zm4.4-6.3c0-1.9 1.4-3.1 3.4-3.1 1.9 0 3.2 1.1 3.2 2.8 0 1.2-.6 2.1-1.9 3.1l-1.9 1.4h4v2.1h-6.9v-1.8l3.1-2.4c.9-.7 1.3-1.2 1.3-1.9 0-.7-.5-1.1-1.2-1.1-.8 0-1.3.5-1.3 1.4h-1.8z"/><path fill="#B3ECFF" d="M7 22.5h18v1.8H7z"/>'],
-  revolut_stocks: ['#11141B', '<path fill="#fff" d="M10.5 8h6.7c3.2 0 5.3 1.7 5.3 4.5 0 2.1-1.2 3.6-3.2 4.1l3.6 7.4h-3.6l-3.2-6.9h-2.4V24h-3.2V8zm3.2 2.7v3.8h3.1c1.5 0 2.4-.7 2.4-1.9s-.9-1.9-2.4-1.9h-3.1z"/>'],
-  revolut_x: ['#0B0E14', '<path fill="#fff" d="M8.5 8.5h5.8c2.6 0 4.3 1.4 4.3 3.8 0 1.7-.9 3-2.5 3.4l2.9 6.3h-3.1l-2.6-5.8h-1.8V22h-3V8.5zm3 2.5v3h2.4c1.2 0 1.9-.6 1.9-1.5s-.7-1.5-1.9-1.5h-2.4z"/><path fill="#38BDF8" d="M19.5 16.5l2.2-3.5h2.5l-3.2 4.9 3.4 4.6h-2.6l-2.3-3.4-2.2 3.4h-2.4l3.3-4.6-3.1-4.9h2.5l1.9 3.5z"/>'],
+  revolut_stocks: ['#121620', '<path fill="#fff" d="M10.5 8h6.7c3.2 0 5.3 1.7 5.3 4.5 0 2.1-1.2 3.6-3.2 4.1l3.6 7.4h-3.6l-3.2-6.9h-2.4V24h-3.2V8zm3.2 2.7v3.8h3.1c1.5 0 2.4-.7 2.4-1.9s-.9-1.9-2.4-1.9h-3.1z"/>'],
+  revolut_x: ['#0D1119', '<path fill="#fff" d="M8.5 8.5h5.8c2.6 0 4.3 1.4 4.3 3.8 0 1.7-.9 3-2.5 3.4l2.9 6.3h-3.1l-2.6-5.8h-1.8V22h-3V8.5zm3 2.5v3h2.4c1.2 0 1.9-.6 1.9-1.5s-.7-1.5-1.9-1.5h-2.4z"/><path fill="#38BDF8" d="M19.5 16.5l2.2-3.5h2.5l-3.2 4.9 3.4 4.6h-2.6l-2.3-3.4-2.2 3.4h-2.4l3.3-4.6-3.1-4.9h2.5l1.9 3.5z"/>'],
   fidelity: ['#4E8C14', '<path fill="#fff" d="M16 6.5l9.5 16.5H6.5L16 6.5zm0 5.4l-4.6 8.1h9.2L16 11.9z"/><circle cx="16" cy="18.2" r="1.7" fill="#D9F99D"/>'],
   vanguard: ['#96151D', '<path fill="#fff" d="M9.8 8.8h3.4l2.8 10.6 2.8-10.6h3.4L17.6 23.5h-3.2L9.8 8.8z"/><path fill="#FCA5A5" d="M12.5 22.8h7v1.4h-7z"/>'],
+  etrade: ['#4B1D96', '<path fill="#99CC33" d="M9.5 11.5h7.2l-3.4 4.5 3.4 4.5H9.5l3.4-4.5-3.4-4.5z"/><path fill="#fff" d="M16.4 11.5h6.1l-3.4 4.5 3.4 4.5h-6.1l3.4-4.5-3.4-4.5z"/>'],
+  merrill: ['#012169', '<path fill="#fff" d="M8.5 17.5c1.8-3.8 5.2-6.2 9.4-6.2 2.4 0 4.2.8 5.6 2l-1.9 2.3c-1-.8-2.1-1.3-3.6-1.3-2.6 0-4.8 1.5-6 4.1l-3.5-.9z"/><path fill="#E31837" d="M11 20.5h11.5v2.4H11z"/>'],
+  chase: ['#117ACA', '<path fill="#fff" d="M13 8.2h6l2.5 2.5v3.2h-8.5V8.2zm8.8 4.8v6l-2.5 2.5h-3.2V13h5.7zm-2.8 10.8h-6l-2.5-2.5v-3.2H19v5.7zm-8.8-4.8v-6l2.5-2.5h3.2V19h-5.7z"/>'],
+  ally: ['#650360', '<text x="16" y="20.2" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="800" letter-spacing="-0.4" font-family="Inter,sans-serif">ally</text>'],
+  cashapp: ['#00D632', '<path fill="#fff" d="M17.2 9.2v1.6c1.5.2 2.7.9 3.4 2l-2 1.4c-.5-.7-1.2-1.1-2.2-1.1-1 0-1.6.4-1.6 1 0 .7.6 1 2.2 1.3 2.4.5 3.8 1.4 3.8 3.3 0 1.8-1.3 3.1-3.4 3.4v1.7h-2.1v-1.7c-1.7-.2-3-1-3.9-2.2l2.1-1.4c.6.8 1.4 1.3 2.5 1.3 1.1 0 1.8-.4 1.8-1.1 0-.7-.6-1.1-2.3-1.4-2.3-.5-3.6-1.4-3.6-3.2 0-1.8 1.3-3 3.3-3.3V9.2h2z"/>'],
+  degiro: ['#009FDF', '<path fill="#fff" d="M8 12.2h16v2.6H8v-2.6zm0 5h16v2.6H8v-2.6z"/><rect x="8" y="12.2" width="5.5" height="2.6" fill="#0B2239"/>'],
+  flatex: ['#E85D04', '<path fill="#fff" d="M10.5 9.5h11.5v2.9h-8.3v2.7h7v2.8h-7V23h-3.2V9.5z"/>'],
+  investengine: ['#1D4ED8', '<rect x="10" y="10" width="3.2" height="12" rx=".8" fill="#fff"/><path fill="#93C5FD" d="M15.8 10h7.4v2.7h-4.3v2h3.8v2.6h-3.8v2h4.4V22h-7.5V10z"/>'],
   etoro: ['#12B939', '<path fill="#fff" d="M10.4 9.2c-.8-1.4-1.6-2-2.6-2.1 1.7-.5 3.4.3 4.3 1.9a6.6 6.6 0 0 1 7.8 0c.9-1.6 2.6-2.4 4.3-1.9-1 .1-1.8.7-2.6 2.1a6.4 6.4 0 0 1 1.6 4.5v1.1H12.1c.3 2 1.8 3.2 4 3.2 1.5 0 2.7-.5 3.7-1.5l1.9 1.7c-1.4 1.5-3.4 2.4-5.7 2.4-4.1 0-7-2.9-7-7 0-1.7.5-3.2 1.4-4.4zm1.8 3.4h7.6c-.2-1.8-1.6-3-3.7-3-2 0-3.5 1.2-3.9 3z"/>'],
   webull: ['#0064FF', '<path fill="#fff" d="M8.5 10.2c1.1 2.2 3.8 3.3 7.5 3.3s6.4-1.1 7.5-3.3c.7 2.5-.2 5.3-2.5 6.8l2 5.2-4.6-2.6c-.8.2-1.6.3-2.4.3s-1.6-.1-2.4-.3L9 22.2l2-5.2c-2.3-1.5-3.2-4.3-2.5-6.8z"/>'],
   alpaca_key: ['#FCD72B', '<path fill="#111318" d="M12.2 8.2c.9 0 1.5.7 1.7 1.9l.4 2.2c.9-.3 1.8-.4 2.8-.2l.8-2.3c.4-1.1 1.1-1.6 1.9-1.6.9 0 1.4.8 1.2 2l-.6 3.2c1.3 1.2 2 2.9 2 4.8 0 3.7-2.8 6.1-6.5 6.1s-6.3-2.4-6.3-6c0-1.8.6-3.3 1.7-4.5l-.5-3.6c-.2-1.2.4-2 1.4-2zm2.2 9.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zm3.5 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/>'],
@@ -100,6 +98,7 @@ const VECTOR_MARKS = Object.freeze({
   vezgo: ['#7C3AED', '<path fill="#fff" d="M9.2 10h3.4l3.4 9.2L19.4 10h3.4l-5.3 13h-3L9.2 10z"/>'],
   wealthica: ['#059669', '<path fill="#fff" d="M7.8 10.5h3l2.2 7.8 2.1-7.8h1.8l2.1 7.8 2.2-7.8h3l-3.8 12h-2.5L16 15.8l-1.9 6.7h-2.5l-3.8-12z"/>'],
   // Crypto Exchanges & On-Chain
+  coinbase: ['#0052FF', '<path fill="#fff" d="M16 7.5a8.5 8.5 0 1 0 7.7 12.1h-4a4.9 4.9 0 1 1 0-7.2h4A8.5 8.5 0 0 0 16 7.5z"/>'],
   binance: ['#F0B90B', '<path fill="#111318" d="M16 7.4l2.9 2.9-5.8 5.8-2.9-2.9L16 7.4zm0 17.2l-2.9-2.9 5.8-5.8 2.9 2.9-5.8 5.8zM7.4 16l2.9-2.9 2.9 2.9-2.9 2.9L7.4 16zm11.4 0l2.9-2.9 2.9 2.9-2.9 2.9-2.9-2.9zM16 13.4l2.6 2.6-2.6 2.6-2.6-2.6 2.6-2.6z"/>'],
   binance_us: ['#F0B90B', '<path fill="#111318" d="M16 7.4l2.9 2.9-5.8 5.8-2.9-2.9L16 7.4zm0 17.2l-2.9-2.9 5.8-5.8 2.9 2.9-5.8 5.8zM7.4 16l2.9-2.9 2.9 2.9-2.9 2.9L7.4 16zm11.4 0l2.9-2.9 2.9 2.9-2.9 2.9-2.9-2.9zM16 13.4l2.6 2.6-2.6 2.6-2.6-2.6 2.6-2.6z"/>'],
   kraken: ['#5741D9', '<path fill="#fff" d="M16 8.5c-4.7 0-8 3.1-8 7.5v6h2.7v-4.2c0-1 .7-1.7 1.6-1.7s1.6.7 1.6 1.7V22h2.7v-4.2c0-1 .7-1.7 1.6-1.7s1.6.7 1.6 1.7V22H24v-6c0-4.4-3.3-7.5-8-7.5z"/>'],
@@ -122,6 +121,7 @@ const VECTOR_MARKS = Object.freeze({
   polymarket: ['#2E5CFF', '<path fill="#fff" d="M10.5 8.5h6.7c3.1 0 5.1 1.7 5.1 4.5s-2 4.6-5.1 4.6h-3.5V23h-3.2V8.5zm3.2 2.8v3.5h3.1c1.3 0 2.2-.7 2.2-1.8s-.9-1.7-2.2-1.7h-3.1z"/>'],
   // FX, Futures & Prop
   metaapi: ['#1D4ED8', '<circle cx="16" cy="11.5" r="2.6" fill="#fff"/><circle cx="10.8" cy="20" r="2.6" fill="#93C5FD"/><circle cx="21.2" cy="20" r="2.6" fill="#34D399"/><path fill="none" stroke="#fff" stroke-width="1.6" d="M16 14.1l-4 4.2M16 14.1l4 4.2M13.4 20h5.2"/>'],
+  cmc_plus500: ['#1E3A8A', '<circle cx="16" cy="11.5" r="2.4" fill="#fff"/><circle cx="10.8" cy="20" r="2.4" fill="#93C5FD"/><circle cx="21.2" cy="20" r="2.4" fill="#34D399"/><path fill="none" stroke="#fff" stroke-width="1.5" d="M16 14l-4 4.2M16 14l4 4.2M13.4 20h5.2"/>'],
   oanda: ['#0E1A18', '<circle cx="16" cy="16" r="6.8" fill="none" stroke="#22C55E" stroke-width="3.2"/><circle cx="16" cy="16" r="2.2" fill="#fff"/>'],
   tradovate: ['#1D4ED8', '<path fill="#fff" d="M8.5 10h15v3h-5.8v10h-3.4V13H8.5v-3z"/><path fill="#60A5FA" d="M19.5 18l4 5h-4v-5z"/>'],
   ninjatrader_apex: ['#EA580C', '<path fill="#fff" d="M9.5 22V10h3.1l6.8 7.6V10h3.1v12h-3.1l-6.8-7.6V22H9.5z"/>'],
@@ -129,7 +129,7 @@ const VECTOR_MARKS = Object.freeze({
   mff_tradeify: ['#059669', '<path fill="#fff" d="M8.5 20.5h5v-4h5v-4h5v8h-15z"/><path fill="#A7F3D0" d="M18.5 9.5h5v2h-5z"/>'],
   dxtrade: ['#4F46E5', '<path fill="#fff" d="M9 10h3.5l3.5 4.8L19.5 10H23l-5.2 6 5.4 6.5h-3.5L16 17.5l-3.7 5H8.8l5.4-6.5L9 10z"/>'],
   fundednext_pips: ['#4F46E5', '<path fill="#fff" d="M10 9.5h12v3h-8.8v2.7h7.3v2.9h-7.3V23H10V9.5z"/>'],
-  ftmo: ['#11141B', '<path fill="#F59E0B" d="M8.5 10.5h15v2.6h-15v-2.6z"/><path fill="#fff" d="M8.5 15h10.5v2.6H8.5V15zm0 4.5h6.5V22h-6.5v-2.5z"/><circle cx="21.5" cy="19.5" r="2.2" fill="#22C55E"/>'],
+  ftmo: ['#121620', '<path fill="#F59E0B" d="M8.5 10.5h15v2.6h-15v-2.6z"/><path fill="#fff" d="M8.5 15h10.5v2.6H8.5V15zm0 4.5h6.5V22h-6.5v-2.5z"/><circle cx="21.5" cy="19.5" r="2.2" fill="#22C55E"/>'],
   icmarkets: ['#16A34A', '<rect x="9.5" y="10" width="3" height="12" rx=".8" fill="#fff"/><path fill="#fff" d="M22.2 12.6a5.4 5.4 0 1 0 0 6.8l-2.1-1.9a2.7 2.7 0 1 1 0-3l2.1-1.9z"/>'],
   pepperstone: ['#DC2626', '<path fill="#fff" d="M10.5 9h6.4c3.2 0 5.3 1.7 5.3 4.6s-2.1 4.6-5.3 4.6h-3.2V23h-3.2V9zm3.2 2.7v3.8h3c1.4 0 2.3-.7 2.3-1.9s-.9-1.9-2.3-1.9h-3z"/>'],
   exness: ['#FACC15', '<path fill="#111318" d="M9.5 10h12.5v2.8h-9.2v2.1h7.6v2.6h-7.6v2.2h9.4v2.8H9.5V10z"/>'],
@@ -154,21 +154,13 @@ function escAttr(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/**
- * Render a crisp, uniform rounded-square broker/bank logo mark.
- * 100% local assets + inline SVG, zero external network fetches, zero inline style=.
- * @param {string} id - broker adapter or route id (e.g. 'robinhood_stocks', 'trading212', 'revolut_stocks')
- * @param {string} [badge='BRK'] - short fallback monogram if unknown id
- * @param {'sm'|'md'|'lg'} [size='md'] - visual frame size class
- * @param {string} [category='stocks'] - fallback color bucket
- */
 export function brokerLogoHtml(id, badge = 'BRK', size = 'md', category = 'stocks') {
   const key = String(id || '').trim().toLowerCase();
   const sizeCls = size === 'sm' ? 'is-sm' : size === 'lg' ? 'is-lg' : 'is-md';
 
   const local = LOCAL_COMPANY_LOGOS[key];
   if (local) {
-    const [src, label] = local;
+    const [src] = local;
     const isNortivo = src.includes('nortivo-approved');
     return `<span class="pt-blogo pt-blogo-img ${sizeCls}${isNortivo ? ' is-nortivo' : ''}" aria-hidden="true"><img src="${escAttr(src)}" alt="" decoding="async" width="28" height="28"></span>`;
   }
@@ -180,7 +172,7 @@ export function brokerLogoHtml(id, badge = 'BRK', size = 'md', category = 'stock
   }
 
   const tone = CATEGORY_TONES[category] || '#1E293B';
-  const txt = escAttr(String(badge || key || 'BRK').toUpperCase().slice(0, 4));
+  const txt = escAttr(String(badge || key || 'BRK').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4) || 'BRK');
   const fs = txt.length >= 4 ? '9' : txt.length === 3 ? '10.5' : '12';
   return `<span class="pt-blogo pt-blogo-svg ${sizeCls}" aria-hidden="true"><svg viewBox="0 0 32 32" width="32" height="32" focusable="false"><rect width="32" height="32" rx="8" fill="${tone}"/><text x="16" y="19.6" text-anchor="middle" fill="#F1F5F9" font-size="${fs}" font-weight="700" font-family="Inter,sans-serif">${txt}</text></svg></span>`;
 }

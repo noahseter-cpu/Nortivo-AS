@@ -142,6 +142,6 @@ export function cryptoGlyph(symbolOrPair) {
     const [bg,shape]=entry;
     return `<svg class="pt-symbol-icon pt-crypto-logo" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="15.5" fill="${bg}"/>${shape}</svg>`;
   }
-  const label=sym.slice(0,3)||'C';
+  const label=sym.replace(/[^A-Z0-9]/g,'').slice(0,3)||'C';
   return `<svg class="pt-symbol-icon pt-crypto-logo" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="15.5" fill="#232936"/><text x="16" y="20" text-anchor="middle" fill="#f2f1ed" font-size="11" font-weight="700" font-family="Inter,sans-serif">${label}</text></svg>`;
 }

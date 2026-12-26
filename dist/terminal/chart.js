@@ -543,18 +543,20 @@ export class MarketChart {
     const fmtV=v=>!Number.isFinite(v)||v<=0?'':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(2)+'K':v<10?v.toFixed(2):String(Math.round(v));
     const lastVolTxt=fmtV(last.volume);
     if(lastVolTxt&&h-bottom-18>yy+28){
-      c.fillStyle=liveTone;fillRoundedPill(c,w-right+1,h-bottom-19,right-2,18,3);
-      c.fillStyle=lastUp?p.ink:'#ffffff';c.textAlign='center';c.font=`600 10px ${p.numbers}`;
+      c.fillStyle='rgba(255,255,255,.09)';fillRoundedPill(c,w-right+1,h-bottom-19,right-2,18,3);
+      c.fillStyle='#cbd5e1';c.textAlign='center';c.font=`600 10px ${p.numbers}`;
       c.fillText(lastVolTxt,w-right/2,h-bottom-10);
     }
-    // TradingView / Pump.fun top-left inline OHLCV & indicator HUD.
-    if(pw>260){
+    // TradingView / Pump.fun top-left inline OHLCV & indicator HUD (compact on narrow viewports).
+    if(pw>200){
       const hudBar=last,chgPct=hudBar.open?((hudBar.close-hudBar.open)/hudBar.open)*100:0;
       const fmtP=v=>(v/this.priceScale).toFixed(this.priceDecimals);
       const volPart=lastVolTxt?`  V ${lastVolTxt}`:'';
-      const hud=`O ${fmtP(hudBar.open)}  H ${fmtP(hudBar.high)}  L ${fmtP(hudBar.low)}  C ${fmtP(hudBar.close)} (${chgPct>=0?'+':''}${chgPct.toFixed(2)}%)${volPart}`;
+      const hud=pw<390
+        ?`C ${fmtP(hudBar.close)} (${chgPct>=0?'+':''}${chgPct.toFixed(2)}%)${volPart}`
+        :`O ${fmtP(hudBar.open)}  H ${fmtP(hudBar.high)}  L ${fmtP(hudBar.low)}  C ${fmtP(hudBar.close)} (${chgPct>=0?'+':''}${chgPct.toFixed(2)}%)${volPart}`;
       c.textAlign='left';c.font=`500 10.5px ${p.numbers}`;
-      c.fillStyle=liveTone;c.fillText(hud,left+4,11);
+      c.fillStyle=liveTone;c.fillText(hud,left+4,11,Math.max(80,pw-8));
       const hudEnd=left+4+c.measureText(hud).width+12;
       let cursorX=hudEnd;
       const lastIdx=end-1;
