@@ -55,7 +55,7 @@ export async function deliver(ctx,to,raw,purpose,locale) {
    await recordMailHealth(ctx,dataScope,true);
    return;
  }
- let r;try {r=await ctx.fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:`Bearer ${ctx.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`auth/${sha256(raw)}`},body:JSON.stringify({from:ctx.env.AUTH_FROM_EMAIL||ctx.env.SUPPORT_FROM_EMAIL,to:[to],subject,text,html})});const data=await r.json();if(!r.ok||typeof data?.id!=='string'||!data.id.trim())throw new Error();}
+ let r;try {r=await ctx.fetcher('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:`Bearer ${ctx.env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`auth/${sha256(raw)}`},body:JSON.stringify({from:ctx.env.RESEND_FROM_EMAIL||ctx.env.AUTH_FROM_EMAIL||ctx.env.SUPPORT_FROM_EMAIL,to:[to],subject,text,html})});const data=await r.json();if(!r.ok||typeof data?.id!=='string'||!data.id.trim())throw new Error();}
  catch {
    // A recipient validation error is not evidence of a provider-wide outage.
    if (!r || r.ok || [401,403,408,429].includes(r.status) || r.status >= 500) await recordMailHealth(ctx,dataScope,false);

@@ -74,6 +74,7 @@
     "KORVNT_OPERATIONS_ENABLED": "true",
     "SEC_USER_AGENT": "Nortivo Filing Analyzer support@nortivo.no",
     "SUPPORT_FROM_EMAIL": "Nortivo Support <support@nortivo.no>",
+    "RESEND_FROM_EMAIL": "Nortivo Support <support@send.nortivo.no>",
     "ADMIN_NOTIFICATION_EMAIL": "noahseter@gmail.com",
     "PRODUCT_ADMIN_USER_IDS": "c946e3f7-efc3-4877-9594-e9854971578d",
     "KORVNT_OPERATOR_USER_IDS": "c946e3f7-efc3-4877-9594-e9854971578d",
