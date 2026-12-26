@@ -1,0 +1,63 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "nortivo-platform",
+  "main": "./cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "workers_dev": true,
+  "preview_urls": true,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/market-edition/assets/*",
+      "!/market-edition/research/pdf/*",
+      "!/terminal/*.css",
+      "!/terminal/*.js",
+      "!/terminal/*.mjs",
+      "!/terminal/*.webp",
+      "!/terminal/*.jpg",
+      "!/terminal/*.svg",
+      "!/terminal/*.png",
+      "!/operations/assets/*",
+      "!/favicon.svg",
+      "!/favicon.ico"
+    ]
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *",
+      "*/10 * * * *"
+    ]
+  },
+  "vars": {
+    "CONTEXT": "production",
+    "URL": "https://nortivo.no",
+    "TERMINAL_ORIGIN": "https://invest.nortivo.no",
+    "KORVNT_ORIGIN": "https://korvnt.no",
+    "DEPLOY_PRIME_URL": "https://nortivo-platform.nortivo.workers.dev",
+    "PRODUCT_ENABLED": "true",
+    "PRODUCT_DATA_ENGINE": "nortivo",
+    "NORTIVO_ENGINE_UPSTREAM": "hybrid",
+    "PRODUCT_OWNER_MARKET_PROVIDER": "disabled",
+    "PRODUCT_PLATFORM_MIGRATION_READY": "true",
+    "KORVNT_OPERATIONS_ENABLED": "true",
+    "SEC_USER_AGENT": "Nortivo Filing Analyzer support@nortivo.no"
+  }
+}

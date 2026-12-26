@@ -110,7 +110,7 @@ export default function languageRedirect(request, context = {}, env = globalThis
   if(application?.kind==='league-share')return leagueShareResponse(application.handle,request.method);
   if(application?.page==='hedge-fund-data'&&application.html)return hedgeFundDocument(request,context);
   if(application?.kind==='rewrite'){
-    if(application.page==='market-edition'&&application.html)return marketEditionResponse(request,application.path);
+    if(application.page==='market-edition'&&application.html)return marketEditionResponse(request,application.path,context.fetchAsset||fetch);
     if(application.page==='archive-live-markets')return archiveLiveMarketsDocument(request,context,application.path);
     if(application.surface==='korvnt'){
       const body=request.method==='HEAD'?null:securityPage(application.locale);
