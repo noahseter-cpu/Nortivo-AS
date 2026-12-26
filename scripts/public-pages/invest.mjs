@@ -132,7 +132,7 @@ export function investPage(lang, page) {
     <div class="iv-wrap iv-market-stage" id="market-opening">
       <div class="iv-market-intro">
         <h1 id="iv-preview-heading">Terminal Pro</h1>
-        <p>${t('Price charts, watchlists and market news.','Kursgrafer, overvåkingslister og markedsnyheter.')}</p>
+        <p>${t('Probabilistic θ Cloud charts, 4,096-path scenario analytics and risk-first execution.','Probabilistiske θ Cloud-grafer, scenarioanalyse med 4 096 forløp og risikostyrt utførelse.')}</p>
         <a class="iv-terminal-go nortivo-graphite-action" href="${terminal}">${t('Open Terminal Pro','Åpne Terminal Pro')}${marketArrow}</a>
       </div>
       <a class="iv-workspace-preview" href="${preview}" data-enlarge aria-label="${t('Enlarge the Terminal Pro screenshot','Forstørr skjermbildet av Terminal Pro')}">

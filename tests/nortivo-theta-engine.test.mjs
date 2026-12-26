@@ -489,12 +489,12 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.ok(html.includes('workspace-edition.css?v=39'), `${rel} must reference workspace-edition.css?v=39`);
-    assert.ok(html.includes('nortivo-os.css?v=2'), `${rel} must load nortivo-os.css?v=2 final cascade`);
-    assert.ok(html.includes('product-client.js?v=40'), `${rel} must reference product-client.js?v=40`);
+    assert.ok(html.includes('nortivo-os.css?v=3'), `${rel} must load nortivo-os.css?v=3 final cascade`);
+    assert.ok(html.includes('product-client.js?v=41'), `${rel} must reference product-client.js?v=41`);
     assert.ok(html.includes('broker-logos.mjs?v=4'), `${rel} must reference broker-logos.mjs?v=4`);
     assert.ok(html.includes('chart.js?v=14'), `${rel} must reference chart.js?v=14`);
     assert.ok(html.includes('pro-analytics.mjs?v=1'), `${rel} must preload pro-analytics.mjs?v=1`);
-    assert.ok(html.includes('entry.js?v=40'), `${rel} must reference entry.js?v=40`);
+    assert.ok(html.includes('entry.js?v=41'), `${rel} must reference entry.js?v=41`);
     assert.ok(html.includes('ibm-plex-mono-regular.ttf'), `${rel} must preload local IBM Plex Mono for tabular canvas numerals`);
   }
   const osCss = fs.readFileSync(new URL('../dist/terminal/nortivo-os.css', import.meta.url), 'utf8');
@@ -590,4 +590,57 @@ test('v40 Institutional Superchart (VPVR/POC, RSI, MACD, Key Levels) & Quant Sui
   assert.equal(scr.length, 2);
   assert.ok(scr[0].rsi != null && scr[0].atrPct != null);
   assert.equal(scr[1].regime, 'Selloff');
+});
+
+test('v41 guest demo fast-path overlaps rate checks, skips guest broker lookups, and ships zero-dash telemetry UI', async () => {
+  const { createProductHandler } = await import('../netlify/product/service.mjs');
+  const { createLocalStore } = await import('../netlify/terminal/store-local.mjs');
+  const baseStore = await createLocalStore(':memory:');
+  let brokerListCalls = 0;
+  let peakRateCalls = 0, activeRateCalls = 0;
+  const origList = baseStore.product.list.bind(baseStore.product);
+  const origRate = baseStore.consumeRateLimit.bind(baseStore);
+  const instrumentedStore = {
+    ...baseStore,
+    product: {
+      ...baseStore.product,
+      async list(kind, ...rest) {
+        if (kind === 'broker_connections') brokerListCalls++;
+        return origList(kind, ...rest);
+      },
+    },
+    async consumeRateLimit(...args) {
+      activeRateCalls++;
+      peakRateCalls = Math.max(peakRateCalls, activeRateCalls);
+      await new Promise(r => setImmediate(r));
+      try { return await origRate(...args); } finally { activeRateCalls--; }
+    },
+  };
+  const handler = createProductHandler({
+    store: instrumentedStore,
+    env: { TERMINAL_SESSION_SECRET: 'v41-guest-fast-path-secret-0123456789abcdef', PRODUCT_TEST_MODE: 'true' },
+    now: () => 1766700000000,
+    fetcher: async () => new Response('{}', { status: 200 }),
+    legacyHandler: async () => ({ statusCode: 200, headers: {}, body: '{}' }),
+  });
+  const res = await handler({
+    httpMethod: 'POST',
+    rawUrl: 'https://invest.nortivo.no/.netlify/functions/terminal?action=guest',
+    queryStringParameters: { action: 'guest' },
+    headers: { origin: 'https://invest.nortivo.no', host: 'invest.nortivo.no', 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(brokerListCalls, 0, 'POST ?action=guest must skip broker_connections DB lookup for brand-new guests');
+  assert.ok(peakRateCalls >= 2, 'POST ?action=guest should overlap product-request and product-guest rate limit checks');
+  const payload = JSON.parse(res.body);
+  assert.equal(payload.user?.kind, 'guest');
+  assert.equal(payload.revision, 0);
+  assert.ok(payload.csrfToken && payload.state?.catalog?.length > 0 && payload.product?.user?.kind === 'guest');
+  assert.ok(String(res.headers?.['Set-Cookie'] || res.headers?.['set-cookie'] || '').includes('HttpOnly'));
+
+  const client = fs.readFileSync(new URL('../dist/assets/product-client.js', import.meta.url), 'utf8');
+  assert.ok(client.includes('overviewQuickStartStrip'), 'product-client.js must render 60s Pro Quick-Start strip');
+  assert.ok(client.includes('activeTelemetryBars'), 'product-client.js must compute live zero-dash quant KPIs');
+  assert.ok(client.includes('US Closed · 24/7 Crypto Live'), 'product-client.js must replace alarming off-hours unavailable pill when 24/7 crypto is live');
 });

@@ -1031,18 +1031,28 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-pane
   border: 0;
 }
 
-/* 24px Whisper Indicator + Inline Telemetry Strip (ZERO pill capsules!) */
+/* 26px Whisper Indicator + Inline Telemetry Strip (ZERO pill capsules, ZERO 1280px clipping!) */
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-meta {
-  min-height: 24px;
-  height: 24px;
+  min-height: 26px;
+  height: 26px;
   padding: 0 12px;
   background: var(--nos-panel);
   border-bottom: 1px solid var(--nos-line);
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-meta::-webkit-scrollbar {
+  display: none;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators {
   display: inline-flex;
   align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
   gap: 2px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button.pt-indicator {
@@ -3720,5 +3730,167 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-stress-
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qm-horizons {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================================
+   V41 — 60-SECOND PRO QUICK-START STRIP, OFF-HOURS LIVE CRYPTO BRIDGE & 13" LAPTOP FIT
+   ============================================================================ */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-quickstart-strip {
+  order: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 12px;
+  min-height: 32px;
+  background: var(--nos-panel-2);
+  border-bottom: 1px solid var(--nos-line);
+  font-size: 11.5px;
+  color: var(--nos-ink-2);
+  flex-wrap: wrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-btn {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--nos-panel);
+  border: 1px solid var(--nos-line-2);
+  color: var(--nos-ink);
+  border-radius: var(--nos-r-ctrl);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-btn:hover {
+  border-color: var(--nos-ink-3);
+  background: var(--nos-hover);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--nos-ink-3);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-qs-close:hover {
+  color: var(--nos-ink);
+  border-color: var(--nos-line);
+}
+
+/* Off-hours live 24/7 crypto quick-jump cards inside empty equity chart stage */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-empty-crypto-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(140px, 190px));
+  gap: 8px;
+  margin: 12px auto 14px;
+  justify-content: center;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-empty-crypto-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--nos-panel-2);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+  color: var(--nos-ink);
+  text-align: left;
+  cursor: pointer;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-empty-crypto-card:hover {
+  border-color: var(--nos-ink-3);
+  background: var(--nos-hover);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ec-sym {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 11.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ec-sym small {
+  font-size: 9.5px;
+  color: var(--nos-up);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ec-px {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-size: 11.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-ec-px em {
+  font-style: normal;
+  font-size: 10px;
+}
+
+/* 13-inch laptop & short desktop viewport precision fit (1280x720 / 1440x780) */
+@media (max-width: 1380px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators button.pt-indicator {
+    padding: 0 5px;
+    font-size: 10.5px;
+    gap: 4px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-indicators > .muted {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .pt-chart-telemetry.is-inline {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+}
+@media (max-height: 790px) and (min-width: 960px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .appbar {
+    height: 36px;
+    min-height: 36px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav > button,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-topnav .pt-nav-more > summary {
+    height: 36px;
+    min-height: 36px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .workspace {
+    min-height: calc(100svh - 36px);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .modebar.pt-modebar {
+    min-height: 26px;
+    padding: 2px 10px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .kpis .kpi {
+    padding: 4px 10px;
+    min-height: 38px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .kpis .kpi-value {
+    font-size: 13.5px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dock-bar {
+    min-height: 26px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .chart-panel .chart-surface {
+    min-height: 330px;
   }
 }
