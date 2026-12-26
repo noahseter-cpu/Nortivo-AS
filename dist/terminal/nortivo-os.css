@@ -5440,164 +5440,311 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-
 }
 
 /* ============================================================================
-   8. TERMINAL PRO 3.0 — AIRY SPATIAL BREATHING ROOM & CALM ARCHITECTURAL FRAMING
-   Eliminates wall-to-wall 1px claustrophobia in default "cards" surface mode.
-   (Users can still pick ultra-dense "Flush hairline grid" in Options -> Interface.)
+   8. TERMINAL PRO 3.0 — DEEP NORTIVO OBSIDIAN ZERO-SCROLL FRAMED OS
+   True deep Nortivo obsidian palette (#020305 ground / #06070a panels),
+   calm 10px panel gutters & rounded corners, unified KPI monolith with
+   subtitles, and strict 100dvh ZERO-SCROLL Overview fit on all desktops/laptops.
+   (Optional ultra-dense "Flush hairline grid" stays intact in Options.)
    ============================================================================ */
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-surface="cards"],
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-overview-frame:not([data-arrange="1"]) .tw-grip {
+  display: none;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-dr-btn .icon-svg {
+  width: 14px;
+  height: 14px;
+}
+
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) {
-  --nos-ground: #040507;
-  --nos-panel: #0a0c10;
-  --nos-panel-2: #101319;
-  --nos-surface: #171b22;
-  --nos-hover: #1e232c;
-  --nos-line: rgba(242, 243, 243, 0.085);
-  --nos-line-2: rgba(242, 243, 243, 0.14);
+  --nos-ground: #020305;
+  --nos-panel: #06070a;
+  --nos-panel-2: #0a0c10;
+  --nos-surface: #11141a;
+  --nos-hover: #171b23;
+  --nos-input: #040507;
+  --nos-modal: #080a0e;
+  --nos-line: rgba(255, 255, 255, 0.068);
+  --nos-line-2: rgba(255, 255, 255, 0.11);
+  --nos-rule-subtle: rgba(255, 255, 255, 0.045);
   --nos-r-pane: 10px;
   --nos-r-panel: 10px;
   --nos-r-ctrl: 6px;
+  --chart-bg: #050608;
+  --nos-card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.032);
 }
 
-/* Spacious Top Chrome (Appbar 48px · Modebar 36px) */
+/* Preserve deeper dark overrides for non-default themes when not obsidian */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="slate"]:not([data-terminal-surface="flush"]) {
+  --nos-ground: #060b14;
+  --nos-panel: #0b1322;
+  --nos-panel-2: #101a2d;
+  --nos-surface: #17243b;
+  --chart-bg: #080f1c;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="midnight"]:not([data-terminal-surface="flush"]) {
+  --nos-ground: #05070e;
+  --nos-panel: #0a0e19;
+  --nos-panel-2: #101626;
+  --nos-surface: #172036;
+  --chart-bg: #070b14;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="emerald"]:not([data-terminal-surface="flush"]) {
+  --nos-ground: #030907;
+  --nos-panel: #07120e;
+  --nos-panel-2: #0c1b15;
+  --nos-surface: #12261e;
+  --chart-bg: #050d0a;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="stealth"]:not([data-terminal-surface="flush"]) {
+  --nos-ground: #000000;
+  --nos-panel: #040507;
+  --nos-panel-2: #090a0d;
+  --nos-surface: #111318;
+  --chart-bg: #020304;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="amber"]:not([data-terminal-surface="flush"]) {
+  --nos-ground: #080603;
+  --nos-panel: #100c07;
+  --nos-panel-2: #17120b;
+  --nos-surface: #221b11;
+  --chart-bg: #0b0804;
+}
+
+/* Calm Deep Obsidian Top Chrome (44px Appbar · 32px Modebar — ZERO blinding white blocks!) */
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar {
-  height: 48px;
-  min-height: 48px;
-  padding: 0 18px;
-  gap: 14px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  gap: 12px;
   background: var(--nos-ground);
+  border-bottom: 1px solid var(--nos-line);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav {
-  height: 48px;
-  gap: 4px;
+  height: 44px;
+  gap: 2px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav > button,
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav .pt-nav-more > summary {
-  height: 48px;
-  min-height: 48px;
-  padding: 0 13px;
-  font-size: 13px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 11px;
+  font-size: 12.5px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-header-right {
-  gap: 8px;
+  gap: 7px;
 }
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar .search-trigger,
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar .pt-header-right > button:not(.search-trigger),
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar .search-trigger {
+  height: 28px;
+  min-height: 28px;
+  background: var(--nos-panel);
+  border: 1px solid var(--nos-line-2);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar .pt-header-right > button:not(.search-trigger) {
+  height: 28px;
+  min-height: 28px;
+}
+/* Calm dark obsidian segmented pills (no glaring #ffffff headlights!) */
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-exp-switch {
-  height: 30px;
-  min-height: 30px;
+  height: 28px;
+  min-height: 28px;
+  padding: 2px;
+  background: var(--nos-panel);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-exp-btn {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 9px;
+  font-size: 11px;
+  color: var(--nos-ink-3);
+  border-radius: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-exp-btn.is-active {
+  background: var(--nos-hover);
+  color: var(--nos-ink);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--nos-card-rim);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 16px;
+  gap: 12px;
+  background: var(--nos-ground);
+  border-bottom: 1px solid var(--nos-line);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .pt-tape-chip {
   height: 24px;
   min-height: 24px;
   padding: 0 10px;
-  font-size: 11.5px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 18px;
-  gap: 14px;
-  background: var(--nos-ground);
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .pt-tape-chip {
-  height: 26px;
-  min-height: 26px;
-  padding: 0 11px;
   gap: 6px;
-  font-size: 12px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .pt-mode-actions {
-  gap: 8px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar :is(.pt-ai-pill, .pt-instant-pill) {
-  height: 26px;
-  min-height: 26px;
-  padding: 0 11px;
   font-size: 11.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .segmented {
+  background: var(--nos-panel);
+  border: 1px solid var(--nos-line-2);
+  border-radius: var(--nos-r-ctrl);
+  padding: 2px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .segmented button {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .segmented button.active {
+  background: var(--nos-hover);
+  color: var(--nos-ink);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .pt-mode-actions > button.primary {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: var(--nos-r-ctrl);
+  background: var(--nos-hover);
+  color: var(--nos-ink);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar .pt-mode-actions > button.primary:hover {
+  background: #222833;
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
-/* Unlock airy natural breathing space on workspace canvas (never crush panels to fit!) */
+/* ============================================================================
+   STRICT 100dvh ZERO-SCROLL DESKTOP & LAPTOP COCKPIT WITH CALM 10px GUTTERS
+   ============================================================================ */
 @media (min-width: 1100px) {
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) {
-    height: auto;
-    max-height: none;
-    min-height: 100svh;
-    overflow: visible;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) > .layout {
-    height: auto;
-    min-height: calc(100svh - 48px);
-    overflow: visible;
+    flex: 1 1 0;
+    min-height: 0;
+    height: calc(100dvh - 44px);
+    overflow: hidden;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace {
-    height: auto;
-    min-height: calc(100svh - 48px);
-    overflow: visible;
-  }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-view-slot {
-    overflow: visible;
-  }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame {
-    padding: 12px 16px 14px;
-    gap: 12px;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     background: var(--nos-ground);
   }
-  /* Distinct Breathing KPI Cards (10px radius, 10px gap, comfortable padding!) */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-view-slot {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame {
+    flex: 1 1 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    padding: 8px 14px 6px;
+    gap: 8px;
+    background: var(--nos-ground);
+  }
+
+  /* Unified Single Rounded KPI Monolith Tray (54px tall with crisp subtitles — NO hollow floating boxes!) */
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis[data-slots] {
-    gap: 10px;
-    background: transparent;
-    border: 0;
-    height: auto;
-    min-height: 56px;
-    max-height: none;
-    flex: 0 0 auto;
-    overflow: visible;
+    flex: 0 0 54px;
+    height: 54px;
+    min-height: 54px;
+    max-height: 54px;
+    gap: 1px;
+    background: var(--nos-line);
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    overflow: hidden;
+    box-shadow: var(--nos-card-rim);
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi:nth-child(n) {
     background: var(--nos-panel);
-    border: 1px solid var(--nos-line);
-    border-radius: var(--nos-r-pane);
-    height: auto;
-    min-height: 56px;
-    padding: 10px 14px;
-    gap: 4px;
+    border: 0;
+    border-radius: 0;
+    height: 100%;
+    min-height: 0;
+    padding: 5px 14px;
+    gap: 1px;
+    justify-content: center;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi .kpi-label {
-    font-size: 10px;
-    letter-spacing: 0.06em;
+    font-size: 9.5px;
+    letter-spacing: 0.055em;
+    color: var(--nos-ink-3);
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi .kpi-value {
-    font-size: 15px;
+    font-size: 14px;
+    line-height: 1.2;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi.pt-equity .kpi-value {
-    font-size: 16.5px;
+    font-size: 15.5px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi .kpi-sub {
+    display: block;
+    font-size: 10px;
+    line-height: 1.2;
+    color: var(--nos-ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi .kpi-sub:has(.pt-kpi-connect) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi .kpi-sub:has(.pt-kpi-connect) .pt-kpi-connect {
+    font-size: 10.5px;
   }
 
-  /* Main Cockpit Grid: Airy 12px Gutter Between Chart Card & Right Rail Card */
+  /* Main Cockpit Grid: Automatically fills exact remaining 100dvh height with clean 10px gutter! */
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .main-grid,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]):not([data-chart-h="tall"]):not([data-chart-h="cinema"]) > .main-grid:has(> .chart-panel),
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame[data-chart-h="normal"]:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .main-grid {
-    grid-template-columns: minmax(0, 1fr) var(--pt-rail-w, 344px);
-    gap: 12px;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    grid-template-columns: minmax(0, 1fr) var(--pt-rail-w, 332px);
+    gap: 10px;
     background: transparent;
     border: 0;
-    height: clamp(470px, calc(100svh - 320px), 680px);
-    min-height: 470px;
-    max-height: none;
-    flex: 0 0 auto;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame[data-dock-collapsed="1"] > .main-grid,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame[data-dock-collapsed="1"]:not([data-overview-dock="all"]) > .main-grid:has(> .chart-panel) {
-    height: calc(100svh - 150px);
-    min-height: 520px;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
     max-height: none;
+    grid-template-columns: minmax(0, 1fr) var(--pt-rail-w, 332px);
+    gap: 10px;
+    background: transparent;
+    border: 0;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame .main-grid > .chart-panel,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame .main-grid > .left-column {
     border: 1px solid var(--nos-line);
     border-radius: var(--nos-r-pane);
     background: var(--nos-panel);
+    box-shadow: var(--nos-card-rim);
     overflow: hidden;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame .main-grid > .left-column > .pt-watchlist {
@@ -5608,78 +5755,122 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-t
     display: none;
   }
 
-  /* Lower Dock Bar & Blotter Cards: Spacious 12px Gaps & Generous Padding */
+  /* Clean Unboxed Underline Dock Tab Strip (v39 Signature Rhythm — NO floating pill bar!) */
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dock-bar {
-    height: 40px;
-    min-height: 40px;
-    padding: 0 14px;
-    border: 1px solid var(--nos-line);
-    border-radius: var(--nos-r-pane);
-    background: var(--nos-panel);
+    flex: 0 0 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--nos-line);
+    border-radius: 0;
+    background: transparent;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dock-tabs {
-    height: 40px;
+    height: 28px;
     gap: 4px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dock-tabs button {
-    height: 40px;
-    min-height: 40px;
-    padding: 0 12px;
-    font-size: 12px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 11.5px;
+    background: transparent;
   }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dock-tabs button.is-active {
+    background: transparent;
+    color: var(--nos-ink);
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dock-tabs button.is-active::after {
+    inset: auto 0 -1px;
+    height: 2px;
+    background: var(--nos-ink);
+  }
+
+  /* Two Balanced Lower Obsidian Cards (186px exact — 100% VISIBLE, ZERO SCROLL, ZERO CLIP!) */
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid {
-    flex: 0 0 auto;
-    height: auto;
-    min-height: 224px;
-    max-height: none;
-    gap: 12px;
+    flex: 0 0 186px;
+    height: 186px;
+    min-height: 186px;
+    max-height: 186px;
+    gap: 10px;
     background: transparent;
     border: 0;
-    overflow: visible;
+    overflow: hidden;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .panel,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .pt-holdings-widget,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]) > .bottom-grid > .pt-engine {
-    height: auto !important;
-    min-height: 216px !important;
-    max-height: none !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
     border: 1px solid var(--nos-line);
     border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+    box-shadow: var(--nos-card-rim);
     overflow: hidden;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame > .pt-dock-pulse {
-    flex: 0 0 auto;
-    height: auto;
-    min-height: 280px;
-    max-height: 380px;
+    flex: 0 0 198px;
+    height: 198px;
+    min-height: 198px;
+    max-height: 198px;
     border: 1px solid var(--nos-line);
     border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+    overflow: hidden;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame > .pt-dock-screener {
-    max-height: none;
+    flex: 0 0 198px;
+    height: 198px;
+    max-height: 198px;
     border: 1px solid var(--nos-line);
     border-radius: var(--nos-r-pane);
-    padding: 14px 16px;
+    background: var(--nos-panel);
+    padding: 10px 14px;
+    overflow-y: auto;
   }
 
-  /* Subviews (Pulse, Crypto, Trade, Bots, Markets): Spacious 12px Padding & Framed Cards */
+  /* Quiet Bottom Statusbar anchored at 100dvh bottom edge */
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-quiet-footer {
+    flex: 0 0 24px;
+    height: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0 16px;
+    background: var(--nos-ground);
+    border-top: 1px solid var(--nos-line);
+  }
+
+  /* Subviews (Pulse, Crypto, Trade, Bots, Markets): Framed Obsidian Cards inside 100dvh */
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-page {
-    overflow: visible;
-    padding: 0 0 18px;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 0 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-page:has(.pt-crypto-layout),
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-page:has(.pt-pulse-board.is-standalone) {
+    overflow: hidden;
+    padding-bottom: 8px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-page > .pt-screen-head {
-    height: 42px;
-    min-height: 42px;
-    flex: 0 0 42px;
-    padding: 0 18px;
-    margin-bottom: 12px;
+    height: 36px;
+    min-height: 36px;
+    flex: 0 0 36px;
+    padding: 0 16px;
+    margin-bottom: 8px;
+    background: var(--nos-ground);
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout {
-    padding: 0 16px;
-    gap: 12px;
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 0 14px;
+    gap: 10px;
     background: transparent;
     border: 0;
-    grid-template-columns: 244px minmax(0, 1fr) 338px !important;
+    grid-template-columns: 232px minmax(0, 1fr) 326px !important;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout > .pt-crypto-list,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-center > .chart-panel,
@@ -5687,240 +5878,279 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-t
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout > .pt-crypto-trade > .panel {
     border: 1px solid var(--nos-line);
     border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+    box-shadow: var(--nos-card-rim);
     overflow: hidden;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-center {
     background: transparent;
-    gap: 12px;
+    gap: 10px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout > .pt-crypto-trade {
     background: transparent;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-reading-layout {
-    padding: 0 16px;
-    gap: 12px;
+    padding: 0 14px;
+    gap: 10px;
     background: transparent;
     border: 0;
-    grid-template-columns: minmax(0, 1fr) 348px;
+    grid-template-columns: minmax(0, 1fr) 340px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-reading-layout > .p-stack,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-reading-layout > aside.p-stack {
     background: transparent;
-    gap: 12px;
+    gap: 10px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-reading-layout :is(.panel, .p-panel) {
     border: 1px solid var(--nos-line);
     border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+    box-shadow: var(--nos-card-rim);
     overflow: hidden;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-board.is-standalone {
-    margin: 0 16px;
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 0 14px;
     border: 1px solid var(--nos-line);
     border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+    box-shadow: var(--nos-card-rim);
     overflow: hidden;
   }
 }
 
-/* Generous Interior Rhythm Across Panels, Chart Chrome, Watchlist, Execution Ticket & Pulse */
+/* Crisp Balanced Interior Rhythm Across Panels, Chart, Watchlist, Execution Ticket & Lower Dock */
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace :is(.panel-heading, .p-panel-head) {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 14px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-header {
-  height: 44px;
-  min-height: 44px;
-  padding: 0 16px;
-  gap: 12px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-meta {
   height: 32px;
   min-height: 32px;
-  padding: 0 16px;
-  gap: 12px;
+  padding: 0 14px;
+  background: var(--nos-panel);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-header {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 14px;
+  gap: 10px;
+  background: var(--nos-panel);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-meta {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 14px;
+  gap: 10px;
+  background: var(--nos-panel);
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-meta .chart-indicators {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: visible;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-meta .chart-indicators .muted {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-meta .pt-chart-telemetry {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .chart-footer {
-  height: 34px;
-  min-height: 34px;
-  padding: 0 14px;
-  gap: 8px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  gap: 6px;
+  background: var(--nos-panel-2);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .pt-chart-stage.has-draw-rail {
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 38px minmax(0, 1fr);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-draw-rail {
-  width: 44px;
-  padding: 10px 6px;
-  gap: 6px;
+  width: 38px;
+  padding: 8px 4px;
+  gap: 4px;
+  background: var(--nos-panel-2);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-dr-btn {
-  width: 32px;
-  height: 30px;
-  min-width: 32px;
-  min-height: 30px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rail-tabs {
-  height: 34px;
-  min-height: 34px;
-  flex: 0 0 34px;
+  height: 30px;
+  min-height: 30px;
+  flex: 0 0 30px;
+  background: var(--nos-panel-2);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rail-tab {
+  height: 30px;
+  min-height: 30px;
+  font-size: 11.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table th {
+  padding: 7px 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table td {
+  padding: 7px 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table tbody tr {
+  height: 42px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .pt-watch-footer {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 14px;
+  background: var(--nos-panel-2);
+}
+
+/* Integrated Execution Ticket (.pt-rt-ticket) & Flow Rail */
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-ctx {
+  padding: 6px 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-p-tab.is-active {
+  background: var(--nos-hover);
+  color: var(--nos-ink);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-side {
+  min-height: 42px;
+  padding: 6px 12px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-body {
+  padding: 9px 12px;
+  gap: 8px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-field input {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chips {
+  gap: 5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chip {
+  height: 25px;
+  min-height: 25px;
+  font-size: 10.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc {
+  gap: 4px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc-btn {
+  height: 22px;
+  min-height: 22px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-receipt {
+  padding: 7px 10px;
+  gap: 4px;
+  font-size: 10.5px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-foot {
+  padding: 8px 12px;
+  gap: 6px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-submit {
   height: 34px;
   min-height: 34px;
   font-size: 12px;
 }
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table th {
-  padding: 8px 14px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table td {
-  padding: 8px 14px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table tbody tr {
-  height: 44px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .pt-watch-footer {
-  height: 32px;
-  min-height: 32px;
-  padding: 0 14px;
-}
-
-/* Spacious Integrated Execution Ticket (.pt-rt-ticket) */
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-ctx {
-  padding: 8px 14px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-side {
-  min-height: 48px;
-  padding: 8px 14px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-body {
-  padding: 12px 14px;
-  gap: 10px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-field input {
-  height: 34px;
-  padding: 0 11px;
-  font-size: 13px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chips {
-  gap: 6px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chip {
-  height: 28px;
-  min-height: 28px;
-  font-size: 11px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc {
-  gap: 5px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc-btn {
-  height: 24px;
-  min-height: 24px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-receipt {
-  padding: 9px 11px;
-  gap: 5px;
-  font-size: 11px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-foot {
-  padding: 10px 14px 10px;
-  gap: 8px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-submit {
-  height: 38px;
-  min-height: 38px;
-  font-size: 12.5px;
-}
-body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-acct {
-  display: grid !important;
-}
-
-/* Spacious Live Flow Rail */
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-ratio {
-  padding: 12px 14px;
-  gap: 8px;
+  padding: 10px 12px;
+  gap: 7px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-moms {
-  gap: 6px;
+  gap: 5px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-moms > div {
-  padding: 6px 8px;
+  padding: 5px 7px;
   border-radius: var(--nos-r-ctrl);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-tape-head {
-  height: 30px;
-  padding: 0 14px;
+  height: 28px;
+  padding: 0 12px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-tape tbody tr {
-  height: 29px;
+  height: 27px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-flow-tape td {
-  padding: 4px 12px !important;
-  font-size: 11.5px !important;
+  padding: 3px 12px !important;
+  font-size: 11px !important;
 }
 
-/* Spacious Holdings, Engine & 3-Column Market Pulse Cards */
+/* Holdings, Trading Engine & Market Pulse Cards Inside 186px Lower Dock (100% Unclipped!) */
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-holdings-widget .pt-h-hero {
-  padding: 12px 16px;
+  padding: 7px 14px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-list {
   gap: 8px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   background: var(--nos-panel);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-card {
-  padding: 10px 12px;
+  padding: 7px 10px;
   border: 1px solid var(--nos-line);
   border-radius: var(--nos-r-ctrl);
   background: var(--nos-panel-2);
-  gap: 8px;
+  gap: 5px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid,
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-engine .pt-sample-engine-grid {
   gap: 8px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   background: var(--nos-panel);
   border-bottom: 1px solid var(--nos-line);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid > .engine-step,
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-engine .pt-sample-engine-grid > * {
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid var(--nos-line);
   border-radius: var(--nos-r-ctrl);
   background: var(--nos-panel-2);
-  gap: 4px;
+  gap: 3px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-controls {
-  height: 44px;
-  min-height: 44px;
-  flex: 0 0 44px;
-  padding: 0 14px;
+  height: 38px;
+  min-height: 38px;
+  flex: 0 0 38px;
+  padding: 0 12px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-toolbar {
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 36px;
+  padding: 5px 14px;
+}
+body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-scope.is-active {
+  background: var(--nos-hover);
+  color: var(--nos-ink);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-grid {
-  gap: 10px;
-  padding: 10px;
+  gap: 8px;
+  padding: 8px;
   background: var(--nos-ground);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-col {
   border: 1px solid var(--nos-line);
-  border-radius: var(--nos-r-pane);
+  border-radius: var(--nos-r-ctrl);
+  background: var(--nos-panel);
   overflow: hidden;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-col-head {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 14px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-col-list {
-  padding: 10px;
-  gap: 8px;
+  padding: 8px;
+  gap: 6px;
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-card {
-  padding: 12px 14px;
-  gap: 8px;
+  padding: 9px 11px;
+  gap: 6px;
   border: 1px solid var(--nos-line);
   border-radius: var(--nos-r-ctrl);
   background: var(--nos-panel-2);
@@ -5930,91 +6160,158 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-t
   border-color: var(--nos-line-2);
 }
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-pulse-qb {
-  height: 26px;
-  min-height: 26px;
-  padding: 0 9px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
   font-size: 10.5px;
 }
 
-/* Spacious Mobile & Tablet Padding (Zero Claustrophobia on Phones & Tablets!) */
-@media (max-width: 1099px) {
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame {
-    padding: 10px 12px 16px;
-    gap: 12px;
-  }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis {
-    gap: 8px;
-    background: transparent;
-    border: 0;
-  }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi {
-    border: 1px solid var(--nos-line);
-    border-radius: var(--nos-r-pane);
-    padding: 10px 12px;
-  }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame > .main-grid,
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame > .bottom-grid {
-    gap: 12px;
-    background: transparent;
-  }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame :is(.chart-panel, .pt-watchlist, .pt-holdings-widget, .pt-engine) {
-    border: 1px solid var(--nos-line);
-    border-radius: var(--nos-r-pane);
-    overflow: hidden;
+/* Large Desktop Monitors (>= 1000px height, e.g. 1920x1080): slightly deeper lower dock */
+@media (min-height: 1000px) and (min-width: 1100px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid {
+    flex: 0 0 206px;
+    height: 206px;
+    min-height: 206px;
+    max-height: 206px;
   }
 }
+
+/* 1280px–1360px Laptop Width Fit (Zero Nav Collisions) */
 @media (max-width: 1360px) and (min-width: 1100px) {
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) {
-    --pt-rail-w: 312px;
+    --pt-rail-w: 304px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar {
     padding: 0 12px;
-    gap: 10px;
+    gap: 8px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav {
     gap: 1px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav > button,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav .pt-nav-more > summary {
-    padding: 0 9px;
+    padding: 0 8px;
     font-size: 12px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar .search-trigger {
-    min-width: 108px;
+    min-width: 104px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-crypto-layout {
-    grid-template-columns: 224px minmax(0, 1fr) 308px !important;
+    grid-template-columns: 218px minmax(0, 1fr) 300px !important;
   }
 }
+
+/* 720p / 768p Laptop Height Budget (100% Zero-Scroll Overview + Unclipped Ticket CTA!) */
 @media (max-height: 790px) and (min-width: 1100px) {
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-ctx { padding: 6px 12px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-side { min-height: 40px; padding: 6px 12px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-body { padding: 8px 12px; gap: 6px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-field input { height: 30px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chip { height: 24px; min-height: 24px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc-btn { height: 20px; min-height: 20px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-receipt { padding: 6px 10px; gap: 3px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-foot { padding: 8px 12px; gap: 6px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-submit { height: 34px; min-height: 34px; }
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-acct { display: none !important; }
-}
-@media (max-width: 1099px) {
-  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .pt-chart-stage.has-draw-rail {
-    grid-template-columns: minmax(0, 1fr) !important;
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .appbar {
+    height: 40px;
+    min-height: 40px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav > button,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-topnav .pt-nav-more > summary {
+    height: 40px;
+    min-height: 40px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) > .layout {
+    height: calc(100dvh - 40px);
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar {
-    height: auto !important;
-    min-height: 36px;
-    padding: 6px 12px;
+    height: 30px;
+    min-height: 30px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame {
+    padding: 6px 12px 5px;
+    gap: 6px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis[data-slots] {
+    flex: 0 0 42px;
+    height: 42px;
+    min-height: 42px;
+    max-height: 42px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi .kpi-sub {
+    display: none;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame:not([data-overview-dock="all"]):not([data-dock-collapsed="1"]) > .bottom-grid {
+    flex: 0 0 154px;
+    height: 154px;
+    min-height: 154px;
+    max-height: 154px;
     gap: 8px;
-    flex-wrap: wrap;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame > .pt-dock-pulse,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame > .pt-dock-screener {
+    flex: 0 0 162px;
+    height: 162px;
+    min-height: 162px;
+    max-height: 162px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-holdings-widget .pt-h-hero { padding: 4px 12px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-list { padding: 5px 10px; gap: 6px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-holdings-widget .pt-h-launch-card { padding: 5px 8px; gap: 3px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .pt-engine-bot-grid,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-engine .pt-sample-engine-grid { padding: 6px 10px; gap: 6px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame:not([data-overview-dock="all"]) .pt-engine .engine-controls { height: 32px; min-height: 32px; flex: 0 0 32px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-quiet-footer { flex: 0 0 22px; height: 22px; min-height: 22px; max-height: 22px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-ctx { padding: 4px 10px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-side { min-height: 34px; padding: 4px 10px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-body { padding: 6px 10px; gap: 5px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-field input { height: 28px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-chip { height: 22px; min-height: 22px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-alloc-btn { height: 19px; min-height: 19px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-receipt { padding: 5px 8px; gap: 2px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-foot { padding: 6px 10px; gap: 5px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-submit { height: 30px; min-height: 30px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-rt-acct { display: none !important; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table th,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table td { padding: 4px 12px; }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-watchlist .watch-table tbody tr { height: 35px; }
+}
+
+/* Tablet & Mobile Responsive Deep Obsidian Cards (Zero Horizontal Overflow!) */
+@media (max-width: 1099px) {
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .pt-overview-frame {
+    padding: 10px 12px 16px;
+    gap: 10px;
   }
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis,
   body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis[data-slots] {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     grid-auto-flow: row !important;
+    gap: 8px;
+    background: transparent;
+    border: 0;
     overflow: visible;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace .kpis > .kpi {
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+    padding: 9px 12px;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame > .main-grid,
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame > .bottom-grid {
+    gap: 10px;
+    background: transparent;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .pt-overview-frame :is(.chart-panel, .pt-watchlist, .pt-holdings-widget, .pt-engine) {
+    border: 1px solid var(--nos-line);
+    border-radius: var(--nos-r-pane);
+    background: var(--nos-panel);
+    overflow: hidden;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .chart-panel .pt-chart-stage.has-draw-rail {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-surface="flush"]) .workspace > .pt-modebar {
+    height: auto !important;
+    min-height: 34px;
+    padding: 6px 12px;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 }
 @media (max-width: 760px) {
