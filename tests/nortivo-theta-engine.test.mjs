@@ -468,11 +468,14 @@ test('Terminal Pro Theta UI obeys strict CSP (zero inline style attributes) and 
   assert.ok(client.includes("['theta','θ Cloud']"), 'product-client.js should wire θ Cloud chart toggle');
   assert.ok(tools.includes('thetaAuditPanel'), 'engine-tools.mjs should render Theta First-Passage audit panel');
   assert.ok(client.includes('refreshCryptoBotSurfaces(true)'), 'Bot Studio actions must force-refresh even when trigger button retains focus');
+  const brokerLogos = fs.readFileSync(new URL('../dist/terminal/broker-logos.mjs', import.meta.url), 'utf8');
+  assert.equal(/\bstyle\s*=\s*["'`]/i.test(brokerLogos), false, 'broker-logos.mjs must contain ZERO inline style= attributes');
   for (const rel of ['../dist/terminal/index.html', '../dist/en/terminal/index.html', '../dist/nb/terminal/index.html']) {
     const html = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
-    assert.ok(html.includes('workspace-edition.css?v=35'), `${rel} must reference workspace-edition.css?v=35`);
-    assert.ok(html.includes('product-client.js?v=35'), `${rel} must reference product-client.js?v=35`);
+    assert.ok(html.includes('workspace-edition.css?v=36'), `${rel} must reference workspace-edition.css?v=36`);
+    assert.ok(html.includes('product-client.js?v=36'), `${rel} must reference product-client.js?v=36`);
+    assert.ok(html.includes('broker-logos.mjs?v=1'), `${rel} must reference broker-logos.mjs?v=1`);
     assert.ok(html.includes('chart.js?v=11'), `${rel} must reference chart.js?v=11`);
-    assert.ok(html.includes('entry.js?v=35'), `${rel} must reference entry.js?v=35`);
+    assert.ok(html.includes('entry.js?v=36'), `${rel} must reference entry.js?v=36`);
   }
 });

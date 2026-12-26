@@ -6592,3 +6592,995 @@ dialog.p-dialog:has(.pt-appearance-modal) .pt-cwb-type small,
   background: color-mix(in srgb, var(--app-positive) 14%, transparent);
   color: var(--app-positive);
 }
+
+/* ============================================================================
+   NORDIC OBSIDIAN — PREMIUM BROKER HUB, BRAND LOGOS & TERMINAL PRO CHROME (v36)
+   ============================================================================ */
+
+/* Uniform crisp rounded-square brand logo medallions */
+.pt-blogo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 9px;
+  overflow: hidden;
+  user-select: none;
+  vertical-align: middle;
+}
+.pt-blogo.is-sm { width: 28px; height: 28px; border-radius: 7px; }
+.pt-blogo.is-md { width: 36px; height: 36px; border-radius: 9px; }
+.pt-blogo.is-lg { width: 46px; height: 46px; border-radius: 12px; }
+.pt-blogo-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pt-blogo-svg {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 2px rgba(0, 0, 0, .35);
+}
+.pt-blogo-img {
+  background: #f5f7fb;
+  border: 1px solid rgba(255, 255, 255, .16);
+  padding: 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .32);
+}
+.pt-blogo-img.is-sm { padding: 4px; }
+.pt-blogo-img.is-lg { padding: 6px; }
+.pt-blogo-img.is-nortivo {
+  background: #0c1018;
+  border-color: rgba(242, 244, 248, .22);
+}
+.pt-blogo-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.pt-blogo-fallback {
+  background: #1a2232;
+  border: 1px solid rgba(235, 240, 250, .14);
+  color: #e8edf5;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+/* Flagship Broker Hub & Step-2 Broker Connect Sheet Dialogs */
+dialog.p-dialog:has(.pt-bh-shell),
+dialog.p-dialog:has(.pt-broker-sheet) {
+  width: min(740px, calc(100vw - 24px));
+  max-height: min(86dvh, 820px);
+  border-radius: 18px;
+  border: 1px solid rgba(235, 240, 250, .11);
+  background: linear-gradient(180deg, #0f131c 0%, #0a0d13 100%);
+  color: #f2f4f8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .12),
+    0 32px 96px rgba(0, 0, 0, .78);
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+dialog.p-dialog:has(.pt-broker-sheet) {
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(92dvh, 880px);
+}
+dialog.p-dialog:has(.pt-bh-shell)::backdrop,
+dialog.p-dialog:has(.pt-broker-sheet)::backdrop {
+  background: rgba(4, 6, 10, .74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+dialog.p-dialog:has(.pt-bh-shell) > .p-panel-head,
+dialog.p-dialog:has(.pt-broker-sheet) > .p-panel-head {
+  padding: 16px 22px 14px;
+  background: transparent;
+  border-bottom: 1px solid rgba(235, 240, 250, .075);
+  position: relative;
+}
+dialog.p-dialog:has(.pt-bh-shell) > .p-panel-head::before,
+dialog.p-dialog:has(.pt-broker-sheet) > .p-panel-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 5%, rgba(255, 255, 255, .14) 30%, rgba(16, 185, 129, .34) 50%, rgba(255, 255, 255, .14) 70%, transparent 95%);
+  pointer-events: none;
+}
+dialog.p-dialog:has(.pt-bh-shell) > .p-panel-head h2,
+dialog.p-dialog:has(.pt-broker-sheet) > .p-panel-head h2 {
+  font-family: "Schibsted Grotesk", Inter, system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  color: #f4f6fa;
+}
+dialog.p-dialog:has(.pt-bh-shell) .p-dialog-close,
+dialog.p-dialog:has(.pt-broker-sheet) .p-dialog-close {
+  border-radius: 8px;
+  border: 1px solid rgba(235, 240, 250, .1);
+  background: rgba(255, 255, 255, .03);
+  color: #9ba5b8;
+  font-size: 12px;
+  min-height: 30px;
+  padding: 4px 11px;
+}
+dialog.p-dialog:has(.pt-bh-shell) .p-dialog-close:hover,
+dialog.p-dialog:has(.pt-broker-sheet) .p-dialog-close:hover {
+  background: rgba(255, 255, 255, .08);
+  color: #ffffff;
+}
+dialog.p-dialog:has(.pt-bh-shell) > .p-panel-body,
+dialog.p-dialog:has(.pt-broker-sheet) > .p-panel-body {
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Broker Hub Inner Layout */
+.pt-bh-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.pt-bh-connected {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 22px 0;
+}
+.pt-bh-connected .pt-conn-card {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(16, 185, 129, .24);
+  background: linear-gradient(155deg, rgba(16, 185, 129, .06), rgba(18, 22, 32, .85));
+}
+.pt-conn-card-id {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.pt-conn-card-id h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: #f4f6fa;
+}
+.pt-conn-card-id small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: #8f9bb0;
+}
+.pt-conn-metrics {
+  margin: 10px 0 8px;
+}
+.pt-conn-card-acts {
+  margin-top: 10px;
+  gap: 6px;
+}
+
+.pt-bh-shell .pt-broker-hub {
+  padding: 16px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pt-bh-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.pt-bh-search-wrap .icon-svg {
+  position: absolute;
+  left: 13px;
+  width: 16px;
+  height: 16px;
+  color: #6b768b;
+  pointer-events: none;
+}
+.pt-bh-search-wrap .pt-broker-search-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 14px 9px 38px;
+  border-radius: 11px;
+  border: 1px solid rgba(235, 240, 250, .11);
+  background: #131823;
+  color: #f2f4f8;
+  font-size: 13.5px;
+  transition: border-color .15s ease, background .15s ease;
+}
+.pt-bh-search-wrap .pt-broker-search-input::placeholder {
+  color: #69758a;
+}
+.pt-bh-search-wrap .pt-broker-search-input:focus {
+  outline: none;
+  border-color: rgba(242, 244, 248, .3);
+  background: #161c29;
+}
+
+/* Single-row quiet underline tabs + subtle US toggle */
+.pt-bh-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(235, 240, 250, .08);
+  padding-bottom: 0;
+}
+.pt-bh-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pt-bh-tabs::-webkit-scrollbar { display: none; }
+dialog.p-dialog .pt-bh-tab {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: #8490a6;
+  font-size: 12.5px;
+  font-weight: 560;
+  padding: 7px 11px 10px;
+  border-radius: 0;
+  min-height: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: color .14s ease;
+}
+dialog.p-dialog .pt-bh-tab:hover {
+  color: #dde3ee;
+  background: transparent;
+}
+dialog.p-dialog .pt-bh-tab.is-active {
+  color: #ffffff;
+  background: transparent;
+}
+dialog.p-dialog .pt-bh-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: #f2f4f8;
+}
+dialog.p-dialog .pt-bh-us-toggle {
+  flex: none;
+  border: 1px solid rgba(235, 240, 250, .11);
+  background: rgba(255, 255, 255, .025);
+  color: #8f9bb0;
+  font-size: 11px;
+  font-weight: 560;
+  padding: 4px 10px;
+  min-height: 26px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+  cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+dialog.p-dialog .pt-bh-us-toggle:hover {
+  border-color: rgba(235, 240, 250, .2);
+  color: #f2f4f8;
+  background: rgba(255, 255, 255, .06);
+}
+dialog.p-dialog .pt-bh-us-toggle.is-active {
+  border-color: rgba(16, 185, 129, .45);
+  background: rgba(16, 185, 129, .14);
+  color: #6ee7b7;
+}
+
+/* Broker Hub Sections */
+.pt-bh-shell .pt-broker-results {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.pt-bh-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pt-bh-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 580;
+  color: #7c889e;
+  padding: 0 2px;
+}
+
+/* Popular 3-Column Logo Grid (Calm single-click tiles, ZERO inner buttons) */
+.pt-bh-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pt-bh-pop-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(235, 240, 250, .08);
+  background: #131823;
+  color: #f2f4f8;
+  min-height: 58px;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, transform .12s ease;
+}
+.pt-bh-pop-tile:hover {
+  background: #192030;
+  border-color: rgba(235, 240, 250, .18);
+  transform: translateY(-1px);
+}
+.pt-bh-pop-tile.is-linked {
+  border-color: rgba(16, 185, 129, .34);
+  background: linear-gradient(155deg, rgba(16, 185, 129, .08), #131823);
+}
+.pt-bh-pop-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.pt-bh-pop-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f2f4f8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pt-bh-pop-copy small {
+  font-size: 11px;
+  color: #7e8aa1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pt-bh-pop-tile .icon-svg {
+  width: 14px;
+  height: 14px;
+  color: #556075;
+  flex: none;
+  transition: color .14s ease, transform .14s ease;
+}
+.pt-bh-pop-tile:hover .icon-svg {
+  color: #d6deeb;
+  transform: translateX(1px);
+}
+.pt-bh-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, .18);
+  flex: none;
+}
+
+/* Flush Hairline Broker Directory List */
+.pt-bh-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgba(235, 240, 250, .08);
+  background: #0f131c;
+  overflow: hidden;
+}
+dialog.p-dialog .pt-bh-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 13px;
+  border: 0;
+  border-bottom: 1px solid rgba(235, 240, 250, .055);
+  border-radius: 0;
+  background: transparent;
+  color: #f2f4f8;
+  min-height: 48px;
+  cursor: pointer;
+  transition: background .12s ease;
+}
+dialog.p-dialog .pt-bh-row:last-child { border-bottom: 0; }
+dialog.p-dialog .pt-bh-row:hover {
+  background: rgba(255, 255, 255, .04);
+}
+.pt-bh-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.pt-bh-row-copy strong {
+  font-size: 13px;
+  font-weight: 560;
+  color: #eef1f7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pt-bh-row-copy small {
+  font-size: 11px;
+  color: #778399;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pt-bh-row .icon-svg {
+  width: 14px;
+  height: 14px;
+  color: #546074;
+  flex: none;
+}
+.pt-bh-row:hover .icon-svg { color: #d6deeb; }
+
+/* Whisper-quiet capability pills */
+.pt-bh-tag {
+  font-size: 10.5px;
+  font-weight: 580;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex: none;
+  border: 1px solid rgba(235, 240, 250, .09);
+  background: rgba(255, 255, 255, .03);
+  color: #9ba7bc;
+}
+.pt-bh-tag.is-trade,
+.pt-bh-tag.is-linked {
+  border-color: rgba(16, 185, 129, .28);
+  background: rgba(16, 185, 129, .1);
+  color: #6ee7b7;
+}
+.pt-bh-tag.is-sync {
+  border-color: rgba(96, 165, 250, .24);
+  background: rgba(59, 130, 246, .09);
+  color: #93c5fd;
+}
+
+/* Broker Hub Calm Trust Footer */
+.pt-bh-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 22px;
+  border-top: 1px solid rgba(235, 240, 250, .075);
+  background: rgba(8, 10, 14, .65);
+}
+.pt-bs-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #7d899f;
+}
+.pt-bs-lock .icon-svg {
+  width: 14px;
+  height: 14px;
+  color: #10b981;
+  flex: none;
+}
+.pt-bh-foot-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+dialog.p-dialog .pt-bh-foot-btn {
+  border: 0;
+  background: transparent;
+  color: #98a4ba;
+  font-size: 11.5px;
+  font-weight: 540;
+  padding: 4px 8px;
+  min-height: 26px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+dialog.p-dialog .pt-bh-foot-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .06);
+  color: #f2f4f8;
+}
+.pt-bh-empty {
+  padding: 28px 20px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px dashed rgba(235, 240, 250, .14);
+  background: rgba(255, 255, 255, .015);
+}
+.pt-bh-empty strong { display: block; font-size: 14px; color: #f2f4f8; }
+.pt-bh-empty p { margin: 6px auto 14px; max-width: 420px; font-size: 12.5px; color: #8490a6; }
+.pt-bh-empty-acts { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+
+/* Step-2 Dedicated Broker Connect Sheet */
+.pt-broker-sheet {
+  padding: 14px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pt-bs-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+dialog.p-dialog .pt-bs-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #95a1b6;
+  font-size: 12.5px;
+  font-weight: 560;
+  padding: 4px 8px 4px 2px;
+  min-height: 28px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+dialog.p-dialog .pt-bs-back .icon-svg {
+  width: 14px;
+  height: 14px;
+  transform: rotate(180deg);
+}
+dialog.p-dialog .pt-bs-back:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, .06);
+}
+.pt-bs-hero {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(235, 240, 250, .09);
+  background: #131823;
+}
+.pt-bs-hero-copy {
+  min-width: 0;
+  flex: 1;
+}
+.pt-bs-hero-copy h3 {
+  margin: 0;
+  font-family: "Schibsted Grotesk", Inter, system-ui, sans-serif;
+  font-size: 15.5px;
+  font-weight: 650;
+  color: #f4f6fa;
+}
+.pt-bs-hero-copy p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #8793a8;
+}
+.pt-bs-methods {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 11px;
+  background: #0d1018;
+  border: 1px solid rgba(235, 240, 250, .08);
+}
+dialog.p-dialog .pt-bs-method {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: #8894a9;
+  font-size: 12px;
+  font-weight: 580;
+  padding: 6px 10px;
+  min-height: 32px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .14s ease, color .14s ease;
+}
+dialog.p-dialog .pt-bs-method:hover { color: #e2e8f0; background: rgba(255, 255, 255, .03); }
+dialog.p-dialog .pt-bs-method.is-active {
+  background: #1c2435;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.pt-bs-guide {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .025);
+  border: 1px solid rgba(235, 240, 250, .07);
+  margin-bottom: 10px;
+}
+.pt-bs-guide p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: #9ba7bc;
+}
+.pt-bs-ext {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 580;
+  color: #e2e8f0;
+  text-decoration: none;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(235, 240, 250, .14);
+  background: rgba(255, 255, 255, .04);
+  white-space: nowrap;
+}
+.pt-bs-ext:hover {
+  background: rgba(255, 255, 255, .1);
+  color: #ffffff;
+}
+.pt-bs-form .p-fields {
+  gap: 9px 12px;
+}
+.pt-bs-form .p-field span {
+  font-size: 11.5px;
+}
+.pt-bs-form .p-field input,
+.pt-bs-form .p-field select,
+.pt-bs-form .p-field textarea {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  border-radius: 9px;
+  border: 1px solid rgba(235, 240, 250, .12);
+  background: #111621;
+  color: #f2f4f8;
+}
+.pt-bs-form .p-field input:focus,
+.pt-bs-form .p-field select:focus,
+.pt-bs-form .p-field textarea:focus {
+  border-color: rgba(242, 244, 248, .35);
+  outline: none;
+}
+.pt-bs-submit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(235, 240, 250, .075);
+}
+.pt-bs-submit button[type="submit"] {
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 0;
+  background: #f2f4f8;
+  color: #090c12;
+  font-size: 13px;
+  font-weight: 650;
+}
+.pt-bs-submit button[type="submit"]:hover:not(:disabled) {
+  background: #ffffff;
+}
+.pt-bs-csv-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 26px 20px;
+  border-radius: 14px;
+  border: 1px dashed rgba(235, 240, 250, .18);
+  background: #101520;
+}
+.pt-bs-csv-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 185, 129, .12);
+  border: 1px solid rgba(16, 185, 129, .28);
+  color: #6ee7b7;
+}
+.pt-bs-csv-icon .icon-svg { width: 20px; height: 20px; }
+.pt-bs-csv-box h4 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 620;
+  color: #f2f4f8;
+}
+.pt-bs-csv-hint {
+  margin: 0;
+  max-width: 400px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #8c98ad;
+}
+.pt-bs-csv-acts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.pt-bs-csv-acts button.primary {
+  background: #f2f4f8;
+  color: #090c12;
+  border: 0;
+  font-weight: 640;
+  border-radius: 9px;
+  padding: 8px 16px;
+}
+
+/* Options -> Connections Quick-Connect 6-Broker Grid */
+dialog.p-dialog .pt-opt-browse-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: #9fb0cb;
+  font-size: 12px;
+  font-weight: 560;
+  padding: 3px 6px;
+  min-height: 26px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+dialog.p-dialog .pt-opt-browse-all:hover { color: #ffffff; background: rgba(255, 255, 255, .06); }
+dialog.p-dialog .pt-opt-browse-all .icon-svg { width: 13px; height: 13px; }
+.pt-opt-broker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Trade View Clean Broker Connection Card + Overlapping Logo Stack */
+.pt-broker-stack {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.pt-broker-stack .pt-blogo {
+  margin-left: -6px;
+  box-shadow: 0 0 0 2px #0f1219, 0 2px 6px rgba(0, 0, 0, .4);
+}
+.pt-broker-stack .pt-blogo:first-child { margin-left: 0; }
+.pt-trade-broker-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(235, 240, 250, .08);
+  background: linear-gradient(160deg, #141925, #0e121a);
+  margin-bottom: 12px;
+}
+.pt-trade-broker-cta strong {
+  font-size: 13.5px;
+  font-weight: 620;
+  color: #f2f4f8;
+}
+.pt-trade-broker-cta .p-source {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #8894aa;
+}
+.pt-trade-broker-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pt-trade-broker-actions > button.primary {
+  width: 100%;
+  justify-content: center;
+  min-height: 38px;
+  border-radius: 10px;
+  background: #f2f4f8;
+  color: #090c12;
+  border: 0;
+  font-weight: 640;
+}
+.pt-trade-broker-actions > button.primary:hover { background: #ffffff; }
+.pt-trade-broker-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pt-trade-broker-sub button,
+.pt-trade-broker-sub a.p-button {
+  flex: 1;
+  min-width: 110px;
+  justify-content: center;
+  font-size: 12px;
+  min-height: 33px;
+  border-radius: 8px;
+  border: 1px solid rgba(235, 240, 250, .1);
+  background: rgba(255, 255, 255, .025);
+  color: #b4bfd2;
+}
+.pt-conn-mini-id {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.pt-conn-mini-id > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.pt-order-sym {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.pt-order-sym .pt-symbol-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* ============================================================================
+   NORDIC OBSIDIAN TERMINAL CHROME REFINEMENTS (CALM, ARCHITECTURAL, ZERO GLARE)
+   ============================================================================ */
+#app > .pt-terminal-shell:not(.pt-entry-shell):not([data-terminal-theme]),
+#app > .pt-terminal-shell:not(.pt-entry-shell)[data-terminal-theme="obsidian"] {
+  --app-bg: #080a0e;
+  --app-surface: #0f1219;
+  --app-surface-2: #151923;
+  --app-line: rgba(235, 240, 250, .08);
+  --app-positive: #10b981;
+  --app-negative: #ef4444;
+}
+
+/* Quick-switch tape chips now carry crisp 15x15 company & crypto logos */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tape-chip {
+  gap: 6px;
+  padding: 0 9px 0 6px;
+  border-color: rgba(235, 240, 250, .09);
+  background: rgba(255, 255, 255, .03);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tape-chip .pt-symbol-icon {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  flex: none;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-tape-chip.is-active {
+  border-color: rgba(242, 244, 248, .24);
+  background: rgba(242, 244, 248, .09);
+}
+
+/* Calm architectural AI Adviser button (no blinding bright-white glare in modebar) */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar > .pt-mode-actions > .pt-ai-pill {
+  background: rgba(242, 244, 248, .085);
+  border: 1px solid rgba(242, 244, 248, .22);
+  color: #f2f4f8;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar > .pt-mode-actions > .pt-ai-pill .icon-svg {
+  color: #6ee7b7;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .workspace > .pt-modebar > .pt-mode-actions > .pt-ai-pill:hover {
+  background: rgba(242, 244, 248, .15);
+  border-color: rgba(242, 244, 248, .34);
+  color: #ffffff;
+}
+
+/* Sleek inline + Connect broker CTA inside Portfolio KPI cell */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-kpi-connect {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: #6ee7b7;
+  font-size: 11px;
+  font-weight: 580;
+  padding: 0;
+  min-height: 0;
+  cursor: pointer;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-kpi-connect .icon-svg {
+  width: 12px;
+  height: 12px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-kpi-connect:hover {
+  color: #a7f3d0;
+  text-decoration: underline;
+}
+
+/* Tighten KPI strip height slightly so full Holdings + Bot dock breathes inside 1440x900 */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .kpis > .kpi:nth-child(n) {
+  min-height: 52px;
+  padding: 7px 11px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .028), rgba(15, 18, 25, .96));
+  border-color: rgba(235, 240, 250, .075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+/* Fix Watchlist Footer Clipping (NVDA · XNAS never overlaps Trash icon) */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  min-height: 36px;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-footer > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #7d899f;
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-watchlist .pt-watch-footer > button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+/* Refine Trading Bots primary CTA (confident matte Nordic emerald, zero neon blur glow) */
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-btn-start,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-cta {
+  background: #10b981;
+  color: #04150f;
+  border-color: rgba(110, 231, 183, .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 4px 14px rgba(16, 185, 129, .2);
+}
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-btn-start:hover,
+#app > .pt-terminal-shell:not(.pt-entry-shell) .pt-bot-hero-cta:hover {
+  background: #14c98d;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 6px 18px rgba(16, 185, 129, .26);
+}
+
+@media (max-width: 680px) {
+  .pt-bh-pop-grid,
+  .pt-opt-broker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pt-bh-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 440px) {
+  .pt-bh-pop-grid,
+  .pt-opt-broker-grid {
+    grid-template-columns: 1fr;
+  }
+}

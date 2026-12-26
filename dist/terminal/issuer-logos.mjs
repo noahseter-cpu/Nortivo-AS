@@ -46,7 +46,7 @@ tru trup trv ttc tte-pa ttmi txnm txrh tyl ubsi ucb uctt udr ue ufcs ufpi ufpt u
 umbf unf unfi upbd usfd uslm usph uthr uti utl uvv vac vcel vcyt vgnt vicr vir vlto
 vly vno vnom vnt voya vrts vrtx vsec vst vsts vtol vtr vvx wabc wafd wal wat way
 wd wec wen wgo whd wina wing wk wkc wms wrb wrld ws wsc wsfs wsm wso wt
-wtfc wts wtw www wynn xhr xncr xpel zbra zws`.split(/\s+/));
+wtfc wts wtw www wynn xhr xncr xpel zbra zws dnb-ol eqnr-ol save-st aza-st ubsg-sw dbk-de ing-wa san-mc bbva-mc bnp-pa barc-l lloy-l nwg-l wise-l adyen-as xtb-wa plus-l`.split(/\s+/));
 const svg=new Set(`a aa aal aaon aap abbv abcb abg abnb abt aci acls acn act adbe adi adm adnt
 adp adsk adt aee aeis aeo aep agco aig ain akam alb algm algn algt alk all ally
 alsn alv amat amcr ame amgn amkr amp amr amt an anet anf aon aos apa apd aph
@@ -92,8 +92,14 @@ zts`.split(/\s+/));
 const aliases=new Map(Object.entries({
   GOOG:'googl', SPY:'stt', CON:'__nortivo_device__con', 'BRK.A':'brk-b', 'BRK.B':'brk-b', 'BRK-A':'brk-b',
   'BF.B':'bf-b', 'MOG.A':'mog-a', GO:'go-us', ASML:'asml-as', TSM:'2330-tw',
-  BABA:'9988-hk', TM:'7203-t', SONY:'6758-t', HSBC:'hsba-l', NVO:'novo-b-co',
+  BABA:'9988-hk', TM:'7203-t', SONY:'6758-t', HSBC:'hsba-l', NVO:'novo-b-co', 'NOVO-B':'novo-b-co',
   SAP:'sap-de', AZN:'azn-l', RACE:'race-mi', TTE:'tte-pa', TCEHY:'0700-hk',
+  SQ:'xyz', FB:'meta',
+  DNB:'dnb-ol', 'DNB.OL':'dnb-ol', EQNR:'eqnr-ol', 'EQNR.OL':'eqnr-ol',
+  SAVE:'save-st', 'SAVE.ST':'save-st', AZA:'aza-st', 'AZA.ST':'aza-st',
+  UBS:'ubsg-sw', DB:'dbk-de', ING:'ing-wa', SAN:'san-mc', BBVA:'bbva-mc',
+  BNP:'bnp-pa', BARC:'barc-l', LLOY:'lloy-l', NWG:'nwg-l', WISE:'wise-l',
+  ADYEN:'adyen-as', XTB:'xtb-wa', PLUS:'plus-l',
 }));
 
 export function issuerGlyph(symbol) {
