@@ -16,8 +16,22 @@
       "name": "EMAIL"
     }
   ],
-  "workers_dev": true,
-  "preview_urls": true,
+  "routes": [
+    {
+      "pattern": "nortivo.no",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.nortivo.no",
+      "custom_domain": true
+    },
+    {
+      "pattern": "invest.nortivo.no",
+      "custom_domain": true
+    }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
   "observability": {
     "enabled": true,
     "logs": {

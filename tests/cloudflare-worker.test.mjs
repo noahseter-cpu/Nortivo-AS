@@ -27,6 +27,11 @@ test('wrangler.jsonc configures Workers Static Assets, nodejs_compat, observabil
   assert.ok(cfg.assets.run_worker_first.includes('!/assets/*'));
   assert.equal(cfg.ai?.binding, 'AI');
   assert.deepEqual(cfg.send_email, [{ name: 'EMAIL' }]);
+  assert.equal(cfg.workers_dev, false);
+  assert.deepEqual(
+    (cfg.routes || []).map(r => `${r.pattern}:${r.custom_domain}`),
+    ['nortivo.no:true', 'www.nortivo.no:true', 'invest.nortivo.no:true'],
+  );
   assert.deepEqual(cfg.triggers?.crons, ['*/5 * * * *', '*/10 * * * *']);
 });
 
