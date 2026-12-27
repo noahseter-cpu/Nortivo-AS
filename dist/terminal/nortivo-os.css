@@ -6551,3 +6551,522 @@ body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-
 body.terminal-edition #app > .pt-terminal-shell:not(.pt-entry-shell) .pt-crypto-blotter .watch-table td {
   padding: 6px 6px;
 }
+
+/* ============================================================================
+   SEAMLESS BROKERAGE WIZARD & UNIVERSAL BRIDGE STUDIO (v8)
+   ============================================================================ */
+body.terminal-edition dialog.p-dialog[open] .pt-bh-paths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--nos-line-2);
+  border-radius: 8px;
+  background: var(--nos-panel);
+  color: var(--nos-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-path:hover {
+  border-color: var(--nos-ink-3);
+  background: var(--nos-surface);
+  transform: translateY(-1px);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-path.is-bridge {
+  border-color: rgba(16, 185, 129, 0.28);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.07), rgba(6, 7, 10, 0.96));
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-path.is-bridge:hover {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-path-ico {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 6px;
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-ground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-path.is-bridge .pt-bh-path-ico {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.28);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-path strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nos-ink);
+  line-height: 1.2;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bh-path small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--nos-ink-3);
+  margin-top: 2px;
+  line-height: 1.25;
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-method-note {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--nos-line);
+  font-size: 11.5px;
+  color: var(--nos-ink-2);
+  line-height: 1.4;
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(6, 7, 10, 0.95), rgba(16, 185, 129, 0.06), rgba(6, 7, 10, 0.95));
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-diagram > span {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line);
+  text-align: center;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-diagram > span.is-mid {
+  border-color: rgba(52, 211, 153, 0.34);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-diagram strong {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-diagram small {
+  font-size: 9.5px;
+  color: var(--nos-ink-3);
+  margin-top: 1px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-diagram > i {
+  font-style: normal;
+  color: #34d399;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-steps {
+  list-style: none;
+  margin: 0;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid var(--nos-line);
+  border-radius: 8px;
+  background: var(--nos-panel);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-steps li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-ground);
+  color: var(--nos-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-step-copy strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nos-ink);
+  line-height: 1.25;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-step-copy small {
+  display: block;
+  font-size: 11px;
+  color: var(--nos-ink-3);
+  line-height: 1.35;
+  margin-top: 1px;
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-magic {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.05);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-magic-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-magic-row strong {
+  display: block;
+  font-size: 12px;
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-magic-row small {
+  display: block;
+  font-size: 11px;
+  color: var(--nos-ink-3);
+  margin-top: 1px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-pub-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 7px;
+  border-top: 1px solid var(--nos-line);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-pub-box.is-hidden {
+  display: none;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-pub-box small {
+  font-size: 10.5px;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-pub-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-pub-row code {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--nos-ground);
+  border: 1px solid var(--nos-line-2);
+  color: #6ee7b7;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-flabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-fhint {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-fhint[data-tone="ok"] {
+  color: #34d399;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-fhint[data-tone="warn"] {
+  color: #fbbf24;
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-inline-btn {
+  flex: none;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-inline-btn:hover {
+  border-color: var(--nos-ink-3);
+  background: var(--nos-hover);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-inline-btn.is-accent {
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-inline-btn.is-accent:hover {
+  background: rgba(16, 185, 129, 0.22);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-secret-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-secret-wrap input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 10px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-secret-wrap .pt-bs-eye {
+  position: static;
+  top: auto;
+  right: auto;
+  transform: none;
+  flex: none;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-surface);
+  color: var(--nos-ink-2);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-secret-wrap .pt-bs-eye:hover {
+  border-color: var(--nos-ink-3);
+  background: var(--nos-hover);
+  color: var(--nos-ink);
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-submit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+  gap: 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-btn {
+  width: 100%;
+  min-height: 36px;
+  border-radius: var(--nos-r-ctrl);
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-surface);
+  color: var(--nos-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-btn:hover:not(:disabled) {
+  border-color: var(--nos-ink-3);
+  background: var(--nos-hover);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-res {
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--nos-line-2);
+  background: var(--nos-panel);
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-res.is-hidden {
+  display: none;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-res.is-ok {
+  border-color: rgba(52, 211, 153, 0.38);
+  background: rgba(16, 185, 129, 0.08);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-res.is-err {
+  border-color: rgba(248, 113, 113, 0.38);
+  background: rgba(239, 68, 68, 0.08);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-t-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-res.is-ok .pt-bs-t-head strong {
+  color: #34d399;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-res.is-err strong {
+  color: #f87171;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-t-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-res p {
+  margin: 0;
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-test-res small {
+  color: var(--nos-ink-3);
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-studio {
+  border: 1px solid var(--nos-line-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--nos-panel);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-tabs button {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid var(--nos-line);
+  background: var(--nos-ground);
+  color: var(--nos-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-tabs button.is-active {
+  background: var(--nos-surface);
+  border-color: var(--nos-line-2);
+  color: var(--nos-ink);
+  font-weight: 600;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bridge-code {
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--nos-line);
+  background: var(--nos-ground);
+  color: #cbd5e1;
+  font-family: var(--nos-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10.5px;
+  line-height: 1.45;
+  max-height: 210px;
+  overflow: auto;
+  white-space: pre;
+  tab-size: 2;
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-dropzone {
+  border: 1.5px dashed var(--nos-line-2);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-dropzone.is-dragover {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.08);
+}
+
+body.terminal-edition dialog.p-dialog[open] .pt-bs-success {
+  gap: 12px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #34d399;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-metrics > div {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--nos-line);
+  background: var(--nos-panel);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-metrics small {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nos-ink-3);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-metrics strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  color: var(--nos-ink);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-pos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--nos-line);
+  background: var(--nos-ground);
+  font-size: 11px;
+  color: var(--nos-ink-2);
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-acts > button {
+  flex: 1 1 130px;
+  min-height: 36px;
+}
+
+@media (max-width: 640px) {
+  body.terminal-edition dialog.p-dialog[open] .pt-bh-paths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bridge-diagram {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bridge-diagram > i {
+    display: none;
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bs-submit-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.terminal-edition dialog.p-dialog[open] .pt-bs-ok-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

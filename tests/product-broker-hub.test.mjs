@@ -1319,3 +1319,62 @@ test('Universal 20 New Adapters: IBKR Web Live, Nortivo Bridge (HMAC + SSRF), 5 
   assert.equal(esRes.book.pos[0].s, 'ITX');
   assert.equal(esRes.book.pos[0].q, 15);
 });
+
+test('Broker Hub dryRun preflight verifies Bridge & strips accidental /sync suffix without persisting a connection', async t => {
+  const bridgeSecret = 'bridge-dryrun-secret-32-bytes-ok!';
+  const seenPaths = [];
+  const ctx = await makeCtx(t, {
+    owner: true,
+    fetcher: async (url, opts = {}) => {
+      const u = new URL(url);
+      seenPaths.push(u.pathname);
+      const expected = signNortivoBridgeRequest({
+        timestamp: opts.headers['X-Nortivo-Timestamp'],
+        method: opts.method || 'GET',
+        path: u.pathname,
+        body: opts.body || '',
+        sharedSecret: bridgeSecret,
+      });
+      assert.equal(opts.headers['X-Nortivo-Signature'], expected);
+      if (u.pathname === '/sync') {
+        return Response.json({
+          accountId: 'dry-1',
+          accountLabel: 'Nordnet Relay',
+          balances: { currency: 'NOK', cash: '50000', equity: '175000', buyingPower: '50000' },
+          positions: [
+            { symbol: 'EQNR', quantity: '200', marketValue: '56000', currency: 'NOK' },
+            { symbol: 'NVDA', quantity: '40', marketValue: '69000', currency: 'NOK' },
+          ],
+          orders: [],
+        });
+      }
+      return new Response('Not Found', { status: 404 });
+    },
+  });
+
+  // Accidental trailing /sync on bridgeUrl is normalized automatically
+  const dry = await handleIntegrations(ctx, 'product-broker-connect', {
+    requestId: 'req-bridge-dry-1',
+    provider: 'nortivo_bridge',
+    mode: 'live',
+    dryRun: true,
+    bridgeUrl: 'https://bridge.nortivo.example/sync',
+    sharedSecret: bridgeSecret,
+    brokerLabel: 'My Nordnet',
+  });
+  assert.equal(dry.dryRun, true);
+  assert.equal(dry.ok, true);
+  assert.equal(dry.positionsCount, 2);
+  assert.equal(dry.balances.equity, '175000');
+  assert.equal(dry.samplePositions[0].symbol, 'EQNR');
+  assert.ok(Number.isFinite(dry.latencyMs) && dry.latencyMs >= 1);
+  assert.deepEqual(seenPaths, ['/sync']);
+
+  // Confirm dryRun did NOT persist any broker_connections row
+  const status = await handleIntegrations(ctx, 'product-broker-status', {});
+  assert.equal(status.connections.length, 0);
+
+  // Confirm dead /en/docs/ link was removed from nortivo_bridge metadata
+  const bridgeMeta = DIRECT_BROKERS.find(b => b.id === 'nortivo_bridge');
+  assert.equal(bridgeMeta?.manageUrl, null);
+});

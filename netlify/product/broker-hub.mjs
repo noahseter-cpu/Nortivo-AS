@@ -2633,6 +2633,7 @@ function extractCredentials(adapter, body, env) {
 export async function connectDirectBroker(ctx, body) {
   requestId(body.requestId);
   await ctx.requireFeature('broker.connect');
+  const dryRun = body.dryRun === true;
   const adapter = String(body.provider || '').trim();
   const meta = DIRECT_BROKER_MAP[adapter];
   if (!meta) fail('UNKNOWN_BROKER', 'Select a supported brokerage provider.', 400);
@@ -2645,7 +2646,7 @@ export async function connectDirectBroker(ctx, body) {
     if (!canUseLiveBroker(ctx, release.enabled)) {
       fail('LIVE_RELEASE_BLOCKED', 'Live real-money trading is restricted to verified live releases or workspace owners. Connect a Paper/Practice/Testnet account or IBKR Flex read-only sync.', 403);
     }
-    if (body.liveConfirmed !== true) {
+    if (!dryRun && body.liveConfirmed !== true) {
       fail('LIVE_CONSENT_REQUIRED', 'Confirm that this connects a real-money live trading account.', 400);
     }
   }
@@ -2654,7 +2655,31 @@ export async function connectDirectBroker(ctx, body) {
   const fetcher = ctx.fetcher || fetch;
   const clock = ctx.clock || (() => ctx.now || Date.now());
   const client = adapterFor(adapter, creds, mode, fetcher, clock, ctx.env);
+  const t0 = Date.now();
   const synced = await client.sync();
+  const latencyMs = Math.max(1, Date.now() - t0);
+
+  if (dryRun) {
+    return {
+      dryRun: true,
+      ok: true,
+      latencyMs,
+      adapter,
+      provider: meta.name,
+      mode,
+      canTrade: meta.canTrade === true,
+      accountLabel: synced.accountLabel,
+      balances: synced.balances,
+      positionsCount: Array.isArray(synced.positions) ? synced.positions.length : 0,
+      ordersCount: Array.isArray(synced.orders) ? synced.orders.length : 0,
+      samplePositions: (Array.isArray(synced.positions) ? synced.positions : []).slice(0, 4).map(p => ({
+        symbol: p.symbol,
+        quantity: p.quantity,
+        marketValue: p.marketValue,
+        currency: p.currency,
+      })),
+    };
+  }
 
   const connectionId = crypto.randomUUID();
   const now = clock();

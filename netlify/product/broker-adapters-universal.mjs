@@ -150,13 +150,13 @@ export const UNIVERSAL_BROKERS = Object.freeze([
     canTrade: true,
     orderTypes: ['market', 'limit', 'stop', 'stop_limit'],
     region: 'Any Broker on Earth (Custom HTTPS + HMAC-SHA256)',
-    manageUrl: 'https://nortivo.no/en/docs/',
+    manageUrl: null,
     fields: [
-      { name: 'bridgeUrl', label: 'Your HTTPS Bridge Endpoint URL', secret: false, placeholder: 'https://bridge.yourdomain.com' },
-      { name: 'sharedSecret', label: 'HMAC-SHA256 Shared Signing Secret', secret: true, placeholder: 'Shared secret verified via X-Nortivo-Signature' },
-      { name: 'brokerLabel', label: 'Display Name (optional · e.g. Nordnet, TWS, NinjaTrader)', secret: false, optional: true, placeholder: 'e.g. My IBKR TWS / ThinkOrSwim / Nordnet Bridge' },
+      { name: 'bridgeUrl', label: 'Your Bridge Base URL (HTTPS)', secret: false, placeholder: 'https://my-bridge.workers.dev' },
+      { name: 'sharedSecret', label: 'Shared Signing Secret (HMAC-SHA256)', secret: true, placeholder: 'Click Generate Secret or paste your own' },
+      { name: 'brokerLabel', label: 'Account Display Name (optional)', secret: false, optional: true, placeholder: 'e.g. Nordnet, IBKR TWS, NinjaTrader' },
     ],
-    guide: 'Our own open Nortivo Broker Bridge API: point Terminal Pro at ANY HTTPS connector exposing GET /sync, POST /order, and DELETE /order/:id signed with X-Nortivo-Signature (HMAC-SHA256) to trade literally any regional broker, TWS, OpenD, NinjaTrader, or custom EMS.',
+    guide: 'Connect literally any broker on earth in 3 steps: generate a secret below, paste our 1-file Bridge Starter into a free Cloudflare Worker or Node server, then click Test Connection.',
   },
   {
     id: 'yodlee',
@@ -607,7 +607,7 @@ function createIbkrWebAdapter(creds, mode, fetcher) {
 
 // ---- 2. Nortivo Universal Broker Bridge (Our Own Open HMAC-SHA256 Protocol — Connect ANY Broker!) ----
 function createNortivoBridgeAdapter(creds, mode, fetcher, clock) {
-  const base = assertSafeHttpsBase(creds.bridgeUrl, 'Nortivo Bridge URL');
+  const base = assertSafeHttpsBase(creds.bridgeUrl, 'Nortivo Bridge URL').replace(/\/sync$/i, '');
   async function call(path, { method = 'GET', bodyObj = null } = {}) {
     const timestamp = String(Math.floor(clock() / 1000));
     const bodyStr = bodyObj ? JSON.stringify(bodyObj) : '';
@@ -629,15 +629,16 @@ function createNortivoBridgeAdapter(creds, mode, fetcher, clock) {
         signal: AbortSignal.timeout(12000),
       });
     } catch {
-      fail('BROKER_UNAVAILABLE', 'Your Nortivo Bridge endpoint did not respond in time.', 503);
+      fail('BROKER_UNAVAILABLE', `Could not reach ${base}${path} within 12s. Confirm the bridge is running and publicly accessible over HTTPS.`, 503);
     }
-    if (res.status === 401 || res.status === 403) fail('BROKER_AUTHORIZATION_REQUIRED', 'Your Nortivo Bridge rejected X-Nortivo-Signature.', 403);
+    if (res.status === 401 || res.status === 403) fail('BROKER_AUTHORIZATION_REQUIRED', 'Your bridge rejected the HMAC signature (HTTP 401/403). Make sure both sides use the exact same Shared Signing Secret.', 403);
+    if (res.status === 404) fail('BROKER_UNAVAILABLE', `Your bridge returned HTTP 404 on ${path}. Check that your Base URL is the root domain (without /sync) and implements GET /sync.`, 503);
     if (res.status === 400 || res.status === 422) {
       let detail = '';
       try { const j = await res.json(); detail = j?.error || j?.message || ''; } catch { /* ignore */ }
       fail('BROKER_ORDER_REJECTED', detail ? `Bridge rejected order: ${String(detail).slice(0, 140)}` : 'Bridge rejected this order.', 422);
     }
-    if (!res.ok) fail('BROKER_UNAVAILABLE', `Your Nortivo Bridge returned HTTP ${res.status}.`, 503);
+    if (!res.ok) fail('BROKER_UNAVAILABLE', `Your Nortivo Bridge returned HTTP ${res.status} on ${path}.`, 503);
     return readJsonResponse(res, 2_000_000);
   }
   return {
